@@ -4,6 +4,8 @@
 
 - Schema 25 adds local Wi-Fi and network interface selection with separate name-scoped observation series.
 
+- Standalone and supervised dashboard shutdown reaps the listener after native adapter discovery, including when the collector stop file cannot be created.
+
 - Schema 24 adds per-module deadlines and output limits for native adapter polls, with distinct health codes for each limit.
 
 - Schema 23 adds per-module allowlists for new normalized observations, with dashboard and CLI controls.

@@ -298,3 +298,11 @@ Schema 24 upgrades preserve prior observations and inherit the built-in budgets.
 The real Intel Wi-Fi adapter produced an output-limit state and zero retained records at 256 bytes. It retained eight observations and reported ready at 4,096 bytes. The network adapter retained one observation under a 3,000 ms and 1,024-byte budget. Neither test recorded network identifiers in the receipt.
 
 The initial Eval integration reached its 60-second deadline. The same Chromium integration finished independently in 76.41 seconds. After extending its deadline to 120 seconds, it passed in 69.97 seconds with the same assertions. All ten Eval checks passed. Intel installation and embedded WebKit passed in 19.11 seconds. The extracted signed archive matched 76 files. See the [native adapter poll limit receipt](../artifacts/module-poll-limits.json).
+
+## Native interface selection checkpoint
+
+Schema 25 preserves existing observations and defaults Wi-Fi and network collection to automatic selection. Fixtures exercised the named-interface response, rejection of mismatched responses, separation of named and automatic measurements, authenticated controls and audit history, and backup and restore of the selection.
+
+On the Intel host, discovery returned one Wi-Fi and 17 network interface names. Selecting a real interface retained eight associated Wi-Fi measurements and one network measurement. Selecting an unavailable interface returned a distinct health state and retained no measurements. Intel installation and embedded WebKit passed in 27.46 seconds. The extracted signed archive matched all 77 nondirectory entries in the tested bundle.
+
+The first Eval run stopped when the workspace volume filled. The next runs exposed a dashboard child that survived termination after discovery and a timing race in the TLS fixture. The recovery fixture removed the supervisor control directory and suspended the dashboard process before signaling the supervisor. It verified that both service children exited. A standalone dashboard that had completed native discovery was reaped in 3.061 seconds. The TLS fixture now waits until the clock advances beyond the receiver's stored contact time. All ten Eval checks passed on the final run, including Chromium integration in 96.32 seconds. See the [native interface selection receipt](../artifacts/module-interface.json).

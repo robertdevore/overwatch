@@ -1,0 +1,68 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "52f6d814545bffc79a6a3efe270c3fa99b395ddd",
+  "implementation_commit": "284e7c5180c1354d91eb0ad021179daa3e6276c5",
+  "stop_file_recovery_commit": "db3ac118f9bfce6882fa2ef57a2be09bca586fca",
+  "qualification_fixture_commit": "e4605dc37ccbe4452a2426eee6ac25bf068f9783",
+  "verified_runtime_commit": "b17dfcf61e4a09f15a9e8e1b6cf28a720e2a7bd8",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "kujo": "1.10.0",
+  "schema": 25,
+  "checks": {
+    "schema_24_migration_and_automatic_defaults": "pass",
+    "authenticated_discovery_configuration_audit_and_restore": "pass",
+    "named_subject_scope_and_mismatched_adapter_rejection": "pass",
+    "registered_wifi_attribution_fixture": "pass",
+    "bounded_shutdown_when_stop_file_write_fails": "pass",
+    "standalone_shutdown_after_native_discovery": "pass",
+    "chromium_controls_and_intel_webkit": "pass"
+  },
+  "native_interface_poll": {
+    "wifi": {
+      "discovered_interfaces": 1,
+      "qualified_selected_observations": 8,
+      "missing_interface_health": "interface-selection-unavailable"
+    },
+    "network": {
+      "discovered_interfaces": 17,
+      "qualified_selected_observations": 1,
+      "missing_interface_health": "interface-selection-unavailable"
+    }
+  },
+  "standalone_dashboard_shutdown_seconds": 3.061,
+  "chromium_integration_wall_seconds": 96.323,
+  "desktop_install_wall_seconds": 27.46,
+  "local_archive": {
+    "name": "Overwatch-macOS-x86_64-interface-final.tar.gz",
+    "bytes": 20846740,
+    "sha256": "7823ad6512c1ea87ada7180e496804b10f002f4e19a02c02f148b9cb7587ff42",
+    "verified_files": 77
+  },
+  "eval": {
+    "run_id": "eval-5ea4c701-e08c-49e0-8379-ce57260a9599",
+    "passed": 10,
+    "failed": 0,
+    "verdict": "pass"
+  },
+  "earlier_eval_attempts": [
+    {
+      "result": "aborted",
+      "cause": "local volume exhausted"
+    },
+    {
+      "run_id": "eval-e26d7533-645e-4410-8068-962d8648def7",
+      "verdict": "inconclusive",
+      "issues": [
+        "end-to-end timeout",
+        "TLS sensor fixture clock race"
+      ]
+    },
+    {
+      "run_id": "eval-a444118a-c318-4e4d-90a2-926f8d2e6c66",
+      "verdict": "fail",
+      "issues": [
+        "standalone dashboard child survived termination after native discovery"
+      ]
+    }
+  ]
+}
