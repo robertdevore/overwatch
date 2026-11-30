@@ -1,0 +1,61 @@
+from src.store import failed
+from src.observations import store_measurement
+
+func contact_sample(db,id,stamp,age) {
+    row := {"module":"network","subject":id,"ts":stamp,"metric":"sensor_contact_age","unit":"seconds","value":age,"quality":"good"}
+    return contains(["stored","duplicate"],store_measurement(db,row,"sensor",id))
+}
+
+# A fresh, authorized heartbeat and its recovery commit together.
+export func recover_sensor_contact(db,id,stamp) {
+    rules := db_query(db,"SELECT id FROM availability_rules WHERE kind='sensor' AND sensor=? AND subject=? AND ends_after IS NULL AND lost=1",[id,id])
+    return !failed(rules) && (len(rules)==0 || contact_sample(db,id,stamp,0))
+}
+
+export func scan_sensor_contact(db,stamp) {
+    sql := "SELECT s.id,s.last_seen FROM availability_rules r JOIN sensors s ON s.id=r.sensor AND s.id=r.subject WHERE r.kind='sensor' AND r.ends_after IS NULL AND r.lost=0 AND s.revoked_at IS NULL AND s.last_seen IS NOT NULL AND s.last_seen+r.required<=?"
+    # Avoid acquiring a write lock on a quiet collector tick, then recheck under
+    # the lock so a heartbeat cannot race an offline reading.
+    due := db_query(db,sql,[stamp])
+    if failed(due) {
+        return false
+    }
+    if len(due)==0 {
+        return true
+    }
+    if failed(db_begin_immediate(db)) {
+        return false
+    }
+    due = db_query(db,sql,[stamp])
+    if failed(due) {
+        db_rollback(db)
+        return false
+    }
+    for row in due {
+        if !contact_sample(db,row["id"],stamp,stamp-row["last_seen"]) {
+            db_rollback(db)
+            return false
+        }
+    }
+    if failed(db_commit(db)) {
+        db_rollback(db)
+        return false
+    }
+    return true
+}
+
+export func record_gateway_health(db,router,gateway,stamp) {
+    states := {"online":0,"delay":1,"loss":1,"delay+loss":1,"down":2,"force_down":2}
+    if has_key(states,gateway["state"])==0 {
+        return !failed(db_execute(db,"UPDATE availability_rules SET pending='[]' WHERE kind='gateway' AND sensor=? AND subject=? AND ends_after IS NULL AND pending!='[]'",[router,gateway["name"]]))
+    }
+    rules := db_query(db,"SELECT id FROM availability_rules WHERE kind='gateway' AND sensor=? AND subject=? AND ends_after IS NULL",[router,gateway["name"]])
+    if failed(rules) {
+        return false
+    }
+    if len(rules)==0 {
+        return true
+    }
+    row := {"module":"network","subject":gateway["name"],"ts":stamp,"metric":"gateway_health","unit":"state","value":states[gateway["state"]],"quality":"good"}
+    return contains(["stored","duplicate"],store_measurement(db,row,"router",router))
+}

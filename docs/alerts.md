@@ -34,4 +34,22 @@ The priority command sets the minimum accepted rank and the repeat count for pro
 
 Alert policy affects in-app alerts. The observations and linked findings remain available while priority, cooldown or windows suppress delivery. Use `alert ID acknowledged` or `alert ID resolved` to change state. The authenticated dashboard shows recent alert history at the selected source and playback cutoff. History uses decision time and reports opening, grouping, escalation, acknowledgment, resolution and suppression. For data migrated from schema 12, a checkpoint records the state present at migration. History retention follows the database time policy with periodic trimming to approximately 4,096 rows overall. Each query returns up to 250 recent rows.
 
-The workstation exposes equipment and sensor health through its inventory and health views. Dedicated transition alerts for equipment availability and missing sensor contact remain open. Scheduled summaries use the existing local reporting workflow.
+## Monitor expected availability
+
+Availability monitoring is opt-in for registered Bluetooth equipment, an enrolled sensor, or a named gateway on a configured router. The last argument selects alert rank.
+
+```sh
+./overwatch availability bluetooth beacon 3 2
+./overwatch availability sensor remote-probe 180 3
+./overwatch availability gateway branch WAN 2 3
+./overwatch availability
+./overwatch availability-disable gateway branch WAN
+```
+
+- **Bluetooth equipment.** After a confirmed detection, two to ten consecutive successful scans without a match can open an alert. A collector error or module disable interrupts an unfinished sequence. A later match closes the availability alert. Non-detection is limited evidence because advertisements can stop even when the equipment is working.
+- **Enrolled sensors.** The collector checks elapsed receiver time since a sensor's last accepted message. Choose 60 to 86,400 seconds. An enrollment with no successful contact remains unknown. The sensor listener accepts recovery only through a new authenticated message. A sensor cannot submit outage measurements. A duplicate or denied message does not advance the contact clock. Run the collector through `overwatch start` or `overwatch collect` on the receiving host.
+- **Gateway health.** One to ten consecutive successful router polls reporting delay, loss, forced-down, or down can open an alert. A missing gateway, unmonitored status or failed poll breaks an unfinished sequence. A monitored online result closes the alert. Router cache absence provides insufficient evidence of gateway or device availability.
+
+Availability findings use the selected rank and limited confidence. Each evidence sample is inspectable in the dashboard and retained by digest in reproducible reports. Replay verifies the retained negative samples and the version of the configured rule. Recovery resolves an open availability alert in the same transaction as the verified recovery sample and records the reason in alert history. An acknowledged alert can also recover automatically. A continuing outage creates one finding until the monitored source recovers. A suppressed opening stays in decision history. Revoking a Bluetooth device or sensor retires its monitor and preserves previous findings.
+
+Scheduled summaries use the existing local reporting workflow.

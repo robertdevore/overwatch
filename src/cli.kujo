@@ -13,6 +13,7 @@ from src.jobs import schedule_job, job_enabled, jobs, job_history, job_result, r
 from src.inventory import inventory
 from src.alerts import alert_list, alert_policies, configure_alerts, update_alert, configure_alert_priority, add_alert_window, cancel_alert_window, list_alert_windows, alert_history
 from src.thresholds import add_threshold, disable_threshold, list_thresholds
+from src.availability import configure_availability, disable_availability, list_availability
 from src.baselines import baseline_series, baseline_comparison, change_baseline
 from src.observations import verify_record, valid_identifier
 from src.exchange import summary_bundle, inspect_bundle
@@ -63,6 +64,8 @@ if command == "help" {
     print("alerts SOURCE | alert-policy [MODULE enable|disable COOLDOWN_SECONDS] | alert ID acknowledged|resolved")
     print("alert-priority MODULE MINIMUM_RANK ESCALATE_AFTER | alert-history SOURCE [UNTIL]")
     print("alert-window SOURCE MODULE|all maintenance|suppression START END | alert-window-cancel ID | alert-windows SOURCE")
+    print("availability | availability bluetooth|sensor ID LIMIT RANK | availability gateway ROUTER GATEWAY COUNT RANK")
+    print("availability-disable bluetooth|sensor ID | availability-disable gateway ROUTER GATEWAY")
     print("threshold-add SOURCE MODULE SENSOR SUBJECT METRIC UNIT above|below TRIP CLEAR RANK | threshold-disable ID | thresholds SOURCE")
     print("brief-types | brief TYPE SOURCE SINCE UNTIL [json|csv|markdown|html|bundle] | brief-verify FILE")
     print("jobs | schedule NAME report TYPE SOURCE MINUTES | schedule NAME verify|backup|compact MINUTES")
@@ -130,7 +133,7 @@ if failed(db) || !migrate(db) {
 }
 
 if command == "init" {
-    output({"status":"ready","schema":13})
+    output({"status":"ready","schema":14})
 } else if command == "status" || command == "doctor" {
     output({"version":"0.1.0","modules":module_list(db),"database":db_query(db,"PRAGMA quick_check",[]),"radio":"synthetic only","external_services":"disabled"})
 } else if command == "demo" && len(argv) == 1 {
@@ -200,6 +203,16 @@ if command == "init" {
     mutation(disable_threshold(db,to_int(argv[1])), "updated")
 } else if command == "thresholds" && len(argv) == 2 && valid_source(argv[1]) {
     output(list_thresholds(db,argv[1]))
+} else if command=="availability" && len(argv)==1 {
+    output(list_availability(db))
+} else if command=="availability" && len(argv)==5 && contains(["bluetooth","sensor"],argv[1]) {
+    mutation(configure_availability(db,argv[1],argv[2],"",to_int(argv[3]),to_int(argv[4])),"updated")
+} else if command=="availability" && len(argv)==6 && argv[1]=="gateway" {
+    mutation(configure_availability(db,argv[1],argv[2],argv[3],to_int(argv[4]),to_int(argv[5])),"updated")
+} else if command=="availability-disable" && len(argv)==3 && contains(["bluetooth","sensor"],argv[1]) {
+    mutation(disable_availability(db,argv[1],argv[2],""),"updated")
+} else if command=="availability-disable" && len(argv)==4 && argv[1]=="gateway" {
+    mutation(disable_availability(db,argv[1],argv[2],argv[3]),"updated")
 } else if command == "alert" && len(argv) == 3 {
     mutation(update_alert(db,to_int(argv[1]),argv[2]), "updated")
 } else if command == "assets" && len(argv) == 1 {

@@ -112,6 +112,11 @@ def main():
                 bad = {**frame, "payload": {**data, "observations": [row, bad_row]}}
                 assert message(context, port, bad)["status"] == "observation-denied"
                 assert json.loads(run(central, APP, "sensor-readings", "network")) == []
+                spoofed = {**row, "metric": "sensor_contact_age", "unit": "seconds", "value": 1000}
+                assert message(context, port, {**frame, "payload": {**data, "observations": [spoofed]}})["status"] == "observation-denied"
+                run(central, APP, "availability", "sensor", "lab-one", "60", "3")
+                run(central, APP, "collect", "once")
+                assert json.loads(run(central, APP, "alerts", "sensor")) == []
                 receipt = message(context, port, frame, fragmented=True)
                 assert receipt["status"] == "accepted" and receipt["stored"] == 1 and receipt["modules"] == ["network"]
                 assert message(context, port, frame)["status"] == "duplicate"
@@ -123,6 +128,15 @@ def main():
                 assert len(json.loads(run(central, APP, "sensor-readings", "network"))) == 1
                 report = json.loads(run(central, APP, "brief", "sensor-health", "sensor", str(stamp-10), str(int(time.time())+1)))
                 assert report["operational_records"][0]["id"] == "lab-one"
+                with sqlite3.connect(Path(central["OVERWATCH_STATE"]) / "overwatch.sqlite") as database:
+                    database.execute("UPDATE sensors SET last_seen=? WHERE id='lab-one'", (stamp-120,))
+                run(central, APP, "collect", "once")
+                run(central, APP, "collect", "once")
+                incident, = json.loads(run(central, APP, "alerts", "sensor"))
+                assert incident["state"] == "open" and incident["priority"] == 3 and incident["count"] == 1
+                replay = json.loads(run(central, APP, "finding-replay", str(incident["finding_id"])))
+                assert replay["status"] == "reproduced" and replay["recomputed"]["kind"] == "sensor"
+                assert json.loads(run(central, APP, "alerts", "local")) == []
                 while int(time.time()) <= sensor["last_seen"]:
                     time.sleep(0.05)
                 heartbeat = {**frame, "sequence": 2, "sent_at": int(time.time()),
@@ -135,8 +149,11 @@ def main():
                 assert message(context, port, heartbeat)["status"] == "denied"
                 heartbeat["token"] = rotated_token
                 assert message(context, port, heartbeat)["status"] == "accepted"
+                recovered, = json.loads(run(central, APP, "alerts", "sensor"))
+                assert recovered["id"] == incident["id"] and recovered["state"] == "resolved"
                 assert message(context, port, {**frame, "token": rotated_token})["status"] == "sequence-conflict"
                 run(central, APP, "sensor-revoke", "lab-one")
+                assert json.loads(run(central, APP, "availability")) == []
                 run(central, APP, "sensor-rotate", "lab-one", credential, ok=False)
                 assert message(context, port, heartbeat)["status"] == "denied"
                 events = json.loads(run(central, APP, "timeline", "sensor"))

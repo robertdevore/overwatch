@@ -392,9 +392,11 @@ function renderFinding(finding) {
   const node = element("div", "", "row");
   const description = element("div");
   const evidence = JSON.parse(finding.evidence);
+  const evidenceSummary = finding.method === "availability-v1" ? `${evidence.sample_count} availability sample${evidence.sample_count === 1 ? "" : "s"}` :
+    finding.method === "threshold-rule-v1" ? "Configured threshold" : `${evidence.sample_count} baseline readings · ${evidence.related_deviations.length} related deviations`;
   description.append(element("strong", finding.title),
-    element("p", `${names[finding.module]} · ${finding.state} · ${finding.confidence} confidence`),
-    element("p", `${evidence.sample_count} baseline readings · ${evidence.related_deviations.length} related deviations`));
+    element("p", `${names[finding.module]} · ${finding.severity} severity · ${finding.state} · ${finding.confidence} confidence`),
+    element("p", evidenceSummary));
   if (byId("until").value && finding.later_review) {
     description.append(element("p", "Review activity after the playback cutoff"));
   }
@@ -402,6 +404,13 @@ function renderFinding(finding) {
   actions.append(button("Observation", () => viewEvidence(finding.digest)));
   const details = element("details");
   details.append(element("summary", "Analysis"), element("pre", JSON.stringify(evidence, null, 2)));
+  if (finding.method === "availability-v1") {
+    const samples = element("div", "", "inline");
+    for (const [index, digest] of evidence.evidence_digests.entries()) {
+      samples.append(button(`Inspect sample ${index + 1}`, () => viewEvidence(digest)));
+    }
+    details.append(samples);
+  }
   description.append(details);
   actions.append(button("Review", () => openReview(finding)));
   node.append(description, actions);

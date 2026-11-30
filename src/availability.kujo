@@ -1,0 +1,188 @@
+from src.store import failed
+from src.alerts import alert_severity, observe_availability, resolve_recovered_alert
+
+export func availability_key(kind,id,subject) {
+    if !contains(["bluetooth","sensor","gateway"],kind) || type(id)!="string" || !regex_match(id,"^[A-Za-z0-9_.-]{1,64}$") {
+        return {}
+    }
+    if kind=="bluetooth" && subject=="" {
+        return {"kind":kind,"sensor":"local","subject":"bt-"+id}
+    }
+    if kind=="sensor" && subject=="" {
+        return {"kind":kind,"sensor":id,"subject":id}
+    }
+    if kind=="gateway" && type(subject)=="string" && regex_match(subject,"^[A-Za-z0-9_.-]{1,64}$") {
+        return {"kind":kind,"sensor":id,"subject":subject}
+    }
+    return {}
+}
+
+func rollback(db,status) {
+    db_rollback(db)
+    return status
+}
+
+export func configure_availability(db,kind,id,subject,required,priority) {
+    key := availability_key(kind,id,subject)
+    if len(key)==0 || type(required)!="int" || type(priority)!="int" || priority<0 || priority>4 {
+        return "invalid"
+    }
+    if (kind=="sensor" && (required<60 || required>86400)) || (kind!="sensor" && (required<1 || required>10)) || (kind=="bluetooth" && required<2) {
+        return "invalid"
+    }
+    if failed(db_begin_immediate(db)) {
+        return "storage-error"
+    }
+    exists_sql := {"bluetooth":"SELECT id FROM bluetooth_equipment WHERE id=? AND revoked_at IS NULL",
+        "sensor":"SELECT id FROM sensors WHERE id=? AND revoked_at IS NULL",
+        "gateway":"SELECT id FROM router_profiles WHERE id=?"}
+    known := db_query(db,exists_sql[kind],[id])
+    if failed(known) {
+        return rollback(db,"storage-error")
+    }
+    if len(known)==0 {
+        return rollback(db,"missing")
+    }
+    existing := current_availability(db,key)
+    if failed(existing) {
+        return rollback(db,"storage-error")
+    }
+    if len(existing)>0 && existing["required"]==required && existing["priority"]==priority {
+        return rollback(db,"updated")
+    }
+    boundary := "COALESCE((SELECT seq FROM sqlite_sequence WHERE name='observations'),0)"
+    if len(existing)>0 && failed(db_execute(db,"UPDATE availability_rules SET ends_after="+boundary+" WHERE id=?",[existing["id"]])) {
+        return rollback(db,"storage-error")
+    }
+    confirmed := 0
+    lost := 0
+    last := null
+    if len(existing)>0 {
+        confirmed = existing["confirmed"]
+        lost = existing["lost"]
+        last = existing["last_ts"]
+    }
+    saved := db_query(db,"INSERT INTO availability_rules(kind,sensor,subject,required,priority,starts_after,confirmed,lost,last_ts) SELECT ?,?,?,?,?,"+boundary+",?,?,? WHERE (SELECT count(*) FROM availability_rules)<1024 RETURNING id",
+        [kind,key["sensor"],key["subject"],required,priority,confirmed,lost,last])
+    if failed(saved) {
+        return rollback(db,"storage-error")
+    }
+    if len(saved)==0 {
+        return rollback(db,"capacity")
+    }
+    if failed(db_commit(db)) {
+        return rollback(db,"storage-error")
+    }
+    return "updated"
+}
+
+export func disable_availability(db,kind,id,subject) {
+    key := availability_key(kind,id,subject)
+    if len(key)==0 {
+        return "invalid"
+    }
+    rows := db_query(db,"UPDATE availability_rules SET ends_after=COALESCE((SELECT seq FROM sqlite_sequence WHERE name='observations'),0) WHERE kind=? AND sensor=? AND subject=? AND ends_after IS NULL RETURNING id",
+        [kind,key["sensor"],key["subject"]])
+    if failed(rows) {
+        return "storage-error"
+    }
+    if len(rows)==0 {
+        return "missing"
+    }
+    return "updated"
+}
+
+export func list_availability(db) {
+    return db_query(db,"SELECT id,kind,sensor,subject,required,priority,CASE WHEN lost=1 THEN 'unavailable' WHEN confirmed=1 OR (kind='sensor' AND EXISTS(SELECT 1 FROM sensors s WHERE s.id=availability_rules.sensor AND s.last_seen IS NOT NULL AND s.revoked_at IS NULL)) THEN 'confirmed' ELSE 'awaiting-evidence' END AS status,last_ts FROM availability_rules WHERE ends_after IS NULL ORDER BY kind,sensor,subject LIMIT 250",[])
+}
+
+export func current_availability(db,key) {
+    rows := db_query(db,"SELECT * FROM availability_rules WHERE kind=? AND sensor=? AND subject=? AND ends_after IS NULL",[key["kind"],key["sensor"],key["subject"]])
+    if failed(rows) {
+        return rows
+    }
+    if len(rows)==0 {
+        return {}
+    }
+    return rows[0]
+}
+
+export func availability_kind(record) {
+    metric := record["metric"]
+    if metric=="ble_seen" && record["source"]=="local" && record["sensor"]=="local" {
+        return "bluetooth"
+    }
+    if metric=="sensor_contact_age" && record["source"]=="sensor" && record["sensor"]==record["subject"] {
+        return "sensor"
+    }
+    if metric=="gateway_health" && record["source"]=="router" {
+        return "gateway"
+    }
+    return ""
+}
+
+export func unavailable_sample(record,required) {
+    if record["metric"]=="sensor_contact_age" {
+        return record["value"]>=required
+    }
+    if record["metric"]=="gateway_health" {
+        return record["value"]>0
+    }
+    return record["value"]==0
+}
+
+# Runs in the writer's transaction. Failed or unknown polls produce no sample.
+export func evaluate_availability(db,record,seq,kind) {
+    key := {"kind":kind,"sensor":record["sensor"],"subject":record["subject"]}
+    rule := current_availability(db,key)
+    if failed(rule) {
+        return "error"
+    }
+    if len(rule)==0 {
+        return "continue"
+    }
+    recovery := kind=="sensor" && record["value"]==0 && rule["lost"]==1
+    if type(rule["last_ts"])=="int" && (record["ts"]<rule["last_ts"] || (record["ts"]==rule["last_ts"] && !recovery)) {
+        return "continue"
+    }
+    pending := []
+    confirmed := rule["confirmed"]
+    lost := rule["lost"]
+    opened := false
+    if unavailable_sample(record,rule["required"]) {
+        if lost==0 && (kind!="bluetooth" || confirmed==1) {
+            pending = parse_json(rule["pending"])
+            if type(pending)!="array" {
+                return "error"
+            }
+            pending = append(pending,sha256(to_json(record)))
+            opened = kind=="sensor" || len(pending)>=rule["required"]
+            if opened {
+                lost = 1
+            }
+        }
+    } else {
+        confirmed = 1
+        lost = 0
+    }
+    retained := pending
+    if opened {
+        retained = []
+    }
+    if failed(db_execute(db,"UPDATE availability_rules SET last_ts=?,confirmed=?,lost=?,pending=? WHERE id=?",
+        [record["ts"],confirmed,lost,to_json(retained),rule["id"]])) || (rule["lost"]==1 && lost==0 && !resolve_recovered_alert(db,record)) {
+        return "error"
+    }
+    if !opened {
+        return "continue"
+    }
+    titles := {"bluetooth":"Registered equipment was not detected in consecutive scans","sensor":"Enrolled sensor missed its expected contact window","gateway":"Router reported sustained gateway degradation"}
+    details := {"version":1,"kind":kind,"rule_id":rule["id"],"sample_count":len(pending),"required":rule["required"],
+        "evidence_digests":pending,"baseline_digests":[],"related_deviations":[],"verify":"Inspect the authorized sample evidence and verify availability independently"}
+    written := db_execute(db,"INSERT INTO findings(id,title,severity,confidence,method,evidence) VALUES(?,?,?,'limited','availability-v1',?)",
+        [seq,titles[kind],alert_severity(rule["priority"]),to_json(details)])
+    if failed(written) || !observe_availability(db,record,seq,rule["priority"]) {
+        return "error"
+    }
+    return "opened"
+}

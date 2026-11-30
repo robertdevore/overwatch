@@ -92,6 +92,9 @@ func finding_summary(db, spec, source, since, until) {
             checked = checked + 1
             item["baseline_digests"] = replay["baseline_digests"]
             item["baseline_policy_id"] = replay["baseline_policy_id"]
+            if has_key(replay,"evidence_digests") {
+                item["availability_evidence_digests"] = replay["evidence_digests"]
+            }
             item["deviation"] = replay["recomputed"]["delta"]
             item["threshold"] = replay["recomputed"]["threshold"]
         }

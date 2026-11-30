@@ -2,6 +2,7 @@ from src.store import failed
 from src.observations import verify_record
 from src.analysis import deviation
 from src.thresholds import threshold_crossed
+from src.availability import availability_kind, unavailable_sample
 from src.baselines import baseline_for_evaluation, baseline_sample_matches
 
 func replay_threshold(db,target) {
@@ -29,6 +30,60 @@ func replay_threshold(db,target) {
     return {"status":"reproduced","finding_id":target["seq"],"method":target["method"],"baseline_policy_id":0,"observation_digest":target["digest"],"baseline_digests":[],"recomputed":{"delta":delta,"threshold":rule["trip"],"clear":rule["clear"],"rule_id":rule["id"]}}
 }
 
+func replay_availability(db,target,until) {
+    evidence := parse_json(target["evidence"])
+    if !verify_record(target) || type(evidence)!="dict" || has_key(evidence,"rule_id")==0 || has_key(evidence,"kind")==0 || has_key(evidence,"required")==0 || has_key(evidence,"sample_count")==0 || has_key(evidence,"evidence_digests")==0 {
+        return {"status":"evidence-mismatch"}
+    }
+    kind := availability_kind(target)
+    rule := db_query(db,"SELECT required FROM availability_rules WHERE id=? AND kind=? AND sensor=? AND subject=? AND starts_after<? AND (ends_after IS NULL OR ends_after>=?)",
+        [evidence["rule_id"],kind,target["sensor"],target["subject"],target["seq"],target["seq"]])
+    if failed(rule) {
+        return {"status":"storage-error"}
+    }
+    refs := evidence["evidence_digests"]
+    if len(rule)!=1 || kind!=evidence["kind"] || rule[0]["required"]!=evidence["required"] || type(refs)!="array" || len(refs)==0 || len(refs)>10 {
+        return {"status":"evidence-mismatch"}
+    }
+    required := rule[0]["required"]
+    count := required
+    if kind=="sensor" {
+        count = 1
+    }
+    if len(refs)!=count || len(refs)!=evidence["sample_count"] || refs[count-1]!=target["digest"] {
+        return {"status":"evidence-mismatch"}
+    }
+    previous := 0
+    previous_seq := 0
+    for digest in refs {
+        samples := db_query(db,"SELECT * FROM observations WHERE digest=? AND seq<=? AND ts<=? AND CAST(ingested AS INTEGER)<=?",[digest,target["seq"],target["ts"],until])
+        if failed(samples) {
+            return {"status":"storage-error"}
+        }
+        if len(samples)!=1 {
+            return {"status":"evidence-unavailable"}
+        }
+        sample := samples[0]
+        if !verify_record(sample) || sample["quality"]!="good" || sample["ts"]<=previous || sample["seq"]<=previous_seq || !unavailable_sample(sample,required) {
+            return {"status":"evidence-mismatch"}
+        }
+        for field in ["source","module","sensor","subject","metric","unit"] {
+            if sample[field]!=target[field] {
+                return {"status":"evidence-mismatch"}
+            }
+        }
+        previous = sample["ts"]
+        previous_seq = sample["seq"]
+    }
+    delta := count-required
+    if kind=="sensor" {
+        delta = target["value"]-required
+    }
+    return {"status":"reproduced","finding_id":target["seq"],"method":target["method"],"baseline_policy_id":0,
+        "observation_digest":target["digest"],"baseline_digests":[],"evidence_digests":refs,
+        "recomputed":{"kind":kind,"delta":delta,"threshold":required,"sample_count":count,"rule_id":evidence["rule_id"]}}
+}
+
 export func replay_finding(db, id, source, until) {
     rows := db_query(db, "SELECT o.*, f.method, f.evidence FROM findings f JOIN observations o ON o.seq=f.id WHERE f.id=? AND (?='' OR o.source=?) AND o.ts<=? AND (o.source='synthetic' OR CAST(o.ingested AS INTEGER)<=?)", [id,source,source,until,until])
     if failed(rows) {
@@ -38,6 +93,9 @@ export func replay_finding(db, id, source, until) {
         return {"status":"missing"}
     }
     target := rows[0]
+    if target["method"]=="availability-v1" {
+        return replay_availability(db,target,until)
+    }
     if target["method"]=="threshold-rule-v1" {
         return replay_threshold(db,target)
     }

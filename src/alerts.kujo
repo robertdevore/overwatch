@@ -9,7 +9,34 @@ func suppressed(db,record,id,priority,reason) {
         [record["source"],record["module"],priority,id,reason]))
 }
 
-export func observe_finding(db, record, id, upstream, priority) {
+func alert_series(record,kind) {
+    fields := [record["source"],record["module"],record["sensor"],record["subject"],record["metric"]]
+    if kind!="" {
+        fields = append(fields,kind)
+    }
+    return sha256(to_json(fields))
+}
+
+export func resolve_recovered_alert(db,record) {
+    rows := db_query(db,"UPDATE alerts SET state='resolved',resolved_at=unixepoch() WHERE series=? AND state!='resolved' RETURNING id",[alert_series(record,"availability")])
+    if failed(rows) {
+        return false
+    }
+    if len(rows)==0 {
+        return true
+    }
+    return !failed(db_execute(db,"UPDATE alert_history SET reason='availability-recovered' WHERE id=(SELECT MAX(id) FROM alert_history WHERE alert_id=? AND event='resolved')",[rows[0]["id"]]))
+}
+
+export func observe_finding(db,record,id,upstream,priority) {
+    return observe_alert(db,record,id,upstream,priority,"")
+}
+
+export func observe_availability(db,record,id,priority) {
+    return observe_alert(db,record,id,null,priority,"availability")
+}
+
+func observe_alert(db, record, id, upstream, priority, kind) {
     policy := db_query(db, "SELECT * FROM alert_policy WHERE module=?", [record["module"]])
     if failed(policy) || len(policy)!=1 {
         return false
@@ -38,7 +65,7 @@ export func observe_finding(db, record, id, upstream, priority) {
             return true
         }
     }
-    series := sha256(to_json([record["source"],record["module"],record["sensor"],record["subject"],record["metric"]]))
+    series := alert_series(record,kind)
     active := db_query(db, "UPDATE alerts SET count=count+1,finding_id=CASE WHEN last_ts<=? THEN ? ELSE finding_id END,last_ts=MAX(last_ts,?),priority=MAX(priority,MIN(4,?+CASE WHEN ?>0 AND count+1>=? THEN 1 ELSE 0 END)) WHERE series=? AND state!='resolved' RETURNING id", [record["ts"],id,record["ts"],priority,config["escalate_after"],config["escalate_after"],series])
     if failed(active) {
         return false

@@ -45,7 +45,16 @@ def expect(base, path, status, key=None, data=None, headers=None):
         return content
 
 
+def drop_availability_schema(database):
+    database.executescript(
+        "DROP TRIGGER availability_sensor_revoked; DROP TRIGGER availability_bluetooth_revoked; "
+        "DROP TRIGGER availability_bluetooth_collection_changed; DROP TRIGGER availability_router_break; "
+        "DROP TABLE availability_rules;"
+    )
+
+
 def drop_alert_schema(database):
+    drop_availability_schema(database)
     database.executescript(
         "DROP TRIGGER alert_history_insert; DROP TRIGGER alert_history_update; "
         "DROP TABLE alert_history; DROP TABLE alert_windows; DROP TABLE threshold_rules; "
@@ -74,15 +83,24 @@ def main():
         run(alert_env, APP, "init")
         assert "Overwatch alert controls passed" in run(alert_env, "kujo", "run", "tests/alert_controls.kujo")
 
+        equipment_env = dict(env, OVERWATCH_STATE=str(root / "availability"))
+        run(equipment_env, APP, "init")
+        assert "Overwatch Bluetooth availability checks passed" in run(equipment_env, "kujo", "run", "tests/availability.kujo")
+
         legacy_alert_env = dict(env, OVERWATCH_STATE=str(root / "legacy-alerts"))
         run(legacy_alert_env, APP, "demo")
         legacy_alert_db = Path(legacy_alert_env["OVERWATCH_STATE"]) / "overwatch.sqlite"
         with sqlite3.connect(legacy_alert_db) as db:
             drop_alert_schema(db)
             db.execute("PRAGMA user_version=12")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 13
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 14
         migrated_alerts = json.loads(run(legacy_alert_env, APP, "alert-history", "synthetic"))
         assert len(migrated_alerts) == 3 and all(row["event"] == "checkpoint" for row in migrated_alerts)
+        with sqlite3.connect(legacy_alert_db) as db:
+            drop_availability_schema(db)
+            db.execute("PRAGMA user_version=13")
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 14
+        assert json.loads(run(legacy_alert_env, APP, "alert-history", "synthetic")) == migrated_alerts
 
         history_env = dict(env, OVERWATCH_STATE=str(root / "topology"))
         run(history_env, APP, "register", "head", "Head", "router", "lab")
@@ -273,7 +291,7 @@ def main():
             database.executescript("DROP TABLE bluetooth_equipment; DROP TRIGGER topology_dependency_added; DROP TRIGGER topology_dependency_removed; DROP TABLE asset_dependency_events; DROP TABLE topology_history; DROP TABLE hypothesis_revisions; DROP TABLE correlation_policy; DROP TABLE asset_dependencies; DROP INDEX observation_correlation; DROP TABLE baseline_members; DROP TABLE baseline_versions; PRAGMA user_version=7;")
         v7_upgrade = dict(env, OVERWATCH_STATE=str(root / "v7-upgrade"))
         assert json.loads(run(v7_upgrade, APP, "restore", str(schema_seven))) == {"verified": 36}
-        assert json.loads(run(v7_upgrade, APP, "init"))["schema"] == 13
+        assert json.loads(run(v7_upgrade, APP, "init"))["schema"] == 14
         series = ["synthetic", "wifi", "local", "lab-gateway", "signal"]
         run(v7_upgrade, APP, "baseline-approve", *series, "0", "168", "6", "all")
         baseline = json.loads(run(v7_upgrade, APP, "baseline", *series, "1780000481"))
@@ -470,6 +488,10 @@ def main():
                 history = expect(base, alert_history_path, 200, key)
                 assert history[0]["event"] == "resolved" and history[0]["delivery"] == "available-in-app"
                 if os.environ.get("OVERWATCH_BROWSER"):
+                    run(env, APP, "availability", "sensor", "fixture-sensor", "60", "3")
+                    with sqlite3.connect(state / "overwatch.sqlite") as database:
+                        database.execute("UPDATE sensors SET last_seen=? WHERE id='fixture-sensor'", (int(time.time())-120,))
+                    run(env, APP, "collect", "once")
                     print(run(env, "node", "tests/browser.mjs", base, str(key_file)).strip())
             finally:
                 server.terminate()

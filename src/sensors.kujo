@@ -1,4 +1,5 @@
 from src.store import failed
+from src.availability_probe import recover_sensor_contact
 from src.observations import valid_identifier, valid_record, store_measurement
 
 export func valid_modules(modules) {
@@ -164,7 +165,7 @@ export func accept_sensor_message(db,request) {
     for row in payload["observations"] {
         # The identity of an authorized sensor is the only supported subject
         # for its workstation measurements.
-        if !valid_record(row,"sensor") || len(row)!=7 || row["subject"]!=id || !contains(payload["modules"],row["module"]) || row["ts"]>stamp+120 {
+        if !valid_record(row,"sensor") || row["metric"]=="sensor_contact_age" || len(row)!=7 || row["subject"]!=id || !contains(payload["modules"],row["module"]) || row["ts"]>stamp+120 {
             return rejected(db,"observation-denied")
         }
         if row["ts"]<stamp-604800 {
@@ -184,7 +185,7 @@ export func accept_sensor_message(db,request) {
         }
     }
     saved := db_execute(db,"UPDATE sensors SET last_seen=?,last_sequence=?,last_digest=?,clock_offset=?,adapter=?,software=?,capabilities=?,queue_depth=?,good_rows=good_rows+?,limited_rows=limited_rows+? WHERE id=?",[stamp,request["sequence"],digest,offset,payload["adapter"],payload["software"],to_json(payload["modules"]),payload["queue_depth"],good,limited,id])
-    if failed(saved) || failed(db_commit(db)) {
+    if failed(saved) || !recover_sensor_contact(db,id,stamp) || failed(db_commit(db)) {
         return rejected(db,"retry")
     }
     return {"version":1,"status":"accepted","sequence":request["sequence"],"modules":modules,"stored":good+limited,"expired":expired}

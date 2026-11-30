@@ -23,21 +23,21 @@ export func connection() {
 
 export func migrate(db) {
     version := db_query(db, "PRAGMA user_version", [])
-    if failed(version) || version[0]["user_version"] > 13 {
+    if failed(version) || version[0]["user_version"] > 14 {
         return false
     }
-    if version[0]["user_version"] == 13 {
+    if version[0]["user_version"] == 14 {
         return true
     }
     if failed(db_begin_immediate(db)) {
         return false
     }
     current := db_query(db, "PRAGMA user_version", [])
-    if failed(current) || current[0]["user_version"] > 13 {
+    if failed(current) || current[0]["user_version"] > 14 {
         db_rollback(db)
         return false
     }
-    if current[0]["user_version"] == 13 {
+    if current[0]["user_version"] == 14 {
         return !failed(db_commit(db))
     }
     statements := [
@@ -196,22 +196,35 @@ export func migrate(db) {
             statements = append(statements,sql)
         }
     }
+    if current[0]["user_version"] < 13 {
+        for sql in [
+            "ALTER TABLE alerts ADD COLUMN priority INTEGER NOT NULL DEFAULT 1 CHECK(priority BETWEEN 0 AND 4)",
+            "ALTER TABLE alert_policy ADD COLUMN min_priority INTEGER NOT NULL DEFAULT 0 CHECK(min_priority BETWEEN 0 AND 4)",
+            "ALTER TABLE alert_policy ADD COLUMN escalate_after INTEGER NOT NULL DEFAULT 0 CHECK(escalate_after BETWEEN 0 AND 100 AND escalate_after!=1)",
+            "CREATE TABLE threshold_rules (id INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, module TEXT NOT NULL REFERENCES modules(id), sensor TEXT NOT NULL, subject TEXT NOT NULL, metric TEXT NOT NULL, unit TEXT NOT NULL, direction TEXT NOT NULL CHECK(direction IN('above','below')), trip REAL NOT NULL, clear REAL NOT NULL, priority INTEGER NOT NULL CHECK(priority BETWEEN 0 AND 4), starts_after INTEGER NOT NULL, ends_after INTEGER, last_ts INTEGER, latched INTEGER NOT NULL DEFAULT 0 CHECK(latched IN (0,1)))",
+            "CREATE UNIQUE INDEX threshold_live_series ON threshold_rules(source,module,sensor,subject,metric,unit) WHERE ends_after IS NULL",
+            "CREATE TABLE alert_windows (id INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, module TEXT NOT NULL, starts INTEGER NOT NULL, finishes INTEGER NOT NULL, kind TEXT NOT NULL CHECK(kind IN('suppression','maintenance')), cancelled INTEGER)",
+            "CREATE INDEX alert_window_scope ON alert_windows(source,module,starts,finishes) WHERE cancelled IS NULL",
+            "CREATE TABLE alert_history (id INTEGER PRIMARY KEY AUTOINCREMENT, recorded_at INTEGER NOT NULL DEFAULT(CAST(strftime('%s','now') AS INTEGER)), source TEXT NOT NULL, module TEXT NOT NULL, event TEXT NOT NULL, priority INTEGER NOT NULL, alert_id INTEGER, finding_id INTEGER, reason TEXT NOT NULL DEFAULT '')",
+            "CREATE INDEX alert_history_source ON alert_history(source,id DESC)",
+            "INSERT INTO alert_history(source,module,event,priority,alert_id,finding_id,reason) SELECT source,module,'checkpoint',priority,id,finding_id,state FROM alerts",
+            "CREATE TRIGGER alert_history_insert AFTER INSERT ON alerts BEGIN INSERT INTO alert_history(source,module,event,priority,alert_id,finding_id) VALUES(new.source,new.module,'opened',new.priority,new.id,new.finding_id); END",
+            "CREATE TRIGGER alert_history_update AFTER UPDATE ON alerts WHEN old.state!=new.state OR old.priority!=new.priority OR old.count!=new.count BEGIN INSERT INTO alert_history(source,module,event,priority,alert_id,finding_id) VALUES(new.source,new.module,CASE WHEN old.state!=new.state THEN new.state WHEN old.priority!=new.priority THEN 'escalated' ELSE 'grouped' END,new.priority,new.id,new.finding_id); END",
+            "CREATE TRIGGER alert_history_stream AFTER INSERT ON alert_history WHEN new.event='suppressed' BEGIN INSERT INTO event_log(source,kind,module) VALUES(new.source,'alert',new.module); END",
+            "CREATE TRIGGER alert_history_trim AFTER INSERT ON alert_history WHEN new.id%128=0 BEGIN DELETE FROM alert_history WHERE id<=new.id-4096; END",
+            "PRAGMA user_version=13"
+        ] {
+            statements = append(statements,sql)
+        }
+    }
     for sql in [
-        "ALTER TABLE alerts ADD COLUMN priority INTEGER NOT NULL DEFAULT 1 CHECK(priority BETWEEN 0 AND 4)",
-        "ALTER TABLE alert_policy ADD COLUMN min_priority INTEGER NOT NULL DEFAULT 0 CHECK(min_priority BETWEEN 0 AND 4)",
-        "ALTER TABLE alert_policy ADD COLUMN escalate_after INTEGER NOT NULL DEFAULT 0 CHECK(escalate_after BETWEEN 0 AND 100 AND escalate_after!=1)",
-        "CREATE TABLE threshold_rules (id INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, module TEXT NOT NULL REFERENCES modules(id), sensor TEXT NOT NULL, subject TEXT NOT NULL, metric TEXT NOT NULL, unit TEXT NOT NULL, direction TEXT NOT NULL CHECK(direction IN('above','below')), trip REAL NOT NULL, clear REAL NOT NULL, priority INTEGER NOT NULL CHECK(priority BETWEEN 0 AND 4), starts_after INTEGER NOT NULL, ends_after INTEGER, last_ts INTEGER, latched INTEGER NOT NULL DEFAULT 0 CHECK(latched IN (0,1)))",
-        "CREATE UNIQUE INDEX threshold_live_series ON threshold_rules(source,module,sensor,subject,metric,unit) WHERE ends_after IS NULL",
-        "CREATE TABLE alert_windows (id INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, module TEXT NOT NULL, starts INTEGER NOT NULL, finishes INTEGER NOT NULL, kind TEXT NOT NULL CHECK(kind IN('suppression','maintenance')), cancelled INTEGER)",
-        "CREATE INDEX alert_window_scope ON alert_windows(source,module,starts,finishes) WHERE cancelled IS NULL",
-        "CREATE TABLE alert_history (id INTEGER PRIMARY KEY AUTOINCREMENT, recorded_at INTEGER NOT NULL DEFAULT(CAST(strftime('%s','now') AS INTEGER)), source TEXT NOT NULL, module TEXT NOT NULL, event TEXT NOT NULL, priority INTEGER NOT NULL, alert_id INTEGER, finding_id INTEGER, reason TEXT NOT NULL DEFAULT '')",
-        "CREATE INDEX alert_history_source ON alert_history(source,id DESC)",
-        "INSERT INTO alert_history(source,module,event,priority,alert_id,finding_id,reason) SELECT source,module,'checkpoint',priority,id,finding_id,state FROM alerts",
-        "CREATE TRIGGER alert_history_insert AFTER INSERT ON alerts BEGIN INSERT INTO alert_history(source,module,event,priority,alert_id,finding_id) VALUES(new.source,new.module,'opened',new.priority,new.id,new.finding_id); END",
-        "CREATE TRIGGER alert_history_update AFTER UPDATE ON alerts WHEN old.state!=new.state OR old.priority!=new.priority OR old.count!=new.count BEGIN INSERT INTO alert_history(source,module,event,priority,alert_id,finding_id) VALUES(new.source,new.module,CASE WHEN old.state!=new.state THEN new.state WHEN old.priority!=new.priority THEN 'escalated' ELSE 'grouped' END,new.priority,new.id,new.finding_id); END",
-        "CREATE TRIGGER alert_history_stream AFTER INSERT ON alert_history WHEN new.event='suppressed' BEGIN INSERT INTO event_log(source,kind,module) VALUES(new.source,'alert',new.module); END",
-        "CREATE TRIGGER alert_history_trim AFTER INSERT ON alert_history WHEN new.id%128=0 BEGIN DELETE FROM alert_history WHERE id<=new.id-4096; END",
-        "PRAGMA user_version=13"
+        "CREATE TABLE availability_rules (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL CHECK(kind IN('bluetooth','sensor','gateway')), sensor TEXT NOT NULL, subject TEXT NOT NULL, required INTEGER NOT NULL CHECK(required BETWEEN 1 AND 86400), priority INTEGER NOT NULL CHECK(priority BETWEEN 0 AND 4), starts_after INTEGER NOT NULL, ends_after INTEGER, last_ts INTEGER, confirmed INTEGER NOT NULL DEFAULT 0, lost INTEGER NOT NULL DEFAULT 0, pending TEXT NOT NULL DEFAULT '[]')",
+        "CREATE UNIQUE INDEX availability_rule_active ON availability_rules(kind,sensor,subject) WHERE ends_after IS NULL",
+        "CREATE TRIGGER availability_sensor_revoked AFTER UPDATE OF revoked_at ON sensors WHEN old.revoked_at IS NULL AND new.revoked_at IS NOT NULL BEGIN UPDATE availability_rules SET ends_after=COALESCE((SELECT seq FROM sqlite_sequence WHERE name='observations'),0) WHERE kind='sensor' AND sensor=new.id AND ends_after IS NULL; END",
+        "CREATE TRIGGER availability_bluetooth_revoked AFTER UPDATE OF revoked_at ON bluetooth_equipment WHEN old.revoked_at IS NULL AND new.revoked_at IS NOT NULL BEGIN UPDATE availability_rules SET ends_after=COALESCE((SELECT seq FROM sqlite_sequence WHERE name='observations'),0) WHERE kind='bluetooth' AND subject='bt-'||new.id AND ends_after IS NULL; END",
+        "CREATE TRIGGER availability_bluetooth_collection_changed AFTER UPDATE OF enabled ON modules WHEN new.id='bluetooth' AND new.enabled!=old.enabled BEGIN UPDATE availability_rules SET pending='[]' WHERE kind='bluetooth' AND ends_after IS NULL; END",
+        "CREATE TRIGGER availability_router_break AFTER UPDATE OF enabled,status ON router_profiles WHEN (new.enabled=0 AND old.enabled=1) OR new.status='poll-failed' BEGIN UPDATE availability_rules SET pending='[]' WHERE kind='gateway' AND sensor=new.id AND ends_after IS NULL; END",
+        "PRAGMA user_version=14"
     ] {
         statements = append(statements,sql)
     }

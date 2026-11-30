@@ -25,3 +25,5 @@ The snapshot panel lets you select a router and a retained observation time. Gat
 Neighbor links are inferred from the router's cache. The application skips expired, incomplete and out-of-scope entries. It retains scoped IPv4 addresses and interface identifiers, omitting MAC addresses, hostnames and manufacturer fields. Cache absence is insufficient evidence of device availability. This read performs no discovery scan. [ARP response source](https://github.com/opnsense/core/blob/master/src/opnsense/scripts/interfaces/list_arp.py)
 
 Snapshots store a SHA-256 receipt and follow the raw retention age with at most 32 per router. Profiles and configuration changes remain visible separately. Routine hardware compatibility checks cover fixture behavior only. Live router privileges, firmware versions, automatic poll schedules and additional adapter families still need qualification.
+
+Use [availability rules](alerts.md#monitor-expected-availability) to alert on sustained degradation or downtime reported by a configured gateway. This uses gateway status from successful polls.

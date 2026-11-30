@@ -72,6 +72,12 @@ export func valid_record(row, source) {
     if metric == "interfaces_up" && module == "network" {
         return unit == "count" && value >= 0 && type(value) == "int"
     }
+    if source=="sensor" && module=="network" && metric=="sensor_contact_age" {
+        return unit=="seconds" && type(value)=="int" && value>=0
+    }
+    if source=="router" && module=="network" && metric=="gateway_health" {
+        return unit=="state" && type(value)=="int" && contains([0,1,2],value)
+    }
     if source=="router" && module=="network" && metric=="gateway_latency" {
         return unit=="ms" && value>=0 && value<=60000
     }
@@ -191,6 +197,9 @@ export func verify_record(row) {
     }
     record := parse_json(row["payload"])
     if type(record) != "dict" || has_key(record, "version") == 0 || record["version"] != 1 || !valid_record(record, row["source"]) {
+        return false
+    }
+    if record["metric"]=="sensor_contact_age" && record["sensor"]!=record["subject"] {
         return false
     }
     for key in ["sensor","subject","module","metric","ts","value","unit","quality","source"] {

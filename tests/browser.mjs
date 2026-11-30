@@ -101,6 +101,10 @@ try {
   await evaluate('const sensorSource = document.getElementById("source"); sensorSource.value = "sensor"; sensorSource.dispatchEvent(new Event("change"));');
   await until(() => evaluate('!document.getElementById("sensor-panel").hidden && document.getElementById("sensor-list").textContent.includes("Fixture sensor")'));
   assert.equal(await evaluate('document.getElementById("source-status").textContent'), "Enrolled sensors");
+  await until(() => evaluate('document.getElementById("findings").textContent.includes("1 availability sample") && document.getElementById("alerts").textContent.includes("High")'));
+  await evaluate('document.querySelector("#findings details summary").click(); document.querySelector("#findings details button").click()');
+  await until(() => evaluate('document.getElementById("evidence").open && document.getElementById("evidence").textContent.includes("sensor_contact_age")'));
+  await evaluate('document.getElementById("evidence").close()');
   await evaluate('const mode = document.getElementById("source"); mode.value = "synthetic"; mode.dispatchEvent(new Event("change"));');
   await until(() => evaluate('document.getElementById("observation-count").textContent === "36"'));
   assert.equal(await evaluate('document.getElementById("source-status").textContent'), "Synthetic replay");

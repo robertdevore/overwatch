@@ -1,0 +1,46 @@
+from src.store import connection, failed, migrate
+from src.alerts import alert_history, alert_list
+from src.availability import configure_availability, list_availability
+from src.bluetooth import register_equipment, revoke_equipment, poll_allowlist, ingest_bluetooth_poll
+from src.service import configure_module
+from src.replay import replay_finding
+
+func sample(db,allowed,ts,seen) {
+    aggregate := [{"module":"bluetooth","subject":"workstation","metric":"advertisements","unit":"count","quality":"good","value":3,"ts":ts}]
+    matches := []
+    if seen {
+        matches = [{"id":"beacon","ts":ts}]
+    }
+    return ingest_bluetooth_poll(db,aggregate,matches,allowed)
+}
+
+db := connection()
+assert(!failed(db) && migrate(db),"initialize database")
+stamp := to_int(now())-30
+assert(configure_availability(db,"bluetooth","beacon","",2,3)=="missing","require registered device")
+assert(register_equipment(db,"beacon","Fixture device","other","00000000-0000-4000-8000-0000000000AA")=="updated","register device")
+assert(configure_module(db,"bluetooth",1,15)=="updated","enable local collection")
+assert(configure_availability(db,"bluetooth","beacon","",1,3)=="invalid","reject single missing advertisement")
+assert(configure_availability(db,"bluetooth","beacon","",2,3)=="updated","configure poll count and rank")
+allowed := poll_allowlist(db)
+assert(sample(db,allowed,stamp,false)=="ready" && sample(db,allowed,stamp+1,false)=="ready","collect initial empty scans")
+assert(len(alert_list(db,"local"))==0,"no loss before ever detecting device")
+assert(sample(db,allowed,stamp+2,true)=="ready" && sample(db,allowed,stamp+3,false)=="ready","start pending misses")
+assert(sample(db,allowed,stamp+3,false)=="ready","duplicate poll has no effect")
+assert(configure_availability(db,"bluetooth","beacon","",2,3)=="updated","idempotent configuration preserves pending poll")
+assert(sample(db,allowed,stamp+4,true)=="ready" && len(alert_list(db,"local"))==0,"presence clears pending misses")
+assert(sample(db,allowed,stamp+5,false)=="ready" && len(alert_list(db,"local"))==0,"first miss is pending")
+assert(sample(db,allowed,stamp+6,false)=="ready","second consecutive miss")
+alerts := alert_list(db,"local")
+assert(len(alerts)==1 && alerts[0]["priority"]==3 && alerts[0]["state"]=="open","open high-priority alert")
+replay := replay_finding(db,alerts[0]["finding_id"],"local",to_int(now()))
+assert(replay["status"]=="reproduced" && len(replay["evidence_digests"])==2,"replay both scans")
+assert(sample(db,allowed,stamp+7,false)=="ready","continue loss without repeated alert")
+assert(alert_list(db,"local")[0]["count"]==1,"deduplicate unchanged outage")
+assert(configure_availability(db,"bluetooth","beacon","",3,2)=="updated","update policy without dropping recovery state")
+assert(sample(db,allowed,stamp+8,true)=="ready" && alert_list(db,"local")[0]["state"]=="resolved","matching detection closes alert")
+history := alert_history(db,"local",to_int(now()))
+assert(history[0]["event"]=="resolved" && history[0]["reason"]=="availability-recovered","record recovery in lifecycle")
+assert(replay_finding(db,alerts[0]["finding_id"],"local",to_int(now()))["status"]=="reproduced","preserve prior rule for replay")
+assert(revoke_equipment(db,"beacon")=="updated" && len(list_availability(db))==0,"revocation retires the monitor")
+print("Overwatch Bluetooth availability checks passed")

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- In-app availability alerts for opt-in Bluetooth equipment, enrolled sensor contact and configured router gateways, with evidence-linked recovery.
+
 - Source-scoped alert history, numeric thresholds with hysteresis, processing-time maintenance windows and group escalation.
 
 - Synthetic spectrum and waterfall controls with selected-band comparison, noise-floor and occupancy charts, and labeled PNG export.

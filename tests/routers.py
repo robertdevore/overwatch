@@ -54,7 +54,7 @@ def main():
                     return
                 if self.path == "/api/routes/gateway/status":
                     data = {"status":"ok","items":[
-                        {"name":"WAN","status":"none","delay":"12.5 ms","loss":"0.2 %","address":"203.0.113.10"},
+                        {"name":"WAN","status":"down" if mode[0] == "down" else ("unknown" if mode[0] == "unknown" else "none"),"delay":"12.5 ms","loss":"0.2 %","address":"203.0.113.10"},
                         {"name":"WAN_SECONDARY","status":"none","delay":"~","loss":"~"},
                     ]}
                 elif self.path == "/api/diagnostics/interface/get_arp":
@@ -133,6 +133,33 @@ def main():
                 assert process.returncode != 0 and "router-poll-interrupted" in stdout, (stdout, stderr)
                 assert len(calls) == requests_before + 1
                 assert json.loads(run(env, APP, "router-history", "interrupt")) == []
+                run(env, APP, "router-add", "monitored", "opnsense", "127.0.0.1", port, "192.168.43.0/24")
+                run(env, APP, "availability", "gateway", "monitored", "WAN", "2", "4")
+                run(env, APP, "availability", "gateway", "monitored", "WAN_SECONDARY", "1", "3")
+                database_path = root / "private/overwatch.sqlite"
+
+                def poll_gateway(state):
+                    mode[0] = state
+                    with sqlite3.connect(database_path) as database:
+                        last = database.execute("SELECT last_success FROM router_profiles WHERE id='monitored'").fetchone()[0]
+                        database.execute("UPDATE router_profiles SET last_attempt=NULL WHERE id='monitored'")
+                    while last is not None and int(time.time()) <= last:
+                        time.sleep(0.05)
+                    return json.loads(run(env, APP, "router-poll", "monitored", cert, credentials))
+
+                poll_gateway("down")
+                poll_gateway("unknown")
+                poll_gateway("down")
+                assert json.loads(run(env, APP, "alerts", "router")) == []
+                poll_gateway("down")
+                incident, = json.loads(run(env, APP, "alerts", "router"))
+                assert incident["priority"] == 4 and incident["state"] == "open" and incident["subject"] == "WAN"
+                replay = json.loads(run(env, APP, "finding-replay", str(incident["finding_id"])))
+                assert replay["status"] == "reproduced" and len(replay["evidence_digests"]) == 2
+                poll_gateway("normal")
+                alerts = json.loads(run(env, APP, "alerts", "router"))
+                assert next(row for row in alerts if row["id"] == incident["id"])["state"] == "resolved"
+
                 wrong_scope = dict(result, neighbors=[{"address":"192.168.44.2", "interface":"igb1"}])
                 payload = json.dumps(wrong_scope)
                 with sqlite3.connect(root / "private/overwatch.sqlite") as database:

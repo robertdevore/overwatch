@@ -1,3 +1,4 @@
+from src.availability_probe import record_gateway_health
 from src.store import failed
 from src.inventory import scope_for, address_number
 from src.observations import valid_identifier, store_measurement
@@ -179,7 +180,12 @@ func persist_poll(db,profile,claim,neighbors,gateways) {
     if failed(db_execute(db,"INSERT INTO router_snapshots(router,ts,payload,digest) VALUES(?,?,?,?)",[id,stamp,payload,sha256(payload)])) || failed(db_execute(db,"DELETE FROM router_snapshots WHERE router=? AND id NOT IN(SELECT id FROM router_snapshots WHERE router=? ORDER BY id DESC LIMIT 32)",[id,id])) {
         return abort_poll(db)
     }
+    monitored := []
     for gateway in gateways {
+        monitored = append(monitored,gateway["name"])
+        if !record_gateway_health(db,id,gateway,stamp) {
+            return abort_poll(db)
+        }
         for metric in [{"metric":"gateway_latency","unit":"ms","value":gateway["latency_ms"]},{"metric":"gateway_loss","unit":"percent","value":gateway["loss_percent"]}] {
             if type(metric["value"])!="null" {
                 row := {"module":"network","subject":gateway["name"],"metric":metric["metric"],"unit":metric["unit"],"ts":stamp,"value":metric["value"],"quality":"good"}
@@ -189,7 +195,7 @@ func persist_poll(db,profile,claim,neighbors,gateways) {
             }
         }
     }
-    if failed(db_commit(db)) {
+    if failed(db_execute(db,"UPDATE availability_rules SET pending='[]' WHERE kind='gateway' AND sensor=? AND ends_after IS NULL AND pending!='[]' AND subject NOT IN (SELECT value FROM json_each(?))",[id,to_json(monitored)])) || failed(db_commit(db)) {
         return abort_poll(db)
     }
     return snapshot

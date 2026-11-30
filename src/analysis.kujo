@@ -2,6 +2,7 @@ from src.metric_fields import categorical_metric
 from src.store import failed
 from src.alerts import observe_finding, alert_severity
 from src.thresholds import advance_threshold
+from src.availability import availability_kind, evaluate_availability
 from src.baselines import baseline_for_evaluation, baseline_samples
 from src.correlation import correlate
 
@@ -34,6 +35,13 @@ export func deviation(record, rows) {
 export func evaluate(db, record, seq, ingested) {
     if record["quality"]!="good" {
         return true
+    }
+    health_kind := availability_kind(record)
+    if health_kind!="" {
+        health := evaluate_availability(db,record,seq,health_kind)
+        if health!="continue" || health_kind!="bluetooth" {
+            return health!="error"
+        }
     }
     threshold := advance_threshold(db,record,seq)
     if failed(threshold) {

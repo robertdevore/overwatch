@@ -2,7 +2,7 @@
 
 ## Observation v1
 
-The normalized observation includes `version`, `sensor`, `module`, `subject`, `metric`, `unit`, `ts`, `value`, `quality` and `source`. The database assigns a monotonically growing sequence and records ingestion time and payload digest. Times are Unix seconds. Sources are `local` and `synthetic`. Quality is `good` or `limited`. The registered local collector accepts only `workstation` as subject. A measurement more than 120 seconds ahead of the host clock is invalid. Source and metric bounds are enforced in Kujo.
+The normalized observation includes `version`, `sensor`, `module`, `subject`, `metric`, `unit`, `ts`, `value`, `quality` and `source`. The database assigns a monotonically growing sequence and records ingestion time and payload digest. Times are Unix seconds. Sources are `local` and `synthetic`. Quality is `good` or `limited`. The registered local collector accepts only `workstation` as subject. A measurement more than 120 seconds ahead of the host clock is invalid. Source and metric bounds are enforced in Kujo. Receiver-generated `sensor_contact_age` records report elapsed seconds at a configured outage or zero when contact resumes. Authenticated remote messages cannot submit that metric. The configured router monitor records `gateway_health` states 0 online, 1 degraded and 2 down from a scoped poll.
 
 ## Loopback HTTP v1
 
@@ -28,7 +28,7 @@ Requests must target `127.0.0.1:<port>`. Static UI files require the expected Ho
 | POST | `/api/v1/baseline` | Same series query fields. JSON action `approve`, `freeze` or `reset` and current `version`. Approval also requires integers `hours`, `minimum` and string `calendar`. Stale versions return HTTP 409. |
 | GET | `/api/v1/hypotheses` | `source`, finding `id`, and optional `until`. Returns the recorded correlation, competing explanations, and their revision history at the cutoff. |
 | POST | `/api/v1/hypotheses` | `source` and finding `id` with a [hypothesis revision body](correlation.md). Current view only. Stale revisions return HTTP 409. |
-| GET | `/api/v1/finding-replay` | `source`, finding `id`, and optional `until`. Recompute the detector against retained observations and the applicable baseline or threshold. |
+| GET | `/api/v1/finding-replay` | `source`, finding `id`, and optional `until`. Recompute the detector against retained observations and the applicable baseline, threshold or availability rule. |
 | GET | `/api/v1/evidence` | `digest`, `source`, and optional `until` |
 | POST | `/api/v1/modules` | Body with `id`, integer `enabled` (0 or 1) and integer `interval_s` |
 | POST | `/api/v1/alerts` | Body with integer `id` and `state` (acknowledged or resolved). An optional `source` query parameter scopes the update. Requires a current view. |

@@ -1,6 +1,7 @@
 from src.store import connection, migrate, failed, retain
 from src.observations import ingest_poll
 from src.bluetooth import bluetooth_poll
+from src.availability_probe import scan_sensor_contact
 from src.jobs import run_due_job, prune_backups
 
 db := connection()
@@ -26,6 +27,9 @@ func poll(db) {
         health := "adapter-unavailable"
         if id=="bluetooth" {
             health = bluetooth_poll(db)
+            if health!="ready" && failed(db_execute(db,"UPDATE availability_rules SET pending='[]' WHERE kind='bluetooth' AND ends_after IS NULL AND pending!='[]' AND EXISTS(SELECT 1 FROM modules WHERE id='bluetooth' AND enabled=1 AND last_attempt=?)",[claim[0]["last_attempt"]])) {
+                return false
+            }
         } else if contains(["wifi", "network"], id) {
             result := spawn_process(["./.build/workstation", id], {"timeout_ms": 7000, "max_output_bytes": 4096, "inherit_env": false})
             if !failed(result) && result.success && !result.stdout_truncated {
@@ -44,7 +48,7 @@ func poll(db) {
             return false
         }
     }
-    return true
+    return scan_sensor_contact(db,to_int(now()))
 }
 
 if len(args()) > 0 && args()[0] == "once" {
