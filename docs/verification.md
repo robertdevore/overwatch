@@ -22,7 +22,7 @@ For ecosystem verification with sibling checkouts:
 kujo run --isolated-imports ../eval/main.kujo -- run tests/eval.json --output-dir .build/eval --json
 ```
 
-The Eval result reports a gate verdict, executed check count and pass/fail outcome. The synthetic tests exercise valid and invalid records, scope policy, insufficient measurements, changing values, evidence integrity, related deviations, alert grouping, retention, controlled writes, snapshot restore and schema upgrade. They do not measure performance under hostile input or real-world detector accuracy.
+The Eval result reports a gate verdict, executed check count and pass/fail outcome. The synthetic tests exercise valid and invalid records, scope policy, insufficient measurements, changing values, evidence integrity, related deviations, alert grouping, threshold hysteresis and replay, maintenance, severity filtering, escalation, scoped decision history, retention, controlled writes, snapshot restore and schema upgrade. They do not measure performance under hostile input or real-world detector accuracy.
 
 ## Measured performance
 
@@ -141,3 +141,9 @@ An installed Qwen2.5-Coder model on Ollama 0.40.17 returned one structured state
 The validated fixture remained labeled synthetic through the authenticated API, CLI, canvases and PNG download. Chromium exercised frequency cropping, pan, intensity controls, noise-floor and occupancy reference values, historical bounds, playback, PNG encoding and narrow-screen layout. The full integration run took 29.70 seconds.
 
 The native Intel probe found zero recognized RTL-SDR or Airspy USB candidates. This run qualifies candidate enumeration and the synthetic analyzer. Live receiver sampling and calibration remain open. The rebuilt Intel macOS archive matched the verified installed bundle by file, mode and code seal. See the [radio replay receipt](../artifacts/radio-replay.json).
+
+## Alert lifecycle checkpoint
+
+Schema 13 fixtures tested exact-series threshold selection, high and low boundaries, hysteresis, stale samples, replay of a disabled rule, and report generation. They also tested severity filtering, maintenance, resolution cooldown, group escalation, source-scoped actions, and migration of schema 12 alerts into a bounded decision history. The Chromium flow displayed current alert history and checked that later alert decisions were absent from historical playback.
+
+All eight Eval checks passed, including the Chromium integration in 32.149 seconds. Sequential 4,000-row synthetic runs measured 425 observations/s on the parent and 437 observations/s on the implementation with no rules configured. Mean bounded history queries took 3.71 ms and 3.65 ms respectively. These are two same-host runs. See the [alert qualification receipt](../artifacts/alert-controls.json).

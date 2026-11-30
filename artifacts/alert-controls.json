@@ -1,0 +1,43 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "b818a193b2df54f9212f2d490b18d7e178d39702",
+  "implementation_commit": "5161652d76d06ef61b101b1ebca403961475f8ea",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "kujo": "1.10.0",
+  "schema": 13,
+  "checks": {
+    "kujo_check_changed_sources": "pass",
+    "spec": "pass",
+    "exact_series_high_low_thresholds_hysteresis_stale_sample": "pass",
+    "disabled_rule_replay_and_report": "pass",
+    "severity_filter_maintenance_cooldown_and_escalation": "pass",
+    "authenticated_api_source_and_cutoff_scope": "pass",
+    "schema_12_alert_checkpoint_and_backup_compatibility": "pass",
+    "chromium_current_and_historical_alert_history": "pass"
+  },
+  "benchmark": {
+    "description": "Sequential 4,000 synthetic observations and 100 bounded queries on the same host. No configured threshold rules.",
+    "parent": {
+      "average_query_ms": 3.7078163099999983,
+      "history_queries": 100,
+      "ingestion_ms": 9410.131423,
+      "ingestion_rows_per_second": 425.07376573118876,
+      "rows": 4000
+    },
+    "implementation": {
+      "average_query_ms": 3.6482158700000036,
+      "history_queries": 100,
+      "ingestion_ms": 9145.027496,
+      "ingestion_rows_per_second": 437.3961698583831,
+      "rows": 4000
+    }
+  },
+  "chromium_integration_wall_seconds": 32.149,
+  "eval": {
+    "run_id": "eval-92fcfd40-6f28-4b57-b06c-8f1c086f4639",
+    "passed": 8,
+    "failed": 0,
+    "verdict": "pass"
+  },
+  "runledger": "2026-11-30-codex-overwatch-alert-controls-qualification-001"
+}
