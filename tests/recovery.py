@@ -47,6 +47,34 @@ def launch(env):
     )
 
 
+def check_missing_stop_directory(env, state, root, key):
+    with launch(env) as parent:
+        pids = []
+        try:
+            wait_until(lambda: expect(root, "/api/v1/modules", 200, key))
+            pids.extend(wait_until(lambda: children(parent.pid, "src/server.kujo")))
+            pids.extend(wait_until(lambda: children(parent.pid, "src/collector.kujo")))
+            control, = state.glob(".collector.*")
+            control.rmdir()
+            parent.terminate()
+            assert parent.wait(timeout=12) == 0
+            for pid in pids:
+                try:
+                    os.kill(pid, 0)
+                except ProcessLookupError:
+                    continue
+                raise AssertionError(f"child {pid} survived a failed stop-file write")
+        finally:
+            if parent.poll() is None:
+                parent.terminate()
+                parent.wait(timeout=15)
+            for pid in pids:
+                try:
+                    os.kill(pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix="overwatch-recovery-") as folder:
         state = Path(folder) / "state"
@@ -106,6 +134,7 @@ def main():
         assert count_code(events, "OW-COLLECTOR-EXIT") == 1
         assert count_code(json.loads(run(env, APP, "diagnostic-events", "warn")), "OW-COLLECTOR-RETRY") == 2
         assert not list(state.glob(".collector.*"))
+        check_missing_stop_directory(env, state, root, key)
     print("Overwatch bounded supervised recovery passed")
 
 

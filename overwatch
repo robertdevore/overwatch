@@ -140,12 +140,16 @@ supervise() {
 
     stop() {
         trap '' INT TERM HUP
-        : > "$OVERWATCH_STOP_FILE"
         if [ -n "$dashboard_pid" ]; then
             kill -TERM "$dashboard_pid" 2>/dev/null || :
         fi
         if [ -n "$collector_pid" ]; then
-            remaining=10
+            # An EXIT trap must still reap children if the state volume cannot create the stop file.
+            if ( : > "$OVERWATCH_STOP_FILE" ) 2>/dev/null; then
+                remaining=10
+            else
+                remaining=0
+            fi
             while kill -0 "$collector_pid" 2>/dev/null && [ "$remaining" -gt 0 ]; do
                 sleep 1
                 remaining=$((remaining - 1))
@@ -156,8 +160,8 @@ supervise() {
         if [ -n "$dashboard_pid" ]; then
             wait "$dashboard_pid" 2>/dev/null || :
         fi
-        rm -f "$OVERWATCH_STOP_FILE"
-        rmdir "$control"
+        rm -f "$OVERWATCH_STOP_FILE" 2>/dev/null || :
+        rmdir "$control" 2>/dev/null || :
     }
     trap stop EXIT
     trap 'exit 0' INT TERM HUP
