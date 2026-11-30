@@ -234,3 +234,9 @@ The mixed run completed 600.005 seconds with 720 successful authenticated reques
 | Synthetic mean bounded history query | 1.970 ms |
 
 The [mixed workload receipt](../artifacts/mixed-soak.json) records each route, the archive verification and the separate synthetic benchmark. All nine Eval checks passed after the workload. The workload exercised aggregate Bluetooth and associated Wi-Fi without device identity. The sensor ran on the same host as the receiver.
+
+## Observation activity checkpoint
+
+Chromium rendered the rings with data, opened measurement evidence from the keyboard and inspected a linked registry asset. It also checked source isolation, playback, module selection, the five-minute window, the mobile layout and clearing data on lock. The full integration run took 35.31 seconds. A separate Chromium DevTools probe counted 53 canvas paints with motion enabled and 1 paint with reduced motion. The animated view stopped repainting after the pulse.
+
+The Intel installation and embedded WebKit check took 15.49 seconds and rendered the synthetic activity summary. The extracted signed archive matched the tested bundle in 69 files. All nine Eval checks passed. See the [observation activity receipt](../artifacts/observation-activity.json).

@@ -1,0 +1,35 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "a895de3b61176bdc4b9bd965c6a3b64ccc7d8dc4",
+  "implementation_commit": "592040f58ba4b79b23d6339df1651888bf091521",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "kujo": "1.10.0",
+  "checks": {
+    "kujo_server_and_spec_validation": "pass",
+    "chromium_observation_activity_and_mobile_layout": "pass",
+    "authenticated_evidence_and_registered_asset_inspection": "pass",
+    "synthetic_source_scope_window_and_history": "pass",
+    "desktop_install_and_embedded_webkit_activity": "pass",
+    "signed_intel_archive_file_and_permission_comparison": "pass"
+  },
+  "chromium_integration_wall_seconds": 35.31,
+  "manual_chromium_motion_probe": {
+    "animated_paints": 53,
+    "reduced_motion_paints": 1,
+    "animation_settled": true,
+    "verdict": "pass"
+  },
+  "desktop_install_wall_seconds": 15.49,
+  "local_archive": {
+    "name": "Overwatch-macOS-x86_64-activity.tar.gz",
+    "bytes": 20685944,
+    "sha256": "948f1baa9cc6c7dfdd5e0980ebac803ace333baf0475fedfba9a78900e022473",
+    "verified_files": 69
+  },
+  "eval": {
+    "run_id": "eval-5f6fab17-3547-4140-9a65-c95c68f892c4",
+    "passed": 9,
+    "failed": 0,
+    "verdict": "pass"
+  }
+}
