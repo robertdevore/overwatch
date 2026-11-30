@@ -1,0 +1,39 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "ecca3497ff6695ca87c48989ae75abcef7042f66",
+  "implementation_commit": "e56dcbdd9bf4cc87a3e97854a0336cc3e6a3201a",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "kujo": "1.10.0",
+  "schema": 22,
+  "checks": {
+    "schema_21_upgrade_preserves_existing_module_settings_and_observations": "pass",
+    "module_override_inheritance_and_global_threshold": "pass",
+    "authenticated_current_policy_timeline_and_restore": "pass",
+    "native_network_polls_and_redacted_event_shape": "pass",
+    "chromium_controls_and_intel_webkit": "pass"
+  },
+  "chromium_integration_wall_seconds": 37.434,
+  "desktop_install_wall_seconds": 15.12,
+  "native_network_polls": {
+    "module_info": {
+      "observation_count": 1,
+      "ready_events": 1
+    },
+    "workstation_error": {
+      "observation_count": 1,
+      "ready_events": 0
+    }
+  },
+  "local_archive": {
+    "name": "Overwatch-macOS-x86_64-module-log.tar.gz",
+    "bytes": 20697074,
+    "sha256": "6e76d658f7c7ed5fbd98c58c0c8bcfcfea75e0b748cbf367e95ccd1356ea9957",
+    "verified_files": 74
+  },
+  "eval": {
+    "run_id": "eval-f5c88a13-0821-4fa3-9c2d-e48f5d066ddc",
+    "passed": 9,
+    "failed": 0,
+    "verdict": "pass"
+  }
+}

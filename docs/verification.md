@@ -276,3 +276,11 @@ Schema 21 upgrades default every module to full analysis. Fixtures checked indep
 Two fresh 4,000-reading synthetic runs per mode measured 554.00–641.31 readings/s in full mode and 990.95–1018.36 in rules mode. The runs used a single near-constant Wi-Fi series. The probe measures this ingest fixture's workload, including writes and the configured analysis, without exercising a sustained stream of detected events.
 
 Intel installation and embedded WebKit exercised the module controls in 16.62 seconds. The extracted signed archive matched 74 files. See the [module intelligence receipt](../artifacts/module-intelligence.json).
+
+## Module log threshold checkpoint
+
+Schema 22 upgrades preserved intelligence settings and retained observations, and initialized module log levels to inherit the workstation threshold. Fixtures exercised module-specific debug and error thresholds, inheritance, service-wide events, previously retained logs, and restored settings. Chromium saved and reset an override.
+
+Two isolated native network polls each retained one observation. With the workstation threshold set to error, only the run with a network override of info emitted and stored the ready event. Its console JSON contained the fixed event schema, level, code, time, component and module fields.
+
+All nine Eval checks passed. Intel installation and embedded WebKit rendered the new module selector in 15.12 seconds. The extracted signed archive matched 74 files. See the [module log threshold receipt](../artifacts/module-log.json).
