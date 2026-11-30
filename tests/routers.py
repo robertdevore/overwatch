@@ -1,5 +1,6 @@
 """Qualify the explicitly configured OPNsense reader without a live router."""
 import base64
+import hashlib
 import http.server
 import json
 import os
@@ -90,6 +91,10 @@ def main():
                 assert result["gateways"][1]["state"] == "unmonitored" and result["gateways"][1]["loss_percent"] is None
                 snapshot = json.loads(run(env, APP, "router-history", "floor"))[0]
                 assert snapshot["verified"] and snapshot["snapshot"] == result
+                graph = json.loads(run(env, APP, "topology", "router", "floor", str(snapshot["id"])))
+                assert graph["snapshot_at"] == snapshot["ts"] and graph["sha256"] == snapshot["sha256"]
+                assert [node["id"] for node in graph["nodes"] if node["kind"] == "scoped-neighbor"] == ["neighbor:192.168.43.2"]
+                assert [edge for edge in graph["edges"] if edge["certainty"] == "inferred"][0]["from"] == "interface:igb1"
                 assert json.loads(run(env, APP, "verify")) == {"verified":2}
                 assert json.loads(run(env, APP, "observations", "network")) == []
                 end = int(time.time()) + 1
@@ -128,9 +133,15 @@ def main():
                 assert process.returncode != 0 and "router-poll-interrupted" in stdout, (stdout, stderr)
                 assert len(calls) == requests_before + 1
                 assert json.loads(run(env, APP, "router-history", "interrupt")) == []
+                wrong_scope = dict(result, neighbors=[{"address":"192.168.44.2", "interface":"igb1"}])
+                payload = json.dumps(wrong_scope)
+                with sqlite3.connect(root / "private/overwatch.sqlite") as database:
+                    database.execute("UPDATE router_snapshots SET payload=?,digest=?", (payload, hashlib.sha256(payload.encode()).hexdigest()))
+                assert "snapshot-integrity" in run(env, APP, "topology", "router", "floor", ok=False)
                 with sqlite3.connect(root / "private/overwatch.sqlite") as database:
                     database.execute("UPDATE router_snapshots SET payload='{}'")
                 assert not json.loads(run(env, APP, "router-history", "floor"))[0]["verified"]
+                assert "snapshot-integrity" in run(env, APP, "topology", "router", "floor", ok=False)
                 run(env, APP, "verify", ok=False)
             finally:
                 server.shutdown()

@@ -23,21 +23,21 @@ export func connection() {
 
 export func migrate(db) {
     version := db_query(db, "PRAGMA user_version", [])
-    if failed(version) || version[0]["user_version"] > 9 {
+    if failed(version) || version[0]["user_version"] > 10 {
         return false
     }
-    if version[0]["user_version"] == 9 {
+    if version[0]["user_version"] == 10 {
         return true
     }
     if failed(db_begin_immediate(db)) {
         return false
     }
     current := db_query(db, "PRAGMA user_version", [])
-    if failed(current) || current[0]["user_version"] > 9 {
+    if failed(current) || current[0]["user_version"] > 10 {
         db_rollback(db)
         return false
     }
-    if current[0]["user_version"] == 9 {
+    if current[0]["user_version"] == 10 {
         return !failed(db_commit(db))
     }
     statements := [
@@ -137,14 +137,28 @@ export func migrate(db) {
             statements = append(statements,sql)
         }
     }
+    if current[0]["user_version"] < 9 {
+        for sql in [
+            "CREATE TABLE asset_dependencies (dependent TEXT NOT NULL REFERENCES assets(id), upstream TEXT NOT NULL REFERENCES assets(id), created INTEGER NOT NULL, PRIMARY KEY(dependent,upstream), CHECK(dependent!=upstream)) WITHOUT ROWID",
+            "CREATE INDEX asset_dependency_upstream ON asset_dependencies(upstream,dependent)",
+            "CREATE TABLE correlation_policy (source TEXT PRIMARY KEY, window_seconds INTEGER NOT NULL CHECK(window_seconds BETWEEN 15 AND 900)) WITHOUT ROWID",
+            "CREATE INDEX observation_correlation ON observations(source,subject,ts DESC,seq DESC)",
+            "CREATE TABLE hypothesis_revisions (id INTEGER PRIMARY KEY AUTOINCREMENT, finding_id INTEGER NOT NULL REFERENCES findings(id) ON DELETE CASCADE, name TEXT NOT NULL, recorded_at INTEGER NOT NULL, statement TEXT NOT NULL, supporting TEXT NOT NULL, contradicting TEXT NOT NULL, missing TEXT NOT NULL, validation TEXT NOT NULL, resolution TEXT NOT NULL CHECK(resolution IN ('open','supported','rejected','inconclusive')))",
+            "CREATE INDEX hypothesis_revision_finding ON hypothesis_revisions(finding_id,id)",
+            "PRAGMA user_version=9"
+        ] {
+            statements = append(statements,sql)
+        }
+    }
     for sql in [
-        "CREATE TABLE asset_dependencies (dependent TEXT NOT NULL REFERENCES assets(id), upstream TEXT NOT NULL REFERENCES assets(id), created INTEGER NOT NULL, PRIMARY KEY(dependent,upstream), CHECK(dependent!=upstream)) WITHOUT ROWID",
-        "CREATE INDEX asset_dependency_upstream ON asset_dependencies(upstream,dependent)",
-        "CREATE TABLE correlation_policy (source TEXT PRIMARY KEY, window_seconds INTEGER NOT NULL CHECK(window_seconds BETWEEN 15 AND 900)) WITHOUT ROWID",
-        "CREATE INDEX observation_correlation ON observations(source,subject,ts DESC,seq DESC)",
-        "CREATE TABLE hypothesis_revisions (id INTEGER PRIMARY KEY AUTOINCREMENT, finding_id INTEGER NOT NULL REFERENCES findings(id) ON DELETE CASCADE, name TEXT NOT NULL, recorded_at INTEGER NOT NULL, statement TEXT NOT NULL, supporting TEXT NOT NULL, contradicting TEXT NOT NULL, missing TEXT NOT NULL, validation TEXT NOT NULL, resolution TEXT NOT NULL CHECK(resolution IN ('open','supported','rejected','inconclusive')))",
-        "CREATE INDEX hypothesis_revision_finding ON hypothesis_revisions(finding_id,id)",
-        "PRAGMA user_version=9"
+        "CREATE TABLE topology_history (started INTEGER NOT NULL)",
+        "INSERT INTO topology_history VALUES (unixepoch())",
+        "CREATE TABLE asset_dependency_events (id INTEGER PRIMARY KEY, dependent TEXT NOT NULL REFERENCES assets(id), upstream TEXT NOT NULL REFERENCES assets(id), recorded_at INTEGER NOT NULL, active INTEGER NOT NULL CHECK(active IN(0,1)))",
+        "CREATE INDEX topology_dependency_history ON asset_dependency_events(dependent,upstream,recorded_at DESC,id DESC)",
+        "INSERT INTO asset_dependency_events(dependent,upstream,recorded_at,active) SELECT dependent,upstream,(SELECT started FROM topology_history),1 FROM asset_dependencies",
+        "CREATE TRIGGER topology_dependency_added AFTER INSERT ON asset_dependencies BEGIN INSERT INTO asset_dependency_events(dependent,upstream,recorded_at,active) SELECT new.dependent,new.upstream,MAX(unixepoch(),COALESCE((SELECT MAX(recorded_at) FROM asset_dependency_events WHERE dependent=new.dependent AND upstream=new.upstream),0)),1; END",
+        "CREATE TRIGGER topology_dependency_removed AFTER DELETE ON asset_dependencies BEGIN INSERT INTO asset_dependency_events(dependent,upstream,recorded_at,active) SELECT old.dependent,old.upstream,MAX(unixepoch(),COALESCE((SELECT MAX(recorded_at) FROM asset_dependency_events WHERE dependent=old.dependent AND upstream=old.upstream),0)),0; END",
+        "PRAGMA user_version=10"
     ] {
         statements = append(statements,sql)
     }

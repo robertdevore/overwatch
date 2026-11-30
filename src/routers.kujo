@@ -38,6 +38,16 @@ export func list_routers(db) {
     return db_query(db,"SELECT * FROM router_profiles ORDER BY id",[])
 }
 
+func snapshot_record(row) {
+    verified := sha256(row["payload"])==row["digest"]
+    snapshot := null
+    if verified {
+        snapshot = parse_json(row["payload"])
+        verified = type(snapshot)=="dict"
+    }
+    return {"id":row["id"],"ts":row["ts"],"verified":verified,"sha256":row["digest"],"snapshot":snapshot}
+}
+
 export func router_history(db,id) {
     rows := db_query(db,"SELECT id,ts,payload,digest FROM router_snapshots WHERE router=? ORDER BY id DESC LIMIT 32",[id])
     if failed(rows) {
@@ -45,16 +55,20 @@ export func router_history(db,id) {
     }
     output := []
     for row in rows {
-        row["verified"] = sha256(row["payload"])==row["digest"]
-        if row["verified"] {
-            row["snapshot"] = parse_json(row["payload"])
-        } else {
-            row["snapshot"] = null
-        }
-        # Remove the raw serialization from the public representation.
-        output = append(output,{"id":row["id"],"ts":row["ts"],"verified":row["verified"],"sha256":row["digest"],"snapshot":row["snapshot"]})
+        output = append(output,snapshot_record(row))
     }
     return output
+}
+
+export func router_snapshot_at(db,id,requested,until) {
+    rows := db_query(db,"SELECT id,ts,payload,digest FROM router_snapshots WHERE router=? AND ts<=? AND (?=0 OR id=?) ORDER BY id DESC LIMIT 1",[id,until,requested,requested])
+    if failed(rows) {
+        return {"error":"storage-error"}
+    }
+    if len(rows)==0 {
+        return {"error":"missing"}
+    }
+    return snapshot_record(rows[0])
 }
 
 func api_get(profile,path,ca,key,secret) {

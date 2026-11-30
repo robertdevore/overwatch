@@ -102,7 +102,7 @@ def main():
         with sqlite3.connect(previous) as database:
             database.execute("DELETE FROM job_runs")
             database.execute("UPDATE sqlite_sequence SET seq=500 WHERE name='job_runs'")
-            database.executescript("DROP TABLE hypothesis_revisions; DROP TABLE correlation_policy; DROP TABLE asset_dependencies; DROP INDEX observation_correlation; DROP TABLE baseline_members; DROP TABLE baseline_versions; DROP TABLE router_snapshots; DROP TABLE router_profiles; DROP TABLE observation_rollups; PRAGMA user_version=5;")
+            database.executescript("DROP TRIGGER topology_dependency_added; DROP TRIGGER topology_dependency_removed; DROP TABLE asset_dependency_events; DROP TABLE topology_history; DROP TABLE hypothesis_revisions; DROP TABLE correlation_policy; DROP TABLE asset_dependencies; DROP INDEX observation_correlation; DROP TABLE baseline_members; DROP TABLE baseline_versions; DROP TABLE router_snapshots; DROP TABLE router_profiles; DROP TABLE observation_rollups; PRAGMA user_version=5;")
         upgraded = root / "upgraded"
         upgrade_env = dict(env, OVERWATCH_STATE=str(upgraded))
         assert json.loads(run(upgrade_env, APP, "restore", previous)) == {"verified": 36}

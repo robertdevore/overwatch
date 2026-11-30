@@ -1,0 +1,123 @@
+from src.store import failed
+from src.routers import router_snapshot_at
+from src.inventory import scope_for, address_number
+from src.observations import valid_identifier
+
+func registry_snapshot(db,scope,until) {
+    inventory := db_query(db,"SELECT id,label,category,scope,CAST(created AS INTEGER) AS created FROM assets WHERE created<? AND (?='' OR scope=?) ORDER BY scope,id LIMIT 129",[until+1,scope,scope])
+    sensors := db_query(db,"SELECT s.id,s.label,s.scope,s.enrolled_at,s.revoked_at,CASE WHEN s.last_seen<=? THEN s.last_seen ELSE (SELECT CAST(MAX(o.ingested) AS INTEGER) FROM observations o WHERE o.source='sensor' AND o.subject=s.id AND o.sensor=s.id AND o.ts<=? AND o.ingested<?) END AS seen FROM sensors s WHERE s.enrolled_at<=? AND (?='' OR s.scope=?) ORDER BY s.scope,s.id",[until,until,until+1,until,scope,scope])
+    history := db_query(db,"SELECT started FROM topology_history",[])
+    if failed(inventory) || failed(sensors) || failed(history) {
+        return {"error":"storage-error"}
+    }
+    start := history[0]["started"]
+    nodes := []
+    selected := {}
+    for asset in inventory {
+        if len(nodes)==128 {
+            break
+        }
+        selected[asset["id"]] = true
+        nodes = append(nodes,{"id":"asset:"+asset["id"],"label":asset["label"],"key":asset["id"],"kind":asset["category"],"scope":asset["scope"],"health":"unverified","registered_at":asset["created"],"origin":"authorized registry"})
+    }
+    for sensor in sensors {
+        health := "awaiting-contact"
+        if type(sensor["revoked_at"])!="null" && sensor["revoked_at"]<=until {
+            health = "revoked"
+        } else if type(sensor["seen"])!="null" {
+            health = "last-contact-stale"
+            if sensor["seen"]>=until-180 {
+                health = "recent-contact"
+            }
+        }
+        nodes = append(nodes,{"id":"sensor:"+sensor["id"],"label":sensor["label"],"key":sensor["id"],"kind":"enrolled-sensor","scope":sensor["scope"],"health":health,"last_contact":sensor["seen"],"registered_at":sensor["enrolled_at"],"origin":"authenticated sensor intake"})
+    }
+    edges := []
+    edge_limit := false
+    if until>=start && len(selected)>0 {
+        sql := "SELECT e.dependent,e.upstream,e.recorded_at FROM asset_dependency_events e JOIN json_each(?) d ON d.key=e.dependent JOIN json_each(?) u ON u.key=e.upstream WHERE e.active=1 AND e.id=(SELECT previous.id FROM asset_dependency_events previous WHERE previous.dependent=e.dependent AND previous.upstream=e.upstream AND previous.recorded_at<=? ORDER BY previous.recorded_at DESC,previous.id DESC LIMIT 1) ORDER BY e.upstream,e.dependent LIMIT 257"
+        included := to_json(selected)
+        recorded := db_query(db,sql,[included,included,until])
+        if failed(recorded) {
+            return {"error":"storage-error"}
+        }
+        edge_limit = len(recorded)>256
+        for edge in recorded {
+            if len(edges)==256 {
+                break
+            }
+            edges = append(edges,{"from":"asset:"+edge["upstream"],"to":"asset:"+edge["dependent"],"certainty":"confirmed","evidence":"operator-registered dependency","recorded_at":edge["recorded_at"]})
+        }
+    }
+    return {"view":"registry","as_of":until,"scope":scope,"dependency_history_from":start,"nodes":nodes,"edges":edges,"truncated":(len(inventory)>128 || edge_limit)}
+}
+
+export func registry_topology(db,scope,until) {
+    if failed(db_begin(db)) {
+        return {"error":"storage-error"}
+    }
+    result := registry_snapshot(db,scope,until)
+    if has_key(result,"error") {
+        db_rollback(db)
+        return result
+    }
+    if failed(db_commit(db)) {
+        db_rollback(db)
+        return {"error":"storage-error"}
+    }
+    return result
+}
+
+export func router_topology(db,id,requested,until) {
+    record := router_snapshot_at(db,id,requested,until)
+    if has_key(record,"error") {
+        return record
+    }
+    if !record["verified"] {
+        return {"error":"snapshot-integrity"}
+    }
+    data := record["snapshot"]
+    if has_key(data,"router")==0 || data["router"]!=id || has_key(data,"ts")==0 || data["ts"]!=record["ts"] || has_key(data,"scope")==0 || has_key(data,"neighbors")==0 || has_key(data,"gateways")==0 || type(data["neighbors"])!="array" || type(data["gateways"])!="array" {
+        return {"error":"snapshot-integrity"}
+    }
+    if type(data["scope"])!="string" || len(data["neighbors"])>128 || len(data["gateways"])>32 {
+        return {"error":"snapshot-integrity"}
+    }
+    scope := scope_for(data["scope"])
+    if len(scope)==0 {
+        return {"error":"snapshot-integrity"}
+    }
+    router := "router:"+id
+    origin := "router-reported snapshot"
+    nodes := [{"id":router,"key":id,"label":id,"kind":"managed-router","health":"snapshot-recorded","origin":origin}]
+    edges := []
+    stamp := record["ts"]
+    for gateway in data["gateways"] {
+        if type(gateway)!="dict" || has_key(gateway,"name")==0 || !valid_identifier(gateway["name"]) || has_key(gateway,"state")==0 || !contains(["online","unmonitored","unknown","down","force_down","delay","loss","delay+loss"],gateway["state"]) || has_key(gateway,"latency_ms")==0 || has_key(gateway,"loss_percent")==0 {
+            return {"error":"snapshot-integrity"}
+        }
+        key := "gateway:"+gateway["name"]
+        nodes = append(nodes,{"id":key,"key":gateway["name"],"label":gateway["name"],"kind":"gateway","health":gateway["state"],"latency_ms":gateway["latency_ms"],"loss_percent":gateway["loss_percent"],"origin":origin})
+        edges = append(edges,{"from":router,"to":key,"certainty":"reported","evidence":"gateway listed by router","recorded_at":stamp})
+    }
+    interfaces := {}
+    for neighbor in data["neighbors"] {
+        if type(neighbor)!="dict" || has_key(neighbor,"address")==0 || type(neighbor["address"])!="string" || has_key(neighbor,"interface")==0 || !valid_identifier(neighbor["interface"]) {
+            return {"error":"snapshot-integrity"}
+        }
+        address := address_number(neighbor["address"])
+        if address<scope["first"] || address>scope["last"] {
+            return {"error":"snapshot-integrity"}
+        }
+        interface := "interface:"+neighbor["interface"]
+        if has_key(interfaces,interface)==0 {
+            interfaces[interface] = true
+            nodes = append(nodes,{"id":interface,"key":neighbor["interface"],"label":neighbor["interface"],"kind":"interface","health":"unverified","origin":"router neighbor cache"})
+            edges = append(edges,{"from":router,"to":interface,"certainty":"reported","evidence":"interface identified by cache","recorded_at":stamp})
+        }
+        key := "neighbor:"+neighbor["address"]
+        nodes = append(nodes,{"id":key,"key":neighbor["address"],"label":neighbor["address"],"kind":"scoped-neighbor","health":"cache-entry","origin":"router neighbor cache"})
+        edges = append(edges,{"from":interface,"to":key,"certainty":"inferred","evidence":"IPv4 neighbor-cache association","recorded_at":stamp})
+    }
+    return {"view":"router","as_of":until,"scope":data["scope"],"snapshot_id":record["id"],"snapshot_at":stamp,"sha256":record["sha256"],"nodes":nodes,"edges":edges,"truncated":false}
+}
