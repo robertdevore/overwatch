@@ -45,4 +45,6 @@ The supervisor restarts collection after eligible fatal signals, up to twice per
 
 On shutdown the supervisor gives the collector up to ten seconds to stop cooperatively. If it cannot create the stop file, it terminates the collector immediately. The dashboard receives a termination signal, with a three-second bounded wait once collector shutdown finishes.
 
+If the native runtime cannot create temporary input for an adapter, the collector reports the affected poll as unavailable and continues serving the dashboard. The recovery fixture uses a non-directory temporary path and checks that the collector reports both an unavailable registered Bluetooth adapter and an unavailable resource sample.
+
 The operational log records stable categories and timestamps. Command arguments, credentials, remote addresses, identifiers from observations, and raw adapter error text are omitted. A standalone sensor uses redacted console events and its existing outbox. When workstation storage is unavailable, startup and supervisor failures still include a fixed identifier in console output.

@@ -76,6 +76,27 @@ def check_missing_stop_directory(env, state, root, key):
                     pass
 
 
+def check_unavailable_adapter_spool(env, state, root, key):
+    blocked = state / "not-a-directory"
+    blocked.touch()
+    run(env, APP, "bluetooth-register", "fixture", "Spool test equipment", "other", "00000000-0000-4000-8000-000000000098")
+    run(env, APP, "module", "bluetooth", "enable", "15")
+    with launch(dict(env, TMPDIR=str(blocked), OVERWATCH_LOG_LEVEL="debug")) as parent:
+        try:
+            def unavailable():
+                events = expect(root, "/api/v1/diagnostic-events?level=debug", 200, key)
+                return count_code(events, "OW-RESOURCES") and count_code(events, "OW-ADAPTER-DEGRADED")
+
+            wait_until(unavailable)
+            assert parent.poll() is None
+            modules = {item["id"]: item for item in expect(root, "/api/v1/modules", 200, key)}
+            assert modules["bluetooth"]["health"] == "adapter-unavailable"
+        finally:
+            if parent.poll() is None:
+                parent.terminate()
+                assert parent.wait(timeout=15) == 0
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix="overwatch-recovery-") as folder:
         state = Path(folder) / "state"
@@ -136,6 +157,7 @@ def main():
         assert count_code(json.loads(run(env, APP, "diagnostic-events", "warn")), "OW-COLLECTOR-RETRY") == 2
         assert not list(state.glob(".collector.*"))
         check_missing_stop_directory(env, state, root, key)
+        check_unavailable_adapter_spool(env, state, root, key)
     print("Overwatch bounded supervised recovery passed")
 
 

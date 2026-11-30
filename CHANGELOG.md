@@ -4,6 +4,8 @@
 
 - Added on-demand macOS interface addresses, prefix lengths, link flags, default gateways, and primary DNS settings.
 
+- Keep the collector and dashboard available when native adapter input spooling fails.
+
 - Schema 28 adds passive receive and transmit throughput from 64-bit macOS interface counters.
 
 - Schema 27 defaults new router profiles to gateway-only collection and lets operators opt in to scoped neighbor snapshots.
