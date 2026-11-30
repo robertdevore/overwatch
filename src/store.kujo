@@ -1,0 +1,63 @@
+export func failed(result) {
+    return type(result) == "error"
+}
+
+export func connection() {
+    root := env("OVERWATCH_STATE")
+    db := db_connect("sqlite", root + "/overwatch.sqlite")
+    if failed(db) {
+        return db
+    }
+    for pragma in ["PRAGMA busy_timeout=4000", "PRAGMA foreign_keys=ON", "PRAGMA journal_mode=WAL", "PRAGMA max_page_count=16384"] {
+        result := db_query(db, pragma, [])
+        if failed(result) {
+            return result
+        }
+    }
+    return db
+}
+
+export func migrate(db) {
+    version := db_query(db, "PRAGMA user_version", [])
+    if failed(version) || version[0]["user_version"] > 1 {
+        return false
+    }
+    if version[0]["user_version"] == 1 {
+        return true
+    }
+    if failed(db_begin_immediate(db)) {
+        return false
+    }
+    statements := [
+        "CREATE TABLE IF NOT EXISTS modules (id TEXT PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 0 CHECK(enabled IN (0,1)), interval_s INTEGER NOT NULL DEFAULT 60 CHECK(interval_s BETWEEN 15 AND 3600), last_attempt INTEGER, health TEXT NOT NULL DEFAULT 'idle')",
+        "CREATE TABLE IF NOT EXISTS assets (id TEXT PRIMARY KEY, label TEXT NOT NULL, category TEXT NOT NULL, scope TEXT NOT NULL, created INTEGER NOT NULL)",
+        "CREATE TABLE IF NOT EXISTS observations (seq INTEGER PRIMARY KEY AUTOINCREMENT, digest TEXT NOT NULL UNIQUE, module TEXT NOT NULL REFERENCES modules(id), sensor TEXT NOT NULL, subject TEXT NOT NULL, metric TEXT NOT NULL, ts INTEGER NOT NULL, ingested INTEGER NOT NULL, value REAL NOT NULL, unit TEXT NOT NULL, source TEXT NOT NULL, quality TEXT NOT NULL, payload TEXT NOT NULL)",
+        "CREATE INDEX IF NOT EXISTS observation_series ON observations(module, sensor, subject, metric, source, ts DESC, seq DESC)",
+        "CREATE INDEX IF NOT EXISTS retention_clock ON observations(ingested)",
+        "CREATE TABLE IF NOT EXISTS findings (id INTEGER PRIMARY KEY REFERENCES observations(seq) ON DELETE CASCADE, title TEXT NOT NULL, severity TEXT NOT NULL, confidence TEXT NOT NULL, method TEXT NOT NULL, evidence TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'open' CHECK(state IN ('open','acknowledged','resolved'))) ",
+        "CREATE TABLE IF NOT EXISTS audit (id INTEGER PRIMARY KEY, ts INTEGER NOT NULL, action TEXT NOT NULL, subject TEXT NOT NULL)",
+        "CREATE TRIGGER IF NOT EXISTS module_audit AFTER UPDATE OF enabled,interval_s ON modules WHEN old.enabled != new.enabled OR old.interval_s != new.interval_s BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'module:' || new.enabled || ':' || new.interval_s,new.id); END",
+        "CREATE TRIGGER IF NOT EXISTS asset_audit AFTER INSERT ON assets BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'asset-authorized',new.id); END",
+        "CREATE TRIGGER IF NOT EXISTS finding_audit AFTER UPDATE OF state ON findings WHEN old.state != new.state BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'finding:' || new.state,new.id); END",
+        "INSERT OR IGNORE INTO modules(id) VALUES ('wifi'),('bluetooth'),('network'),('radio')",
+        "PRAGMA user_version=1"
+    ]
+    for sql in statements {
+        if failed(db_execute(db, sql, [])) {
+            db_rollback(db)
+            return false
+        }
+    }
+    if failed(db_commit(db)) {
+        db_rollback(db)
+        return false
+    }
+    return true
+}
+
+export func retain(db, days) {
+    if type(days) != "int" || days < 1 || days > 365 {
+        return false
+    }
+    return !failed(db_execute(db, "DELETE FROM observations WHERE ingested < ? OR seq <= (SELECT MAX(seq)-100000 FROM observations)", [now() - days * 86400]))
+}

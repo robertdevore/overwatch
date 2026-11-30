@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key><string>local.overwatch.workstation-adapter</string>
+    <key>CFBundleName</key><string>Overwatch Workstation Adapter</string>
+    <key>NSBluetoothAlwaysUsageDescription</key>
+    <string>Count nearby Bluetooth advertisements for local radio diagnostics without retaining device identities.</string>
+</dict>
+</plist>

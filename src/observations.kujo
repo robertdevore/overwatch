@@ -1,0 +1,118 @@
+from src.store import failed
+from src.analysis import evaluate
+
+export func valid_identifier(value) {
+    if type(value) != "string" || len(value) < 1 || len(value) > 64 {
+        return false
+    }
+    for char in split(value, "") {
+        if char != "" && (contains("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.", char) == 0) {
+            return false
+        }
+    }
+    return true
+}
+
+export func valid_record(row, source) {
+    if type(row) != "dict" {
+        return false
+    }
+    for field in ["module", "subject", "metric", "unit", "ts", "value", "quality"] {
+        if (has_key(row, field) == 0) {
+            return false
+        }
+    }
+    if !valid_identifier(row["subject"]) || type(row["ts"]) != "int" || row["ts"] <= 0 || row["ts"] > now() + 120 {
+        return false
+    }
+    value := row["value"]
+    if type(value) != "int" && type(value) != "float" {
+        return false
+    }
+    if !(value >= -200 && value <= 1000000000) || (!contains(["good", "limited"], row["quality"])) {
+        return false
+    }
+    module := row["module"]
+    metric := row["metric"]
+    unit := row["unit"]
+    if metric == "signal" && module == "wifi" {
+        return unit == "dBm" && value >= -127 && value <= 0
+    }
+    if metric == "advertisements" && module == "bluetooth" {
+        return unit == "count" && value >= 0 && type(value) == "int"
+    }
+    if metric == "interfaces_up" && module == "network" {
+        return unit == "count" && value >= 0 && type(value) == "int"
+    }
+    if source == "synthetic" && metric == "power" && module == "radio" {
+        return unit == "dBFS" && value >= -160 && value <= 0
+    }
+    if source == "synthetic" && metric == "latency" && module == "network" {
+        return unit == "ms" && value >= 0
+    }
+    return false
+}
+
+func normalized(row, source) {
+    return {"version": 1, "sensor": "local", "module": row["module"], "subject": row["subject"], "metric": row["metric"], "unit": row["unit"], "ts": row["ts"], "value": row["value"], "quality": row["quality"], "source": source}
+}
+
+export func ingest(db, row, source) {
+    if (!contains(["synthetic", "local"], source)) || !valid_record(row, source) {
+        return "invalid"
+    }
+    # Local adapters emit only host aggregate or currently associated link measurements.
+    if source == "local" && row["subject"] != "workstation" {
+        return "unauthorized"
+    }
+    if failed(db_begin_immediate(db)) {
+        return "storage-error"
+    }
+    record := normalized(row, source)
+    payload := to_json(record)
+    digest := sha256(payload)
+    state := db_query(db, "SELECT enabled FROM modules WHERE id=?", [record["module"]])
+    if failed(state) || len(state) != 1 {
+        db_rollback(db)
+        return "storage-error"
+    }
+    if source == "local" && state[0]["enabled"] != 1 {
+        db_rollback(db)
+        return "disabled"
+    }
+    prior := db_query(db, "SELECT seq FROM observations WHERE digest=?", [digest])
+    if failed(prior) {
+        db_rollback(db)
+        return "storage-error"
+    }
+    if len(prior) > 0 {
+        db_rollback(db)
+        return "duplicate"
+    }
+    written := db_query(db, "INSERT INTO observations(digest,module,sensor,subject,metric,ts,ingested,value,unit,source,quality,payload) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) RETURNING seq", [digest, record["module"], record["sensor"], record["subject"], record["metric"], record["ts"], now(), record["value"], record["unit"], source, record["quality"], payload])
+    if failed(written) || len(written) != 1 || !evaluate(db, record, written[0]["seq"]) {
+        db_rollback(db)
+        return "storage-error"
+    }
+    if failed(db_commit(db)) {
+        db_rollback(db)
+        return "storage-error"
+    }
+    return "stored"
+}
+
+export func verify_record(row) {
+    if sha256(row["payload"]) != row["digest"] {
+        return false
+    }
+    record := parse_json(row["payload"])
+    if type(record) != "dict" || has_key(record, "version") == 0 || record["version"] != 1 || !valid_record(record, row["source"]) {
+        return false
+    }
+    for key in ["sensor","subject","module","metric","ts","value","unit","quality","source"] {
+        if has_key(record, key) == 0 || record[key] != row[key] {
+            return false
+        }
+    }
+    return true
+}

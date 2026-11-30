@@ -1,0 +1,292 @@
+"use strict";
+
+const byId = id => document.getElementById(id);
+const names = { wifi: "Wi-Fi", bluetooth: "Bluetooth", network: "Network", radio: "Radio" };
+let key = "";
+let rows = [];
+let requestActive = false;
+let refreshRequested = false;
+let generation = 0;
+let initialView = true;
+
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  node.textContent = text ?? "";
+  if (className) node.className = className;
+  return node;
+}
+
+function button(text, action) {
+  const node = element("button", text, "secondary");
+  node.type = "button";
+  node.addEventListener("click", action);
+  return node;
+}
+
+function showError(message = "") {
+  byId("error").textContent = message;
+  byId("error").hidden = !message;
+}
+
+async function api(path, data) {
+  const headers = { "X-Overwatch-Key": key };
+  const options = { headers, signal: AbortSignal.timeout(8000) };
+  if (data) {
+    options.method = "POST";
+    options.body = JSON.stringify(data);
+    headers["Content-Type"] = "application/json";
+  }
+  const response = await fetch("/api/v1/" + path, options);
+  if (!response.ok) throw new Error((await response.json()).error || "Request failed");
+  return response.json();
+}
+
+function query() {
+  const params = new URLSearchParams({ source: byId("source").value, latest: "1" });
+  const until = byId("until").value;
+  if (until) params.set("until", String(Math.floor(new Date(until).getTime() / 1000)));
+  return params;
+}
+
+function time(seconds) {
+  return new Date(seconds * 1000).toLocaleString();
+}
+
+async function viewEvidence(digest) {
+  try {
+    const params = query();
+    params.set("digest", digest);
+    const record = await api("evidence?" + params);
+    if (!key) return;
+    byId("evidence-body").textContent = JSON.stringify(record, null, 2);
+    byId("evidence").showModal();
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+function list(node, items, render, empty) {
+  node.replaceChildren(...(items.length ? items.map(render) : [element("p", empty, "note")]));
+}
+
+function renderModule(module) {
+  const container = element("div", "", "row");
+  const label = element("div");
+  label.append(element("strong", names[module.id]), element("p", module.id === "radio" ? "Synthetic replay available" : module.health));
+  container.append(label);
+  if (module.id === "radio") return container;
+  const input = element("input");
+  input.type = "number";
+  input.min = "15";
+  input.max = "3600";
+  input.value = module.interval_s;
+  input.id = "interval-" + module.id;
+  const interval = element("label", "Interval (s)");
+  interval.htmlFor = input.id;
+  interval.append(input);
+  const toggle = button(module.enabled ? "Disable" : "Enable", async () => {
+    if (!input.reportValidity()) return;
+    try {
+      await api("modules", { id: module.id, enabled: Number(!module.enabled), interval_s: Number(input.value) });
+      container.remove();
+      refresh();
+    } catch (error) { showError(error.message); }
+  });
+  const save = button("Set interval", async () => {
+    if (!input.reportValidity()) return;
+    try {
+      await api("modules", { id: module.id, enabled: module.enabled, interval_s: Number(input.value) });
+      container.remove();
+      refresh();
+    } catch (error) { showError(error.message); }
+  });
+  container.append(interval, save, toggle);
+  return container;
+}
+
+function renderFinding(finding) {
+  const node = element("div", "", "row");
+  const description = element("div");
+  const evidence = JSON.parse(finding.evidence);
+  description.append(element("strong", finding.title),
+    element("p", `${names[finding.module]} · ${finding.state} · ${finding.confidence} confidence`),
+    element("p", `${evidence.sample_count} baseline readings · ${evidence.related_deviations.length} related deviations`));
+  const actions = element("div", "", "inline");
+  actions.append(button("Observation", () => viewEvidence(finding.digest)));
+  const details = element("details");
+  details.append(element("summary", "Analysis"), element("pre", JSON.stringify(evidence, null, 2)));
+  description.append(details);
+  if (!byId("until").value) {
+    for (const state of ["acknowledged", "resolved"].filter(item => item !== finding.state)) {
+      actions.append(button(state === "resolved" ? "Resolve" : "Acknowledge", async () => {
+        try {
+          await api("findings", { id: finding.id, state });
+          refresh();
+        } catch (error) { showError(error.message); }
+      }));
+    }
+  }
+  node.append(description, actions);
+  return node;
+}
+
+function seriesKey(row) {
+  return `${names[row.module]} · ${row.subject} · ${row.metric} (${row.unit})`;
+}
+
+function chart() {
+  const points = rows.filter(row => seriesKey(row) === byId("series").value).sort((a, b) => a.ts - b.ts);
+  const canvas = byId("chart");
+  canvas.hidden = !points.length;
+  byId("no-series").hidden = !!points.length;
+  if (!points.length || !canvas.clientWidth) return;
+  const scale = window.devicePixelRatio || 1;
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  canvas.width = width * scale;
+  canvas.height = height * scale;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(scale, scale);
+  ctx.font = "11px ui-monospace, monospace";
+  const first = points[0].ts;
+  const last = points.at(-1).ts;
+  const values = points.map(point => point.value);
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  const span = high === low ? 2 : high - low;
+  const baseline = high === low ? low - 1 : low;
+  const left = 64, right = width - 12, top = 17, bottom = height - 26;
+  const x = seconds => first === last ? (left + right) / 2 : left + (seconds - first) / (last - first) * (right - left);
+  const y = value => bottom - (value - baseline) / span * (bottom - top);
+  for (let i = 0; i <= 4; i++) {
+    const value = baseline + i * span / 4;
+    ctx.strokeStyle = "#35403a";
+    ctx.beginPath();
+    ctx.moveTo(left, y(value));
+    ctx.lineTo(right, y(value));
+    ctx.stroke();
+    ctx.fillStyle = "#adb9b1";
+    ctx.fillText(value.toFixed(1), 4, y(value) + 4);
+  }
+  const timeLabel = seconds => new Date(seconds * 1000).toLocaleTimeString();
+  ctx.fillText(timeLabel(first), left, height - 7);
+  if (first !== last) {
+    ctx.textAlign = "right";
+    ctx.fillText(timeLabel(last), right, height - 7);
+  }
+  ctx.strokeStyle = "#bcef87";
+  ctx.fillStyle = "#bcef87";
+  ctx.beginPath();
+  points.forEach((point, index) => {
+    if (index) ctx.lineTo(x(point.ts), y(point.value));
+    else ctx.moveTo(x(point.ts), y(point.value));
+  });
+  ctx.stroke();
+  points.forEach(point => {
+    ctx.beginPath();
+    ctx.arc(x(point.ts), y(point.value), 2.5, 0, 2 * Math.PI);
+    ctx.fill();
+  });
+  canvas.setAttribute("aria-label", `${byId("series").value}. ${points.length} readings from ${time(first)} through ${time(last)}. Minimum ${low}, maximum ${high}. Exact measurements appear in the observation log.`);
+}
+
+async function refresh() {
+  if (!key) return;
+  if (requestActive) {
+    refreshRequested = true;
+    return;
+  }
+  requestActive = true;
+  const requestGeneration = generation;
+  try {
+    const params = query();
+    const module = byId("module").value;
+    const [readings, findings, modules, assets] = await Promise.all([
+      api("observations?" + params + "&module=" + module),
+      api("findings?" + params),
+      api("modules"),
+      api("assets"),
+    ]);
+    if (generation !== requestGeneration) return;
+    rows = readings;
+    const filtered = findings.filter(finding => !module || finding.module === module);
+    const source = params.get("source");
+    byId("workspace").hidden = false;
+    byId("unlock").hidden = true;
+    byId("lock").hidden = false;
+    byId("connection").textContent = "Connected";
+    byId("source-status").textContent = source === "synthetic" ? "Synthetic replay" : params.has("until") ? "Historical playback" : "Local measurements";
+    byId("observation-count").textContent = readings.length;
+    byId("finding-count").textContent = filtered.filter(finding => finding.state === "open").length;
+    byId("freshness").textContent = readings.length ? time(Math.max(...readings.map(row => row.ts))) : "No observations";
+    if (!byId("modules").contains(document.activeElement) || initialView) {
+      list(byId("modules"), modules, renderModule, "No modules");
+    }
+    if (!byId("findings").contains(document.activeElement) || initialView) {
+      list(byId("findings"), filtered.toReversed(), renderFinding, "No findings in this view.");
+    }
+    list(byId("assets"), assets, asset => element("div", `${asset.label} · ${asset.category} · ${asset.scope}`, "row"), "Register authorized equipment through the CLI.");
+    const observed = byId("observations");
+    if (!observed.contains(document.activeElement) || initialView) {
+      observed.replaceChildren(...readings.toReversed().slice(0, 250).map(row => {
+        const tr = element("tr");
+        tr.append(...[time(row.ts), names[row.module], row.subject, row.metric, `${row.value} ${row.unit}`, row.quality].map(text => element("td", text)));
+        const cell = element("td");
+        cell.append(button("Inspect", () => viewEvidence(row.digest)));
+        tr.append(cell);
+        return tr;
+      }));
+    }
+    const series = byId("series");
+    const previous = series.value;
+    series.replaceChildren(...Array.from(new Set(rows.map(seriesKey))).map(label => element("option", label)));
+    if (Array.from(series.options).some(option => option.value === previous)) series.value = previous;
+    chart();
+    showError();
+    initialView = false;
+  } catch (error) {
+    if (generation === requestGeneration) {
+      showError(error.message);
+      byId("connection").textContent = "Connection unavailable";
+    }
+  } finally {
+    requestActive = false;
+    if (refreshRequested) {
+      refreshRequested = false;
+      refresh();
+    }
+  }
+}
+
+byId("unlock").addEventListener("submit", event => {
+  event.preventDefault();
+  key = byId("key").value.trim();
+  byId("key").value = "";
+  initialView = true;
+  refresh();
+});
+byId("lock").addEventListener("click", () => {
+  key = "";
+  generation++;
+  rows = [];
+  byId("workspace").hidden = true;
+  byId("unlock").hidden = false;
+  byId("lock").hidden = true;
+  byId("connection").textContent = "Locked";
+  byId("evidence").close();
+  byId("evidence-body").replaceChildren();
+  for (const id of ["assets", "observations", "findings", "series", "modules"]) byId(id).replaceChildren();
+  byId("chart").width = 0;
+  showError();
+  byId("key").focus();
+});
+function redraw() {
+  generation++;
+  initialView = true;
+  refresh();
+}
+for (const id of ["source", "module", "until"]) byId(id).addEventListener("change", redraw);
+byId("series").addEventListener("change", chart);
+byId("return-live").addEventListener("click", () => { byId("until").value = ""; redraw(); });
+new ResizeObserver(chart).observe(document.querySelector(".plot"));
+setInterval(() => { if (!document.hidden) refresh(); }, 5000);

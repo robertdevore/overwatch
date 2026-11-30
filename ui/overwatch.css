@@ -1,0 +1,64 @@
+:root {
+  color-scheme: dark;
+  font: 15px/1.5 system-ui, sans-serif;
+  --bg: #101313;
+  --panel: #171b1a;
+  --line: #35403a;
+  --fg: #eee;
+  --muted: #adb9b1;
+  --accent: #bcef87;
+  --warning: #ffcb82;
+}
+* { box-sizing: border-box }
+body { margin: 0; background: var(--bg); color: var(--fg) }
+.mast, main { padding-inline: clamp(16px, 4vw, 56px) }
+.mast { min-height: 64px; display: flex; align-items: center; gap: 24px; background: #0b0e0d; border-bottom: 1px solid var(--line) }
+.brand, .location, .connection, label, th, .summary p { font-family: ui-monospace, monospace }
+.brand { display: flex; align-items: center; font-weight: 800; letter-spacing: .17em }
+.mark { width: 16px; height: 16px; margin-right: 12px; border: 2px solid var(--accent); border-radius: 50%; background: radial-gradient(circle, var(--accent) 0 2px, transparent 3px) }
+.location, label, th, .summary p { color: var(--muted); font-size: .82rem }
+.connection { margin-left: auto; color: var(--accent) }
+main { max-width: 1640px; margin: auto; padding-block: 32px 56px }
+h1 { margin: 0; font-size: clamp(2rem, 4vw, 3.25rem); letter-spacing: -.045em; line-height: 1.1 }
+h2 { margin: 0; font-size: 1rem; font-weight: 650 }
+p { margin: .4rem 0 0; color: var(--muted) }
+.intro, .filters, .inline, .panel header { display: flex; align-items: center; flex-wrap: wrap; gap: 12px }
+.intro { justify-content: space-between; margin-bottom: 28px }
+.filters { align-items: end; margin-bottom: 14px }
+label { display: block; margin-bottom: 3px }
+input, select, button { font: inherit; padding: .45rem .65rem; border: 1px solid var(--line); border-radius: 4px; color: var(--fg); background: #101513 }
+button { cursor: pointer; background: var(--accent); color: #142018; border-color: var(--accent); font-weight: 650 }
+button.secondary { color: var(--fg); background: transparent; border-color: var(--line) }
+button:disabled { cursor: not-allowed; opacity: .65 }
+:focus-visible { outline: 2px solid var(--warning); outline-offset: 3px }
+.summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; margin-bottom: 14px }
+.summary div { background: var(--panel); padding: 13px 15px }
+.summary strong { display: block; margin-top: 4px; color: var(--accent); font: 650 1.05rem ui-monospace, monospace }
+.panels { display: grid; grid-template-columns: minmax(0, 3fr) minmax(270px, 2fr); gap: 14px; margin-bottom: 14px }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; min-width: 0 }
+.panel header { padding: 13px 15px; border-bottom: 1px solid var(--line) }
+.panel header h2 { margin-right: auto }
+.panel header label { margin: 0 }
+.plot { padding: 9px 15px 14px }
+canvas { width: 100%; height: 220px; display: block }
+.row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 10px 15px; border-bottom: 1px solid var(--line) }
+.row:last-child { border-bottom: 0 }
+.row input { width: 7ch }
+.note { padding: 12px 15px }
+.scroll { overflow: auto; max-height: 410px }
+table { border-collapse: collapse; width: 100%; text-align: left; white-space: nowrap }
+td, th { padding: 8px 12px; border-bottom: 1px solid var(--line) }
+td { font: .83rem ui-monospace, monospace }
+th { position: sticky; top: 0; background: var(--panel) }
+#findings, #assets { max-height: 440px; overflow: auto }
+#error { padding: 9px 12px; border: 1px solid var(--warning); color: var(--warning); margin-bottom: 12px }
+dialog { width: min(680px, 94vw); border: 1px solid var(--line); color: var(--fg); background: var(--panel) }
+dialog form { float: right }
+dialog::backdrop { background: #000b }
+pre { white-space: pre-wrap; overflow-wrap: anywhere }
+[hidden] { display: none !important }
+@media (max-width: 760px) {
+  .panels { grid-template-columns: 1fr }
+  .summary { grid-template-columns: repeat(2, 1fr) }
+  .location { display: none }
+}

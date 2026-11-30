@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overwatch</title>
+<link rel="stylesheet" href="/overwatch.css">
+<script defer src="/overwatch.js"></script>
+</head>
+<body>
+<header class="mast">
+  <div class="brand"><span class="mark" aria-hidden="true"></span>OVERWATCH</div>
+  <div class="location">Workstation / Environment</div>
+  <div id="connection" class="connection" role="status">Locked</div>
+</header>
+<main>
+  <section class="intro">
+    <div><h1>Command Center</h1><p>Wireless activity, equipment and infrastructure health</p></div>
+    <form id="unlock">
+      <label for="key">Dashboard key</label>
+      <div class="inline"><input type="password" id="key" required minlength="64" maxlength="64" spellcheck="false" autocomplete="off">
+      <button type="submit">Unlock</button></div>
+    </form>
+    <button class="secondary" id="lock" hidden>Lock dashboard</button>
+  </section>
+  <p id="error" role="alert" hidden></p>
+  <div id="workspace" hidden>
+    <nav class="filters" aria-label="Observation filters">
+      <div><label for="source">Source</label>
+      <select id="source"><option value="local">Live workstation</option><option value="synthetic">Synthetic replay</option></select></div>
+      <div><label for="module">Module</label>
+      <select id="module"><option value="">All modules</option><option value="wifi">Wi-Fi</option><option value="bluetooth">Bluetooth</option><option value="network">Network</option><option value="radio">Radio</option></select></div>
+      <div><label for="until">Playback through</label><input type="datetime-local" id="until" step="1"></div>
+      <button class="secondary" id="return-live">Clear time filter</button>
+    </nav>
+    <section class="summary" aria-label="Current view">
+      <div><p>Source</p><strong id="source-status"></strong></div>
+      <div><p>Observations shown</p><strong id="observation-count"></strong></div>
+      <div><p>Open findings shown</p><strong id="finding-count"></strong></div>
+      <div><p>Latest measurement</p><strong id="freshness"></strong></div>
+    </section>
+    <div class="panels">
+      <section class="panel">
+        <header><h2>Measurement history</h2><label for="series">Series</label><select id="series"></select></header>
+        <div class="plot"><canvas id="chart" role="img"></canvas><p id="no-series">No measurements in this view.</p></div>
+      </section>
+      <section class="panel">
+        <header><h2>Collection modules</h2></header>
+        <div id="modules"></div>
+      </section>
+    </div>
+    <div class="panels">
+      <section class="panel"><header><h2>Findings and evidence</h2></header><div id="findings"></div></section>
+      <section class="panel"><header><h2>Authorized equipment</h2></header><div id="assets"></div></section>
+    </div>
+    <section class="panel">
+      <header><h2>Observation log</h2></header>
+      <div class="scroll"><table><thead><tr><th>Time</th><th>Module</th><th>Subject</th><th>Metric</th><th>Value</th><th>Quality</th><th>Evidence</th></tr></thead><tbody id="observations"></tbody></table></div>
+    </section>
+  </div>
+</main>
+<dialog id="evidence">
+  <form method="dialog"><button class="secondary">Close</button></form>
+  <h2>Evidence record</h2>
+  <pre id="evidence-body"></pre>
+</dialog>
+</body>
+</html>

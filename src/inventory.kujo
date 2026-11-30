@@ -1,0 +1,74 @@
+from src.store import failed
+
+func address_number(address) {
+    parts := split(address, ".")
+    if len(parts) != 4 {
+        return -1
+    }
+    number := 0
+    for part in parts {
+        if !regex_match(part, "^[0-9]{1,3}$") {
+            return -1
+        }
+        octet := to_int(part)
+        if octet > 255 {
+            return -1
+        }
+        number = number * 256 + octet
+    }
+    return number
+}
+
+export func scope_for(cidr) {
+    parts := split(cidr, "/")
+    if len(parts) != 2 || !regex_match(parts[1], "^[0-9]{1,2}$") {
+        return {}
+    }
+    address := address_number(parts[0])
+    prefix := to_int(parts[1])
+    if address < 0 || prefix < 16 || prefix > 32 {
+        return {}
+    }
+    block := to_int(pow(2, 32 - prefix))
+    start := to_int(floor(address / (1.0 * block))) * block
+    end := start + block - 1
+    # RFC 1918 ranges. Restrict the complete prefix, including its endpoints.
+    if (start >= 167772160 && end <= 184549375) || (start >= 2886729728 && end <= 2887778303) || (start >= 3232235520 && end <= 3232301055) {
+        return {"first":start,"last":end}
+    }
+    return {}
+}
+
+export func scoped_neighbors(scope, text) {
+    rows := []
+    seen := {}
+    for line in split(text, "\n") {
+        if len(rows) >= 250 {
+            break
+        }
+        parts := split(line, " ")
+        if len(parts) < 6 || parts[0] != "?" || parts[2] != "at" || parts[4] != "on" {
+            continue
+        }
+        address := regex_replace(parts[1], "[()]", "")
+        ip := address_number(address)
+        if ip < scope["first"] || ip > scope["last"] || has_key(seen,address) || !regex_match(parts[3], "^[0-9a-fA-F]{1,2}(:[0-9a-fA-F]{1,2}){5}$") || !regex_match(parts[5], "^[0-9a-zA-Z_.-]{1,32}$") {
+            continue
+        }
+        seen[address] = true
+        rows = append(rows, {"address":address,"interface":parts[5],"evidence":"cached IPv4 neighbor entry"})
+    }
+    return rows
+}
+
+export func inventory(cidr) {
+    scope := scope_for(cidr)
+    if len(scope) == 0 {
+        return {"error":"Specify an authorized private IPv4 scope with prefix length 16 to 32"}
+    }
+    result := spawn_process(["/usr/sbin/arp", "-an"], {"timeout_ms":3000,"max_output_bytes":262144,"inherit_env":false})
+    if failed(result) || !result.success || result.stdout_truncated {
+        return {"error":"Bounded macOS neighbor table query failed"}
+    }
+    return {"scope":cidr,"observed_at":now(),"neighbors":scoped_neighbors(scope,result.stdout),"limits":"Cached entries can be stale. This command does not persist entries."}
+}

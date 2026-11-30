@@ -1,0 +1,207 @@
+from src.store import connection, migrate, failed
+from src.observations import verify_record
+from src.service import module_list, configure_module, update_finding, history, findings, latest_history, latest_findings
+
+port := env_int("OVERWATCH_PORT", 8754)
+db := connection()
+token_file := read_file(env("OVERWATCH_STATE") + "/dashboard-key")
+if failed(db) || !migrate(db) || failed(port) || port < 1024 || port > 65535 || failed(token_file) {
+    print("Dashboard initialization failed. Run overwatch auth-init and check OVERWATCH_PORT.")
+    exit(1)
+}
+token := trim(token_file)
+if len(token) != 64 {
+    print("Dashboard key is invalid")
+    exit(1)
+}
+proof := hmac_sha256(token, "overwatch-dashboard-v1")
+host := "127.0.0.1:" + to_string(port)
+spool := env("OVERWATCH_STATE") + "/request-spool"
+server := http_listen("127.0.0.1", port)
+
+func header(req, name) {
+    if has_key(req, "header_values") {
+        headers := req["header_values"]
+        if has_key(headers, name) {
+            if len(headers[name]) != 1 {
+                return "invalid-duplicate-header"
+            }
+            return to_string(headers[name][0])
+        }
+        return ""
+    }
+    # Kujo 1.10 upload preflight supplies a case-preserving dictionary.
+    headers := req["headers"]
+    value := ""
+    found := false
+    for label in keys(headers) {
+        if lower(label) == name {
+            if found {
+                return "invalid-duplicate-header"
+            }
+            value = to_string(headers[label])
+            found = true
+        }
+    }
+    return value
+}
+
+func safe_response(response) {
+    response := set_header(response, "X-Content-Type-Options", "nosniff")
+    response := set_header(response, "Cache-Control", "no-store")
+    response := set_header(response, "Referrer-Policy", "no-referrer")
+    return set_header(response, "Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; connect-src 'self'; style-src 'self'; script-src 'self'")
+}
+
+func respond(status, body) {
+    return safe_response(json_response(status, body))
+}
+
+func authorized(req) {
+    key := header(req, "x-overwatch-key")
+    origin := header(req, "origin")
+    return header(req, "host") == host && (origin == "" || origin == "http://" + host) && len(key) == 64 && hmac_sha256_verify(key, "overwatch-dashboard-v1", proof)
+}
+
+func denied() {
+    return respond(401, {"error":"Authorization required"})
+}
+
+func deliver(rows) {
+    if failed(rows) {
+        return respond(503, {"error":"Storage unavailable"})
+    }
+    return respond(200, rows)
+}
+
+func static_file(req, path, content_type) {
+    if header(req, "host") != host {
+        return denied()
+    }
+    return safe_response(set_header(http_response(200, read_file(path)), "Content-Type", content_type))
+}
+
+func param(req, name, fallback) {
+    query := req["query"]
+    if has_key(query, name) {
+        return query[name]
+    }
+    return fallback
+}
+
+func source_for(req) {
+    if param(req, "source", "local") == "synthetic" {
+        return "synthetic"
+    }
+    return "local"
+}
+
+func write_result(status) {
+    if status == "storage-error" {
+        return respond(503, {"error":status})
+    }
+    if status == "missing" {
+        return respond(404, {"error":status})
+    }
+    if status != "updated" {
+        return respond(400, {"error":status})
+    }
+    return respond(200, {"status":status})
+}
+
+func authorize_write(req) {
+    if !authorized(req) {
+        return denied()
+    }
+    if header(req, "content-type") != "application/json" {
+        return respond(415, {"error":"Expected application/json"})
+    }
+    return true
+}
+
+func body(req) {
+    content := read_file(req["body_artifact"]["path"])
+    if failed(content) || len(content) > 1024 {
+        return {}
+    }
+    decoded := parse_json(content)
+    if type(decoded) != "dict" {
+        return {}
+    }
+    return decoded
+}
+
+server := server.route("GET", "/", func(req) { return static_file(req, "ui/index.html", "text/html; charset=utf-8") })
+server := server.route("GET", "/overwatch.css", func(req) { return static_file(req, "ui/overwatch.css", "text/css; charset=utf-8") })
+server := server.route("GET", "/overwatch.js", func(req) { return static_file(req, "ui/overwatch.js", "text/javascript; charset=utf-8") })
+server := server.route("GET", "/api/v1/modules", func(req) {
+    if !authorized(req) {
+        return denied()
+    }
+    return deliver(module_list(db))
+})
+server := server.route("GET", "/api/v1/assets", func(req) {
+    if !authorized(req) {
+        return denied()
+    }
+    return deliver(db_query(db, "SELECT * FROM assets ORDER BY id LIMIT 250", []))
+})
+server := server.route("GET", "/api/v1/observations", func(req) {
+    if !authorized(req) {
+        return denied()
+    }
+    after := to_int(param(req, "after", "0"))
+    until := to_int(param(req, "until", to_string(to_int(now()))))
+    module := param(req, "module", "")
+    if failed(after) || failed(until) || after < 0 || until < 0 || !contains(["","wifi","bluetooth","network","radio"], module) {
+        return respond(400, {"error":"Invalid history query"})
+    }
+    if param(req, "latest", "") == "1" {
+        return deliver(latest_history(db, source_for(req), module, until))
+    }
+    return deliver(history(db, source_for(req), module, after, until))
+})
+server := server.route("GET", "/api/v1/findings", func(req) {
+    if !authorized(req) {
+        return denied()
+    }
+    after := to_int(param(req, "after", "0"))
+    until := to_int(param(req, "until", to_string(to_int(now()))))
+    if failed(after) || failed(until) || after < 0 || until < 0 {
+        return respond(400, {"error":"Invalid findings query"})
+    }
+    if param(req, "latest", "") == "1" {
+        return deliver(latest_findings(db, source_for(req), until))
+    }
+    return deliver(findings(db, source_for(req), after, until))
+})
+server := server.route("GET", "/api/v1/evidence", func(req) {
+    if !authorized(req) {
+        return denied()
+    }
+    digest := param(req, "digest", "")
+    rows := db_query(db, "SELECT * FROM observations WHERE digest=? AND source=?", [digest, source_for(req)])
+    if failed(rows) {
+        return respond(503, {"error":"Storage unavailable"})
+    }
+    if len(rows) != 1 {
+        return respond(404, {"error":"Evidence unavailable"})
+    }
+    return respond(200, {"digest":digest,"verified":verify_record(rows[0]),"record":parse_json(rows[0]["payload"])})
+})
+server := server.route_upload("POST", "/api/v1/modules", spool, 1024, authorize_write, func(req) {
+    data := body(req)
+    if !(has_key(data, "id") && has_key(data, "enabled") && has_key(data, "interval_s")) {
+        return respond(400, {"error":"Expected id, enabled and interval_s"})
+    }
+    return write_result(configure_module(db, data["id"], data["enabled"], data["interval_s"]))
+})
+server := server.route_upload("POST", "/api/v1/findings", spool, 1024, authorize_write, func(req) {
+    data := body(req)
+    if !(has_key(data, "id") && has_key(data, "state")) {
+        return respond(400, {"error":"Expected id and state"})
+    }
+    return write_result(update_finding(db, data["id"], data["state"]))
+})
+print("Overwatch dashboard http://" + host)
+server.listen()

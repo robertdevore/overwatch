@@ -1,0 +1,64 @@
+from src.store import failed
+from src.observations import valid_identifier
+
+export func module_list(db) {
+    return db_query(db, "SELECT * FROM modules ORDER BY id", [])
+}
+
+export func configure_module(db, id, enabled, interval) {
+    if (!contains(["wifi", "bluetooth", "network", "radio"], id)) || type(enabled) != "int" || (!contains([0, 1], enabled)) || type(interval) != "int" || interval < 15 || interval > 3600 {
+        return "invalid"
+    }
+    if id == "radio" && enabled == 1 {
+        return "unsupported"
+    }
+    result := db_execute(db, "UPDATE modules SET enabled=?,interval_s=?,health=CASE WHEN ?=0 THEN 'disabled' WHEN enabled=0 THEN 'awaiting-collector' ELSE health END,last_attempt=CASE WHEN enabled=0 THEN NULL ELSE last_attempt END WHERE id=?", [enabled, interval, enabled, id])
+    if failed(result) {
+        return "storage-error"
+    }
+    return "updated"
+}
+
+export func register_asset(db, id, label, category, scope) {
+    if !valid_identifier(id) || !valid_identifier(scope) || len(trim(label)) < 1 || len(label) > 120 || (!contains(["computer", "router", "access-point", "sensor", "peripheral", "receiver", "other"], category)) {
+        return "invalid"
+    }
+    result := db_query(db, "INSERT INTO assets(id,label,category,scope,created) VALUES(?,?,?,?,?) ON CONFLICT(id) DO NOTHING RETURNING id", [id, label, category, scope, now()])
+    if failed(result) {
+        return "storage-error"
+    }
+    if len(result) == 0 {
+        return "duplicate"
+    }
+    return "registered"
+}
+
+export func update_finding(db, id, state) {
+    if type(id) != "int" || id <= 0 || (!contains(["open", "acknowledged", "resolved"], state)) {
+        return "invalid"
+    }
+    result := db_query(db, "UPDATE findings SET state=? WHERE id=? RETURNING id", [state, id])
+    if failed(result) {
+        return "storage-error"
+    }
+    if len(result) == 0 {
+        return "missing"
+    }
+    return "updated"
+}
+
+export func history(db, source, module, after, until) {
+    return db_query(db, "SELECT seq,digest,module,sensor,subject,metric,ts,value,unit,source,quality FROM observations WHERE source=? AND (?='' OR module=?) AND seq>? AND ts<=? ORDER BY seq LIMIT 250", [source, module, module, after, until])
+}
+
+export func findings(db, source, after, until) {
+    return db_query(db, "SELECT f.*,o.digest,o.module,o.subject,o.ts,o.source FROM findings f JOIN observations o ON o.seq=f.id WHERE o.source=? AND f.id>? AND o.ts<=? ORDER BY f.id LIMIT 250", [source, after, until])
+}
+
+export func latest_history(db, source, module, until) {
+    return db_query(db, "SELECT * FROM (SELECT seq,digest,module,sensor,subject,metric,ts,value,unit,source,quality FROM observations WHERE source=? AND (?='' OR module=?) AND ts<=? ORDER BY seq DESC LIMIT 250) ORDER BY seq", [source, module, module, until])
+}
+
+export func latest_findings(db, source, until) {
+    return db_query(db, "SELECT * FROM (SELECT f.*,o.digest,o.module,o.subject,o.ts,o.source FROM findings f JOIN observations o ON o.seq=f.id WHERE o.source=? AND o.ts<=? ORDER BY f.id DESC LIMIT 250) ORDER BY id", [source, until])
+}

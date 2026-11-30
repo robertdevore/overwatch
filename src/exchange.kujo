@@ -1,0 +1,60 @@
+from src.store import failed
+
+# This contract only carries aggregate readings. It omits equipment identifiers,
+# evidence digests, operator notes, coordinates, and secrets by construction.
+export func summary_bundle(db, source) {
+    rows := db_query(db, "SELECT module,metric,unit,COUNT(*) AS samples,MIN(value) AS low,MAX(value) AS high,AVG(value) AS mean FROM observations WHERE source=? GROUP BY module,metric,unit ORDER BY module,metric", [source])
+    if failed(rows) {
+        return rows
+    }
+    payload := to_json({"source":source,"measurements":rows})
+    return {"schema":"overwatch.environment-summary/v1","producer":"overwatch/0.1.0","digest_algorithm":"sha256","digest":sha256(payload),"payload_json":payload}
+}
+
+export func inspect_bundle(text) {
+    if len(text) > 32768 {
+        return {"error":"Bundle exceeds 32 KiB"}
+    }
+    bundle := parse_json(text)
+    if type(bundle) != "dict" || len(bundle) != 5 {
+        return {"error":"Invalid bundle"}
+    }
+    for key in ["schema","producer","digest_algorithm","digest","payload_json"] {
+        if has_key(bundle, key) == 0 || type(bundle[key]) != "string" {
+            return {"error":"Invalid bundle"}
+        }
+    }
+    if bundle["schema"] != "overwatch.environment-summary/v1" || bundle["producer"] != "overwatch/0.1.0" || bundle["digest_algorithm"] != "sha256" || sha256(bundle["payload_json"]) != bundle["digest"] {
+        return {"error":"Bundle schema, producer or digest rejected"}
+    }
+    data := parse_json(bundle["payload_json"])
+    if type(data) != "dict" || len(data) != 2 || has_key(data,"source") == 0 || has_key(data,"measurements") == 0 || !contains(["local","synthetic"],data["source"]) || type(data["measurements"]) != "array" || len(data["measurements"]) > 32 {
+        return {"error":"Invalid bundle payload"}
+    }
+    for row in data["measurements"] {
+        if type(row) != "dict" || len(row) != 7 {
+            return {"error":"Invalid bundle measurement"}
+        }
+        for key in ["module","metric","unit","samples","low","mean","high"] {
+            if has_key(row,key) == 0 {
+                return {"error":"Missing measurement field"}
+            }
+        }
+        signature := to_string(row["module"]) + ":" + to_string(row["metric"]) + ":" + to_string(row["unit"])
+        if !contains(["wifi:signal:dBm","bluetooth:advertisements:count","network:interfaces_up:count","network:latency:ms","radio:power:dBFS"],signature) {
+            return {"error":"Invalid measurement series"}
+        }
+        if type(row["samples"]) != "int" || row["samples"] < 1 || row["samples"] > 1000000 {
+            return {"error":"Invalid measurement sample count"}
+        }
+        for val in [row["low"], row["mean"], row["high"]] {
+            if (type(val) != "float" && type(val) != "int") || !(val >= -200 && val <= 1000000000) {
+                return {"error":"Invalid measurement numeric range"}
+            }
+        }
+        if row["low"] > row["mean"] + 0.0000001 || row["mean"] > row["high"] + 0.0000001 {
+            return {"error":"Inconsistent measurement range"}
+        }
+    }
+    return {"verified":true,"payload":data,"limits":"Digest checks content integrity only"}
+}

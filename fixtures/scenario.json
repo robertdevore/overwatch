@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "description": "Synthetic workstation, with an associated link degradation and a coincident latency increase. Radio power is relative to the simulated receiver.",
+  "start": 1780000000,
+  "interval_s": 60,
+  "series": [
+    {"module":"wifi","subject":"lab-gateway","metric":"signal","unit":"dBm","values":[-49,-51,-48,-50,-51,-50,-70,-72,-50]},
+    {"module":"network","subject":"lab-gateway","metric":"latency","unit":"ms","values":[5,6,5,7,5,6,85,72,6]},
+    {"module":"bluetooth","subject":"lab-workstation","metric":"advertisements","unit":"count","values":[5,5,6,5,5,6,5,5,5]},
+    {"module":"radio","subject":"lab-receiver","metric":"power","unit":"dBFS","values":[-85,-88,-85,-87,-85,-87,-76,-81,-86]}
+  ]
+}

@@ -1,0 +1,77 @@
+from src.store import connection, migrate, failed, retain
+from src.observations import ingest
+
+db := connection()
+if failed(db) || !migrate(db) {
+    print("Storage initialization failed")
+    exit(1)
+}
+
+func poll(db) {
+    rows := db_query(db, "SELECT id FROM modules WHERE enabled=1 AND (last_attempt IS NULL OR last_attempt+interval_s<=?) ORDER BY id", [now()])
+    if failed(rows) {
+        return false
+    }
+    for row in rows {
+        id := row["id"]
+        claim := db_query(db, "UPDATE modules SET last_attempt=?,health='collecting' WHERE id=? AND enabled=1 AND (last_attempt IS NULL OR last_attempt+interval_s<=?) RETURNING id", [now(), id, now()])
+        if failed(claim) {
+            return false
+        }
+        if len(claim) == 0 {
+            continue
+        }
+        health := "adapter-unavailable"
+        if contains(["wifi", "network", "bluetooth"], id) {
+            result := spawn_process(["./.build/workstation", id], {"timeout_ms": 7000, "max_output_bytes": 4096, "inherit_env": false})
+            if !failed(result) && result.success && !result.stdout_truncated {
+                envelope := parse_json(result.stdout)
+                if type(envelope) == "dict" && has_key(envelope, "rows") && has_key(envelope, "status") && type(envelope["rows"]) == "array" && len(envelope["rows"]) <= 1 {
+                    if contains(["ready","interface-query-failed","wifi-unavailable","associated-signal-unavailable","bluetooth-unavailable-or-permission-required"], envelope["status"]) {
+                        health = envelope["status"]
+                    }
+                    for observation in envelope["rows"] {
+                        if type(observation) != "dict" || (has_key(observation, "module") == 0) || observation["module"] != id || health != "ready" {
+                            health = "invalid-adapter-reading"
+                        } else {
+                            accepted := ingest(db, observation, "local")
+                            if accepted != "stored" && accepted != "duplicate" {
+                                health = accepted
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        updated := db_execute(db, "UPDATE modules SET health=? WHERE id=? AND enabled=1", [health, id])
+        if failed(updated) {
+            return false
+        }
+    }
+    return true
+}
+
+if len(args()) > 0 && args()[0] == "once" {
+    if !poll(db) {
+        exit(1)
+    }
+    exit(0)
+}
+next_retention := 0
+days := env_int("OVERWATCH_RETENTION_DAYS", 30)
+if failed(days) || days < 1 || days > 365 {
+    print("Retention must be 1 to 365 days")
+    exit(1)
+}
+while true {
+    if !poll(db) {
+        print("Collector poll failed")
+    }
+    if now() >= next_retention {
+        if !retain(db, days) {
+            print("Retention maintenance failed")
+        }
+        next_retention = now() + 3600
+    }
+    sleep(2)
+}
