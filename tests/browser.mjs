@@ -102,6 +102,10 @@ try {
   await until(() => evaluate('document.getElementById("review").open'));
   await evaluate('document.querySelector("#finding-hypotheses summary").click()');
   await until(() => evaluate('document.getElementById("correlation-links").textContent.includes("weight") && !document.getElementById("new-hypothesis").hidden'));
+  await evaluate('document.querySelector("#correlation-links button").click()');
+  await until(() => evaluate('document.getElementById("evidence").open'));
+  assert.equal(await evaluate('JSON.parse(document.getElementById("evidence-body").textContent).verified'), true);
+  await evaluate('document.getElementById("evidence").close()');
   await evaluate('document.getElementById("new-hypothesis").click(); document.getElementById("hypothesis-name").value = "test-context"; document.getElementById("hypothesis-statement").value = "A separate workload change could explain the timing."; document.getElementById("hypothesis-missing").value = "The fixture workload history."; document.getElementById("hypothesis-validation").value = "Compare the authorized workload log."; document.getElementById("hypothesis-form").requestSubmit()');
   await until(() => evaluate('document.getElementById("hypothesis-list").textContent.includes("A separate workload change")'));
   await evaluate('document.getElementById("replay-finding").click()');

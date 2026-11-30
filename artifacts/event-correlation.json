@@ -14,7 +14,7 @@
     "local_api_and_chromium": "pass",
     "live_dependency_and_detector_calibration": "unqualified"
   },
-  "integration_wall_seconds": 16.26,
+  "integration_wall_seconds": 15.55,
   "eval": {
     "run_id": "eval-8f039ea9-43fa-4eee-8543-9db51b666867",
     "passed": 5,
