@@ -83,7 +83,7 @@ func requested_records(aggregate,matches,allowed) {
 
 func save_poll(db,aggregate,requested) {
     accepted := store_measurement(db,aggregate,"local","local")
-    if !contains(["stored","duplicate"],accepted) {
+    if !contains(["stored","duplicate","filtered"],accepted) {
         return accepted
     }
     for id in keys(requested) {
@@ -96,7 +96,7 @@ func save_poll(db,aggregate,requested) {
         }
         for reading in requested[id] {
             accepted = store_measurement(db,reading,"local","local")
-            if !contains(["stored","duplicate"],accepted) {
+            if !contains(["stored","duplicate","filtered"],accepted) {
                 return accepted
             }
         }

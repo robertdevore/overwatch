@@ -97,6 +97,13 @@ try {
   await until(() => evaluate('document.getElementById("log-level-wifi")?.value === "debug" && !document.getElementById("log-level-wifi").closest("label").nextElementSibling.disabled'));
   await evaluate('(() => { const field = document.getElementById("log-level-wifi"); field.value = ""; field.closest("label").nextElementSibling.click(); })()');
   await until(() => evaluate('document.getElementById("log-level-wifi")?.value === "" && !document.getElementById("log-level-wifi").closest("label").nextElementSibling.disabled'));
+  await evaluate('document.querySelector("#observation-settings summary").click()');
+  await until(() => evaluate('!document.getElementById("observation-policy-form").hidden'));
+  await evaluate('(() => { const picker = document.getElementById("observation-policy-module"); picker.value = "wifi"; picker.dispatchEvent(new Event("change")); for (const input of document.querySelectorAll("#observation-policy-options input")) input.checked = input.value === "signal"; document.querySelector("#observation-policy-form button[value=custom]").click(); })()');
+  await until(() => evaluate('document.getElementById("observation-policy-status").textContent === "Observation settings saved."'));
+  assert.equal(await evaluate('document.querySelectorAll("#observation-policy-options input:checked").length'), 1);
+  await evaluate('document.querySelector("#observation-policy-form button[value=all]").click()');
+  await until(() => evaluate('document.querySelectorAll("#observation-policy-options input:checked").length === 8 && document.getElementById("observation-policy-status").textContent === "Observation settings saved."'));
   await evaluate('document.querySelector("#retention-settings summary").click()');
   await until(() => evaluate('!document.getElementById("retention-form").hidden'));
   await evaluate('(() => { const picker = document.getElementById("retention-module"); picker.value = "wifi"; picker.dispatchEvent(new Event("change")); const form = document.getElementById("retention-form"); form.elements.raw_days.value = "4"; form.elements.hourly_days.value = "0"; form.requestSubmit(); })()');
@@ -179,6 +186,7 @@ try {
   await until(() => evaluate('document.getElementById("observation-count").textContent === "36"'));
   assert.equal(await evaluate('document.getElementById("source-status").textContent'), "Synthetic replay");
   assert.equal(await evaluate('document.getElementById("retention-settings").hidden'), true);
+  assert.equal(await evaluate('document.getElementById("observation-settings").hidden'), true);
   assert.equal(await evaluate('document.getElementById("availability-table").hidden'), true);
   assert.match(await evaluate('document.getElementById("availability-status").textContent'), /No availability history/);
   await until(() => evaluate('document.getElementById("activity-status").textContent.startsWith("Synthetic replay")'));

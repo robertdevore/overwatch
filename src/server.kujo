@@ -1,3 +1,4 @@
+from src.module_observations import module_observation_types, configure_module_observations
 from src.module_retention import module_retention, configure_module_retention
 from src.availability_history import availability_history
 from src.operational_log import operational_events, configure_module_log_level
@@ -583,6 +584,15 @@ server := server.route("GET", "/api/v1/availability-history", func(req) {
     result["range_limited"] = since>requested
     return respond(200,result)
 })
+server := server.route("GET", "/api/v1/module-observations", func(req) {
+    if !authorized(req) {
+        return denied()
+    }
+    if source_for(req)!="local" || has_key(req["query"],"until") {
+        return respond(400,{"error":"Observation settings require the current workstation view"})
+    }
+    return deliver(module_observation_types(db))
+})
 server := server.route("GET", "/api/v1/module-retention", func(req) {
     if !authorized(req) {
         return denied()
@@ -802,6 +812,16 @@ server := server.route_upload("POST", "/api/v1/module-log", spool, 1024, authori
         return respond(400,{"error":"Expected module id and log level"})
     }
     return write_result(configure_module_log_level(db,data["id"],data["level"]))
+})
+server := server.route_upload("POST", "/api/v1/module-observations", spool, 1024, authorize_write, func(req) {
+    if source_for(req)!="local" || has_key(req["query"],"until") {
+        return respond(400,{"error":"Observation settings require the current workstation view"})
+    }
+    data := body(req)
+    if len(data)!=2 || has_key(data,"id")==0 || has_key(data,"metrics")==0 {
+        return respond(400,{"error":"Expected module id and enabled metrics"})
+    }
+    return write_result(configure_module_observations(db,data["id"],data["metrics"]))
 })
 server := server.route_upload("POST", "/api/v1/module-retention", spool, 1024, authorize_write, func(req) {
     if source_for(req)!="local" || has_key(req["query"],"until") {

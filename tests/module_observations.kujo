@@ -1,0 +1,43 @@
+from src.store import connection
+from src.service import configure_module
+from src.observations import ingest, ingest_wifi_poll
+from src.module_observations import configure_module_observations
+from src.availability import configure_availability, current_availability, availability_key, list_availability
+from src.bluetooth import register_equipment, poll_allowlist, ingest_bluetooth_poll
+
+db := connection()
+stamp := to_int(now())-60
+assert(configure_module(db,"wifi",1,15)=="updated","enable local Wi-Fi")
+assert(configure_module_observations(db,"wifi",["noise"])=="updated","retain only selected Wi-Fi readings")
+signal := {"module":"wifi","subject":"workstation","metric":"signal","unit":"dBm","ts":stamp,"value":-52,"quality":"good"}
+noise := {"module":"wifi","subject":"workstation","metric":"noise","unit":"dBm","ts":stamp,"value":-90,"quality":"good"}
+assert(ingest_wifi_poll(db,[signal,noise],{"status":"unregistered"})=="ready","filter readings without failing the poll")
+assert(db_query(db,"SELECT metric FROM observations WHERE module='wifi'",[])==[{"metric":"noise"}],"store only selected reading")
+assert(len(db_query(db,"SELECT id FROM wifi_ap_status",[]))==0,"no association context without retained signal")
+assert(ingest(db,signal,"synthetic")=="filtered","same policy applies to synthetic replay")
+assert(configure_module_observations(db,"wifi",[])=="updated","suspend all normalized Wi-Fi rows")
+assert(ingest_wifi_poll(db,[signal,noise],null)=="ready","all-filtered poll stays healthy")
+assert(len(db_query(db,"SELECT seq FROM observations WHERE module='wifi'",[]))==1,"policy edits preserve retained rows")
+assert(configure_module_observations(db,"wifi",null)=="updated","resume all approved observations")
+assert(ingest_wifi_poll(db,[signal,noise],null)=="ready","allowed signal ingests after resume")
+assert(len(db_query(db,"SELECT seq FROM observations WHERE module='wifi'",[]))==2,"resume without adding duplicates")
+
+assert(register_equipment(db,"beacon","Fixture equipment","other","00000000-0000-4000-8000-000000000019")=="updated","authorize an equipment fixture")
+assert(configure_module(db,"bluetooth",1,15)=="updated","enable Bluetooth")
+assert(configure_availability(db,"bluetooth","beacon","",2,2)=="updated","require two misses to open alert")
+allowed := poll_allowlist(db)
+func bluetooth(db,stamp,allowed,matches) {
+    aggregate := [{"module":"bluetooth","subject":"workstation","metric":"advertisements","unit":"count","quality":"good","value":1,"ts":stamp}]
+    assert(ingest_bluetooth_poll(db,aggregate,matches,allowed)=="ready","collect Bluetooth fixtures")
+}
+bluetooth(db,stamp,allowed,[{"id":"beacon","ts":stamp}])
+bluetooth(db,stamp+1,allowed,[])
+key := availability_key("bluetooth","beacon","")
+assert(len(parse_json(current_availability(db,key)["pending"]))==1,"one unsuccessful detection is pending")
+assert(configure_module_observations(db,"bluetooth",["advertisements"])=="updated","pause registered presence observations")
+assert(len(parse_json(current_availability(db,key)["pending"]))==0 && list_availability(db)[0]["status"]=="paused-by-policy","discard interrupted evidence sequence")
+bluetooth(db,stamp+2,allowed,[])
+assert(configure_module_observations(db,"bluetooth",null)=="updated","resume permitted equipment detection")
+bluetooth(db,stamp+3,allowed,[])
+assert(current_availability(db,key)["lost"]==0,"paused interval does not contribute to the next outage")
+print("Module observation policy checks passed")

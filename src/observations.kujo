@@ -102,15 +102,24 @@ func normalized(row, source, sensor) {
 # observation, source authorization and sensor scope before calling it.
 export func store_measurement(db,row,source,sensor) {
     record := normalized(row, source, sensor)
-    payload := to_json(record)
-    digest := sha256(payload)
-    state := db_query(db, "SELECT enabled,intelligence FROM modules WHERE id=?", [record["module"]])
+    state := db_query(db, "SELECT enabled,intelligence,observation_metrics FROM modules WHERE id=?", [record["module"]])
     if failed(state) || len(state) != 1 {
         return "storage-error"
     }
     if source == "local" && state[0]["enabled"] != 1 {
         return "disabled"
     }
+    if type(state[0]["observation_metrics"])!="null" {
+        metrics := parse_json(state[0]["observation_metrics"])
+        if type(metrics)!="array" {
+            return "storage-error"
+        }
+        if !contains(metrics,record["metric"]) {
+            return "filtered"
+        }
+    }
+    payload := to_json(record)
+    digest := sha256(payload)
     prior := db_query(db, "SELECT seq FROM observations WHERE digest=?", [digest])
     if failed(prior) {
         return "storage-error"
@@ -193,7 +202,7 @@ func save_poll(db,module,rows,identity) {
     fresh_signal := false
     for row in rows {
         accepted := store_measurement(db,row,"local","local")
-        if !contains(["stored","duplicate"],accepted) {
+        if !contains(["stored","duplicate","filtered"],accepted) {
             db_rollback(db)
             return accepted
         }

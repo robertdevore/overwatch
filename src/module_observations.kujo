@@ -1,0 +1,57 @@
+from src.store import failed
+
+const catalog = {
+    "wifi":["signal","noise","channel","link_rate","channel_band","channel_width","phy_mode","security_mode"],
+    "bluetooth":["advertisements","ble_seen","ble_rssi","ble_connectable"],
+    "network":["interfaces_up","sensor_contact_age","gateway_health","gateway_latency","gateway_loss","latency"],
+    "radio":["power"]
+}
+
+export func module_observation_types(db) {
+    rows := db_query(db,"SELECT id,observation_metrics FROM modules ORDER BY id",[])
+    if failed(rows) {
+        return rows
+    }
+    output := []
+    for row in rows {
+        if has_key(catalog,row["id"])==1 {
+            metrics := null
+            if type(row["observation_metrics"])!="null" {
+                metrics = parse_json(row["observation_metrics"])
+            }
+            output = append(output,{"id":row["id"],"supported":catalog[row["id"]],"metrics":metrics})
+        }
+    }
+    return output
+}
+
+export func configure_module_observations(db,id,metrics) {
+    if type(id)!="string" || has_key(catalog,id)==0 {
+        return "missing"
+    }
+    encoded := null
+    if type(metrics)!="null" {
+        supported := catalog[id]
+        if type(metrics)!="array" || len(metrics)>len(supported) {
+            return "invalid"
+        }
+        canonical := []
+        for metric in supported {
+            if contains(metrics,metric) {
+                canonical = append(canonical,metric)
+            }
+        }
+        if len(canonical)!=len(metrics) {
+            return "invalid"
+        }
+        encoded = to_json(canonical)
+    }
+    saved := db_query(db,"UPDATE modules SET observation_metrics=? WHERE id=? RETURNING id",[encoded,id])
+    if failed(saved) {
+        return "storage-error"
+    }
+    if len(saved)==0 {
+        return "missing"
+    }
+    return "updated"
+}

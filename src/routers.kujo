@@ -189,7 +189,7 @@ func persist_poll(db,profile,claim,neighbors,gateways) {
         for metric in [{"metric":"gateway_latency","unit":"ms","value":gateway["latency_ms"]},{"metric":"gateway_loss","unit":"percent","value":gateway["loss_percent"]}] {
             if type(metric["value"])!="null" {
                 row := {"module":"network","subject":gateway["name"],"metric":metric["metric"],"unit":metric["unit"],"ts":stamp,"value":metric["value"],"quality":"good"}
-                if !contains(["stored","duplicate"],store_measurement(db,row,"router",id)) {
+                if !contains(["stored","duplicate","filtered"],store_measurement(db,row,"router",id)) {
                     return abort_poll(db)
                 }
             }

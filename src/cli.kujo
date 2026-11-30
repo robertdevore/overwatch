@@ -1,3 +1,4 @@
+from src.module_observations import module_observation_types, configure_module_observations
 from src.module_retention import module_retention, configure_module_retention
 from src.operational_log import operational_events, record_operational_event, valid_supervisor_event, configure_module_log_level
 from src.diagnostics import diagnostics_source, operational_diagnostics
@@ -61,6 +62,7 @@ if command == "help" {
     print("init | start | dashboard | collect [once] | demo | status | observations [module] | report | synthetic-report")
     print("module ID enable|disable INTERVAL_SECONDS | assets | register ID LABEL CATEGORY SCOPE")
     print("module-intelligence ID full|deviation|rules | module-log ID inherit|debug|info|warn|error")
+    print("module-observations [ID all|none|METRIC [METRIC...]]")
     print("module-retention [ID RAW_DAYS RAW_ROWS HOURLY_DAYS DAILY_DAYS] (use inherit to leave a setting at its default)")
     print("asset ID [UNTIL] | asset-revise ID PATCH.json | asset-evidence ID link|unlink DIGEST REASON")
     print("finding ID open|acknowledged|resolved|dismissed|false-positive | evidence DIGEST | verify | retain DAYS | backup PATH | restore PATH")
@@ -192,6 +194,19 @@ if command == "init" {
         level = null
     }
     mutation(configure_module_log_level(db,argv[1],level),"updated")
+} else if command=="module-observations" && len(argv)==1 {
+    output(module_observation_types(db))
+} else if command=="module-observations" && len(argv)>=3 {
+    metrics := null
+    if len(argv)!=3 || argv[2]!="all" {
+        metrics = []
+        if len(argv)!=3 || argv[2]!="none" {
+            for i in range(2,len(argv)) {
+                metrics = append(metrics,argv[i])
+            }
+        }
+    }
+    mutation(configure_module_observations(db,argv[1],metrics),"updated")
 } else if command=="module-retention" && len(argv)==1 {
     output(module_retention(db))
 } else if command=="module-retention" && len(argv)==6 {

@@ -190,6 +190,15 @@ def main():
                         dashboard.terminate()
                         dashboard.wait(timeout=6)
 
+                run(env, APP, "module-observations", "network", "gateway_health")
+                retained_snapshot = poll_gateway("normal")
+                assert retained_snapshot["gateways"]
+                latest_stamp = retained_snapshot["ts"]
+                with sqlite3.connect(database_path) as database:
+                    recorded = database.execute("SELECT DISTINCT metric FROM observations WHERE source='router' AND sensor='monitored' AND ts=?", (latest_stamp,)).fetchall()
+                assert recorded == [("gateway_health",)]
+                run(env, APP, "module-observations", "network", "all")
+
                 wrong_scope = dict(result, neighbors=[{"address":"192.168.44.2", "interface":"igb1"}])
                 payload = json.dumps(wrong_scope)
                 with sqlite3.connect(root / "private/overwatch.sqlite") as database:

@@ -57,3 +57,17 @@ The dashboard's Collection modules section and `overwatch module-intelligence ID
 | `rules` | Configured thresholds and availability rules only. |
 
 New correlations use peers whose modules currently use `full`. Re-enabling a module allows its retained eligible findings to participate within the configured lookback. Mode changes leave saved findings, replay evidence and already recorded correlations available under retention. Analysis resumes with newly ingested measurements. The local operational timeline records changes by module.
+
+## Observation types by module
+
+Open **Collection modules → Observation types** to inspect the supported normalized metrics. Save an explicit selection, or choose **Use all supported types** to follow the installed catalog. The CLI also supports reviewing and setting the selection.
+
+```sh
+./overwatch module-observations
+./overwatch module-observations wifi signal noise
+./overwatch module-observations wifi all
+```
+
+The allowlist applies at ingest to new normalized observations from the workstation, enrolled sensors, configured routers and synthetic replay. Adapter polling, enrollment authorization and raw input validation still apply. An empty selection stores no new observations for the module. Existing observations remain available under retention. Router snapshots remain governed by router configuration and snapshot retention. Synthetic spectrum replay reads its separate fixture.
+
+When a monitor's measurement type is excluded, its status is **paused-by-policy**. Pending Bluetooth and gateway miss sequences are cleared when their measurement types are disabled. An already-open alert retains its recorded history and waits for a permitted recovery observation. Sensor batches acknowledge filtered readings separately from stored readings.

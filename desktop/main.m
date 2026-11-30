@@ -236,10 +236,12 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
         script = @"(() => { if (document.querySelector('#workspace').hidden || document.querySelector('#observation-count').textContent !== '0') return false;"
           " const matrix = document.querySelector('#availability-matrix'); if (!matrix.open) matrix.open = true;"
           " const policy = document.querySelector('#retention-settings'); if (!policy.open) policy.open = true;"
+          " const observation = document.querySelector('#observation-settings'); if (!observation.open) observation.open = true;"
           " return document.querySelector('#availability-table').hidden && document.querySelector('#availability-status').textContent.includes('No entries for this time range.')"
           " && !document.querySelector('#retention-form').hidden && document.querySelector('#retention-module').options.length === 4"
           " && document.querySelector('#intelligence-wifi')?.value === 'full'"
-          " && document.querySelector('#log-level-wifi')?.value === ''; })()";
+          " && document.querySelector('#log-level-wifi')?.value === ''"
+          " && !document.querySelector('#observation-policy-form').hidden && document.querySelector('#observation-policy-module').options.length === 4; })()";
     }
     [self.web evaluateJavaScript:script completionHandler:^(id value, NSError *error) {
         BOOL success = !error && [value isEqual:@YES];

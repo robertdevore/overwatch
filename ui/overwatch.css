@@ -198,3 +198,6 @@ button.topology-node { display: block; width: 100%; text-align: left; background
 
 #retention-form { align-items: end }
 #retention-form input { display: block; width: 10ch }
+
+#observation-policy-form fieldset { margin-block: .5rem; border: 1px solid var(--line) }
+#observation-policy-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); gap: .2rem .75rem }

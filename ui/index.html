@@ -115,6 +115,21 @@
       <section class="panel" id="module-panel">
         <header><h2>Collection modules</h2></header>
         <div id="modules"></div>
+        <details id="observation-settings" hidden>
+          <summary>Observation types</summary>
+          <div class="note">
+            <p>Choose which observation types this workstation stores. The selection applies to new readings from all sources in this module.</p>
+            <form id="observation-policy-form" hidden>
+              <label>Module <select id="observation-policy-module"></select></label>
+              <fieldset><legend>Enabled types</legend><div id="observation-policy-options"></div></fieldset>
+              <div class="inline">
+                <button type="submit" value="custom">Save selection</button>
+                <button type="submit" class="secondary" value="all">Use all supported types</button>
+              </div>
+            </form>
+            <p id="observation-policy-status" role="status"></p>
+          </div>
+        </details>
         <details id="retention-settings" hidden>
           <summary>Retention by module</summary>
           <div class="note">

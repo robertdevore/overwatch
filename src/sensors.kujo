@@ -162,6 +162,7 @@ export func accept_sensor_message(db,request) {
     good := 0
     limited := 0
     expired := 0
+    filtered := 0
     for row in payload["observations"] {
         # The identity of an authorized sensor is the only supported subject
         # for its workstation measurements.
@@ -173,8 +174,11 @@ export func accept_sensor_message(db,request) {
             continue
         }
         result := store_measurement(db,row,"sensor",id)
-        if !contains(["stored","duplicate"],result) {
+        if !contains(["stored","duplicate","filtered"],result) {
             return rejected(db,"retry")
+        }
+        if result=="filtered" {
+            filtered = filtered+1
         }
         if result=="stored" {
             if row["quality"]=="good" {
@@ -188,5 +192,5 @@ export func accept_sensor_message(db,request) {
     if failed(saved) || !recover_sensor_contact(db,id,stamp) || failed(db_commit(db)) {
         return rejected(db,"retry")
     }
-    return {"version":1,"status":"accepted","sequence":request["sequence"],"modules":modules,"stored":good+limited,"expired":expired}
+    return {"version":1,"status":"accepted","sequence":request["sequence"],"modules":modules,"stored":good+limited,"expired":expired,"filtered":filtered}
 }

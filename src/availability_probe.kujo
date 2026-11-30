@@ -3,7 +3,7 @@ from src.observations import store_measurement
 
 func contact_sample(db,id,stamp,age) {
     row := {"module":"network","subject":id,"ts":stamp,"metric":"sensor_contact_age","unit":"seconds","value":age,"quality":"good"}
-    return contains(["stored","duplicate"],store_measurement(db,row,"sensor",id))
+    return contains(["stored","duplicate","filtered"],store_measurement(db,row,"sensor",id))
 }
 
 # A fresh, authorized heartbeat and its recovery commit together.
@@ -13,7 +13,7 @@ export func recover_sensor_contact(db,id,stamp) {
 }
 
 export func scan_sensor_contact(db,stamp) {
-    sql := "SELECT s.id,s.last_seen FROM availability_rules r JOIN sensors s ON s.id=r.sensor AND s.id=r.subject WHERE r.kind='sensor' AND r.ends_after IS NULL AND r.lost=0 AND s.revoked_at IS NULL AND s.last_seen IS NOT NULL AND s.last_seen+r.required<=?"
+    sql := "SELECT s.id,s.last_seen FROM availability_rules r JOIN sensors s ON s.id=r.sensor AND s.id=r.subject CROSS JOIN modules m WHERE m.id='network' AND (m.observation_metrics IS NULL OR EXISTS(SELECT 1 FROM json_each(m.observation_metrics) WHERE value='sensor_contact_age')) AND r.kind='sensor' AND r.ends_after IS NULL AND r.lost=0 AND s.revoked_at IS NULL AND s.last_seen IS NOT NULL AND s.last_seen+r.required<=?"
     # Avoid acquiring a write lock on a quiet collector tick, then recheck under
     # the lock so a heartbeat cannot race an offline reading.
     due := db_query(db,sql,[stamp])
@@ -57,5 +57,5 @@ export func record_gateway_health(db,router,gateway,stamp) {
         return true
     }
     row := {"module":"network","subject":gateway["name"],"ts":stamp,"metric":"gateway_health","unit":"state","value":states[gateway["state"]],"quality":"good"}
-    return contains(["stored","duplicate"],store_measurement(db,row,"router",router))
+    return contains(["stored","duplicate","filtered"],store_measurement(db,row,"router",router))
 }

@@ -592,6 +592,82 @@ function renderModule(module) {
   return container;
 }
 
+const observationPanel = byId("observation-settings");
+const observationForm = byId("observation-policy-form");
+const observationModule = byId("observation-policy-module");
+const observationOptions = byId("observation-policy-options");
+const observationStatus = byId("observation-policy-status");
+let observationPolicies = [];
+let observationPolicyRequest = 0;
+
+function clearObservationPolicy() {
+  observationPolicyRequest++;
+  observationPolicies = [];
+  observationStatus.textContent = "";
+  observationForm.hidden = true;
+  observationPanel.open = false;
+  observationModule.replaceChildren();
+  observationOptions.replaceChildren();
+}
+
+function fillObservationPolicy() {
+  const policy = observationPolicies.find(item => item.id === observationModule.value);
+  if (!policy) return;
+  const selected = new Set(policy.metrics ?? policy.supported);
+  observationOptions.replaceChildren(...policy.supported.map(metric => {
+    const label = element("label");
+    const toggle = element("input");
+    toggle.type = "checkbox";
+    toggle.value = metric;
+    toggle.checked = selected.has(metric);
+    label.append(toggle, " ", metric);
+    return label;
+  }));
+  observationStatus.textContent = policy.metrics === null ? "Using all supported types." : "Using a custom selection.";
+  observationForm.hidden = false;
+}
+
+observationPanel.addEventListener("toggle", async () => {
+  if (!observationPanel.open || observationPanel.hidden || !key) return;
+  const request = ++observationPolicyRequest;
+  observationForm.hidden = true;
+  observationStatus.textContent = "Loading observation settings…";
+  try {
+    const policies = await api("module-observations");
+    if (request !== observationPolicyRequest || !observationPanel.open) return;
+    const previous = observationModule.value;
+    observationPolicies = policies;
+    observationModule.replaceChildren(...policies.map(row => new Option(names[row.id] || row.id, row.id)));
+    if (policies.some(row => row.id === previous)) observationModule.value = previous;
+    fillObservationPolicy();
+  } catch (error) {
+    if (request === observationPolicyRequest) observationStatus.textContent = error.message;
+  }
+});
+observationModule.addEventListener("change", fillObservationPolicy);
+observationForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!key || observationPanel.hidden || observationForm.hidden) return;
+  const id = observationModule.value;
+  const request = observationPolicyRequest;
+  const metrics = event.submitter?.value === "all" ? null : Array.from(observationOptions.querySelectorAll("input:checked"), input => input.value);
+  const controls = observationForm.querySelectorAll("button");
+  controls.forEach(control => { control.disabled = true; });
+  try {
+    await api("module-observations", { id, metrics });
+    if (request !== observationPolicyRequest) return;
+    observationPolicies = observationPolicies.map(row => row.id === id ? { ...row, metrics } : row);
+    if (observationModule.value === id) {
+      fillObservationPolicy();
+      observationStatus.textContent = "Observation settings saved.";
+    }
+  } catch (error) {
+    if (request === observationPolicyRequest) observationStatus.textContent = error.message;
+  } finally {
+    controls.forEach(control => { control.disabled = false; });
+  }
+});
+
 const retentionPanel = byId("retention-settings");
 const retentionForm = byId("retention-form");
 const retentionModule = byId("retention-module");
@@ -1122,7 +1198,7 @@ async function refresh() {
     const historical = params.has("until");
     for (const id of ["alert-summary","alert-panel","module-panel"]) byId(id).hidden = historical;
     const source = params.get("source");
-    retentionPanel.hidden = historical || source !== "local";
+    retentionPanel.hidden = observationPanel.hidden = historical || source !== "local";
     byId("asset-panel").hidden = source !== "local";
     byId("asset-register").hidden = historical;
     byId("sensor-panel").hidden = source !== "sensor" || historical;
@@ -1219,6 +1295,7 @@ byId("lock").addEventListener("click", () => {
   dashboardLayout.reset();
   diagnosticsPanel.reset();
   clearRetentionSettings();
+  clearObservationPolicy();
   activityView.clear();
   byId("activity-view").open = false;
   availabilityMatrix.clear();
@@ -1275,6 +1352,7 @@ byId("lock").addEventListener("click", () => {
 function redraw() {
   generation++;
   clearRetentionSettings();
+  clearObservationPolicy();
   activityView.clear("Loading observation activity…");
   historyChart.clear("Loading measurement history…");
   availabilityMatrix.clear();

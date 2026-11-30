@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Schema 23 adds per-module allowlists for new normalized observations, with dashboard and CLI controls.
+
 - Schema 22 adds per-module structured log thresholds with CLI and dashboard controls.
 
 - Schema 21 adds independent module intelligence modes for full analysis, baseline deviations, and configured rules.

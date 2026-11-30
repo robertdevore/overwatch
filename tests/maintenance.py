@@ -100,6 +100,7 @@ def main():
         run(env, APP, "module-retention", "network", "3", "250", "inherit", "42")
         run(env, APP, "module-intelligence", "wifi", "deviation")
         run(env, APP, "module-log", "wifi", "error")
+        run(env, APP, "module-observations", "wifi", "signal")
         policy_snapshot = root / "policy.sqlite"
         run(env, APP, "backup", policy_snapshot)
         recovered_policy = dict(env, OVERWATCH_STATE=str(root / "restored-policy"))
@@ -108,6 +109,7 @@ def main():
         recovered_modules = json.loads(run(recovered_policy, APP, "status"))["modules"]
         recovered_wifi = next(row for row in recovered_modules if row["id"] == "wifi")
         assert recovered_wifi["intelligence"] == "deviation" and recovered_wifi["log_level"] == "error"
+        assert json.loads(run(recovered_policy, APP, "module-observations")) == json.loads(run(env, APP, "module-observations"))
 
         previous = root / "previous.sqlite"
         run(env, APP, "backup", previous)

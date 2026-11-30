@@ -152,6 +152,18 @@ def main():
                 recovered, = json.loads(run(central, APP, "alerts", "sensor"))
                 assert recovered["id"] == incident["id"] and recovered["state"] == "resolved"
                 assert message(context, port, {**frame, "token": rotated_token})["status"] == "sequence-conflict"
+                run(central, APP, "module-observations", "network", "sensor_contact_age")
+                while int(time.time()) <= heartbeat["sent_at"]:
+                    time.sleep(0.05)
+                filtered_row = {**row, "ts": int(time.time())}
+                filtered_batch = {**heartbeat, "sequence": 3, "sent_at": filtered_row["ts"],
+                                  "payload": {**data, "observations": [filtered_row]}}
+                receipt = message(context, port, filtered_batch)
+                assert receipt["status"] == "accepted" and receipt["filtered"] == 1 and receipt["stored"] == 0
+                assert message(context, port, filtered_batch)["status"] == "duplicate"
+                retained = json.loads(run(central, APP, "sensor-readings", "network"))
+                assert sum(sample["metric"] == "interfaces_up" for sample in retained) == 1
+                run(central, APP, "module-observations", "network", "all")
                 run(central, APP, "sensor-revoke", "lab-one")
                 assert json.loads(run(central, APP, "availability")) == []
                 run(central, APP, "sensor-rotate", "lab-one", credential, ok=False)

@@ -9,7 +9,7 @@ export func demo(db) {
         for series in fixture["series"] {
             row := {"module": series["module"], "subject": series["subject"], "metric": series["metric"], "unit": series["unit"], "quality": "good", "ts": fixture["start"] + fixture["interval_s"] * index, "value": series["values"][index]}
             result := ingest(db, row, "synthetic")
-            if result != "stored" && result != "duplicate" {
+            if !contains(["stored","duplicate","filtered"],result) {
                 print("Replay rejected a reading: " + result)
                 return false
             }
