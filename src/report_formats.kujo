@@ -1,0 +1,137 @@
+export func report_format(format) {
+    return contains(["json","csv","markdown","html","bundle"],format)
+}
+
+func scalar(value) {
+    if type(value) == "null" {
+        return ""
+    }
+    return to_string(value)
+}
+
+func safe_html(value) {
+    return replace(replace(replace(scalar(value),"&","&amp;"),"<","&lt;"),">","&gt;")
+}
+
+func safe_markdown(value) {
+    text := safe_html(value)
+    for mark in ["\\","*","_","`","[","]","|","!","~"] {
+        text = replace(text,mark,"\\"+mark)
+    }
+    return replace(replace(text,"\r"," "),"\n"," ")
+}
+
+func csv_cell(value) {
+    text := scalar(value)
+    clean := trim(text)
+    # Text from asset labels must remain inert when opened in spreadsheets.
+    if type(value) == "string" && (starts_with(clean,"=") || starts_with(clean,"+") || starts_with(clean,"-") || starts_with(clean,"@") || starts_with(text,"\t") || starts_with(text,"\r") || starts_with(text,"\n")) {
+        text = "'"+text
+    }
+    return "\""+replace(text,"\"","\"\"")+"\""
+}
+
+func report_sections(report) {
+    metadata := {"title":report["title"],"kind":report["kind"],"source":report["source"],"generator":report["generator"],"generated_at":report["generated_at"],"summary":report["summary"],"since":report["period"]["since"],"until_exclusive":report["period"]["until_exclusive"],"previous_since":report["period"]["previous_since"]}
+    sections := [{"name":"Overview","records":[metadata]}]
+    headers := ["Measurements","Previous window","Comparisons","Findings and evidence","Timeline events","Operational records","Collection limits","Unresolved questions","Recommendations"]
+    fields := ["measurements","previous_measurements","comparisons","findings","events","operational_records","collection_limits","unresolved_questions","recommendations"]
+    for i in range(0,len(fields)) {
+        items := []
+        for record in report[fields[i]] {
+            if type(record) == "string" {
+                items = append(items,{"detail":record})
+            } else {
+                items = append(items,record)
+            }
+        }
+        sections = append(sections,{"name":headers[i],"records":items})
+    }
+    return sections
+}
+
+export func render_report(report, format) {
+    if format == "json" {
+        return to_json(report)
+    }
+    if format == "bundle" {
+        payload := to_json(report)
+        return to_json({"schema":"overwatch.evidence-bundle/v1","digest_algorithm":"sha256","digest":sha256(payload),"payload_json":payload})
+    }
+    html := format == "html"
+    markdown := format == "markdown"
+    output := "section,record,field,value\r\n"
+    if html {
+        output = "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><title>"+safe_html(report["title"])+"</title><body><main><h1>"+safe_html(report["title"])+"</h1>\n"
+    }
+    if markdown {
+        output = "# "+safe_markdown(report["title"])+"\n"
+    }
+    for section in report_sections(report) {
+        label := section["name"]
+        if html {
+            output = output + "<section><h2>"+safe_html(label)+"</h2>\n"
+        }
+        if markdown {
+            output = output + "\n## "+safe_markdown(label)+"\n\n"
+        }
+        if len(section["records"]) == 0 {
+            if html {
+                output = output+"<p>No records in this section.</p>\n"
+            }
+            if markdown {
+                output = output+"No records in this section.\n"
+            }
+        }
+        index := 0
+        for record in section["records"] {
+            index = index+1
+            parts := []
+            for key in keys(record) {
+                if html {
+                    parts = append(parts,"<dt>"+safe_html(key)+"</dt><dd>"+safe_html(record[key])+"</dd>")
+                } else if markdown {
+                    parts = append(parts,safe_markdown(key)+" = "+safe_markdown(record[key]))
+                } else {
+                    output = output+csv_cell(label)+","+to_string(index)+","+csv_cell(key)+","+csv_cell(record[key])+"\r\n"
+                }
+            }
+            if html {
+                output = output+"<dl>"+join(parts,"")+"</dl>\n"
+            }
+            if markdown {
+                output = output+"- "+join(parts," · ")+"\n"
+            }
+        }
+        if html {
+            output = output+"</section>\n"
+        }
+    }
+    if html {
+        output = output+"</main></body></html>"
+    }
+    return output
+}
+
+export func inspect_report_bundle(text) {
+    if len(text) > 131072 {
+        return {"error":"report-bundle-too-large"}
+    }
+    bundle := parse_json(text)
+    if type(bundle) != "dict" || len(bundle) != 4 {
+        return {"error":"invalid-report-bundle"}
+    }
+    for field in ["schema","digest_algorithm","digest","payload_json"] {
+        if has_key(bundle,field)==0 || type(bundle[field])!="string" {
+            return {"error":"invalid-report-bundle"}
+        }
+    }
+    if bundle["schema"]!="overwatch.evidence-bundle/v1" || bundle["digest_algorithm"]!="sha256" || sha256(bundle["payload_json"])!=bundle["digest"] {
+        return {"error":"report-bundle-digest-mismatch"}
+    }
+    data := parse_json(bundle["payload_json"])
+    if type(data)!="dict" || has_key(data,"schema")==0 || data["schema"]!="overwatch.report/v1" {
+        return {"error":"unsupported-report-schema"}
+    }
+    return {"verified":true,"digest":bundle["digest"],"schema":data["schema"],"verification":"payload-integrity-only"}
+}

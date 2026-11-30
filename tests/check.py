@@ -1,4 +1,7 @@
 """Exercise the normal CLI and loopback HTTP entry points with private temporary state."""
+import concurrent.futures
+import csv
+import io
 import json
 import os
 import shutil
@@ -59,15 +62,92 @@ def main():
         run(env, APP, "demo")
         run(env, APP, "demo")
         assert json.loads(run(env, APP, "verify")) == {"verified": 36}
+        types = json.loads(run(env, APP, "brief-types"))
+        assert len(types) == 12
+        for kind in types:
+            report = json.loads(run(env, APP, "brief", kind["id"], "synthetic", "1780000000", "1780000700"))
+            assert report["kind"] == kind["id"] and report["source"] == "synthetic"
+            assert report["generator"] == "deterministic"
+        report = json.loads(run(env, APP, "brief", "daily", "synthetic", "1780000300", "1780000700"))
+        assert report["comparisons"]
+        assert all(row["reproduction"] == "reproduced" and row["baseline_digests"] for row in report["findings"])
+        wireless = json.loads(run(env, APP, "brief", "wireless", "synthetic", "1780000000", "1780000700"))
+        assert {row["module"] for row in wireless["measurements"]} == {"wifi", "bluetooth"}
+        run(env, APP, "register", "export-check", "=1+1, <img src=x>", "router", "lab")
+        end = str(int(time.time()) + 1)
+        earlier = json.loads(run(env, APP, "brief", "equipment", "local", "0", "31449600"))
+        assert earlier["operational_records"] == []
+        recent = str(int(end) - 86400)
+        csv_report = run(env, APP, "brief", "equipment", "local", recent, end, "csv")
+        cells = list(csv.reader(io.StringIO(csv_report)))
+        assert any(cell[2:] == ["label", "'=1+1, <img src=x>"] for cell in cells)
+        diagnostic = json.loads(run(env, APP, "brief", "diagnostics", "local", recent, end))
+        assert any(row["id"] == "storage" and row["pages"] > 0 for row in diagnostic["operational_records"])
+        html = run(env, APP, "brief", "equipment", "local", recent, end, "html")
+        assert "&lt;img src=x&gt;" in html and "<img" not in html
+        assert "# Radio Activity Assessment" in run(env, APP, "brief", "radio", "synthetic", "1780000000", "1780000700", "markdown")
+        bundle_file = root / "report.json"
+        bundle_file.write_text(run(env, APP, "brief", "evidence", "synthetic", "1780000000", "1780000700", "bundle"))
+        assert json.loads(run(env, APP, "brief-verify", bundle_file))["verified"]
+        envelope = json.loads(bundle_file.read_text())
+        envelope["payload_json"] += " "
+        bundle_file.write_text(json.dumps(envelope))
+        run(env, APP, "brief-verify", bundle_file, ok=False)
+
+        run(env, APP, "schedule", "fixture-brief", "report", "daily", "synthetic", "5")
+        run(env, APP, "schedule", "fixture-brief", "report", "daily", "synthetic", "5", ok=False)
+        run(env, APP, "schedule", "invalid-job", "report", "daily", "external", "5", ok=False)
+        with concurrent.futures.ThreadPoolExecutor(2) as pool:
+            results = list(pool.map(lambda _: json.loads(run(env, APP, "jobs-tick")), range(2)))
+        assert sorted(r["status"] for r in results) == ["completed","idle"]
+        snapshot = next(r["id"] for r in results if r["status"] == "completed")
+        assert json.loads(run(env, APP, "job-result", str(snapshot)))["findings"]
+        run(env, APP, "job-enable", "fixture-brief", "off")
+        run(env, APP, "schedule", "verify-workstation", "verify", "5")
+        with sqlite3.connect(state / "overwatch.sqlite") as database:
+            database.execute("INSERT INTO job_runs(name,kind,report_kind,source,started,deadline,status) VALUES('verify-workstation','verify','','local',1,2,'running')")
+        with subprocess.Popen([APP, "collect"], cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as worker:
+            try:
+                for _ in range(50):
+                    history = json.loads(run(env, APP, "job-runs", "verify-workstation"))
+                    if history and history[0]["status"] == "completed":
+                        break
+                    time.sleep(0.1)
+                else:
+                    raise AssertionError("Collector did not execute workflow")
+            finally:
+                worker.terminate()
+                worker.wait(timeout=13)
+        assert [item["status"] for item in history] == ["completed", "interrupted"]
+        result = json.loads(run(env, APP, "job-result", str(history[0]["id"])))
+        assert result["scope"] == "latest-at-most-1024-retained-local-observations"
         backup = root / "snapshot.sqlite"
         run(env, APP, "backup", str(backup))
         restored = dict(env, OVERWATCH_STATE=str(root / "restored"))
         assert json.loads(run(restored, APP, "restore", str(backup))) == {"verified": 36}
         run(restored, APP, "restore", str(backup), ok=False)
+        bad_workflow = root / "bad-workflow.sqlite"
+        shutil.copyfile(backup, bad_workflow)
+        with sqlite3.connect(bad_workflow) as database:
+            database.execute("UPDATE job_runs SET result='{}' WHERE id=?", (snapshot,))
+        bad_state = dict(env, OVERWATCH_STATE=str(root / "bad-workflow-state"))
+        run(bad_state, APP, "restore", str(bad_workflow), ok=False)
+        assert not Path(bad_state["OVERWATCH_STATE"]).exists()
+        schema_three = root / "schema-three.sqlite"
+        shutil.copyfile(backup, schema_three)
+        with sqlite3.connect(schema_three) as database:
+            database.executescript("DROP TABLE job_runs; DROP TABLE jobs; PRAGMA user_version=3;")
+            finding_id = database.execute("SELECT min(id) FROM findings").fetchone()[0]
+            database.execute("INSERT INTO finding_reviews(finding_id,recorded_at,action,value) VALUES(?,?,?,?)",
+                             (finding_id, int(time.time()), "state", "dismissed"))
+        v3_upgrade = dict(env, OVERWATCH_STATE=str(root / "v3-upgrade"))
+        assert json.loads(run(v3_upgrade, APP, "restore", str(schema_three))) == {"verified": 36}
+        assert json.loads(run(v3_upgrade, APP, "synthetic-report"))["findings"][0]["state"] == "dismissed"
+        assert len(json.loads(run(v3_upgrade, APP, "finding-reviews", str(finding_id)))) == 1
         previous = root / "previous.sqlite"
         shutil.copyfile(backup, previous)
         with sqlite3.connect(previous) as database:
-            database.executescript("DROP TABLE finding_reviews; DROP TABLE alerts; DROP TABLE alert_policy; PRAGMA user_version=1;")
+            database.executescript("DROP TABLE job_runs; DROP TABLE jobs; DROP TABLE finding_reviews; DROP TABLE alerts; DROP TABLE alert_policy; PRAGMA user_version=1;")
             database.create_function("unixepoch", 0, lambda: int(time.time()))
             database.execute("UPDATE findings SET state='acknowledged' WHERE id=(SELECT min(id) FROM findings)")
         upgraded = dict(env, OVERWATCH_STATE=str(root / "upgraded"))
@@ -98,6 +178,15 @@ def main():
                 else:
                     raise RuntimeError("dashboard did not start")
                 expect(base, "/api/v1/modules", 401)
+                expect(base, "/api/v1/reports", 401)
+                assert len(expect(base, "/api/v1/report-types", 200, key)) == 12
+                expect(base, "/api/v1/reports?source=external&since=1780000000&until=1780000700", 400, key)
+                report_selector = "kind=daily&source=synthetic&since=1780000000&until=1780000700"
+                report = expect(base, "/api/v1/reports?" + report_selector, 200, key)
+                assert len(report["measurements"]) == 4
+                assert b"section,record,field,value" in expect(base, "/api/v1/reports?" + report_selector + "&format=csv", 200, key)
+                assert len(expect(base, "/api/v1/jobs", 200, key)) == 2
+                assert expect(base, f"/api/v1/job-result?id={snapshot}", 200, key)["schema"] == "overwatch.report/v1"
                 expect(base, "/api/v1/modules", 401, "0" * 64)
                 expect(base, "/api/v1/modules", 401, key, headers={"Origin": "https://example.invalid"})
                 expect(base, "/api/v1/modules", 401, key, headers={"Host": "rebind.example.invalid"})

@@ -5,6 +5,9 @@ from src.service import module_list, configure_module, observation_page, finding
 from src.reviews import add_review, review_entries
 from src.replay import replay_finding
 from src.timeline import timeline
+from src.reporting import report_catalog, generate_report
+from src.report_formats import report_format, render_report
+from src.jobs import jobs, job_history, job_result
 
 port := env_int("OVERWATCH_PORT", 8754)
 db := connection()
@@ -246,6 +249,80 @@ server := server.route("GET", "/api/v1/finding-replay", func(req) {
         return write_result(result["status"])
     }
     return respond(200,result)
+})
+func format_response(data,format) {
+    extension := {"json":"json","csv":"csv","markdown":"md","html":"html","bundle":"json"}
+    content := {"json":"application/json","csv":"text/csv","markdown":"text/markdown","html":"text/html","bundle":"application/json"}
+    response := http_response(200,render_report(data,format))
+    response = set_header(response,"Content-Type",content[format]+"; charset=utf-8")
+    if format!="json" {
+        response = set_header(response,"Content-Disposition","attachment; filename=overwatch-report."+extension[format])
+    }
+    return safe_response(response)
+}
+
+server := server.route("GET", "/api/v1/report-types", func(req) {
+    if !authorized(req) {
+        return denied()
+    }
+    return deliver(report_catalog())
+})
+server := server.route("GET", "/api/v1/reports", func(req) {
+    if !authorized(req) {
+        return denied()
+    }
+    kind := param(req,"kind","daily")
+    source := param(req,"source","local")
+    since := to_int(param(req,"since","0"))
+    until := to_int(param(req,"until","0"))
+    format := param(req,"format","json")
+    if !report_format(format) {
+        return respond(400,{"error":"Unknown report format"})
+    }
+    report := generate_report(db,kind,source,since,until)
+    if has_key(report,"error") {
+        status := 503
+        if report["error"]=="invalid-report-query" {
+            status = 400
+        }
+        return respond(status,{"error":report["error"]})
+    }
+    return format_response(report,format)
+})
+server := server.route("GET", "/api/v1/jobs", func(req) {
+    if !authorized(req) {
+        return denied()
+    }
+    name := param(req,"name","")
+    if name=="" {
+        return deliver(jobs(db))
+    }
+    if !valid_identifier(name) {
+        return respond(400,{"error":"Invalid workflow name"})
+    }
+    return deliver(job_history(db,name))
+})
+server := server.route("GET", "/api/v1/job-result", func(req) {
+    if !authorized(req) {
+        return denied()
+    }
+    id := to_int(param(req,"id","0"))
+    format := param(req,"format","json")
+    if failed(id) || id<1 || !report_format(format) {
+        return respond(400,{"error":"Invalid workflow result query"})
+    }
+    stored := job_result(db,id)
+    if has_key(stored,"error") {
+        status := 503
+        if stored["error"]=="missing" {
+            status=404
+        }
+        return respond(status,{"error":stored["error"]})
+    }
+    if stored["kind"]!="report" && format!="json" {
+        return respond(400,{"error":"Verification results use JSON"})
+    }
+    return format_response(stored["data"],format)
 })
 server := server.route("GET", "/api/v1/evidence", func(req) {
     if !authorized(req) {

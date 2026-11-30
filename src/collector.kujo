@@ -1,5 +1,6 @@
 from src.store import connection, migrate, failed, retain
 from src.observations import ingest
+from src.jobs import run_due_job
 
 db := connection()
 if failed(db) || !migrate(db) {
@@ -73,6 +74,10 @@ while stop_file == "" || !file_exists(stop_file) {
             print("Retention maintenance failed")
         }
         next_retention = now() + 3600
+    }
+    step := run_due_job(db)
+    if has_key(step,"error") {
+        print("Local workflow scheduler failed")
     }
     sleep(2)
 }

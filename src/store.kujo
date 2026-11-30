@@ -19,21 +19,21 @@ export func connection() {
 
 export func migrate(db) {
     version := db_query(db, "PRAGMA user_version", [])
-    if failed(version) || version[0]["user_version"] > 3 {
+    if failed(version) || version[0]["user_version"] > 4 {
         return false
     }
-    if version[0]["user_version"] == 3 {
+    if version[0]["user_version"] == 4 {
         return true
     }
     if failed(db_begin_immediate(db)) {
         return false
     }
     current := db_query(db, "PRAGMA user_version", [])
-    if failed(current) || current[0]["user_version"] > 3 {
+    if failed(current) || current[0]["user_version"] > 4 {
         db_rollback(db)
         return false
     }
-    if current[0]["user_version"] == 3 {
+    if current[0]["user_version"] == 4 {
         return !failed(db_commit(db))
     }
     statements := [
@@ -65,6 +65,18 @@ export func migrate(db) {
         "CREATE TRIGGER IF NOT EXISTS module_health_audit AFTER UPDATE OF health ON modules WHEN old.health != new.health AND new.enabled=1 BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'module-health:' || new.health,new.id); END",
         "PRAGMA user_version=3"
     ]
+    if current[0]["user_version"] >= 3 {
+        statements = []
+    }
+    for sql in [
+        "CREATE TABLE IF NOT EXISTS jobs (name TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('report','verify')), report_kind TEXT NOT NULL, source TEXT NOT NULL CHECK(source IN ('local','synthetic')), every_min INTEGER NOT NULL CHECK(every_min BETWEEN 5 AND 43200), enabled INTEGER NOT NULL CHECK(enabled IN (0,1)), next_due INTEGER NOT NULL)",
+        "CREATE TABLE IF NOT EXISTS job_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL REFERENCES jobs(name), kind TEXT NOT NULL, report_kind TEXT NOT NULL, source TEXT NOT NULL, started INTEGER NOT NULL, deadline INTEGER NOT NULL, finished INTEGER, status TEXT NOT NULL CHECK(status IN ('running','completed','failed','interrupted')), summary TEXT NOT NULL DEFAULT '', result TEXT, digest TEXT)",
+        "CREATE INDEX IF NOT EXISTS job_runs_name ON job_runs(name,id DESC)",
+        "CREATE UNIQUE INDEX IF NOT EXISTS job_runs_active ON job_runs(name) WHERE status='running'",
+        "PRAGMA user_version=4"
+    ] {
+        statements = append(statements,sql)
+    }
     for sql in statements {
         if failed(db_execute(db, sql, [])) {
             db_rollback(db)
@@ -86,7 +98,7 @@ export func retain(db, days) {
         return false
     }
     cutoff := now() - days * 86400
-    if failed(db_execute(db, "DELETE FROM observations WHERE ingested < ? OR seq <= (SELECT MAX(seq)-100000 FROM observations)", [cutoff])) || failed(db_execute(db, "DELETE FROM audit WHERE ts < ? OR id <= (SELECT MAX(id)-10000 FROM audit)", [cutoff])) {
+    if failed(db_execute(db, "DELETE FROM observations WHERE ingested < ? OR seq <= (SELECT MAX(seq)-100000 FROM observations)", [cutoff])) || failed(db_execute(db, "DELETE FROM audit WHERE ts < ? OR id <= (SELECT MAX(id)-10000 FROM audit)", [cutoff])) || failed(db_execute(db,"DELETE FROM job_runs WHERE finished<?",[cutoff])) {
         db_rollback(db)
         return false
     }

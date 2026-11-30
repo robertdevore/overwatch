@@ -1,7 +1,7 @@
 name: "Overwatch workstation qualification"
 goal: "Qualify the local Kujo release for private evaluation with authorized workstation diagnostics and evidence-linked deterministic replay."
 version: "0.1.0"
-scope: "Kujo core, workstation adapters, command center, authorized scope checks, retention, backup and summary exchange."
+scope: "Kujo core, workstation adapters, command center, authorized scope checks, retention, backup, reporting, scheduled workflows and summary exchange."
 non_goals:
   - "Remote deployment, real RF qualification and public distribution"
 acceptance_criteria:
@@ -10,6 +10,8 @@ acceptance_criteria:
   - "Malformed or unauthorized control requests leave database state unchanged."
   - "Deterministic replay generates the expected findings and rejects invalid inputs."
   - "Backup restore works in a fresh private directory and rejects contradictory stored evidence."
+  - "Reports preserve source and period boundaries and reproduce retained finding evidence."
+  - "Concurrent collectors claim each due workflow once and expired claims have an inspectable outcome."
   - "Release notes identify all unverified hardware and platform capabilities."
 eval_requirements:
   - description: "Run the core and API suite"

@@ -1,0 +1,181 @@
+from src.store import failed
+from src.service import finding_page, history_filter
+from src.timeline import timeline
+from src.replay import replay_finding
+
+export func report_catalog() {
+    return [
+        {"id":"daily","title":"Daily Environmental Briefing","seconds":86400,"module":"","collection":"measurements"},
+        {"id":"weekly","title":"Weekly Intelligence Summary","seconds":604800,"module":"","collection":"measurements"},
+        {"id":"monthly-network","title":"Monthly Network Health Assessment","seconds":2592000,"module":"network","collection":"measurements"},
+        {"id":"wireless","title":"Wireless Environment Assessment","seconds":86400,"module":"wifi","collection":"wireless"},
+        {"id":"equipment","title":"Registered Equipment Availability Report","seconds":604800,"module":"","collection":"equipment"},
+        {"id":"radio","title":"Radio Activity Assessment","seconds":86400,"module":"radio","collection":"measurements"},
+        {"id":"infrastructure","title":"Infrastructure Change Report","seconds":604800,"module":"","collection":"infrastructure"},
+        {"id":"sensor-health","title":"Sensor Health Report","seconds":86400,"module":"","collection":"health"},
+        {"id":"significant-events","title":"Significant Event Report","seconds":604800,"module":"","collection":"events"},
+        {"id":"baseline","title":"Baseline Comparison Report","seconds":604800,"module":"","collection":"measurements"},
+        {"id":"evidence","title":"Evidence Review","seconds":604800,"module":"","collection":"events"},
+        {"id":"diagnostics","title":"System Diagnostics Report","seconds":86400,"module":"","collection":"diagnostics"}
+    ]
+}
+
+export func report_definition(id) {
+    for item in report_catalog() {
+        if item["id"] == id {
+            return item
+        }
+    }
+    return {}
+}
+
+func measurements(db, source, module, wireless, since, until) {
+    return db_query(db, "SELECT module,metric,unit,COUNT(*) AS samples,MIN(value) AS low,MAX(value) AS high,CASE WHEN metric!='channel' THEN AVG(value) END AS mean,MIN(ts) AS first_ts,MAX(ts) AS last_ts FROM observations WHERE source=? AND ts>=? AND ts<? AND (source='synthetic' OR CAST(ingested AS INTEGER)<=?) AND (?='' OR module=? OR (? AND module='bluetooth')) GROUP BY module,metric,unit ORDER BY module,metric,unit", [source,since,until,until,module,module,wireless])
+}
+
+func comparisons(current, prior) {
+    output := []
+    for row in current {
+        for old in prior {
+            if row["module"] == old["module"] && row["metric"] == old["metric"] && row["unit"] == old["unit"] && row["metric"] != "channel" {
+                output = append(output,{"module":row["module"],"metric":row["metric"],"unit":row["unit"],"samples":row["samples"],"previous_samples":old["samples"],"mean":row["mean"],"previous_mean":old["mean"],"delta":row["mean"]-old["mean"]})
+            }
+        }
+    }
+    return output
+}
+
+func finding_summary(db, spec, source, since, until) {
+    filter := history_filter(spec["module"],0,until-1,true)
+    filter["since"] = since
+    filter["wireless"] = spec["collection"] == "wireless"
+    rows := finding_page(db,source,filter)
+    if failed(rows) {
+        return rows
+    }
+    output := []
+    checked := 0
+    # At most eight stored conclusions are recalculated per report.
+    for row in reverse(rows) {
+        if len(output) >= 8 {
+            break
+        }
+        if row["state"] == "false-positive" || row["state"] == "dismissed" {
+            continue
+        }
+        replay := replay_finding(db,row["id"],source,until)
+        if replay["status"] == "storage-error" {
+            return {"error":"finding-replay-failed"}
+        }
+        item := {"id":row["id"],"title":row["title"],"severity":row["severity"],"confidence":row["confidence"],"state":row["state"],"method":row["method"],"module":row["module"],"ts":row["ts"],"evidence_digest":row["digest"],"reproduction":replay["status"]}
+        if replay["status"] == "reproduced" {
+            checked = checked + 1
+            item["baseline_digests"] = replay["baseline_digests"]
+            item["deviation"] = replay["recomputed"]["delta"]
+            item["threshold"] = replay["recomputed"]["threshold"]
+        }
+        output = append(output,item)
+    }
+    return {"records":output,"reproduced":checked}
+}
+
+func report_snapshot(db, spec, source, since, until) {
+    mode := spec["collection"]
+    width := until-since
+    prior_since := to_int(max(0,since-width))
+    current_data := []
+    previous_data := []
+    events := []
+    engineering := []
+    limitations := ["Results cover retained records in the selected source and interval.", "Reproduction confirms detector arithmetic against retained inputs. Physical accuracy requires independent validation."]
+    limitations = append(limitations,"Findings are bounded to eight reproduced or pending records. Timeline excerpts include up to 20 events.")
+    questions := []
+    if source == "synthetic" {
+        limitations = append(limitations,"Synthetic fixture data provides no evidence about the physical environment.")
+    }
+    if contains(["measurements","wireless"],mode) {
+        current_data = measurements(db,source,spec["module"],mode=="wireless",since,until)
+        previous_data = measurements(db,source,spec["module"],mode=="wireless",prior_since,since)
+    }
+    if mode == "events" {
+        events = timeline(db,source,"",since,until-1)
+    }
+    if source == "local" && contains(["infrastructure","health"],mode) {
+        events = db_query(db,"SELECT ts,'operational' AS kind,subject,action AS detail FROM audit WHERE ts>=? AND ts<? AND (action LIKE 'module-health:%' OR (? AND (action LIKE 'module:%' OR action LIKE 'alert-policy:%' OR action='asset-authorized'))) ORDER BY ts DESC,id DESC LIMIT 20",[since,until,mode=="infrastructure"])
+    }
+    if mode == "equipment" && source == "local" {
+        engineering = db_query(db,"SELECT id,label,category,scope,created,'unverified' AS availability FROM assets WHERE created<? ORDER BY id LIMIT 50",[until])
+        questions = append(questions,"Which registered assets have independently confirmed availability during the period?")
+        limitations = append(limitations,"Registry entries record authorization. Device availability requires an authorized measurement linked to the asset.")
+    }
+    if mode == "diagnostics" && source == "local" {
+        engineering = db_query(db,"SELECT id,enabled,interval_s,last_attempt,health FROM modules ORDER BY id",[])
+        storage := db_query(db,"SELECT 'storage' AS id,(SELECT page_count FROM pragma_page_count()) AS pages,(SELECT page_size FROM pragma_page_size()) AS bytes_per_page,(SELECT freelist_count FROM pragma_freelist_count()) AS reusable_pages",[])
+        if failed(storage) || failed(engineering) {
+            return {"error":"diagnostics-query-failed"}
+        }
+        engineering = append(engineering,storage[0])
+        limitations = append(limitations,"Diagnostics show collection state at generation time.")
+    }
+    if source == "synthetic" && contains(["equipment","health","diagnostics","infrastructure"],mode) {
+        limitations = append(limitations,"Workstation registry, diagnostics and configuration are excluded from synthetic reports.")
+    }
+    if spec["module"] == "radio" && source == "local" {
+        limitations = append(limitations,"Receiver-backed RF sampling is currently unqualified.")
+    }
+    if failed(current_data) || failed(previous_data) || failed(events) || failed(engineering) {
+        return {"error":"report-query-failed"}
+    }
+    event_rows := []
+    for event in events {
+        if len(event_rows) == 20 {
+            break
+        }
+        if mode == "infrastructure" && event["kind"] != "operational" {
+            continue
+        }
+        if mode == "health" && (event["kind"] != "operational" || !starts_with(event["detail"],"module-health:")) {
+            continue
+        }
+        event_rows = append(event_rows,event)
+    }
+    summaries := {"records":[],"reproduced":0}
+    if !contains(["equipment","diagnostics","health","infrastructure"],mode) {
+        summaries = finding_summary(db,spec,source,since,until)
+    }
+    if failed(summaries) || has_key(summaries,"error") {
+        return {"error":"report-findings-failed"}
+    }
+    observed := 0
+    for row in current_data {
+        observed = observed + row["samples"]
+    }
+    if observed == 0 && len(summaries["records"]) == 0 && len(event_rows) == 0 {
+        questions = append(questions,"Was in-scope collection active and retained throughout the selected interval?")
+    }
+    recommendations := ["Check collection coverage before drawing conclusions from absent or sparse records."]
+    if len(summaries["records"]) > summaries["reproduced"] {
+        recommendations = append(recommendations,"Inspect unavailable or contradictory finding evidence before relying on the summary.")
+    }
+    return {"schema":"overwatch.report/v1","source":source,"kind":spec["id"],"title":spec["title"],"period":{"since":since,"until_exclusive":until,"previous_since":prior_since},"generated_at":to_int(now()),"generator":"deterministic","summary":to_string(observed)+" measurements, "+to_string(len(event_rows))+" timeline events, "+to_string(len(engineering))+" operational records and "+to_string(summaries["reproduced"])+" reproduced findings shown.","measurements":current_data,"previous_measurements":previous_data,"comparisons":comparisons(current_data,previous_data),"findings":summaries["records"],"events":event_rows,"operational_records":engineering,"collection_limits":limitations,"unresolved_questions":questions,"recommendations":recommendations}
+}
+
+export func generate_report(db, kind, source, since, until) {
+    definition := report_definition(kind)
+    if len(definition) == 0 || !contains(["local","synthetic"],source) || type(since) != "int" || type(until) != "int" || since < 0 || until <= since || until-since > 31622400 || until > to_int(now())+1 {
+        return {"error":"invalid-report-query"}
+    }
+    if failed(db_begin(db)) {
+        return {"error":"report-snapshot-unavailable"}
+    }
+    report := report_snapshot(db,definition,source,since,until)
+    if has_key(report,"error") {
+        db_rollback(db)
+        return report
+    }
+    if failed(db_commit(db)) {
+        db_rollback(db)
+        return {"error":"report-snapshot-unavailable"}
+    }
+    return report
+}

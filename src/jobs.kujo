@@ -1,0 +1,177 @@
+from src.store import failed
+from src.observations import valid_identifier, verify_record
+from src.reporting import report_definition, generate_report
+
+export func schedule_job(db,name,kind,report,source,minutes) {
+    if !valid_identifier(name) || !contains(["report","verify"],kind) || !contains(["local","synthetic"],source) || type(minutes)!="int" || minutes<5 || minutes>43200 {
+        return "invalid"
+    }
+    if (kind=="report" && len(report_definition(report))==0) || (kind=="verify" && (source!="local" || report!="")) {
+        return "invalid"
+    }
+    result := db_query(db,"INSERT INTO jobs(name,kind,report_kind,source,every_min,enabled,next_due) SELECT ?,?,?,?,?,1,? WHERE (SELECT count(*) FROM jobs)<24 ON CONFLICT(name) DO NOTHING RETURNING name",[name,kind,report,source,minutes,to_int(now())])
+    if failed(result) {
+        return "storage-error"
+    }
+    if len(result)==0 {
+        return "duplicate-or-capacity"
+    }
+    return "updated"
+}
+
+export func job_enabled(db,name,enabled) {
+    if !valid_identifier(name) || type(enabled)!="int" || !contains([0,1],enabled) {
+        return "invalid"
+    }
+    result := db_query(db,"UPDATE jobs SET next_due=CASE WHEN enabled=0 AND ?=1 THEN ? ELSE next_due END,enabled=? WHERE name=? RETURNING name",[enabled,to_int(now()),enabled,name])
+    if failed(result) {
+        return "storage-error"
+    }
+    if len(result)==0 {
+        return "missing"
+    }
+    return "updated"
+}
+
+export func jobs(db) {
+    return db_query(db,"SELECT j.*,CASE j.kind WHEN 'report' THEN 'Generate a retained-data report' ELSE 'Verify the most recent local observation digests' END AS description,'interval' AS trigger_type,'private-state-read-write' AS permission,60 AS lease_seconds,65536 AS result_limit_bytes,(SELECT status FROM job_runs r WHERE r.name=j.name ORDER BY r.id DESC LIMIT 1) AS last_status,(SELECT id FROM job_runs r WHERE r.name=j.name ORDER BY r.id DESC LIMIT 1) AS last_run_id FROM jobs j ORDER BY j.name",[])
+}
+
+export func job_history(db,name) {
+    return db_query(db,"SELECT id,name,kind,report_kind,source,started,deadline,finished,status,summary,digest FROM job_runs WHERE name=? ORDER BY id DESC LIMIT 8",[name])
+}
+
+export func job_result(db,id) {
+    rows := db_query(db,"SELECT kind,result,digest FROM job_runs WHERE id=? AND status='completed'",[id])
+    if failed(rows) {
+        return {"error":"storage-error"}
+    }
+    if len(rows)==0 {
+        return {"error":"missing"}
+    }
+    raw := rows[0]["result"]
+    if sha256(raw)!=rows[0]["digest"] {
+        return {"error":"result-integrity-mismatch"}
+    }
+    decoded := parse_json(raw)
+    if type(decoded)!="dict" || has_key(decoded,"schema")==0 || (rows[0]["kind"]=="report" && decoded["schema"]!="overwatch.report/v1") || (rows[0]["kind"]=="verify" && decoded["schema"]!="overwatch.verification/v1") {
+        return {"error":"result-schema-mismatch"}
+    }
+    return {"kind":rows[0]["kind"],"data":decoded}
+}
+
+func abandon(db) {
+    db_rollback(db)
+    return {"error":"storage-error"}
+}
+
+func claim_job(db, stamp) {
+    if failed(db_begin_immediate(db)) {
+        return {"error":"storage-error"}
+    }
+    if failed(db_execute(db,"UPDATE job_runs SET status='interrupted',finished=?,summary='Worker lease expired' WHERE status='running' AND deadline<=?",[stamp,stamp])) {
+        return abandon(db)
+    }
+    rows := db_query(db,"SELECT * FROM jobs j WHERE j.enabled=1 AND j.next_due<=? AND NOT EXISTS(SELECT 1 FROM job_runs r WHERE r.name=j.name AND r.status='running') ORDER BY j.next_due,j.name LIMIT 1",[stamp])
+    if failed(rows) {
+        return abandon(db)
+    }
+    claim := {}
+    if len(rows)>0 {
+        job := rows[0]
+        run := db_query(db,"INSERT INTO job_runs(name,kind,report_kind,source,started,deadline,status) VALUES(?,?,?,?,?,?,'running') RETURNING id",[job["name"],job["kind"],job["report_kind"],job["source"],stamp,stamp+60])
+        if failed(run) || len(run)!=1 || failed(db_execute(db,"UPDATE jobs SET next_due=? WHERE name=?",[stamp+job["every_min"]*60,job["name"]])) {
+            return abandon(db)
+        }
+        if failed(db_execute(db,"DELETE FROM job_runs WHERE name=? AND id NOT IN (SELECT id FROM job_runs WHERE name=? ORDER BY id DESC LIMIT 8)",[job["name"],job["name"]])) {
+            return abandon(db)
+        }
+        claim = job
+        claim["run_id"] = run[0]["id"]
+    }
+    if failed(db_commit(db)) {
+        return abandon(db)
+    }
+    return claim
+}
+
+func verify_recent(db) {
+    rows := db_query(db,"SELECT * FROM observations WHERE source='local' ORDER BY seq DESC LIMIT 1024",[])
+    if failed(rows) {
+        return {"error":"storage-error"}
+    }
+    for row in rows {
+        if !verify_record(row) {
+            return {"error":"observation-integrity-mismatch"}
+        }
+    }
+    return {"schema":"overwatch.verification/v1","scope":"latest-at-most-1024-retained-local-observations","verified":len(rows),"generated_at":to_int(now())}
+}
+
+export func run_due_job(db) {
+    stamp := to_int(now())
+    due := db_query(db,"SELECT EXISTS(SELECT 1 FROM jobs WHERE enabled=1 AND next_due<=?) OR EXISTS(SELECT 1 FROM job_runs WHERE status='running' AND deadline<=?) AS pending",[stamp,stamp])
+    if failed(due) {
+        return {"error":"storage-error"}
+    }
+    if due[0]["pending"]==0 {
+        return {"status":"idle"}
+    }
+    claim := claim_job(db,stamp)
+    if len(claim)==0 {
+        return {"status":"idle"}
+    }
+    if has_key(claim,"error") {
+        return claim
+    }
+    result := {}
+    if claim["kind"]=="report" {
+        definition := report_definition(claim["report_kind"])
+        if len(definition)>0 {
+            cutoff := stamp
+            if claim["source"]=="synthetic" {
+                fixtures := db_query(db,"SELECT MAX(ts) AS latest FROM observations WHERE source='synthetic'",[])
+                if failed(fixtures) {
+                    result = {"error":"synthetic-cutoff-unavailable"}
+                } else if type(fixtures[0]["latest"])=="int" {
+                    cutoff = fixtures[0]["latest"]+1
+                }
+            }
+            if has_key(result,"error")==0 {
+                result = generate_report(db,definition["id"],claim["source"],to_int(max(0,cutoff-definition["seconds"])),cutoff)
+            }
+        } else {
+            result = {"error":"unknown-report-kind"}
+        }
+    } else {
+        result = verify_recent(db)
+    }
+    encoded := to_json(result)
+    status := "completed"
+    summary := "Local snapshot saved"
+    digest := sha256(encoded)
+    if len(encoded)>65536 || has_key(result,"error") {
+        status = "failed"
+        summary = "Result exceeded 64 KiB"
+        if has_key(result,"error") {
+            summary = result["error"]
+        }
+        encoded = null
+        digest = null
+    }
+    finished := to_int(now())
+    if finished>=stamp+60 {
+        status = "interrupted"
+        summary = "Worker lease expired"
+        encoded = null
+        digest = null
+    }
+    saved := db_query(db,"UPDATE job_runs SET finished=?,status=?,summary=?,result=?,digest=? WHERE id=? AND status='running' RETURNING id",[finished,status,summary,encoded,digest,claim["run_id"]])
+    if failed(saved) {
+        return {"error":"storage-error"}
+    }
+    if len(saved)==0 {
+        return {"status":"interrupted","id":claim["run_id"]}
+    }
+    return {"status":status,"id":claim["run_id"],"name":claim["name"]}
+}
