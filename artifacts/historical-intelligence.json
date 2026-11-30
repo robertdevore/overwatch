@@ -1,0 +1,32 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "30ea18a0e4a72e701e7fcf1cfe14f6e3e808e9d8",
+  "kujo": "1.10.0",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "database_schema": 3,
+  "checks": {
+    "kujo_compile": "pass",
+    "spec": "pass",
+    "core_api_and_migration": "pass",
+    "chromium": "pass",
+    "native_collector": "pass",
+    "live_rf": "unverified"
+  },
+  "eval": {
+    "run_id": "eval-390a35a2-1351-4288-ad78-94f4df37ac0f",
+    "passed": 2,
+    "failed": 0,
+    "verdict": "pass"
+  },
+  "runledger": "2026-11-30-codex-overwatch-historical-intelligence-and-finding-reviews-001",
+  "benchmark": {
+    "average_query_ms": 5.499370740000013,
+    "history_queries": 100,
+    "ingestion_ms": 9064.693301000001,
+    "ingestion_rows_per_second": 441.2725138266649,
+    "rows": 4000,
+    "database_bytes": 2301952,
+    "wall_seconds": 9.73,
+    "maximum_rss_bytes": 18362368
+  }
+}

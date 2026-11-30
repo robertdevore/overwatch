@@ -68,3 +68,9 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere }
 #alerts { max-height: 300px; overflow: auto }
 
 #waterfall { height: 135px }
+
+#review { max-height: 85vh; overflow: auto }
+#review-entries { overflow-wrap: anywhere }
+#add-review { display: grid; gap: .6rem; margin-top: 1rem }
+#review-value { width: 100%; font: inherit }
+#timeline { max-height: 300px; overflow: auto }

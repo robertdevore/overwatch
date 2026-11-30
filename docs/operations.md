@@ -14,7 +14,7 @@ Use separate state directories for real operations and demos when practical. Rep
 
 An alert groups repeated baseline deviations of the same series. The default five-minute cooldown begins at resolution. The module policy changes future alert emission while leaving measurements and findings available. Schema version 2 adds alert policy and grouping. It starts grouping new findings and leaves existing findings in history.
 
-The collector takes an SQLite claim for each scheduled sample, calls the fixed adapter command, validates the bounded output, then updates health. Repeat attempts follow the configured interval. A killed collector can leave a module marked collecting until the next due attempt.
+The collector takes an SQLite claim for each scheduled sample, calls the fixed adapter command, validates the bounded output, then updates health. Repeat attempts follow the configured interval. A stalled collector is shown as stale after the freshness deadline. Retained health transitions show the last reported adapter outcomes.
 
 ## CLI
 
@@ -34,7 +34,10 @@ The collector takes an SQLite claim for each scheduled sample, calls the fixed a
 | `report`, `synthetic-report` | Generate JSON aggregates and evidence-linked findings |
 | `alerts SOURCE`, `alert ID STATE` | List in-app alert groups and acknowledge or resolve them |
 | `alert-policy [MODULE enable\|disable COOLDOWN_SECONDS]` | List alert policy or update one module policy |
-| `finding ID open\|acknowledged\|resolved` | Update a finding's review state |
+| `finding ID STATE` | Set open, acknowledged, resolved, dismissed or false-positive disposition |
+| `finding-note ID TEXT`, `finding-link ID DIGEST` | Append an analyst note or link a retained observation from the same data source |
+| `finding-reviews ID`, `finding-replay ID` | Inspect review history and reproduce the stored detector result |
+| `timeline SOURCE [SINCE UNTIL]` | Display retained intelligence and configuration events. Use Unix seconds for range boundaries. |
 | `evidence DIGEST`, `verify` | Inspect one record or validate the normalized payloads and indexed values |
 | `retain DAYS` | Apply the specified 1–365 day retention policy immediately |
 | `backup PATH`, `restore PATH` | Write a fresh snapshot or restore into a fresh private state directory |

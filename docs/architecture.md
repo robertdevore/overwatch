@@ -27,13 +27,17 @@ An adapter extension should expose permissions and acquisition failure, pass mea
 | Finding | A deviation from that baseline, with a method version, magnitude, threshold, evidence digests and alternative explanations |
 | Related deviation | A separate finding for the same subject, sensor and source in the previous 120 seconds, from a different module |
 | Alert group | One unresolved in-app alert per series, counting repeated deviations and linking the most recent supporting finding |
-| Review state | Operator-controlled open, acknowledged or resolved state with a SQLite audit receipt |
+| Review state | Append-only analyst dispositions, notes and same-source evidence links. Dispositions include open, acknowledged, resolved, dismissed and false-positive. |
 
 The rolling detector uses the sample mean and sample standard deviation with Bessel's correction. It finds an absolute deviation at or above the greater of three standard deviations and a unit-specific floor. Floors are 8 dBm, 25 ms or Mbps, and 1 for other tracked measurements. A prior flagged reading is skipped during baseline selection. Channel is categorical and omitted from this detector.
 
 Findings use advisory severity and limited confidence. Sample quality, evidence completeness and operational impact all depend on the adapter and environment. Local Wi-Fi metrics are associated-link readings without a stable access point identity. Switching access points can change the series, so review the current link and compare with independent evidence. A coincident change may support an investigation. Establishing causation requires verification outside this engine. Synthetic test outcomes do not establish real-world sensitivity, specificity or false-positive rates.
 
-Playback filters readings and findings by measurement timestamp. Finding dispositions and module state displayed alongside historical readings reflect the current database. A fully reconstructed as-of state requires a separate event-sourced projection. Baseline references can expire independently; the exact list of baseline digests and summary statistics remain in a finding while its primary observation is retained.
+Historical playback applies a measurement-time range and, for live observations, includes only records already ingested at the cutoff. Synthetic scenarios use fixture time for observations and findings. Analyst reviews use the workstation clock in both modes. A marker identifies findings with later review activity. The event timeline shows finding creation, review actions, and retained workstation configuration and reported health transitions. Playback hides current collection controls, assets and alerts. Historical alert and asset snapshots remain unimplemented.
+
+Finding reproduction uses the same versioned detector and the persisted ordered list of baseline digests. It checks normalized records, enforces matching series and chronology, and compares the computed statistics and threshold against the finding. The result distinguishes reproduced analysis, expired baseline records, and contradictory evidence. This confirms arithmetic from the selected samples. The digest checks do not establish physical accuracy or independently authenticate the stored finding.
+
+Schema 3 adds indexed review history and timeline queries. It backfills retained legacy finding transitions from audit. If a legacy finding's disposition differs from the last retained transition, migration records the known current value at migration time. Transitions already removed by retention cannot be reconstructed.
 
 ## Data lifecycle
 

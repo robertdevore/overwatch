@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Historical playback projects dispositions at the selected cutoff and includes an intelligence and configuration timeline.
+- Analysts can annotate, link evidence, dismiss, mark false positives, acknowledge, resolve and reopen findings. Schema 3 preserves retained legacy dispositions.
+- Reproduce detector results from retained baseline readings through the dashboard, CLI or local API.
+
 ## 0.1.0 workstation preview
 
 - Kujo CLI, authenticated loopback dashboard and bounded macOS collector.

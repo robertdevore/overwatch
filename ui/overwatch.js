@@ -9,6 +9,7 @@ let refreshRequested = false;
 let generation = 0;
 let initialView = true;
 let radioScenario;
+let activeReview;
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -38,14 +39,19 @@ async function api(path, data) {
     headers["Content-Type"] = "application/json";
   }
   const response = await fetch("/api/v1/" + path, options);
-  if (!response.ok) throw new Error((await response.json()).error || "Request failed");
+  if (!response.ok) {
+    const problem = await response.json().catch(() => ({}));
+    throw new Error(problem.error ?? `Request failed (${response.status})`);
+  }
   return response.json();
 }
 
 function query() {
   const params = new URLSearchParams({ source: byId("source").value, latest: "1" });
-  const until = byId("until").value;
-  if (until) params.set("until", String(Math.floor(new Date(until).getTime() / 1000)));
+  for (const name of ["since","until"]) {
+    const date = byId(name).value;
+    if (date) params.set(name, String(Math.floor(new Date(date).getTime() / 1000)));
+  }
   return params;
 }
 
@@ -112,24 +118,105 @@ function renderFinding(finding) {
   description.append(element("strong", finding.title),
     element("p", `${names[finding.module]} · ${finding.state} · ${finding.confidence} confidence`),
     element("p", `${evidence.sample_count} baseline readings · ${evidence.related_deviations.length} related deviations`));
+  if (byId("until").value && finding.later_review) {
+    description.append(element("p", "Review activity after the playback cutoff"));
+  }
   const actions = element("div", "", "inline");
   actions.append(button("Observation", () => viewEvidence(finding.digest)));
   const details = element("details");
   details.append(element("summary", "Analysis"), element("pre", JSON.stringify(evidence, null, 2)));
   description.append(details);
-  if (!byId("until").value) {
-    for (const state of ["acknowledged", "resolved"].filter(item => item !== finding.state)) {
-      actions.append(button(state === "resolved" ? "Resolve" : "Acknowledge", async () => {
-        try {
-          await api("findings", { id: finding.id, state });
-          refresh();
-        } catch (error) { showError(error.message); }
-      }));
-    }
-  }
+  actions.append(button("Review", () => openReview(finding)));
   node.append(description, actions);
   return node;
 }
+
+async function reviewHistory(context) {
+  const entries = await api("finding-reviews?" + context.params);
+  if (activeReview !== context) return;
+  list(byId("review-entries"), entries, entry => {
+    const item = element("li", `${time(entry.recorded_at)} · ${entry.action} · ${entry.value}`);
+    if (entry.action === "link" && entry.evidence_available) {
+      item.append(" ", button("Inspect", () => viewEvidence(entry.value)));
+    } else if (entry.action === "link") {
+      item.append(" · Observation unavailable at this time");
+    }
+    return item;
+  }, "No review activity in this view.");
+}
+
+function reviewFields() {
+  const action = byId("review-action").value;
+  const value = byId("review-value");
+  const label = byId("review-value-label");
+  byId("review-state").hidden = action !== "state";
+  document.querySelector('label[for="review-state"]').hidden = action !== "state";
+  value.hidden = action === "state";
+  value.required = action !== "state";
+  label.hidden = action === "state";
+  label.textContent = action === "link" ? "Observation SHA-256 digest" : "Analyst note";
+  value.maxLength = action === "link" ? 64 : 500;
+  value.value = "";
+}
+
+async function openReview(finding) {
+  const params = query();
+  params.set("id", String(finding.id));
+  const context = { id: finding.id, params };
+  activeReview = context;
+  byId("review-title").textContent = finding.title;
+  byId("review-status").textContent = `Disposition: ${finding.state}`;
+  byId("review-entries").replaceChildren();
+  byId("replay-output").hidden = true;
+  byId("replay-output").replaceChildren();
+  byId("add-review").hidden = params.has("until");
+  byId("add-review").reset();
+  byId("review-state").value = finding.state;
+  reviewFields();
+  byId("review").showModal();
+  try {
+    await reviewHistory(context);
+  } catch (error) {
+    if (activeReview === context) byId("review-status").textContent = error.message;
+  }
+}
+
+byId("review-action").addEventListener("change", reviewFields);
+byId("review").addEventListener("close", () => { activeReview = undefined; });
+byId("add-review").addEventListener("submit", async event => {
+  event.preventDefault();
+  const context = activeReview;
+  if (!context || context.params.has("until")) return;
+  const action = byId("review-action").value;
+  const value = action === "state" ? byId("review-state").value : byId("review-value").value.trim();
+  const submit = event.submitter;
+  try {
+    if (submit) submit.disabled = true;
+    await api("finding-reviews?" + context.params, { id: context.id, action, value });
+    if (activeReview !== context) return;
+    byId("review-status").textContent = action === "state" ? `Disposition: ${value}` : "Review entry saved";
+    byId("review-value").value = "";
+    await reviewHistory(context);
+    refresh();
+  } catch (error) {
+    if (activeReview === context) byId("review-status").textContent = error.message;
+  } finally {
+    if (submit) submit.disabled = false;
+  }
+});
+byId("replay-finding").addEventListener("click", async () => {
+  const context = activeReview;
+  if (!context) return;
+  const target = byId("replay-output");
+  try {
+    target.textContent = "Reproducing analysis…";
+    target.hidden = false;
+    const result = await api("finding-replay?" + context.params);
+    if (activeReview === context) target.textContent = JSON.stringify(result, null, 2);
+  } catch (error) {
+    if (activeReview === context) target.textContent = error.message;
+  }
+});
 
 function renderAlert(alert) {
   const node = element("div", "", "row");
@@ -224,16 +311,18 @@ async function refresh() {
   try {
     const params = query();
     const module = byId("module").value;
-    const [readings, findings, modules, assets, alerts] = await Promise.all([
+    const [readings, findings, modules, assets, alerts, events] = await Promise.all([
       api("observations?" + params + "&module=" + module),
-      api("findings?" + params),
+      api("findings?" + params + "&module=" + module),
       api("modules"),
       api("assets"),
       api("alerts?" + params),
+      api("timeline?" + params + "&module=" + module),
     ]);
     if (generation !== requestGeneration) return;
     rows = readings;
-    const filtered = findings.filter(finding => !module || finding.module === module);
+    const historical = params.has("until");
+    for (const id of ["alert-summary","alert-panel","module-panel","asset-panel"]) byId(id).hidden = historical;
     const source = params.get("source");
     if (source === "synthetic" && module === "radio") {
       const scenario = radioScenario || await api("radio/replay");
@@ -259,9 +348,14 @@ async function refresh() {
       list(byId("modules"), modules, renderModule, "No modules");
     }
     if (!byId("findings").contains(document.activeElement) || initialView) {
-      list(byId("findings"), filtered.toReversed(), renderFinding, "No findings in this view.");
+      list(byId("findings"), findings.toReversed(), renderFinding, "No findings in this view.");
     }
     list(byId("assets"), assets, asset => element("div", `${asset.label} · ${asset.category} · ${asset.scope}`, "row"), "Register authorized equipment through the CLI.");
+    list(byId("timeline"), events, event => {
+      const node = element("div", "", "row");
+      node.append(element("span", time(event.ts)), element("span", `${event.subject} · ${event.kind} · ${event.detail}`));
+      return node;
+    }, "No recorded events in this range.");
     const observed = byId("observations");
     if (!observed.contains(document.activeElement) || initialView) {
       observed.replaceChildren(...readings.toReversed().slice(0, 250).map(row => {
@@ -311,8 +405,12 @@ byId("lock").addEventListener("click", () => {
   byId("lock").hidden = true;
   byId("connection").textContent = "Locked";
   byId("evidence").close();
+  byId("review").close();
+  activeReview = undefined;
+  byId("review-entries").replaceChildren();
+  byId("replay-output").replaceChildren();
   byId("evidence-body").replaceChildren();
-  for (const id of ["assets", "observations", "findings", "series", "modules", "alerts"]) byId(id).replaceChildren();
+  for (const id of ["assets", "observations", "findings", "series", "modules", "alerts", "timeline"]) byId(id).replaceChildren();
   byId("chart").width = 0;
   showError();
   byId("key").focus();
@@ -322,8 +420,8 @@ function redraw() {
   initialView = true;
   refresh();
 }
-for (const id of ["source", "module", "until"]) byId(id).addEventListener("change", redraw);
+for (const id of ["source", "module", "since", "until"]) byId(id).addEventListener("change", redraw);
 byId("series").addEventListener("change", chart);
-byId("return-live").addEventListener("click", () => { byId("until").value = ""; redraw(); });
+byId("return-live").addEventListener("click", () => { byId("until").value = ""; byId("since").value = ""; redraw(); });
 new ResizeObserver(chart).observe(document.querySelector(".plot"));
 setInterval(() => { if (!document.hidden) refresh(); }, 5000);

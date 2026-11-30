@@ -53,3 +53,9 @@ See the redacted [verification receipt](../artifacts/verification.json) and [mea
 | Advanced modules | Explicit local summary exchange works | Distributed authenticated sensors, automation registry, optional provider policy, additional reports and formats |
 
 The current code is suitable for private workstation evaluation. The release candidate criteria in the original implementation directive remain open.
+
+## Historical intelligence checkpoint
+
+Schema 3 verification exercised legacy disposition migration, current and historical review transcripts, sequence-bounded history, same-source evidence links, detector reproduction, expired evidence, and detection of changed stored score inputs. The Chromium flow saved an analyst note, reproduced a finding, and confirmed that replay hides controls and reviews added after the cutoff. The native test again observed Wi-Fi, Bluetooth and host network metrics. No compatible RTL USB candidate was detected.
+
+The [historical intelligence receipt](../artifacts/historical-intelligence.json) records the repeated synthetic microbenchmark. This run observed 441.27 ingested rows/s and 5.499 ms averaged over 100 bounded history queries. The initial workstation and schema 3 benchmarks ran separately on the same host. These runs do not isolate the cause of their performance difference.

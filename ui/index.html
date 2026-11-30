@@ -31,13 +31,14 @@
       <select id="source"><option value="local">Live workstation</option><option value="synthetic">Synthetic replay</option></select></div>
       <div><label for="module">Module</label>
       <select id="module"><option value="">All modules</option><option value="wifi">Wi-Fi</option><option value="bluetooth">Bluetooth</option><option value="network">Network</option><option value="radio">Radio</option></select></div>
+      <div><label for="since">From</label><input type="datetime-local" id="since" step="1"></div>
       <div><label for="until">Playback through</label><input type="datetime-local" id="until" step="1"></div>
       <button class="secondary" id="return-live">Clear time filter</button>
     </nav>
     <section class="summary" aria-label="Current view">
       <div><p>Source</p><strong id="source-status"></strong></div>
       <div><p>Observations shown</p><strong id="observation-count"></strong></div>
-      <div><p>Unresolved alerts shown</p><strong id="alert-count"></strong></div>
+      <div id="alert-summary"><p>Unresolved alerts shown</p><strong id="alert-count"></strong></div>
       <div><p>Latest measurement</p><strong id="freshness"></strong></div>
     </section>
     <div class="panels">
@@ -45,7 +46,7 @@
         <header><h2>Measurement history</h2><label for="series">Series</label><select id="series"></select></header>
         <div class="plot"><canvas id="chart" role="img"></canvas><p id="no-series">No measurements in this view.</p></div>
       </section>
-      <section class="panel">
+      <section class="panel" id="module-panel">
         <header><h2>Collection modules</h2></header>
         <div id="modules"></div>
       </section>
@@ -65,15 +66,33 @@
     </section>
     <div class="panels">
       <section class="panel"><header><h2>Findings and evidence</h2></header><div id="findings"></div></section>
-      <section class="panel"><header><h2>Authorized equipment</h2></header><div id="assets"></div></section>
+      <section class="panel" id="asset-panel"><header><h2>Authorized equipment</h2></header><div id="assets"></div></section>
     </div>
-    <section class="panel alerts-panel"><header><h2>Current alerts</h2></header><div id="alerts"></div></section>
+    <section class="panel alerts-panel"><header><h2>Intelligence timeline</h2></header><div id="timeline"></div></section>
+    <section class="panel alerts-panel" id="alert-panel"><header><h2>Current alerts</h2></header><div id="alerts"></div></section>
     <section class="panel">
       <header><h2>Observation log</h2></header>
       <div class="scroll"><table><thead><tr><th>Time</th><th>Module</th><th>Subject</th><th>Metric</th><th>Value</th><th>Quality</th><th>Evidence</th></tr></thead><tbody id="observations"></tbody></table></div>
     </section>
   </div>
 </main>
+<dialog id="review" aria-labelledby="review-title">
+  <form method="dialog"><button class="secondary">Close</button></form>
+  <h2 id="review-title">Finding review</h2>
+  <p id="review-status" aria-live="polite"></p>
+  <ul id="review-entries"></ul>
+  <button class="secondary" id="replay-finding" type="button">Reproduce analysis</button>
+  <pre id="replay-output" hidden></pre>
+  <form id="add-review">
+    <label for="review-action">Action</label>
+    <select id="review-action"><option value="state">Change disposition</option><option value="note">Add analyst note</option><option value="link">Link observation</option></select>
+    <label for="review-state">Disposition</label>
+    <select id="review-state"><option value="open">Reopen</option><option value="acknowledged">Acknowledge</option><option value="resolved">Resolve</option><option value="dismissed">Dismiss</option><option value="false-positive">Mark false positive</option></select>
+    <label for="review-value" id="review-value-label" hidden>Analyst note</label>
+    <textarea id="review-value" maxlength="500" rows="3" hidden></textarea>
+    <button type="submit">Save review</button>
+  </form>
+</dialog>
 <dialog id="evidence">
   <form method="dialog"><button class="secondary">Close</button></form>
   <h2>Evidence record</h2>
