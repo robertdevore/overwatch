@@ -1,82 +1,223 @@
 "use strict";
 
 const radioReplay = (() => {
-  const panel = document.getElementById("radio-replay");
-  const slider = document.getElementById("radio-frame");
-  const band = document.getElementById("radio-band");
-  const play = document.getElementById("radio-play");
-  const summary = document.getElementById("radio-summary");
-  const plot = document.getElementById("spectrum");
-  const waterfall = document.getElementById("waterfall");
+  const get = id => document.getElementById(id);
+  const panel = get("radio-replay");
+  const slider = get("radio-frame");
+  const preset = get("radio-band");
+  const play = get("radio-play");
+  const summary = get("radio-summary");
+  const feedback = get("radio-feedback");
+  const legend = get("radio-legend");
+  const canvases = ["spectrum", "waterfall", "radio-occupancy", "radio-noise"].map(get);
+  const darkInput = get("radio-dark");
+  const brightInput = get("radio-bright");
+  const thresholdInput = get("radio-threshold");
   let data;
+  let frames = [];
+  let rawRange = [];
+  let displayScale = [-95, -45];
+  let activeThreshold = -65;
   let timer;
-  let last = 0;
+  let frameStart;
+  let frameEnd;
+
+  const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+  const mhz = bin => data.start_mhz + data.step_mhz * bin;
+  const displayMHz = bin => mhz(bin).toFixed(6).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, ".0");
+  const frameTime = timestamp => new Date(timestamp * 1000).toISOString().replace(".000Z", "Z");
 
   function canvasSize(canvas) {
-    const scale = window.devicePixelRatio || 1;
+    const scale = Math.min(window.devicePixelRatio || 1, 2);
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
-    canvas.width = width * scale;
-    canvas.height = height * scale;
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
     const context = canvas.getContext("2d");
     context.scale(scale, scale);
     context.font = "11px ui-monospace, monospace";
     return { width, height, context };
   }
 
-  function draw() {
-    if (!data || panel.hidden) return;
-    const index = Number(slider.value);
-    const frame = data.frames[index];
-    const middle = Math.floor(frame.bins.length / 2);
-    const start = band.value === "high" ? middle : 0;
-    const end = band.value === "low" ? middle : frame.bins.length;
-    const bins = frame.bins.slice(start, end);
-    const frequency = bin => (data.start_mhz + data.step_mhz * bin).toFixed(1);
-    const bounds = `${frequency(start)}–${frequency(end - 1)} MHz`;
-    const peak = Math.max(...bins);
-    const timestamp = new Date(frame.ts * 1000).toLocaleTimeString();
-    summary.textContent = `${timestamp} · ${bounds} · Peak ${peak} ${data.unit} at ${frequency(start + bins.indexOf(peak))} MHz`;
-    plot.setAttribute("aria-label", "Synthetic spectrum. " + summary.textContent);
-    waterfall.setAttribute("aria-label", `Synthetic waterfall for ${bounds}. ${index + 1} sequential frames ending at ${timestamp}.`);
+  function selectedRange() {
+    const width = frames[0].bins.length;
+    const middle = Math.max(1, Math.floor(width / 2));
+    if (preset.value === "custom") return rawRange;
+    if (width > 3 && preset.value === "high") return [middle, width - 1];
+    if (width > 3 && preset.value === "low") return [0, middle - 1];
+    return [0, width - 1];
+  }
 
-    const { width, height, context } = canvasSize(plot);
-    const left = 46;
-    const right = width - 10;
-    const top = 14;
-    const bottom = height - 24;
-    const y = power => bottom - (power + 100) * (bottom - top) / 60;
-    for (const power of [-100, -80, -60, -40]) {
+  function setRange(from, until) {
+    rawRange = [from, until];
+    preset.value = "custom";
+    get("radio-low").value = displayMHz(from);
+    get("radio-high").value = displayMHz(until);
+    feedback.textContent = "";
+    draw();
+  }
+
+  function estimateNoise(values) {
+    const sorted = [...values].sort((a, b) => a - b);
+    return sorted[Math.ceil(sorted.length / 4) - 1];
+  }
+
+  function activeFraction(values) {
+    return values.filter(value => value >= activeThreshold).length / values.length;
+  }
+
+  function strongestPeaks(values) {
+    return values
+      .map((power, index) => ({ power, index }))
+      .filter(({ power, index }) => power >= activeThreshold &&
+        (index === 0 || power > values[index - 1]) &&
+        (index === values.length - 1 || power >= values[index + 1]))
+      .sort((a, b) => b.power - a.power || a.index - b.index)
+      .slice(0, 3);
+  }
+
+  function boundaries(canvas, marginLeft = 48) {
+    const view = canvasSize(canvas);
+    return { ...view, left: marginLeft, right: Math.max(marginLeft + 1, view.width - 12),
+      top: 23, bottom: Math.max(24, view.height - 24) };
+  }
+
+  function drawGrid(view, labels, y) {
+    const { context, left, right } = view;
+    for (const power of labels) {
       context.strokeStyle = "#35403a";
       context.beginPath();
       context.moveTo(left, y(power));
       context.lineTo(right, y(power));
       context.stroke();
       context.fillStyle = "#adb9b1";
-      context.fillText(power, 4, y(power) + 3);
+      context.fillText(Number(power.toFixed(1)), 4, y(power) + 4);
     }
-    context.fillText(frequency(start), left, height - 6);
-    context.textAlign = "right";
-    context.fillText(frequency(end - 1) + " MHz", right, height - 6);
-    context.strokeStyle = "#bcef87";
-    context.beginPath();
-    bins.forEach((power, bin) => {
-      const x = left + bin * (right - left) / (bins.length - 1);
-      if (bin) context.lineTo(x, y(power));
-      else context.moveTo(x, y(power));
-    });
-    context.stroke();
+  }
 
-    const history = canvasSize(waterfall);
-    const rowHeight = history.height / data.frames.length;
-    const binWidth = history.width / bins.length;
-    data.frames.slice(0, index + 1).reverse().forEach((sample, row) => {
-      sample.bins.slice(start, end).forEach((power, col) => {
-        const strength = Math.max(0, Math.min(1, (power + 95) / 50));
-        history.context.fillStyle = `hsl(${200 - 125 * strength} 60% ${9 + 66 * strength}%)`;
-        history.context.fillRect(col * binWidth, row * rowHeight, binWidth + 0.5, rowHeight + 0.5);
-      });
+  function bandAxis(view, from, until) {
+    const { context, left, right, height } = view;
+    context.fillStyle = "#adb9b1";
+    context.fillText(displayMHz(from), left, height - 6);
+    context.textAlign = "right";
+    context.fillText(displayMHz(until) + " MHz", right, height - 6);
+    context.textAlign = "left";
+  }
+
+  function line(context, values, x, y, color, dashed = false) {
+    context.strokeStyle = color;
+    context.setLineDash(dashed ? [5, 4] : []);
+    context.beginPath();
+    values.forEach((value, index) => {
+      if (index === 0) context.moveTo(x(index), y(value));
+      else context.lineTo(x(index), y(value));
     });
+    if (values.length === 1) context.lineTo(x(0) + 1, y(values[0]));
+    context.stroke();
+    context.setLineDash([]);
+  }
+
+  function drawSpectrum(values, compare, from, until) {
+    const view = boundaries(canvases[0]);
+    const { context, left, right, top, bottom } = view;
+    const [dark, bright] = displayScale;
+    const x = index => left + index * (right - left) / (values.length - 1);
+    const y = power => bottom - clamp((power - dark) / (bright - dark), 0, 1) * (bottom - top);
+    drawGrid(view, [dark, (dark + bright) / 2, bright], y);
+    if (compare) line(context, compare, x, y, "#9fb0da", true);
+    line(context, values, x, y, "#bcef87");
+    context.fillStyle = "#ffce77";
+    for (const peak of strongestPeaks(values)) {
+      context.beginPath();
+      context.arc(x(peak.index), y(peak.power), 3, 0, Math.PI * 2);
+      context.fill();
+    }
+    bandAxis(view, from, until);
+  }
+
+  function drawWaterfall(selected) {
+    const { width, height, context } = canvasSize(canvases[1]);
+    const [dark, bright] = displayScale;
+    const grayscale = get("radio-palette").value === "gray";
+    const visible = selected.slice(-60).reverse();
+    const cellWidth = width / selected[0].length;
+    const cellHeight = height / visible.length;
+    visible.forEach((row, y) => row.forEach((power, x) => {
+      const level = clamp((power - dark) / (bright - dark), 0, 1);
+      context.fillStyle = grayscale ? `hsl(0 0% ${8 + level * 86}%)` :
+        `hsl(${220 - 180 * level} 74% ${10 + 61 * level}%)`;
+      context.fillRect(x * cellWidth, y * cellHeight, cellWidth + 0.5, cellHeight + 0.5);
+    }));
+  }
+
+  function drawOccupancy(selected, from, until) {
+    const view = boundaries(canvases[2]);
+    const { context, left, right, top, bottom } = view;
+    const y = percent => bottom - percent * (bottom - top) / 100;
+    drawGrid(view, [0, 50, 100], y);
+    const width = (right - left) / selected[0].length;
+    const counts = selected[0].map((_, bin) => selected.reduce((count, row) => count + (row[bin] >= activeThreshold ? 1 : 0), 0));
+    context.fillStyle = "#bcef87";
+    for (const [index, count] of counts.entries()) {
+      const top = y(100 * count / selected.length);
+      context.fillRect(left + index * width, top, Math.max(1, width - 1), bottom - top);
+    }
+    context.fillStyle = "#adb9b1";
+    context.fillText("Occupancy % by bin", left, 13);
+    bandAxis(view, from, until);
+  }
+
+  function drawNoise(selected, index) {
+    const view = boundaries(canvases[3]);
+    const { context, left, right, top, bottom, height } = view;
+    const values = selected.map(estimateNoise);
+    const lo = Math.min(...values) - 1;
+    const hi = Math.max(...values) + 1;
+    const x = j => left + j * (right - left) / Math.max(1, values.length - 1);
+    const y = power => bottom - (power - lo) / (hi - lo) * (bottom - top);
+    drawGrid(view, [lo, hi], y);
+    line(context, values, x, y, "#9fb0da");
+    context.fillStyle = "#adb9b1";
+    context.fillText("Noise floor estimate (dBFS)", left, 13);
+    context.fillText(frameTime(frames[0].ts).slice(11), left, height - 6);
+    context.textAlign = "right";
+    context.fillText(frameTime(frames[index].ts).slice(11), right, height - 6);
+    return values.at(-1);
+  }
+
+  function draw() {
+    if (!data || !frames.length || panel.hidden) return;
+    const index = Number(slider.value);
+    const [from, until] = selectedRange();
+    const selection = frames.slice(0, index + 1).map(frame => frame.bins.slice(from, until + 1));
+    const values = selection.at(-1);
+    const compareMode = get("radio-compare").value;
+    const otherIndex = compareMode === "first" ? 0 : index - 1;
+    const compare = compareMode !== "off" && otherIndex >= 0 && otherIndex !== index ? selection[otherIndex] : null;
+    const peak = Math.max(...values);
+    const peaks = strongestPeaks(values);
+    const occupied = activeFraction(values) * 100;
+    const floor = drawNoise(selection, index);
+    drawSpectrum(values, compare, from, until);
+    drawWaterfall(selection);
+    drawOccupancy(selection, from, until);
+
+    const bounds = `${displayMHz(from)}–${displayMHz(until)} MHz`;
+    const timestamp = frameTime(frames[index].ts);
+    let label = `${timestamp} · ${bounds} · Peak ${peak} dBFS at ${displayMHz(from + values.indexOf(peak))} MHz · Occupancy ${occupied.toFixed(1)}% · Noise floor ${floor} dBFS`;
+    if (index > 0) {
+      const prior = selection[index - 1];
+      const appeared = values.filter((power, i) => power >= activeThreshold && prior[i] < activeThreshold).length;
+      const cleared = values.filter((power, i) => power < activeThreshold && prior[i] >= activeThreshold).length;
+      label += ` · Threshold crossings since previous frame ${appeared} above, ${cleared} below`;
+    }
+    if (compare) label += ` · Compared with ${frameTime(frames[otherIndex].ts)} (dashed) · Occupancy change ${(occupied - activeFraction(compare) * 100).toFixed(1)} percentage points · Noise change ${(floor - estimateNoise(compare)).toFixed(1)} dB`;
+    summary.textContent = label;
+    legend.textContent = `Waterfall scale ${displayScale[0]} to ${displayScale[1]} dBFS · Newest frame at top · Active bin threshold ${activeThreshold} dBFS`;
+    canvases[0].setAttribute("aria-label", `Synthetic spectrum. ${label}. ${peaks.length} marked local peaks.`);
+    canvases[1].setAttribute("aria-label", `Synthetic waterfall for ${bounds}. ${Math.min(selection.length, 60)} sequential frames ending at ${timestamp}. ${legend.textContent}.`);
+    canvases[2].setAttribute("aria-label", `Synthetic frequency occupancy for ${selection.length} visible frames in ${bounds}. Current frame ${occupied.toFixed(1)} percent occupied.`);
+    canvases[3].setAttribute("aria-label", `Synthetic noise-floor estimates over ${selection.length} frames. Latest ${floor} dBFS.`);
   }
 
   function pause() {
@@ -90,6 +231,7 @@ const radioReplay = (() => {
       pause();
       return;
     }
+    const last = frames.length - 1;
     if (Number(slider.value) === last) slider.value = 0;
     play.textContent = "Pause";
     timer = setInterval(() => {
@@ -102,21 +244,110 @@ const radioReplay = (() => {
     }, 550);
     draw();
   });
+
+  get("radio-range").addEventListener("submit", event => {
+    event.preventDefault();
+    if (!frames.length) return;
+    const from = get("radio-low").valueAsNumber;
+    const until = get("radio-high").valueAsNumber;
+    const bins = frames[0].bins.length;
+    const low = clamp(Math.ceil((from - data.start_mhz) / data.step_mhz - 1e-7), 0, bins - 1);
+    const high = clamp(Math.floor((until - data.start_mhz) / data.step_mhz + 1e-7), 0, bins - 1);
+    if (!Number.isFinite(from) || !Number.isFinite(until) || until < mhz(0) || from > mhz(bins - 1) || high <= low) {
+      feedback.textContent = "Select a range containing at least two fixture bins.";
+      return;
+    }
+    setRange(low, high);
+  });
+
+  for (const [button, sign] of [["radio-pan-left", -1], ["radio-pan-right", 1]]) {
+    get(button).addEventListener("click", () => {
+      const [from, until] = selectedRange();
+      const width = until - from;
+      const next = clamp(from + sign * Math.max(1, Math.round(width / 4)), 0, frames[0].bins.length - width - 1);
+      setRange(next, next + width);
+    });
+  }
+
+  get("radio-colors").addEventListener("submit", event => {
+    event.preventDefault();
+    if (!(darkInput.valueAsNumber < brightInput.valueAsNumber)) {
+      feedback.textContent = "Set the bright level above the dark level.";
+      return;
+    }
+    displayScale = [darkInput.valueAsNumber, brightInput.valueAsNumber];
+    feedback.textContent = "";
+    draw();
+  });
+
+  thresholdInput.addEventListener("change", () => {
+    if (!thresholdInput.reportValidity() || !Number.isFinite(thresholdInput.valueAsNumber)) return;
+    activeThreshold = thresholdInput.valueAsNumber;
+    draw();
+  });
+
+  get("radio-export").addEventListener("click", () => {
+    pause();
+    draw();
+    if (!data || !frames.length || !canvases[0].width) return;
+    const snapshot = document.createElement("canvas");
+    const scale = Math.min(window.devicePixelRatio || 1, 2);
+    const header = Math.round(90 * scale);
+    snapshot.width = canvases[0].width;
+    snapshot.height = header + canvases.reduce((height, canvas) => height + canvas.height, 0);
+    const context = snapshot.getContext("2d");
+    context.fillStyle = "#101413";
+    context.fillRect(0, 0, snapshot.width, snapshot.height);
+    context.fillStyle = "#eee";
+    context.font = `${15 * scale}px system-ui`;
+    context.fillText("OVERWATCH · SYNTHETIC SPECTRUM REPLAY", 12 * scale, 25 * scale, snapshot.width - 24 * scale);
+    context.font = `${11 * scale}px ui-monospace`;
+    context.fillText(summary.textContent, 12 * scale, 46 * scale, snapshot.width - 24 * scale);
+    context.fillText(legend.textContent, 12 * scale, 63 * scale, snapshot.width - 24 * scale);
+    context.fillText(`Fixture SHA-256 ${data.fixture_sha256}`, 12 * scale, 79 * scale, snapshot.width - 24 * scale);
+    let top = header;
+    for (const canvas of canvases) {
+      context.drawImage(canvas, 0, top);
+      top += canvas.height;
+    }
+    const timestamp = frames[Number(slider.value)].ts;
+    snapshot.toBlob(blob => {
+      if (!blob || panel.hidden) return;
+      const href = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = href;
+      link.download = `overwatch-synthetic-spectrum-${timestamp}.png`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(href), 1000);
+    }, "image/png");
+  });
+
   slider.addEventListener("input", draw);
-  band.addEventListener("change", draw);
+  for (const id of ["radio-band", "radio-compare", "radio-palette"]) get(id).addEventListener("change", draw);
   new ResizeObserver(draw).observe(panel);
   return {
-    show(scenario, cutoff) {
-      const lastFrame = scenario.frames.findLastIndex(frame => frame.ts <= cutoff);
-      if (lastFrame < 0) {
+    show(scenario, since, until) {
+      const start = scenario.frames.findIndex(frame => frame.ts >= since);
+      const end = scenario.frames.findLastIndex(frame => frame.ts <= until);
+      if (start < 0 || start > end) {
         this.hide();
         return;
       }
-      if (data !== scenario || last !== lastFrame) {
+      const changed = data !== scenario;
+      if (changed) {
         data = scenario;
-        last = lastFrame;
-        slider.max = last;
-        slider.value = last;
+        rawRange = [0, scenario.frames[0].bins.length - 1];
+        get("radio-low").value = displayMHz(rawRange[0]);
+        get("radio-high").value = displayMHz(rawRange[1]);
+      }
+      if (changed || frameStart !== start || frameEnd !== end || !frames.length) {
+        pause();
+        frames = scenario.frames.slice(start, end + 1);
+        frameStart = start;
+        frameEnd = end;
+        slider.max = frames.length - 1;
+        slider.value = frames.length - 1;
+        play.disabled = frames.length < 2;
       }
       panel.hidden = false;
       draw();

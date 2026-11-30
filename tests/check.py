@@ -87,6 +87,9 @@ def main():
         checked_bluetooth = run(bluetooth_env, "kujo", "run", "tests/bluetooth.kujo")
         assert "Overwatch Bluetooth equipment lifecycle checks passed" in checked_bluetooth
 
+        replay_check = run(dict(env, OVERWATCH_STATE=str(root / "core")), "kujo", "run", "tests/radio_replay.kujo")
+        assert "Overwatch radio replay validation passed" in replay_check
+
         baseline_env = dict(env, OVERWATCH_STATE=str(root / "baseline"))
         run(baseline_env, APP, "init")
         baseline_check = run(baseline_env, "kujo", "run", "tests/baselines.kujo")
@@ -338,6 +341,11 @@ def main():
                 assert len(report_wifi["samples"]) == 9 and report_wifi["channels"] == []
                 assert expect(base, legacy_wifi + "&band=5", 200, key)["samples"] == []
                 assert len(expect(base, legacy_wifi + "&until=1780000120", 200, key)["samples"]) == 3
+                expect(base, "/api/v1/radio/replay", 401)
+                spectrum = expect(base, "/api/v1/radio/replay", 200, key)
+                assert spectrum["source"] == "synthetic" and len(spectrum["frames"]) == 18
+                assert spectrum["fixture_sha256"] == hashlib.sha256((ROOT / "fixtures/spectrum.json").read_bytes()).hexdigest()
+                assert json.loads(run(env, APP, "radio-replay")) == spectrum
                 expect(base, "/api/v1/topology", 401)
                 expect(base, "/api/v1/topology?scope=wrong%2Fscope", 400, key)
                 assert expect(base, "/api/v1/topology?scope=unregistered", 200, key)["nodes"] == []

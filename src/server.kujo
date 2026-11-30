@@ -13,6 +13,7 @@ from src.baselines import baseline_series, baseline_comparison, change_baseline
 from src.hypotheses import inspect_hypotheses, revise_hypothesis
 from src.topology import registry_topology, router_topology
 from src.event_feed import setup_feed, charge_feed, parse_feed_cursor, event_page
+from src.radio_replay import load_radio_replay
 from src.wifi import wifi_overview
 from src.bluetooth import valid_equipment_id, equipment_list, equipment_history
 from src.jobs import jobs, job_history, job_result
@@ -166,7 +167,11 @@ server := server.route("GET", "/api/v1/radio/replay", func(req) {
     if !authorized(req) {
         return denied()
     }
-    return deliver(parse_json(read_file("fixtures/spectrum.json")))
+    replay := load_radio_replay()
+    if has_key(replay,"error") {
+        return respond(503,replay)
+    }
+    return respond(200,replay)
 })
 server := server.route("GET", "/api/v1/desktop-proof", func(req) {
     challenge := param(req,"challenge","")

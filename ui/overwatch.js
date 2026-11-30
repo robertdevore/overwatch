@@ -817,7 +817,7 @@ async function refresh() {
       const scenario = radioScenario || await api("radio/replay");
       if (generation !== requestGeneration) return;
       radioScenario = scenario;
-      radioReplay.show(scenario, Number(params.get("until") || Infinity));
+      radioReplay.show(scenario, Number(params.get("since") || 0), Number(params.get("until") || Infinity));
     } else {
       radioReplay.hide();
     }

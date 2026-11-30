@@ -38,6 +38,7 @@ All collectors start disabled. To enable authorized workstation Wi-Fi, run `./ov
 - [Local API contract](docs/contracts.md)
 - [Live event feed](docs/events.md)
 - [Opt-in local AI interpretation](docs/local-ai.md)
+- [Radio replay and receiver qualification](docs/radio.md)
 - [Citadel exchange contract](docs/citadel.md)
 - [Privacy, threat model and security policy](SECURITY.md)
 - [Host, hardware and platform coverage](docs/compatibility.md)

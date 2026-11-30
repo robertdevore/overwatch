@@ -109,3 +109,8 @@ button.topology-node { display: block; width: 100%; text-align: left; background
 .bluetooth-panel > summary { cursor: pointer; padding: .8rem 1rem; font-weight: 650 }
 #bluetooth-detail h3 { margin-bottom: .4rem }
 #bluetooth-detail li button { margin: .22rem }
+
+.radio-controls { align-items: end; margin-top: .55rem }
+.radio-controls input[type="number"] { width: 7rem }
+#radio-noise, #radio-occupancy { height: 130px }
+#radio-feedback { color: var(--warning) }

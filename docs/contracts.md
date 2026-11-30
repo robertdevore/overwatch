@@ -14,7 +14,7 @@ Requests must target `127.0.0.1:<port>`. Static UI files require the expected Ho
 | GET | `/api/v1/events` | Authenticated [resumable event feed](events.md). Use `source` and the `Last-Event-ID` header. |
 | GET | `/api/v1/modules` | Collection flags, interval and health |
 | GET | `/api/v1/alerts` | Most recent 250 alert groups for the requested source |
-| GET | `/api/v1/radio/replay` | Synthetic spectrum fixture for the waterfall |
+| GET | `/api/v1/radio/replay` | Validated synthetic dBFS spectrum frames and bundled fixture SHA-256 |
 | GET | `/api/v1/assets` | Up to 250 manually registered assets |
 | GET | `/api/v1/bluetooth-equipment` | Optional `until`. Returns the owner-declared registry without platform UUIDs. Pass `id` and optionally `since` to read up to 300 evidence-linked observations for one device. |
 | GET | `/api/v1/wifi` | `source`, `sensor`, `subject`, optional `since`, `until` and `band` (0, 2, 5 or 6). Returns up to 200 good associated-link samples, per-channel counts, comparison statistics, and configuration transitions with evidence digests. |

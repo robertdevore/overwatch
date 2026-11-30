@@ -8,7 +8,7 @@
 | Registered Bluetooth equipment | Native non-match and positive fixtures verified | Uses an explicitly supplied CoreBluetooth identifier. Live positive device matching, pairing and connection behavior need qualification. |
 | Host network | Verified on development Mac | Count of non-loopback IPv4/IPv6 interfaces reported up and running. Includes virtual interfaces. Does not imply external internet reachability. |
 | Scoped neighbor cache | Verified against fixtures and local macOS command | IPv4 private prefixes only. Stale entries and missing devices are possible. No traffic generation. |
-| RTL-SDR identification | IOKit probe executed | Two known Realtek USB identifier pairs are checked. Zero matching devices observed. A match is a candidate, pending driver and measurement validation. |
+| RTL-SDR and Airspy identification | IOKit probe executed | The probe checks two Realtek USB identifier pairs and one Airspy pair. Zero matches observed in this run. A match identifies a candidate, pending driver and measurement validation. |
 | Live radio sampling | Unavailable | No receiver verified. Synthetic power history is labeled separately. |
 | macOS desktop bundle | Local Intel build and WebKit smoke verified | Ad-hoc code seal, embedded CLI, synthetic playback and supervised shutdown. Finder-launched collector prompts and Developer ID distribution remain unqualified. |
 | Apple Silicon macOS | Unverified | Native adapter uses the local SDK and architecture. Needs build, permission and workload checks. |

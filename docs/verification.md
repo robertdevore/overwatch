@@ -135,3 +135,9 @@ The 4,000-row synthetic benchmark measured 587.69 ingested rows per second and 2
 The loopback fixture verified offline preview, exact approval, rejection before inference when the payload changes, installed model discovery, remote-alias exclusion, redirect rejection, timeout and Ctrl+C transport cancellation. It also rejected unapproved evidence references and tool calls. This isolated suite took 7.20 seconds.
 
 An installed Qwen2.5-Coder model on Ollama 0.40.17 returned one structured statement with a matching retained synthetic observation. The complete approved CLI request took 12.68 seconds. The result qualifies one model on this Intel macOS workstation. External providers remain disabled. See the [qualification receipt](../artifacts/local-ai.json).
+
+## Radio replay and receiver probe checkpoint
+
+The validated fixture remained labeled synthetic through the authenticated API, CLI, canvases and PNG download. Chromium exercised frequency cropping, pan, intensity controls, noise-floor and occupancy reference values, historical bounds, playback, PNG encoding and narrow-screen layout. The full integration run took 29.70 seconds.
+
+The native Intel probe found zero recognized RTL-SDR or Airspy USB candidates. This run qualifies candidate enumeration and the synthetic analyzer. Live receiver sampling and calibration remain open. The rebuilt Intel macOS archive matched the verified installed bundle by file, mode and code seal. See the [radio replay receipt](../artifacts/radio-replay.json).

@@ -1,0 +1,36 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "df5403486beeb3aec03357b45f0519a40e1c2e6a",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "kujo": "1.10.0",
+  "fixture_sha256": "c15023d002b47221e69cef3e4479c5e58fd1a3083f0cf760074734fc0d9ac122",
+  "native_probe": {
+    "airspy_candidates": 0,
+    "live_sampling": false,
+    "rtl_candidates": 0,
+    "status": "no-known-rtl-usb-id"
+  },
+  "checks": {
+    "spec": "pass",
+    "bounded_synthetic_fixture_and_digest": "pass",
+    "historical_band_floor_occupancy_and_png_chromium": "pass",
+    "intel_desktop_install_and_webkit_smoke": "pass",
+    "archive_contents_permissions_and_signature": "pass",
+    "live_receiver_and_calibration": "unqualified"
+  },
+  "integration_wall_seconds": 29.7,
+  "native_suite_wall_seconds": 7.94,
+  "desktop_install_suite_wall_seconds": 14.79,
+  "local_archive": {
+    "name": "Overwatch-macOS-x86_64-radio.tar.gz",
+    "bytes": 20638959,
+    "sha256": "837651221c75ab56012b581499a9f66a1b12f917f90df20de293f0af9965968e"
+  },
+  "eval": {
+    "run_id": "eval-412d044c-0ca6-4a04-96ba-30f92440a4e2",
+    "passed": 8,
+    "failed": 0,
+    "verdict": "pass"
+  },
+  "runledger": "2026-11-30-codex-overwatch-synthetic-radio-controls-qualification-001"
+}
