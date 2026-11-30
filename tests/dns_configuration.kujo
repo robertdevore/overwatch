@@ -1,0 +1,28 @@
+from src.dns_configuration import parse_dns_configuration
+
+fixture := "DNS configuration\n\nresolver #1\n  search domain[0] : example.test\n  nameserver[0] : 192.0.2.53\n  nameserver[1] : 2001:db8::53\n  if_index : 7 (en0)\n  reach : not copied\n\nresolver #2\n  domain   : local\n  options  : mdns\n  order    : 300000\n\nDNS configuration (for scoped queries)\n\nresolver #1\n  nameserver[0] : fe80::53%utun0\n  if_index : 15 (utun0)\n\nDNS configuration (for service-specific queries)\n\nresolver #1\n  domain   : lab.example\n  nameserver[0] : 198.51.100.53\n  port     : 5353\n  service_identifier : 42\nDNS configuration (future opaque heading)\nresolver #1\n  nameserver[0] : untrusted"
+result := parse_dns_configuration(fixture)
+assert(result["status"]=="ready" && len(result["resolvers"])==4 && !result["truncated"],"accept all documented scope groups")
+rows := result["resolvers"]
+assert(rows[0]["scope"]=="default" && rows[0]["position"]==1 && rows[0]["interface"]=="en0" && rows[0]["servers"][1]=="2001:db8::53","read default addresses in order")
+assert(rows[0]["search_domains"][0]=="example.test" && has_key(rows[0],"reach")==0,"retain only projected fields")
+assert(rows[1]["scope"]=="supplemental" && rows[1]["multicast"] && len(rows[1]["servers"])==0 && rows[1]["order"]==300000,"identify multicast DNS without fabricating a server")
+assert(rows[2]["scope"]=="interface" && rows[2]["servers"][0]=="fe80::53%utun0","accept a scoped IPv6 address")
+assert(rows[3]["scope"]=="service" && rows[3]["port"]==5353 && rows[3]["service_id"]==42,"read service scope and explicit port")
+assert(parse_dns_configuration("No DNS configuration available\n")["status"]=="resolver-state-unavailable","distinguish missing resolver state")
+assert(parse_dns_configuration("resolver #1\n")["status"]=="invalid-resolver-reading","require a recognized section")
+assert(parse_dns_configuration("DNS configuration\nresolver #1\n  nameserver[0] : fe80:::1")["status"]=="invalid-resolver-reading","reject an invalid nameserver")
+assert(parse_dns_configuration("DNS configuration\nresolver #1\n  domain : http://example.test")["status"]=="invalid-resolver-reading","reject malformed domains")
+bulk := "DNS configuration\n"
+for i in range(1,35) {
+    bulk = bulk+"resolver #"+to_string(i)+"\n  nameserver[0] : 192.0.2.53\n"
+}
+limited := parse_dns_configuration(bulk)
+assert(limited["truncated"] && len(limited["resolvers"])==32,"bound the number of resolvers")
+servers := "DNS configuration\nresolver #1\n"
+for i in range(0,9) {
+    servers = servers+"  nameserver["+to_string(i)+"] : 192.0.2."+to_string(i+1)+"\n"
+}
+limited = parse_dns_configuration(servers)
+assert(limited["truncated"] && len(limited["resolvers"][0]["servers"])==8,"bound each server list")
+print("Overwatch DNS resolver parser checks passed")

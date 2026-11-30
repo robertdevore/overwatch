@@ -173,6 +173,12 @@ try {
     await evaluate('document.querySelector("#network-routes summary").click()');
     await until(() => evaluate('!document.querySelector("#network-routes table")'));
   }
+  if (await evaluate('!!document.getElementById("dns-configuration")')) {
+    await evaluate('document.querySelector("#dns-configuration summary").click()');
+    await until(() => evaluate('!!document.querySelector("#dns-configuration tbody tr") || document.querySelector("#dns-configuration [role=status]").textContent === "DNS resolvers unavailable."'));
+    await evaluate('document.querySelector("#dns-configuration summary").click()');
+    await until(() => evaluate('!document.querySelector("#dns-configuration table")'));
+  }
   await evaluate('document.querySelector("#network-configuration summary").click()');
   await until(() => evaluate('document.getElementById("network-configuration-data").textContent === ""'));
   await evaluate('document.getElementById("topology-scope").value = "authorized-lab"; document.getElementById("topology-scope-form").requestSubmit()');

@@ -14,7 +14,7 @@ func fields(value,names) {
     return true
 }
 
-func address_family(value) {
+export func address_family(value) {
     if type(value)!="string" || len(value)>61 {
         return ""
     }

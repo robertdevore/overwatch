@@ -1,0 +1,132 @@
+from src.network_configuration import address_family
+from src.store import failed
+
+func new_resolver(scope,position) {
+    return {"scope":scope,"position":position,"domain":null,"interface":null,
+        "servers":[],"search_domains":[],"order":null,"port":null,"service_id":null,"multicast":false}
+}
+
+func valid_domain(value) {
+    return regex_match(value,"^[A-Za-z0-9_.-]{1,253}$")
+}
+
+func resolver_interface(value) {
+    if !regex_match(value,"^[0-9]{1,10}( \\([A-Za-z0-9_.-]{1,15}\\))?$") {
+        return null
+    }
+    names := split(value," (")
+    if len(names)==2 {
+        return replace(names[1],")","")
+    }
+    return null
+}
+
+export func parse_dns_configuration(raw) {
+    if type(raw)!="string" || len(raw)>65536 {
+        return {"status":"invalid-resolver-reading"}
+    }
+    headings := {"DNS configuration":"general","DNS configuration (for scoped queries)":"interface",
+        "DNS configuration (for service-specific queries)":"service"}
+    rows := []
+    scope := ""
+    current := {}
+    truncated := false
+    for source in split(raw,"\n") {
+        line := trim(source)
+        is_heading := regex_match(line,"^DNS configuration($| \\()")
+        is_resolver := regex_match(line,"^resolver #[1-9][0-9]{0,5}$")
+        if is_heading || is_resolver {
+            if len(current)>0 {
+                rows = append(rows,current)
+                current = {}
+            }
+            if is_heading {
+                scope = ""
+                if has_key(headings,line) {
+                    scope = headings[line]
+                }
+                continue
+            }
+            if scope=="" {
+                continue
+            }
+            if len(rows)>=32 {
+                truncated = true
+                break
+            }
+            number := to_int(split(line,"#")[1])
+            kind := scope
+            if scope=="general" {
+                kind = "supplemental"
+                if number==1 { kind = "default" }
+            }
+            current = new_resolver(kind,number)
+            continue
+        }
+        if len(current)==0 {
+            continue
+        }
+        pair := split(line," : ")
+        if len(pair)!=2 {
+            continue
+        }
+        field := trim(pair[0])
+        value := trim(pair[1])
+        if field=="domain" {
+            if !valid_domain(value) { return {"status":"invalid-resolver-reading"} }
+            current["domain"] = value
+        } else if field=="if_index" {
+            current["interface"] = resolver_interface(value)
+        } else if field=="order" && regex_match(value,"^[0-9]{1,10}$") {
+            current["order"] = to_int(value)
+        } else if field=="port" && regex_match(value,"^[0-9]{1,5}$") {
+            port := to_int(value)
+            if port>0 && port<=65535 { current["port"] = port }
+        } else if field=="service_identifier" && regex_match(value,"^[0-9]{1,10}$") {
+            service := to_int(value)
+            if service>0 && service<=4294967295 { current["service_id"] = service }
+        } else if field=="options" {
+            current["multicast"] = contains(split(value," "),"mdns")
+        } else if regex_match(field,"^nameserver\\[[0-9]{1,6}\\]$") {
+            if address_family(value)=="" { return {"status":"invalid-resolver-reading"} }
+            if len(current["servers"])<8 {
+                current["servers"] = append(current["servers"],value)
+            } else {
+                truncated = true
+            }
+        } else if regex_match(field,"^search domain\\[[0-9]{1,6}\\]$") {
+            if !valid_domain(value) { return {"status":"invalid-resolver-reading"} }
+            if len(current["search_domains"])<8 {
+                current["search_domains"] = append(current["search_domains"],value)
+            } else {
+                truncated = true
+            }
+        }
+    }
+    if len(current)>0 {
+        rows = append(rows,current)
+    }
+    if len(rows)==0 {
+        if trim(raw)=="No DNS configuration available" {
+            return {"status":"resolver-state-unavailable"}
+        }
+        return {"status":"invalid-resolver-reading"}
+    }
+    return {"version":1,"status":"ready","resolvers":rows,"truncated":truncated}
+}
+
+export func read_dns_configuration() {
+    result := null
+    try {
+        result = spawn_process(["/usr/sbin/scutil","--dns"],{"timeout_ms":2500,"max_output_bytes":65536,"inherit_env":false})
+    } except err {
+        return {"status":"resolver-state-unavailable"}
+    }
+    if failed(result) {
+        return {"status":"resolver-state-unavailable"}
+    }
+    if result.timed_out { return {"status":"resolver-query-timeout"} }
+    if result.stdout_truncated || result.stderr_truncated { return {"status":"resolver-output-limit"} }
+    if !result.success { return {"status":"resolver-state-unavailable"} }
+    return parse_dns_configuration(result.stdout)
+}

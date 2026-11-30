@@ -317,16 +317,18 @@ function renderNetworkConfiguration(data) {
       (address.prefix_length === null ? "" : "/" + address.prefix_length)).join(", ");
     add(`${item.name} · ${item.link}`, addresses || "No IP address");
   }
-  networkConfigurationData.append(rows, networkRoutesPanel());
+  networkConfigurationData.append(rows,
+    networkSnapshotPanel("network-routes", "Routing table", renderNetworkRoutes),
+    networkSnapshotPanel("dns-configuration", "DNS resolvers", renderDNSResolvers));
 }
 
-function networkRoutesPanel() {
+function networkSnapshotPanel(id, title, render) {
   const details = element("details");
-  details.id = "network-routes";
+  details.id = id;
   const status = element("p");
   status.setAttribute("role", "status");
   const data = element("div", "", "scroll");
-  details.append(element("summary", "Routing table"), status, data);
+  details.append(element("summary", title), status, data);
   let generation = 0;
   details.addEventListener("toggle", async () => {
     const request = ++generation;
@@ -334,41 +336,61 @@ function networkRoutesPanel() {
     status.textContent = "";
     const current = () => details.isConnected && details.open && request === generation && currentNetworkView();
     if (!current()) return;
-    status.textContent = "Reading routes…";
+    status.textContent = "Reading current settings…";
     try {
-      const result = await api("network-routes");
+      const result = await api(id);
       if (!current()) return;
-      if (result.status !== "ready") {
-        status.textContent = "Routing table unavailable.";
-        return;
-      }
-      status.textContent = result.truncated ? "Showing the first 128 routes." : (result.routes.length ? "" : "No routes reported.");
-      if (result.routes.length === 0) return;
-      const table = element("table");
-      const header = element("tr");
-      for (const label of ["Destination", "Gateway", "Interface", "State", "Scope"]) {
-        const cell = element("th", label);
-        cell.scope = "col";
-        header.append(cell);
-      }
-      const head = element("thead");
-      const body = element("tbody");
-      head.append(header);
-      for (const route of result.routes) {
-        const row = element("tr");
-        const destination = route.destination + (route.prefix_length === null ? "" : "/" + route.prefix_length);
-        for (const value of [destination, route.gateway ?? "—", route.interface ?? "—", route.state, route.scoped ? "Interface" : "General"]) {
-          row.append(element("td", value));
-        }
-        body.append(row);
-      }
-      table.append(head, body);
-      data.append(table);
+      status.textContent = result.status === "ready" ? render(result, data) : title + " unavailable.";
     } catch (error) {
       if (current()) status.textContent = error.message;
     }
   });
   return details;
+}
+
+function appendSnapshotTable(target, labels, rows) {
+  const table = element("table");
+  const header = element("tr");
+  for (const label of labels) {
+    const cell = element("th", label);
+    cell.scope = "col";
+    header.append(cell);
+  }
+  const head = element("thead");
+  const body = element("tbody");
+  head.append(header);
+  for (const values of rows) {
+    const row = element("tr");
+    for (const value of values) row.append(element("td", value));
+    body.append(row);
+  }
+  table.append(head, body);
+  target.append(table);
+}
+
+function renderNetworkRoutes(result, target) {
+  if (result.routes.length === 0) return "No routes reported.";
+  const rows = result.routes.map(route => {
+    const destination = route.destination + (route.prefix_length === null ? "" : "/" + route.prefix_length);
+    return [destination, route.gateway ?? "—", route.interface ?? "—", route.state, route.scoped ? "Interface" : "General"];
+  });
+  appendSnapshotTable(target, ["Destination", "Gateway", "Interface", "State", "Scope"], rows);
+  return result.truncated ? "Showing the first 128 routes." : "";
+}
+
+function renderDNSResolvers(result, target) {
+  const scope = { default: "Default", supplemental: "Supplemental", interface: "Interface", service: "Service" };
+  const rows = result.resolvers.map(resolver => [
+    `${scope[resolver.scope]} #${resolver.position}${resolver.service_id === null ? "" : ` · ID ${resolver.service_id}`}`,
+    resolver.domain ?? "—",
+    resolver.interface ?? "—",
+    [...resolver.servers, ...(resolver.multicast ? ["Multicast DNS"] : [])].join(", ") || "—",
+    resolver.search_domains.join(", ") || "—",
+    resolver.port ?? "—",
+    resolver.order ?? "—",
+  ]);
+  appendSnapshotTable(target, ["Resolver", "Domain", "Interface", "Name servers", "Search domains", "Port", "Order"], rows);
+  return result.truncated ? "Some entries exceeded the display limit." : "";
 }
 
 async function loadNetworkConfiguration() {

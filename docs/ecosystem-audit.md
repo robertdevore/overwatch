@@ -30,3 +30,5 @@ Reusable upstream candidates include bounded authenticated event feeds and OS-ne
 The local network configuration read extends the native adapter with the macOS SystemConfiguration framework. The macOS SDK exports `SCDynamicStoreCopyMultiple` and the global IPv4, IPv6, and DNS keys. The adapter uses that supported framework for a read-only snapshot and `getifaddrs` for interface addresses and masks. Kujo retains the bounded process envelope, validation, authorization, and HTTP response.
 
 The local route table uses the Darwin routing snapshot ABI already available through macOS `sysctl`. The adapter reads a bounded buffer and validates routing record lengths and 32-bit sockaddr alignment before projecting typed fields for Kujo. [Apple Darwin netstat routing source](https://github.com/apple-oss-distributions/network_cmds/blob/main/netstat.tproj/route.c)
+
+The DNS resolver table uses the documented macOS `scutil --dns` command. Kujo applies the fixed executable and arguments, deadline, byte budget, strict field projection, and current-view authorization. [Apple scutil manual](https://github.com/apple-oss-distributions/configd/blob/main/scutil.tproj/scutil.8)

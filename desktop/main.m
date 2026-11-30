@@ -241,6 +241,8 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
           " const configuration = document.querySelector('#network-configuration'); if (!configuration.open) configuration.open = true;"
           " const routes = document.querySelector('#network-routes'); if (!routes) return false; if (!routes.open) routes.open = true;"
           " if (!routes.querySelector('tbody tr') && !routes.querySelector('[role=status]').textContent.includes('No routes reported')) return false;"
+          " const dns = document.querySelector('#dns-configuration'); if (!dns) return false; if (!dns.open) dns.open = true;"
+          " if (!dns.querySelector('tbody tr') && !dns.querySelector('[role=status]').textContent.includes('unavailable')) return false;"
           " return document.querySelector('#availability-table').hidden && document.querySelector('#availability-status').textContent.includes('No entries for this time range.')"
           " && document.querySelector('#network-configuration-data').textContent.includes('Primary DNS servers')"
           " && !document.querySelector('#retention-form').hidden && document.querySelector('#retention-module').options.length === 4"

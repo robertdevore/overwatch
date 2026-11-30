@@ -53,6 +53,8 @@ Turn redacted change history on or off with `./overwatch network-configuration-h
 
 Use `./overwatch network-routes` or open **Routing table** within **Local network configuration** to inspect the active host routing table.
 
+Use `./overwatch dns-configuration` or open **DNS resolvers** within **Local network configuration** to view the local system's resolver settings.
+
 ## Backup, upgrade and restore
 
 ```sh

@@ -39,6 +39,8 @@ FAMILY_ROUTES = {
 
 
 def main():
+    subprocess.run(["kujo", "run", "tests/dns_configuration.kujo"], cwd=ROOT,
+                   env=dict(os.environ, KUJO_MODULE_PATH=str(ROOT)), check=True, timeout=15)
     with tempfile.TemporaryDirectory(prefix="overwatch-network-config-") as temp:
         root = Path(temp)
         project, state = root / "app", root / "state"
@@ -98,6 +100,15 @@ esac
                 for query in ("?source=synthetic", "?source=router", "?until=1", "?since=1"):
                     expect(base, routes_path + query, 400, key)
                 assert expect(base, routes_path, 200, key) == routes
+                resolvers_path = "/api/v1/dns-configuration"
+                expect(base, resolvers_path, 401)
+                for query in ("?source=synthetic", "?source=router", "?until=1", "?since=1"):
+                    expect(base, resolvers_path + query, 400, key)
+                resolvers = expect(base, resolvers_path, 200, key)
+                if Path("/usr/sbin/scutil").is_file():
+                    assert resolvers["status"] in {"ready", "resolver-state-unavailable"}
+                    if resolvers["status"] == "ready":
+                        assert 1 <= len(resolvers["resolvers"]) <= 32
                 for invalid in (
                     {**FAMILY_ROUTES, "vendor": "unexpected metadata"},
                     {**FAMILY_ROUTES, "rows": FAMILY_ROUTES["rows"] * 65},
