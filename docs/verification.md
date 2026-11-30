@@ -107,3 +107,9 @@ The authenticated Chromium flow opened linked evidence and created an analyst hy
 Schema 10 migration captured the existing registry as the first dependency checkpoint. Tests verified same-scope graph projection, dependency removal and historical playback, registered equipment and enrolled-sensor presentation, and rejection of router snapshots with invalid integrity or out-of-scope addresses. The HTTPS fixture exercised projection from the actual adapter output.
 
 Chromium drew the connectors, activated a gateway from the keyboard, opened its confirmed dependency, and selected a prior router snapshot before inspecting an inferred link. The integration suite took 26.92 seconds. A current Intel macOS build passed installation and embedded WebKit smoke tests in 35.36 seconds. See the [topology qualification receipt](../artifacts/network-topology.json).
+
+## Associated Wi-Fi diagnostics checkpoint
+
+The Intel macOS workstation provided all eight bounded adapter metrics on a 5 GHz association. The local collector persisted the poll at one timestamp, and the read API derived same-poll SNR. Fixtures checked invalid-batch rollback, legacy readings without band metadata, frequency mapping, configuration change evidence, historical comparison and source isolation. The sensor and summary exchange contracts still accept their original data.
+
+Chromium exercised the diagnostic panel, filter and accessible signal indicator using legacy replay. The integration suite took 16.73 seconds and the live adapter suite took 6.38 seconds. See the [Wi-Fi qualification receipt](../artifacts/wifi-diagnostics.json). Live 2.4 and 6 GHz measurements, access point attribution and airtime measurements remain unqualified.

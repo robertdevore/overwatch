@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="/overwatch.css">
 <script defer src="/spectrum.js"></script>
 <script defer src="/topology.js"></script>
+<script defer src="/wifi.js"></script>
 <script defer src="/overwatch.js"></script>
 </head>
 <body>
@@ -92,6 +93,17 @@
         <h3>Scheduled workflows</h3>
         <button class="secondary" id="reload-jobs" type="button">Refresh workflows</button>
         <ul id="job-list"></ul>
+      </div>
+    </details>
+    <details class="panel alerts-panel wifi-panel" id="wifi-tools">
+      <summary>Wi-Fi link diagnostics</summary>
+      <div class="note">
+        <div class="inline">
+          <label>Observed link <select id="wifi-link"></select></label>
+          <label>Band <select id="wifi-band"><option value="0">All observed bands</option><option value="2">2.4 GHz</option><option value="5">5 GHz</option><option value="6">6 GHz</option></select></label>
+        </div>
+        <p id="wifi-status" role="status"></p>
+        <div id="wifi-diagnostics"></div>
       </div>
     </details>
     <details class="panel alerts-panel" id="baseline-tools">

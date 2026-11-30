@@ -1,0 +1,40 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "1b2b8fb382eb48bbd0ad8bdc3deb0faeac4a65f9",
+  "kujo": "1.10.0",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "schema": 10,
+  "native_association": {
+    "band_ghz": 5.0,
+    "metrics": [
+      "channel",
+      "channel_band",
+      "channel_width",
+      "link_rate",
+      "noise",
+      "phy_mode",
+      "security_mode",
+      "signal"
+    ],
+    "health": "ready"
+  },
+  "checks": {
+    "spec": "pass",
+    "atomic_poll_and_disabled_scope": "pass",
+    "configuration_evidence_frequency_and_snr": "pass",
+    "historical_comparison_scope_and_legacy_metadata": "pass",
+    "loopback_api_and_chromium": "pass",
+    "legacy_sensor_and_summary_exchange": "pass",
+    "live_2_4_and_6_ghz": "unqualified",
+    "access_point_attribution_and_airtime": "unqualified"
+  },
+  "integration_wall_seconds": 16.73,
+  "native_suite_wall_seconds": 6.38,
+  "eval": {
+    "run_id": "eval-98482033-f26c-4dc7-8fb9-b2d96e6b5ca4",
+    "passed": 5,
+    "failed": 0,
+    "verdict": "pass"
+  },
+  "runledger": "2026-11-30-codex-overwatch-associated-wi-fi-diagnostics-qualification-001"
+}

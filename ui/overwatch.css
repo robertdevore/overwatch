@@ -95,3 +95,13 @@ button.topology-node { display: block; width: 100%; text-align: left; background
 .topology-details { padding-top: .5rem; overflow-wrap: anywhere }
 .topology-details h3 { margin: .4rem 0; font-size: 1rem }
 .topology-details button { margin: .25rem .35rem .25rem 0 }
+
+.wifi-panel > summary { cursor: pointer; padding: .8rem 1rem; font-weight: 650 }
+#wifi-diagnostics section { margin-block: 1rem }
+#wifi-diagnostics h3 { margin: 0 0 .35rem; font-size: 1rem }
+.wifi-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem }
+.wifi-radial { display: grid; place-items: center; position: relative; width: 100px; aspect-ratio: 1; border-radius: 50%; font-weight: 650; background: radial-gradient(circle, var(--panel) 62%, transparent 64%), conic-gradient(var(--accent) var(--signal-arc), var(--line) 0) }
+.wifi-bars { display: grid; gap: .3rem; padding: 0; list-style: none }
+.wifi-bars li { display: grid; grid-template-columns: minmax(115px, 200px) minmax(60px, 260px) max-content; gap: .5rem; align-items: center }
+.wifi-bars meter { width: 100% }
+#wifi-diagnostics li button { margin: .25rem }

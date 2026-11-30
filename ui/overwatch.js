@@ -77,6 +77,11 @@ function list(node, items, render, empty) {
   node.replaceChildren(...(items.length ? items.map(render) : [element("p", empty, "note")]));
 }
 
+const wifiPanel = createWifiPanel();
+byId("wifi-tools").addEventListener("toggle", () => wifiPanel.load(rows, query()));
+byId("wifi-link").addEventListener("change", () => wifiPanel.load(rows, query()));
+byId("wifi-band").addEventListener("change", () => wifiPanel.load(rows, query()));
+
 const registryTopology = createTopologyView(byId("registry-topology"));
 const routerTopology = createTopologyView(byId("router-snapshot-view"));
 let registryRequest = 0;
@@ -636,7 +641,7 @@ async function loadBaseline() {
   const state = byId("baseline-status");
   const readings = rows.filter(row => seriesKey(row) === byId("series").value);
   const row = readings[0];
-  if (!row || row.metric === "channel") {
+  if (!row || ["channel", "channel_band", "channel_width", "phy_mode", "security_mode"].includes(row.metric)) {
     state.textContent = "Select a numeric measurement series with retained readings.";
     return;
   }
@@ -778,6 +783,7 @@ async function refresh() {
     ]);
     if (generation !== requestGeneration) return;
     rows = readings;
+    wifiPanel.load(rows, params);
     const historical = params.has("until");
     for (const id of ["alert-summary","alert-panel","module-panel","asset-panel"]) byId(id).hidden = historical;
     const source = params.get("source");
@@ -864,6 +870,8 @@ byId("lock").addEventListener("click", () => {
   key = "";
   generation++;
   rows = [];
+  wifiPanel.clear();
+  byId("wifi-tools").open = false;
   clearReport();
   byId("job-list").replaceChildren();
   byId("report-tools").open = false;
@@ -905,6 +913,7 @@ byId("lock").addEventListener("click", () => {
 });
 function redraw() {
   generation++;
+  wifiPanel.clear();
   baselineRequest++;
   baselineContext = undefined;
   byId("baseline-form").hidden = true;

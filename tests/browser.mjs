@@ -102,6 +102,13 @@ try {
   assert.equal(await evaluate('document.getElementById("baseline-form").hidden'), false);
   await evaluate('document.getElementById("baseline-minimum").value = "6"; document.querySelector("#baseline-form button[value=approve]").click()');
   await until(() => evaluate('document.getElementById("baseline-comparison").textContent.includes("minimum 6")'));
+  await evaluate('document.querySelector("#wifi-tools summary").click()');
+  await until(() => evaluate('document.getElementById("wifi-status").textContent.includes("9 associated-link observations")'));
+  assert.match(await evaluate('document.querySelector("#wifi-diagnostics .wifi-radial").getAttribute("aria-label")'), /observed signal/);
+  assert.match(await evaluate('document.getElementById("wifi-diagnostics").textContent'), /Channel metadata is unavailable/);
+  await evaluate('const band = document.getElementById("wifi-band"); band.value = "5"; band.dispatchEvent(new Event("change"))');
+  await until(() => evaluate('document.getElementById("wifi-status").textContent.includes("0 associated-link observations")'));
+  await evaluate('document.querySelector("#wifi-tools summary").click()');
   await evaluate('document.querySelector("#archive-tools summary").click()');
   await until(() => evaluate('document.getElementById("archive-status").textContent.includes("No archived measurements")'));
   await evaluate('document.querySelector("#archive-tools summary").click()');

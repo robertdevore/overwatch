@@ -1,0 +1,17 @@
+# Wi-Fi link diagnostics
+
+Enable the Wi-Fi collector in **Collection modules** or through the CLI. With the measurement source selected, open **Wi-Fi link diagnostics** and choose an observed link and band. The panel displays the latest observed signal, preceding-window comparison, channel distribution, sample table and evidence-linked configuration changes.
+
+```sh
+./overwatch module wifi enable 60
+./overwatch wifi local local workstation
+./overwatch wifi local local workstation SINCE UNTIL 5
+```
+
+The macOS adapter reads the default Wi-Fi interface's currently associated link. Each successful poll uses one timestamp and commits together. Measured fields include signal and noise in dBm and negotiated link rate. Current channel, band, channel width, active PHY and security mode use the values CoreWLAN actually returns. Unavailable fields stay blank in storage and appear as unavailable in the panel. A power or RSSI query failure appears in module health and creates no observation. See [CoreWLAN interface](https://developer.apple.com/documentation/corewlan/cwinterface) and [channel](https://developer.apple.com/documentation/corewlan/cwchannel) references.
+
+SNR is signal minus noise from the same poll when both agree with that ordering. Primary center frequency derives from the reported band and channel. The panel counts observations and marks same-band primary centers less than 20 MHz apart as an overlap indicator. The configured width appears separately. These measurements provide no estimate of airtime occupancy, concurrent transmitters, full-width channel geometry or confirmed interference. See the [channel frequency reference implementation](https://linux.googlesource.com/linux/kernel/git/torvalds/linux/+/4b11f2336e23d5c55b76591bd8ac39b059f68ad0/net/wireless/util.c).
+
+The last 24 hours is the default window, anchored to the selected cutoff for live sources and to the last visible fixture reading for synthetic replay. An explicit window can span up to 31 days. Up to 200 good associated-link reads per window are used, with a preceding window of the same duration for comparison. The filter applies to retained samples, including bands that share a channel number. Legacy channel observations may have an unknown band. A configuration change compares consecutive good samples with a value on both sides. The timestamps bracket the observation of the change. They do not establish its exact time or which access point changed.
+
+Current collection keeps no SSID, BSSID, surrounding networks, credentials or traffic. The existing remote sensor protocol and Citadel summary exchange retain their previous fields. The dashboard shows historical signal without access point identity. Access point attribution, comparative site surveys and real-world 2.4 and 6 GHz qualification remain open.

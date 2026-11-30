@@ -71,6 +71,11 @@ def main():
         before_coverage = json.loads(run(history_env, APP, "topology", "registry", "lab", str(clock - 240)))
         assert before_coverage["nodes"] == [] and before_coverage["dependency_history_from"] == clock - 120
 
+        wifi_env = dict(env, OVERWATCH_STATE=str(root / "wifi"))
+        run(wifi_env, APP, "init")
+        checked_wifi = run(wifi_env, "kujo", "run", "tests/wifi.kujo")
+        assert "Overwatch associated Wi-Fi diagnostics checks passed" in checked_wifi
+
         baseline_env = dict(env, OVERWATCH_STATE=str(root / "baseline"))
         run(baseline_env, APP, "init")
         baseline_check = run(baseline_env, "kujo", "run", "tests/baselines.kujo")
@@ -288,6 +293,15 @@ def main():
                 expect(base, "/api/v1/routers", 401)
                 assert [row["id"] for row in expect(base, "/api/v1/routers", 200, key)] == ["floor-test"]
                 assert expect(base, "/api/v1/router-history?id=unregistered", 200, key) == []
+                expect(base, "/api/v1/wifi", 401)
+                expect(base, "/api/v1/wifi?band=4", 400, key)
+                expect(base, "/api/v1/wifi?source=router", 400, key)
+                expect(base, "/api/v1/wifi?since=0", 400, key)
+                legacy_wifi = "/api/v1/wifi?source=synthetic&sensor=local&subject=lab-gateway"
+                report_wifi = expect(base, legacy_wifi, 200, key)
+                assert len(report_wifi["samples"]) == 9 and report_wifi["channels"] == []
+                assert expect(base, legacy_wifi + "&band=5", 200, key)["samples"] == []
+                assert len(expect(base, legacy_wifi + "&until=1780000120", 200, key)["samples"]) == 3
                 expect(base, "/api/v1/topology", 401)
                 expect(base, "/api/v1/topology?scope=wrong%2Fscope", 400, key)
                 assert expect(base, "/api/v1/topology?scope=unregistered", 200, key)["nodes"] == []

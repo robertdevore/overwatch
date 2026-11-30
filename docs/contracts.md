@@ -14,6 +14,7 @@ Requests must target `127.0.0.1:<port>`. Static UI files require the expected Ho
 | GET | `/api/v1/alerts` | Most recent 250 alert groups for the requested source |
 | GET | `/api/v1/radio/replay` | Synthetic spectrum fixture for the waterfall |
 | GET | `/api/v1/assets` | Up to 250 manually registered assets |
+| GET | `/api/v1/wifi` | `source`, `sensor`, `subject`, optional `since`, `until` and `band` (0, 2, 5 or 6). Returns up to 200 good associated-link samples, per-channel counts, comparison statistics, and configuration transitions with evidence digests. |
 | GET | `/api/v1/topology` | `view=registry` with optional authorized `scope`, or `view=router` with configured `router` and optional `snapshot` ID. Both accept `until`. Includes node health and evidence labels for relationships. |
 | GET | `/api/v1/observations` | `source`, optional `module`, `sensor`, `subject`, `metric` and `digest`, plus `after` sequence, `since` and `until` timestamps and `latest=1` for the most recent page |
 | GET | `/api/v1/findings` | `source`, `module`, `sensor`, `subject`, `severity`, `confidence`, `after` ID, `since`, `until`, and `latest=1`. Disposition is projected at the cutoff. |
