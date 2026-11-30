@@ -1,8 +1,0 @@
-export func wifi_categorical(metric) {
-    return contains(["channel","channel_band","channel_width","phy_mode","security_mode"],metric)
-}
-
-# Only used to compose fixed SQL, with literal trusted expressions at call sites.
-export func numeric_metric_sql() {
-    return "metric NOT IN ('channel','channel_band','channel_width','phy_mode','security_mode')"
-}

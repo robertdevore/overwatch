@@ -1,0 +1,190 @@
+from src.store import failed
+from src.observations import valid_record, ingest_poll, store_measurement
+
+export func valid_equipment_id(id) {
+    return type(id)=="string" && regex_match(id,"^[A-Za-z0-9_-]{1,32}$")
+}
+
+export func register_equipment(db,id,label,category,peripheral) {
+    if !valid_equipment_id(id) || type(label)!="string" || len(trim(label))<1 || len(label)>120 || !contains(["phone","headphones","keyboard","mouse","speaker","sensor","development-board","wearable","other"],category) || type(peripheral)!="string" || !regex_match(peripheral,"^[A-Fa-f0-9]{8}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{12}$") {
+        return "invalid"
+    }
+    saved := db_query(db,"INSERT INTO bluetooth_equipment(id,label,category,peripheral,registered_at) SELECT ?,?,?,?,unixepoch() WHERE (SELECT COUNT(*) FROM bluetooth_equipment WHERE revoked_at IS NULL)<16 AND (SELECT COUNT(*) FROM bluetooth_equipment)<128 ON CONFLICT DO NOTHING RETURNING id",[id,trim(label),category,lower(peripheral)])
+    if failed(saved) {
+        return "storage-error"
+    }
+    if len(saved)==0 {
+        return "duplicate-or-capacity"
+    }
+    return "updated"
+}
+
+export func revoke_equipment(db,id) {
+    if !valid_equipment_id(id) {
+        return "invalid"
+    }
+    rows := db_query(db,"UPDATE bluetooth_equipment SET revoked_at=MAX(unixepoch(),registered_at) WHERE id=? AND revoked_at IS NULL RETURNING id",[id])
+    if failed(rows) {
+        return "storage-error"
+    }
+    if len(rows)==0 {
+        return "missing"
+    }
+    return "updated"
+}
+
+export func poll_allowlist(db) {
+    return db_query(db,"SELECT id,peripheral FROM bluetooth_equipment WHERE revoked_at IS NULL ORDER BY id LIMIT 16",[])
+}
+
+func observation(id,metric,unit,value,ts) {
+    return {"module":"bluetooth","subject":"bt-"+id,"metric":metric,"unit":unit,"value":value,"ts":ts,"quality":"good"}
+}
+
+func requested_records(aggregate,matches,allowed) {
+    by_id := {}
+    records := {}
+    for row in allowed {
+        by_id[row["id"]] = true
+    }
+    stamp := aggregate["ts"]
+    for sample in matches {
+        if type(sample)!="dict" || has_key(sample,"id")==0 || !valid_equipment_id(sample["id"]) || has_key(by_id,sample["id"])==0 || has_key(records,sample["id"]) || has_key(sample,"ts")==0 || type(sample["ts"])!="int" || sample["ts"]<stamp-7 || sample["ts"]>stamp {
+            return null
+        }
+        id := sample["id"]
+        readings := [observation(id,"ble_seen","flag",1,stamp)]
+        if has_key(sample,"rssi") {
+            reading := observation(id,"ble_rssi","dBm",sample["rssi"],sample["ts"])
+            if !valid_record(reading,"local") {
+                return null
+            }
+            readings = append(readings,reading)
+        }
+        if has_key(sample,"connectable") {
+            if type(sample["connectable"])!="bool" {
+                return null
+            }
+            value := 0
+            if sample["connectable"] {
+                value = 1
+            }
+            readings = append(readings,observation(id,"ble_connectable","flag",value,stamp))
+        }
+        records[id] = readings
+    }
+    for id in keys(by_id) {
+        if has_key(records,id)==0 {
+            records[id] = [observation(id,"ble_seen","flag",0,stamp)]
+        }
+    }
+    return records
+}
+
+func save_poll(db,aggregate,requested) {
+    accepted := store_measurement(db,aggregate,"local","local")
+    if !contains(["stored","duplicate"],accepted) {
+        return accepted
+    }
+    for id in keys(requested) {
+        active := db_query(db,"SELECT id FROM bluetooth_equipment WHERE id=? AND revoked_at IS NULL",[id])
+        if failed(active) {
+            return "storage-error"
+        }
+        if len(active)==0 {
+            continue
+        }
+        for reading in requested[id] {
+            accepted = store_measurement(db,reading,"local","local")
+            if !contains(["stored","duplicate"],accepted) {
+                return accepted
+            }
+        }
+    }
+    return "ready"
+}
+
+export func ingest_bluetooth_poll(db,rows,matches,allowed) {
+    if len(allowed)==0 {
+        return ingest_poll(db,"bluetooth",rows)
+    }
+    if type(rows)!="array" || len(rows)!=1 || type(matches)!="array" || len(matches)>len(allowed) {
+        return "invalid-adapter-reading"
+    }
+    aggregate := rows[0]
+    if !valid_record(aggregate,"local") || aggregate["module"]!="bluetooth" || aggregate["metric"]!="advertisements" || aggregate["subject"]!="workstation" || aggregate["ts"]>to_int(now())+120 {
+        return "invalid-adapter-reading"
+    }
+    requested := requested_records(aggregate,matches,allowed)
+    if type(requested)=="null" {
+        return "invalid-adapter-reading"
+    }
+    if failed(db_begin_immediate(db)) {
+        return "storage-error"
+    }
+    result := save_poll(db,aggregate,requested)
+    if result!="ready" {
+        db_rollback(db)
+        return result
+    }
+    if failed(db_commit(db)) {
+        db_rollback(db)
+        return "storage-error"
+    }
+    return "ready"
+}
+
+export func bluetooth_poll(db) {
+    allowed := poll_allowlist(db)
+    if failed(allowed) {
+        return "storage-error"
+    }
+    mode := "bluetooth"
+    options := {"timeout_ms":7000,"max_output_bytes":8192,"inherit_env":false}
+    if len(allowed)>0 {
+        mode = "bluetooth-registered"
+        options["stdin"] = to_json(allowed)
+    }
+    result := spawn_process(["./.build/workstation",mode],options)
+    if failed(result) || !result.success || result.stdout_truncated {
+        return "adapter-unavailable"
+    }
+    envelope := parse_json(result.stdout)
+    if type(envelope)!="dict" || has_key(envelope,"status")==0 || has_key(envelope,"rows")==0 {
+        return "invalid-adapter-reading"
+    }
+    if envelope["status"]=="bluetooth-unavailable-or-permission-required" {
+        return envelope["status"]
+    }
+    if envelope["status"]!="ready" {
+        return "invalid-adapter-reading"
+    }
+    matches := []
+    if len(allowed)>0 {
+        if has_key(envelope,"matches")==0 {
+            return "invalid-adapter-reading"
+        }
+        matches = envelope["matches"]
+    }
+    return ingest_bluetooth_poll(db,envelope["rows"],matches,allowed)
+}
+
+export func equipment_list(db,until) {
+    sql := "SELECT e.id,e.label,e.category,e.registered_at,CASE WHEN e.revoked_at<=? THEN e.revoked_at END AS revoked_at,(SELECT o.ts FROM observations o WHERE o.module='bluetooth' AND o.sensor='local' AND o.subject='bt-'||e.id AND o.metric='ble_seen' AND o.source='local' AND o.value=1 AND o.ts<=? AND o.ingested<? ORDER BY o.ts DESC,o.seq DESC LIMIT 1) AS last_detected FROM bluetooth_equipment e WHERE e.registered_at<=? ORDER BY e.id"
+    return db_query(db,sql,[until,until,until+1,until])
+}
+
+export func equipment_history(db,id,since,until) {
+    shown := db_query(db,"SELECT id FROM bluetooth_equipment WHERE id=? AND registered_at<=?",[id,until])
+    if failed(shown) {
+        return {"error":"storage-error"}
+    }
+    if len(shown)==0 {
+        return {"error":"missing"}
+    }
+    rows := db_query(db,"SELECT seq,ts,digest,metric,unit,value,quality FROM observations WHERE module='bluetooth' AND sensor='local' AND subject=? AND source='local' AND ts BETWEEN ? AND ? AND ingested<? ORDER BY ts DESC,seq DESC LIMIT 301",["bt-"+id,since,until,until+1])
+    if failed(rows) {
+        return {"error":"storage-error"}
+    }
+    return {"id":id,"cutoff":until,"observations":slice(rows,0,to_int(min(300,len(rows)))),"truncated":len(rows)>300}
+}

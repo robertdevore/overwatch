@@ -19,7 +19,8 @@ from src.correlation import valid_source, dependencies, configure_dependency, co
 from src.hypotheses import inspect_hypotheses, revise_hypothesis
 from src.topology import registry_topology, router_topology
 from src.wifi import wifi_overview
-from src.wifi_fields import numeric_metric_sql
+from src.bluetooth import register_equipment, revoke_equipment, valid_equipment_id, equipment_list, equipment_history
+from src.metric_fields import numeric_metric_sql
 
 func abort(message) {
     print(to_json({"error": message}))
@@ -65,6 +66,7 @@ if command == "help" {
     print("baseline SOURCE MODULE SENSOR SUBJECT METRIC [AT_UNIX_SECONDS]")
     print("baseline-approve SOURCE MODULE SENSOR SUBJECT METRIC EXPECTED_VERSION HOURS MIN_SAMPLES all|hour|weekday")
     print("baseline-freeze|baseline-reset SOURCE MODULE SENSOR SUBJECT METRIC EXPECTED_VERSION")
+    print("bluetooth-equipment | bluetooth-register ID LABEL CATEGORY PERIPHERAL_UUID | bluetooth-revoke ID | bluetooth-history ID")
     print("wifi SOURCE SENSOR SUBJECT [SINCE UNTIL [BAND]]")
     print("topology registry [SCOPE [UNTIL]] | topology router ID [SNAPSHOT_ID [UNTIL]]")
     print("dependencies | dependency DEPENDENT UPSTREAM add|remove | correlation-policy [SOURCE SECONDS]")
@@ -100,7 +102,7 @@ if failed(db) || !migrate(db) {
 }
 
 if command == "init" {
-    output({"status":"ready","schema":10})
+    output({"status":"ready","schema":11})
 } else if command == "status" || command == "doctor" {
     output({"version":"0.1.0","modules":module_list(db),"database":db_query(db,"PRAGMA quick_check",[]),"radio":"synthetic only","external_services":"disabled"})
 } else if command == "demo" && len(argv) == 1 {
@@ -221,6 +223,18 @@ if command == "init" {
         calendar = argv[9]
     }
     mutation(change_baseline(db,series,action,to_int(argv[6]),hours,minimum,calendar),"updated")
+} else if command=="bluetooth-equipment" && len(argv)==1 {
+    output(equipment_list(db,to_int(now())))
+} else if command=="bluetooth-register" && len(argv)==5 {
+    mutation(register_equipment(db,argv[1],argv[2],argv[3],argv[4]),"updated")
+} else if command=="bluetooth-revoke" && len(argv)==2 {
+    mutation(revoke_equipment(db,argv[1]),"updated")
+} else if command=="bluetooth-history" && len(argv)==2 && valid_equipment_id(argv[1]) {
+    result := equipment_history(db,argv[1],0,to_int(now()))
+    if has_key(result,"error") {
+        abort(result["error"])
+    }
+    output(result)
 } else if command=="wifi" && contains([4,6,7],len(argv)) {
     clock := to_int(now())
     since := -1

@@ -1,4 +1,4 @@
-from src.wifi_fields import wifi_categorical
+from src.metric_fields import categorical_metric
 from src.store import failed
 from src.alerts import observe_finding
 from src.baselines import baseline_for_evaluation, baseline_samples
@@ -31,7 +31,7 @@ export func deviation(record, rows) {
 # Earlier, good measurements from the same source and subject are candidate evidence.
 # Quarantine prior deviations so an incident does not immediately redefine the baseline.
 export func evaluate(db, record, seq, ingested) {
-    if wifi_categorical(record["metric"]) {
+    if categorical_metric(record["metric"]) {
         return true
     }
     if record["quality"] != "good" {

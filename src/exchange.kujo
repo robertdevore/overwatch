@@ -3,7 +3,7 @@ from src.store import failed
 # This contract only carries aggregate readings. It omits equipment identifiers,
 # evidence digests, operator notes, coordinates, and secrets by construction.
 export func summary_bundle(db, source) {
-    rows := db_query(db, "SELECT module,metric,unit,COUNT(*) AS samples,MIN(value) AS low,MAX(value) AS high,AVG(value) AS mean FROM observations WHERE source=? AND metric NOT IN ('channel_band','channel_width','phy_mode','security_mode') GROUP BY module,metric,unit ORDER BY module,metric", [source])
+    rows := db_query(db, "SELECT module,metric,unit,COUNT(*) AS samples,MIN(value) AS low,MAX(value) AS high,AVG(value) AS mean FROM observations WHERE source=? AND metric NOT IN ('channel_band','channel_width','phy_mode','security_mode','ble_seen','ble_rssi','ble_connectable') GROUP BY module,metric,unit ORDER BY module,metric", [source])
     if failed(rows) {
         return rows
     }

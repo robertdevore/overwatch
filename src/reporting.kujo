@@ -1,4 +1,4 @@
-from src.wifi_fields import numeric_metric_sql, wifi_categorical
+from src.metric_fields import numeric_metric_sql, categorical_metric
 from src.store import failed
 from src.service import finding_page, history_filter
 from src.timeline import timeline
@@ -40,7 +40,7 @@ func comparisons(current, prior) {
     output := []
     for row in current {
         for old in prior {
-            if row["module"] == old["module"] && row["metric"] == old["metric"] && row["unit"] == old["unit"] && !wifi_categorical(row["metric"]) {
+            if row["module"] == old["module"] && row["metric"] == old["metric"] && row["unit"] == old["unit"] && !categorical_metric(row["metric"]) {
                 output = append(output,{"module":row["module"],"metric":row["metric"],"unit":row["unit"],"samples":row["samples"],"previous_samples":old["samples"],"mean":row["mean"],"previous_mean":old["mean"],"delta":row["mean"]-old["mean"]})
             }
         }

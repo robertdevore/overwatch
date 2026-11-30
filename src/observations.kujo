@@ -61,6 +61,14 @@ export func valid_record(row, source) {
     if metric == "advertisements" && module == "bluetooth" {
         return unit == "count" && value >= 0 && type(value) == "int"
     }
+    if module=="bluetooth" && source=="local" && regex_match(row["subject"],"^bt-[A-Za-z0-9_-]{1,32}$") && type(value)=="int" {
+        if metric=="ble_rssi" {
+            return unit=="dBm" && value>=-127 && value<0
+        }
+        if contains(["ble_seen","ble_connectable"],metric) {
+            return unit=="flag" && contains([0,1],value)
+        }
+    }
     if metric == "interfaces_up" && module == "network" {
         return unit == "count" && value >= 0 && type(value) == "int"
     }

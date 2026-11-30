@@ -1,0 +1,44 @@
+from src.store import connection, migrate, failed
+from src.service import configure_module
+from src.bluetooth import register_equipment, revoke_equipment, poll_allowlist, ingest_bluetooth_poll, equipment_list, equipment_history
+from src.observations import ingest, valid_record
+from src.timeline import timeline
+from src.exchange import summary_bundle, inspect_bundle
+
+db := connection()
+assert(!failed(db) && migrate(db),"initialize Bluetooth equipment suite")
+assert(register_equipment(db,"keyboard","Office keyboard","keyboard","00000000-0000-4000-8000-0000000000AA")=="updated","register owner-declared equipment")
+assert(register_equipment(db,"speaker","Desk speaker","speaker","00000000-0000-4000-8000-0000000000BB")=="updated","register another independent device")
+assert(register_equipment(db,"duplicate","Other device","other","00000000-0000-4000-8000-0000000000aa")=="duplicate-or-capacity","deduplicate exact active peripheral mapping")
+assert(register_equipment(db,"invalid","Invalid device","phone","AA:BB:CC:DD:EE:FF")=="invalid","reject MAC-based binding")
+assert(configure_module(db,"bluetooth",1,15)=="updated","enable local collection")
+allowed := poll_allowlist(db)
+clock := to_int(now())
+
+func aggregate(ts) {
+    return [{"module":"bluetooth","subject":"workstation","metric":"advertisements","unit":"count","quality":"good","value":4,"ts":ts}]
+}
+
+fixture := [{"id":"keyboard","ts":clock-2,"rssi":-63,"connectable":true}]
+assert(ingest_bluetooth_poll(db,aggregate(clock),[{"id":"unregistered","ts":clock-2,"rssi":-65}],allowed)=="invalid-adapter-reading","reject undeclared equipment before writes")
+assert(len(db_query(db,"SELECT seq FROM observations",[]))==0,"invalid poll made no partial writes")
+assert(ingest_bluetooth_poll(db,aggregate(clock),fixture,allowed)=="ready","ingest matching identifiers and absence of other matches")
+first := equipment_history(db,"keyboard",0,to_int(now()))["observations"]
+assert(len(first)==3 && first[0]["metric"]=="ble_connectable" && first[0]["value"]==1,"retain authorized RSSI, presence and connectability")
+missing := equipment_history(db,"speaker",0,to_int(now()))["observations"]
+assert(len(missing)==1 && missing[0]["metric"]=="ble_seen" && missing[0]["value"]==0,"successful scan without match records non-detection")
+assert(contains(to_json(equipment_list(db,to_int(now()))),"00000000")==0,"public registry excludes device identifiers")
+assert(revoke_equipment(db,"keyboard")=="updated","revoke while an earlier request is outstanding")
+fixture[0]["ts"] = clock-5
+assert(ingest_bluetooth_poll(db,aggregate(clock+1),fixture,allowed)=="ready","other previously authorized devices may finish")
+assert(len(equipment_history(db,"keyboard",0,to_int(now())+1)["observations"])==3,"ignore match after revocation even if in flight")
+assert(len(poll_allowlist(db))==1,"future allowlist excludes revoked equipment")
+events := timeline(db,"local","bluetooth",clock-10,to_int(now()))
+assert(contains(to_json(events),"bluetooth-equipment-revoked")!=0 && contains(to_json(events),"00000000")==0,"audit revocation without UUIDs")
+assert(configure_module(db,"bluetooth",0,15)=="updated","disable module")
+assert(ingest_bluetooth_poll(db,aggregate(clock+2),[],allowed)=="disabled","disable rejects entire poll")
+assert(db_query(db,"SELECT count(*) AS total FROM observations",[])[0]["total"]==7,"preserve committed observation count")
+new := {"module":"bluetooth","sensor":"local","subject":"bt-keyboard","metric":"ble_rssi","unit":"dBm","quality":"good","value":-55,"ts":clock}
+assert(ingest(db,new,"local")=="unauthorized" && !valid_record(new,"sensor"),"scoped fields stay on the local allowlist path")
+assert(inspect_bundle(to_json(summary_bundle(db,"local")))["verified"],"preserve aggregate export contract")
+print("Overwatch Bluetooth equipment lifecycle checks passed")

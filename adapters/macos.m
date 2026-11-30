@@ -25,6 +25,8 @@ static void appendWifi(NSMutableArray *rows, NSString *metric, NSString *unit, N
 @property CBCentralManager *manager;
 @property NSUInteger count;
 @property BOOL scanned;
+@property NSDictionary<NSUUID *, NSString *> *allowed;
+@property NSMutableDictionary<NSString *, NSDictionary *> *matched;
 @end
 
 @implementation BluetoothCounter
@@ -37,6 +39,14 @@ static void appendWifi(NSMutableArray *rows, NSString *metric, NSString *unit, N
 - (void)centralManager:(CBCentralManager *)manager didDiscoverPeripheral:(CBPeripheral *)peripheral
     advertisementData:(NSDictionary *)advertisementData RSSI:(NSNumber *)RSSI {
     self.count++;
+    NSString *equipment = self.allowed[peripheral.identifier];
+    if (!equipment) return;
+    long long stamp = (long long)NSDate.date.timeIntervalSince1970;
+    NSMutableDictionary *sample = [NSMutableDictionary dictionaryWithDictionary:@{@"id": equipment, @"ts": @(stamp)}];
+    if (RSSI.integerValue >= -127 && RSSI.integerValue < 0) sample[@"rssi"] = RSSI;
+    NSNumber *connectable = advertisementData[CBAdvertisementDataIsConnectable];
+    if (connectable) sample[@"connectable"] = @([connectable boolValue]);
+    self.matched[equipment] = sample;
 }
 @end
 
@@ -105,16 +115,41 @@ static NSDictionary *wifi(void) {
     return @{@"status": @"ready", @"rows": rows};
 }
 
-static NSDictionary *bluetooth(void) {
+static NSDictionary<NSUUID *, NSString *> *bluetoothAllowlist(void) {
+    unsigned char bytes[4097];
+    size_t length = fread(bytes, 1, sizeof(bytes), stdin);
+    if (ferror(stdin) || length == 0 || length == sizeof(bytes)) return nil;
+    NSData *input = [NSData dataWithBytes:bytes length:length];
+    id decoded = [NSJSONSerialization JSONObjectWithData:input options:0 error:nil];
+    if (![decoded isKindOfClass:NSArray.class] || [decoded count] > 16) return nil;
+    NSMutableDictionary *allowed = [NSMutableDictionary dictionary];
+    NSRegularExpression *identifier = [NSRegularExpression regularExpressionWithPattern:@"^[A-Za-z0-9_-]{1,32}$" options:0 error:nil];
+    for (id row in decoded) {
+        if (![row isKindOfClass:NSDictionary.class]) return nil;
+        NSString *raw = row[@"peripheral"];
+        NSString *equipment = row[@"id"];
+        if (![raw isKindOfClass:NSString.class] || ![equipment isKindOfClass:NSString.class] ||
+            [identifier numberOfMatchesInString:equipment options:0 range:NSMakeRange(0, equipment.length)] != 1) return nil;
+        NSUUID *uuid = [[NSUUID alloc] initWithUUIDString:raw];
+        if (!uuid || allowed[uuid]) return nil;
+        allowed[uuid] = equipment;
+    }
+    return allowed;
+}
+
+static NSDictionary *bluetooth(NSDictionary<NSUUID *, NSString *> *allowed) {
     BluetoothCounter *counter = [BluetoothCounter new];
+    counter.allowed = allowed;
+    counter.matched = [NSMutableDictionary dictionary];
     counter.manager = [[CBCentralManager alloc] initWithDelegate:counter queue:nil
         options:@{CBCentralManagerOptionShowPowerAlertKey: @NO}];
     [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:4]];
     if (!counter.scanned || counter.manager.state != CBManagerStatePoweredOn) {
-        return @{@"status": @"bluetooth-unavailable-or-permission-required", @"rows": @[]};
+        return @{@"status": @"bluetooth-unavailable-or-permission-required", @"rows": @[], @"matches": @[]};
     }
     [counter.manager stopScan];
-    return @{@"status": @"ready", @"rows": @[reading(@"bluetooth", @"advertisements", @"count", counter.count)]};
+    return @{@"status": @"ready", @"rows": @[reading(@"bluetooth", @"advertisements", @"count", counter.count)],
+             @"matches": counter.matched.allValues};
 }
 
 static NSDictionary *radio(void) {
@@ -145,7 +180,12 @@ int main(int argc, const char **argv) {
         NSString *module = @(argv[1]);
         NSDictionary *result = nil;
         if ([module isEqualToString:@"wifi"]) result = wifi();
-        if ([module isEqualToString:@"bluetooth"]) result = bluetooth();
+        if ([module isEqualToString:@"bluetooth"]) result = bluetooth(nil);
+        if ([module isEqualToString:@"bluetooth-registered"]) {
+            NSDictionary *allowed = bluetoothAllowlist();
+            if (!allowed) return 65;
+            result = bluetooth(allowed);
+        }
         if ([module isEqualToString:@"network"]) result = network();
         if ([module isEqualToString:@"radio"]) result = radio();
         if (!result) return 64;

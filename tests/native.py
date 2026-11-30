@@ -13,6 +13,8 @@ def main():
         expected = {"wifi": "signal", "bluetooth": "advertisements", "network": "interfaces_up"}
         for module in expected:
             run(env, APP, "module", module, "enable", "15")
+        uuid = "00000000-0000-4000-8000-000000000085"
+        run(env, APP, "bluetooth-register", "native-fixture", "Native non-match fixture", "other", uuid)
         run(env, APP, "collect", "once")
         rows = json.loads(run(env, APP, "observations"))
         status = json.loads(run(env, APP, "status"))
@@ -31,6 +33,9 @@ def main():
             assert reading["snr_db"] == reading["signal"] - reading["noise"]
         if "channel_band" in metrics["wifi"]:
             assert reading["band"] in (2, 5, 6)
+        equipment = json.loads(run(env, APP, "bluetooth-history", "native-fixture"))["observations"]
+        assert [(row["metric"], row["value"]) for row in equipment] == [("ble_seen", 0)]
+        assert uuid not in run(env, APP, "bluetooth-equipment")
         assert json.loads(run(env, APP, "verify"))["verified"] == len(rows)
         receipt = {"live_metrics": metrics, "wifi_band_ghz": reading["band"], "health": health, "radio": json.loads(run(env, APP, "radio"))}
         print(json.dumps(receipt))

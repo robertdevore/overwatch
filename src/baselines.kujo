@@ -1,4 +1,4 @@
-from src.wifi_fields import numeric_metric_sql, wifi_categorical
+from src.metric_fields import numeric_metric_sql, categorical_metric
 from src.store import failed
 
 export func baseline_default() {
@@ -13,7 +13,7 @@ export func baseline_series(source,module,sensor,subject,metric) {
     if !contains(["local","synthetic","sensor","router"],source) || !contains(["wifi","bluetooth","network","radio"],module) {
         return {}
     }
-    if wifi_categorical(metric) {
+    if categorical_metric(metric) {
         return {}
     }
     for value in [sensor,subject,metric] {

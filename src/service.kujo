@@ -1,4 +1,4 @@
-from src.wifi_fields import numeric_metric_sql
+from src.metric_fields import numeric_metric_sql
 from src.store import failed
 from src.observations import valid_identifier
 from src.reviews import add_review

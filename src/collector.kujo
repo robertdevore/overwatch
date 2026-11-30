@@ -1,5 +1,6 @@
 from src.store import connection, migrate, failed, retain
 from src.observations import ingest_poll
+from src.bluetooth import bluetooth_poll
 from src.jobs import run_due_job, prune_backups
 
 db := connection()
@@ -23,14 +24,16 @@ func poll(db) {
             continue
         }
         health := "adapter-unavailable"
-        if contains(["wifi", "network", "bluetooth"], id) {
+        if id=="bluetooth" {
+            health = bluetooth_poll(db)
+        } else if contains(["wifi", "network"], id) {
             result := spawn_process(["./.build/workstation", id], {"timeout_ms": 7000, "max_output_bytes": 4096, "inherit_env": false})
             if !failed(result) && result.success && !result.stdout_truncated {
                 envelope := parse_json(result.stdout)
                 if type(envelope)=="dict" && has_key(envelope,"rows") && has_key(envelope,"status") {
                     if envelope["status"]=="ready" {
                         health = ingest_poll(db,id,envelope["rows"])
-                    } else if contains(["interface-query-failed","wifi-unavailable","associated-signal-unavailable","bluetooth-unavailable-or-permission-required"],envelope["status"]) {
+                    } else if contains(["interface-query-failed","wifi-unavailable","associated-signal-unavailable"],envelope["status"]) {
                         health = envelope["status"]
                     }
                 }
