@@ -61,7 +61,7 @@ export func migrate(db) {
         "INSERT INTO finding_reviews(finding_id,recorded_at,action,value) SELECT f.id,a.ts,'state',substr(a.action,9) FROM audit a JOIN findings f ON a.subject=CAST(f.id AS TEXT) WHERE a.action IN ('finding:open','finding:acknowledged','finding:resolved') ORDER BY a.id",
         "INSERT INTO finding_reviews(finding_id,recorded_at,action,value) SELECT f.id,unixepoch(),'state',f.state FROM findings f WHERE f.state!=COALESCE((SELECT r.value FROM finding_reviews r WHERE r.finding_id=f.id AND r.action='state' ORDER BY r.recorded_at DESC,r.seq DESC LIMIT 1),'open')",
         "CREATE INDEX IF NOT EXISTS audit_timeline ON audit(ts DESC,id DESC)",
-        "CREATE INDEX IF NOT EXISTS observation_source_time ON observations(source,ts DESC,seq DESC)",
+        "CREATE INDEX IF NOT EXISTS observation_source_sequence ON observations(source,seq DESC)",
         "CREATE TRIGGER IF NOT EXISTS module_health_audit AFTER UPDATE OF health ON modules WHEN old.health != new.health AND new.enabled=1 BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'module-health:' || new.health,new.id); END",
         "PRAGMA user_version=3"
     ]
