@@ -75,7 +75,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere }
 #review-value { width: 100%; font: inherit }
 #timeline { max-height: 300px; overflow: auto }
 
-#report-tools > summary { cursor: pointer; padding: .8rem 1rem; font-weight: 650 }
+#report-tools > summary, #archive-tools > summary { cursor: pointer; padding: .8rem 1rem; font-weight: 650 }
 #report-tools form { align-items: end }
 #report-tools select { display: block; max-width: 100%; margin-top: .3rem }
 #report-preview { overflow-wrap: anywhere }

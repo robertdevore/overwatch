@@ -54,7 +54,7 @@ OVERWATCH_STATE="$HOME/overwatch-restored" ./overwatch restore "$HOME/overwatch-
 OVERWATCH_STATE="$HOME/overwatch-restored" ./overwatch auth-init
 ```
 
-Backups include authorized history and the asset registry. Restrict folder access and use an encrypted volume when needed. The snapshot excludes the dashboard key. Use backups produced by your own installation. Restore validates SQLite and checks normalized record digests before accepting the new directory. The original installation remains intact. For an upgrade, stop the services, take a backup, update the checkout, rebuild the native adapter and initialize against the existing state directory. To uninstall, stop the services and remove the checkout. Keep or remove the state and backups under your retention policy.
+Backups include authorized history and the asset registry. Restrict folder access and use an encrypted volume when needed. The snapshot excludes the dashboard key. For scheduled snapshots, verified receipts and archive controls, see [storage maintenance](storage.md). Use backups produced by your own installation. Restore validates SQLite and checks normalized record digests before accepting the new directory. The original installation remains intact. For an upgrade, stop the services, take a backup, update the checkout, rebuild the native adapter and initialize against the existing state directory. To uninstall, stop the services and remove the checkout. Keep or remove the state and backups under your retention policy.
 
 ## Troubleshooting
 

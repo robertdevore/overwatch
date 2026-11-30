@@ -68,6 +68,14 @@
       <section class="panel"><header><h2>Findings and evidence</h2></header><div id="findings"></div></section>
       <section class="panel" id="asset-panel"><header><h2>Authorized equipment</h2></header><div id="assets"></div></section>
     </div>
+    <details class="panel alerts-panel" id="archive-tools">
+      <summary>Archived measurements</summary>
+      <div class="note">
+        <label>Aggregation <select id="archive-tier"><option value="daily">Daily</option><option value="hourly">Hourly</option></select></label>
+        <p id="archive-status" role="status"></p>
+        <div class="scroll"><table><thead><tr><th>Bucket start</th><th>Module</th><th>Metric</th><th>Samples</th><th>Low</th><th>High</th><th>Mean</th><th>Finding count</th></tr></thead><tbody id="archive-rows"></tbody></table></div>
+      </div>
+    </details>
     <details class="panel alerts-panel" id="report-tools">
       <summary>Reports and workflows</summary>
       <div class="note">

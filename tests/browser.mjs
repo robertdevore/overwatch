@@ -73,6 +73,9 @@ try {
   await until(() => evaluate('document.getElementById("observation-count").textContent === "36"'));
   assert.equal(await evaluate('document.getElementById("source-status").textContent'), "Synthetic replay");
   assert.match(await evaluate('document.getElementById("chart").getAttribute("aria-label")'), /9 readings/);
+  await evaluate('document.querySelector("#archive-tools summary").click()');
+  await until(() => evaluate('document.getElementById("archive-status").textContent.includes("No archived measurements")'));
+  await evaluate('document.querySelector("#archive-tools summary").click()');
   await evaluate('document.querySelector("#report-tools summary").click()');
   await until(() => evaluate('document.getElementById("report-type").options.length === 12'));
   await evaluate('document.getElementById("generate-report").requestSubmit()');

@@ -1,0 +1,26 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "9ea00affbbac09b184de1b50f6a497bf9ba320be",
+  "kujo": "1.10.0",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "database_schema": 6,
+  "checks": {
+    "spec": "pass",
+    "scheduled_backup_and_rotation": "pass",
+    "snapshot_quota_and_permissions": "pass",
+    "valid_and_tampered_restore": "pass",
+    "scheduled_compaction": "pass",
+    "job_sequence_preserved_on_migration": "pass",
+    "tier_rollup_exact_once_and_source_isolation": "pass",
+    "explicit_tier_removal": "pass",
+    "authenticated_api_and_chromium": "pass"
+  },
+  "maintenance_suite_wall_seconds": 4.51,
+  "eval": {
+    "run_id": "eval-aea4ac20-05ae-45c2-ad76-f56b05811025",
+    "passed": 4,
+    "failed": 0,
+    "verdict": "pass"
+  },
+  "runledger": "2026-11-30-codex-overwatch-storage-maintenance-and-recovery-qualification-001"
+}

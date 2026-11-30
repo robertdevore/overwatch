@@ -76,6 +76,37 @@ function list(node, items, render, empty) {
   node.replaceChildren(...(items.length ? items.map(render) : [element("p", empty, "note")]));
 }
 
+let archiveRequest = 0;
+
+async function loadArchive() {
+  const requested = ++archiveRequest;
+  if (!key || !byId("archive-tools").open) return;
+  const params = query();
+  params.set("module", byId("module").value);
+  params.set("tier", byId("archive-tier").value);
+  const status = byId("archive-status");
+  const table = byId("archive-rows");
+  table.replaceChildren();
+  status.textContent = "Loading archived measurements…";
+  try {
+    const archive = await api("rollups?" + params);
+    if (archiveRequest !== requested || !key) return;
+    table.replaceChildren(...archive.map(row => {
+      const tr = element("tr");
+      for (const cell of [time(row.bucket), names[row.module], `${row.metric} (${row.unit})`, row.samples, row.low, row.high, row.mean == null ? "—" : row.mean.toFixed(2), row.finding_count]) {
+        tr.append(element("td", cell));
+      }
+      return tr;
+    }));
+    status.textContent = archive.length ? "Current archive for the selected measurement range" : "No archived measurements in this range.";
+  } catch (error) {
+    if (archiveRequest === requested && key) status.textContent = error.message;
+  }
+}
+
+byId("archive-tools").addEventListener("toggle", loadArchive);
+byId("archive-tier").addEventListener("change", loadArchive);
+
 let reportTypes = [];
 let generatedReport;
 let catalogRequest;
@@ -543,6 +574,10 @@ byId("lock").addEventListener("click", () => {
   clearReport();
   byId("job-list").replaceChildren();
   byId("report-tools").open = false;
+  byId("archive-tools").open = false;
+  archiveRequest++;
+  byId("archive-rows").replaceChildren();
+  byId("archive-status").textContent = "";
   radioReplay.hide();
   byId("workspace").hidden = true;
   byId("unlock").hidden = false;
@@ -561,6 +596,7 @@ byId("lock").addEventListener("click", () => {
 });
 function redraw() {
   generation++;
+  loadArchive();
   clearReport();
   initialView = true;
   refresh();

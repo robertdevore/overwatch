@@ -40,10 +40,14 @@ Require the dashboard key on every route.
 | GET | `/api/v1/report-types` | Report identifier, title, standard interval and coverage family |
 | GET | `/api/v1/reports` | `kind`, `source`, `since`, exclusive `until`, and optional `format` |
 | GET | `/api/v1/jobs` | Workflow definitions, execution scope and status. Supply `name` for recent run history. |
-| GET | `/api/v1/job-result` | Completed run `id` and optional `format`. Verification results use JSON only. |
+| GET | `/api/v1/job-result` | Completed run `id` and optional `format`. Verification, backup, and compaction results use JSON only. |
 
 See [reports and local workflows](reporting.md) for report coverage, formats, schedule controls and result retention.
 
 ## Distributed sensor intake
 
 `GET /api/v1/sensors` lists enrolled sensor status in the authenticated loopback API. It excludes authentication material. Use `source=sensor` for observations, findings, evidence, timeline and manual report queries. Intake uses the separately configured [TLS sensor protocol](sensors.md).
+
+## Archived measurement query
+
+Use authenticated `GET /api/v1/rollups` with `source`, `tier` (`hourly` or `daily`), optional `module`, and inclusive-start/exclusive-end `since` and `until` in Unix seconds. It returns up to 250 most recent bucket records across the selected scope. The archive aggregates expired raw observations. Subject and sensor identifiers are omitted. See [storage maintenance](storage.md) for configured windows and workflow presets.

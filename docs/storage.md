@@ -1,0 +1,43 @@
+# Storage maintenance and recovery
+
+## Retention and archival
+
+The collector applies retention at startup and about hourly. Run `overwatch retain DAYS` for an immediate pass. Raw retention uses ingestion time. The raw sequence-span limit also bounds retained detail when records arrive faster than the age policy removes them. During deletion, SQLite adds each expiring observation to both enabled aggregate tiers in the same transaction. A retry after interruption either sees the original rows or the committed aggregate, so the same observation is counted once.
+
+| Settings | Default | Allowed range |
+|---|---:|---:|
+| `OVERWATCH_RETENTION_DAYS` | 30 days | 1–365 days |
+| `OVERWATCH_RAW_MAX_ROWS` | 100,000 sequences | 1,000–100,000 sequences |
+| `OVERWATCH_HOURLY_DAYS` | 90 days | 0–180 days |
+| `OVERWATCH_DAILY_DAYS` | 365 days | 0–1,095 days |
+| `OVERWATCH_DB_MAX_PAGES` | 16,384 pages | 1,024–65,536 pages |
+
+Archive windows use the measurement timestamp and UTC hour or day boundaries. The archive retains counts, summed values, minima, maxima, first and last measurement times, and counts of findings present when the raw rows expired. Sources, modules, metrics and units stay distinct. Subject identifiers, raw values, and observation digests are omitted from aggregates. Channel groups have no mean. Set an archive window to zero and run retention to remove that tier. Existing SQLite files may require compaction before the effective page ceiling can be reduced.
+
+Read up to 250 buckets through **Archived measurements** in the dashboard or with `overwatch rollups SOURCE hourly|daily SINCE UNTIL`. Timestamps refer to bucket start, with an inclusive beginning and exclusive end. The archive displays current retained summaries within the measurement range. Reports show whole-day archive statistics separately from raw totals and comparisons. A bucket can contain only the expired portion of a period while other readings in the same period are still retained. Finding counts preserve aggregate context. Individual findings and their review history expire with their primary observation.
+
+## Managed backups
+
+```sh
+./overwatch schedule nightly-backup backup 1440
+./overwatch schedule weekly-compaction compact 10080
+./overwatch backup-list
+./overwatch job-runs nightly-backup
+```
+
+Creating a schedule is an explicit owner operation. Backup and compaction each allow one registered schedule and an interval of at least 60 minutes. Backup and compaction claims are serialized. The worker invokes only a fixed local command with a 35-second subprocess budget. The managed pool lives under the owner-only state directory in `backups/`. No remote copy is created.
+
+SQLite writes the snapshot into a private staging directory. The worker checks SQLite structure, records the byte count and SHA-256 digest, and publishes both files together by renaming the directory. A successful creation retains the three most recent snapshots subject to age. The default per-file limit is 32 MiB and can be set between 1 and 64 MiB through `OVERWATCH_BACKUP_MAX_BYTES`. Allow disk space for an additional staging snapshot and SQLite overhead. `OVERWATCH_BACKUP_DAYS` defaults to 30 and accepts 1–365. The collector prunes aged snapshots and abandoned staging directories during maintenance. Preserve any separately required copy outside the managed pool.
+
+Managed rotation may remove a snapshot while its receipt remains in workflow history. `backup-list` lists currently available snapshots. Inspect a current directory and restore it into new private state.
+
+```sh
+./overwatch backup-verify /path/to/snapshot-123
+OVERWATCH_STATE="$HOME/overwatch-recovered" ./overwatch restore /path/to/snapshot-123
+```
+
+Restore validates the copied file against the receipt for a managed snapshot. It checks SQLite and verifies observation and completed workflow result integrity before accepting the destination. Plain SQLite snapshots produced by `overwatch backup FILE` remain supported. Receipts check for file changes and provide no signer identity. Only restore backups from trusted provenance.
+
+Snapshots contain private measurements, reports and server-side sensor credential proofs. They omit separate dashboard key files, sensor agent outboxes, TLS keys and other backup artifacts. Store or copy snapshots only on storage appropriate for the data. Review restored sensor authorization, schedules and collection settings before restarting services.
+
+Use `overwatch compact` for an on-demand SQLite checkpoint and vacuum. The operation reports before and after page counts. Active readers and writers can delay maintenance. A failed run remains inspectable in workflow history.
