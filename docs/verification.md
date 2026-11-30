@@ -159,3 +159,9 @@ All eight Eval checks passed. The native sensor test included the Intel workstat
 Schema 15 tests exercised expanded asset categories, scoped sensor associations, concurrent revision protection, verified observation links, rejection of synthetic identity evidence and duplicate active digests, corrections and revocation. Playback kept earlier profiles, links and topology while current revocation retired dependencies. A schema 14 fixture preserved its original registration in history, and raw observation expiry preserved the link record with unavailable evidence.
 
 All eight Eval checks passed, including the authenticated Chromium flow that inspected and corrected a profile. The Intel desktop installation and WebKit suite took 12.62 seconds. The extracted archive passed code signature verification, matched the signed bundle in 59 files, and ran the registry CLI using the bundled runtime. See the [registry qualification receipt](../artifacts/asset-registry.json).
+
+## Authorized Wi-Fi access point checkpoint
+
+Schema 16 fixtures tested exact owner-registered bindings, isolated histories for two access points reporting the same network name, configuration changes, retry deduplication, revocation during collection, and expiry with raw evidence. Chromium inspected the signal history and compared both access points through the authenticated dashboard. All eight Eval checks passed.
+
+Three live Intel adapter probes collected eight general associated-link metrics and returned `identifier-unavailable`. The probes establish that generic sampling continues under this condition. Positive live attribution remains unqualified. The Intel desktop installation and WebKit suite took 13.39 seconds. The extracted archive matched the signed bundle in 61 files and registered a fixture access point through the bundled CLI. See the [access point qualification receipt](../artifacts/wifi-access-points.json).

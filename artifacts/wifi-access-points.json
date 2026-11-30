@@ -1,0 +1,51 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "84280f8414ad602cfe3860d415137c80c2c9c9e5",
+  "implementation_commits": [
+    "ca8da4df6e6ef2e99a6722f88383c745ed402e32",
+    "ed8120bb8ec09f80e9691d43f05d7555ac4902eb",
+    "31ae6f11dc00f51b33d15378158818cb2565a0c4"
+  ],
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "kujo": "1.10.0",
+  "schema": 16,
+  "checks": {
+    "kujo_static_and_spec": "pass",
+    "fixture_binding_privacy_and_isolated_history": "pass",
+    "fixture_revoked_binding_and_raw_retention": "pass",
+    "schema_15_upgrade_and_backup_compatibility": "pass",
+    "authenticated_chromium_access_point_detail_and_comparison": "pass",
+    "intel_desktop_install_archive_and_bundled_cli": "pass",
+    "live_general_wifi_metrics": "pass",
+    "live_positive_access_point_match": "unqualified"
+  },
+  "native_probe": {
+    "status": "ready",
+    "identity_status": "identifier-unavailable",
+    "metrics": [
+      "channel",
+      "channel_band",
+      "channel_width",
+      "link_rate",
+      "noise",
+      "phy_mode",
+      "security_mode",
+      "signal"
+    ],
+    "successful_general_probes": 3
+  },
+  "chromium_integration_wall_seconds": 31.868,
+  "desktop_install_suite_wall_seconds": 13.39,
+  "local_archive": {
+    "name": "Overwatch-macOS-x86_64-wifi-ap.tar.gz",
+    "bytes": 20663110,
+    "sha256": "1aad5886d5c9d9de11013369446337e9ef53c6a6e9157ba42e70c3362db147e3"
+  },
+  "eval": {
+    "run_id": "eval-3066923c-b2e6-4aea-88a5-15279865fdaf",
+    "passed": 8,
+    "failed": 0,
+    "verdict": "pass"
+  },
+  "runledger": "2026-11-30-codex-overwatch-authorized-wi-fi-access-point-qualification-001"
+}
