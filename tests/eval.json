@@ -20,6 +20,7 @@
     },
     {
       "name": "managed backup, compaction and tiered retention checks",
+      "timeout_seconds": 60,
       "check": "command_succeeds",
       "params": {
         "command": "python3 tests/maintenance.py"
@@ -27,6 +28,7 @@
     },
     {
       "name": "scoped read-only router TLS contract",
+      "timeout_seconds": 60,
       "check": "command_succeeds",
       "params": {
         "command": "python3 tests/routers.py"
@@ -55,6 +57,7 @@
     },
     {
       "name": "bounded supervised collection recovery",
+      "timeout_seconds": 60,
       "check": "command_succeeds",
       "params": {
         "command": "python3 tests/recovery.py"

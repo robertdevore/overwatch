@@ -104,8 +104,15 @@ try {
   await until(() => evaluate('document.getElementById("timeline").textContent.includes("Network configuration changed · addresses, primary DNS")'));
   await evaluate('(() => { const field = document.getElementById("configuration-history-network"); field.value = "on"; field.parentElement.nextElementSibling.click(); })()');
   await until(() => evaluate('document.getElementById("configuration-history-network")?.value === "on" && !document.getElementById("configuration-history-network").parentElement.nextElementSibling.disabled'));
+  const configuredHistory = async () => {
+    const response = await fetch(base + "/api/v1/modules", { headers: { "X-Overwatch-Key": key } });
+    assert.ok(response.ok);
+    return (await response.json()).find(module => module.id === "network").configuration_history;
+  };
+  assert.equal(await configuredHistory(), "on");
   await evaluate('(() => { const field = document.getElementById("configuration-history-network"); field.value = "off"; field.parentElement.nextElementSibling.click(); })()');
   await until(() => evaluate('document.getElementById("configuration-history-network")?.value === "off" && !document.getElementById("configuration-history-network").parentElement.nextElementSibling.disabled'));
+  assert.equal(await configuredHistory(), "off");
   await evaluate('(() => { const field = document.getElementById("identity-policy-wifi"); field.value = "aggregate-only"; field.parentElement.nextElementSibling.click(); })()');
   await until(() => evaluate('document.getElementById("identity-policy-wifi")?.value === "aggregate-only" && !document.getElementById("identity-policy-wifi").parentElement.nextElementSibling.disabled'));
   assert.equal(await evaluate('document.getElementById("identity-policy-network")'), null);

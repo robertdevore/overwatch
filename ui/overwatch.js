@@ -641,11 +641,13 @@ function renderModuleSetting(module, setting) {
   field.append(select);
   const save = button("Set " + setting.label.toLowerCase(), async () => {
     save.disabled = true;
+    const value = select.value || null;
     try {
-      await api(setting.route, { id: module.id, [setting.parameter]: select.value || null });
-      field.closest(".row").remove();
+      await api(setting.route, { id: module.id, [setting.parameter]: value });
+      module[setting.field] = value;
       refresh();
     } catch (error) {
+      select.value = module[setting.field] ?? "";
       showError(error.message);
     } finally {
       save.disabled = false;
