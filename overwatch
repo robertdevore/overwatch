@@ -109,6 +109,14 @@ run_sensor_agent() {
         --allow-database --allow-process-exec --allow-fs-read --allow-net-client src/sensor_agent.kujo -- "$@"
 }
 
+run_dashboard() {
+    spool="$OVERWATCH_STATE/request-spool"
+    [ ! -L "$spool" ] || { echo "Request spool must not be a symlink" >&2; exit 1; }
+    mkdir -p -m 700 "$spool"
+    KUJO_HTTP_SERVER_MAX_IN_FLIGHT=8 KUJO_HTTP_SERVER_READ_TIMEOUT_MS=2500 \
+        exec kujo run --scheduler-no-timeout --untrusted --allow-clock --allow-env-read --allow-database --allow-fs-read --allow-fs-write --allow-fs-delete --allow-process-exec --allow-net-server src/server.kujo -- "$@"
+}
+
 supervisor_event() {
     if [ "$1" != OW-SENSOR-EXIT ] && message=$("$project/overwatch" supervisor-event "$1" 2>/dev/null); then
         if [ -n "$message" ]; then
@@ -122,9 +130,12 @@ supervisor_event() {
 supervise() {
     mode=$1
     shift
-    control=$(mktemp -d "$OVERWATCH_STATE/.collector.XXXXXXXX")
-    OVERWATCH_STOP_FILE="$control/stop"
-    export OVERWATCH_STOP_FILE
+    control=""
+    if [ "$mode" != dashboard ]; then
+        control=$(mktemp -d "$OVERWATCH_STATE/.collector.XXXXXXXX")
+        OVERWATCH_STOP_FILE="$control/stop"
+        export OVERWATCH_STOP_FILE
+    fi
     collector_pid=""
     dashboard_pid=""
     attempts=0
@@ -138,6 +149,17 @@ supervise() {
         collector_pid=$!
     }
 
+    reap_child() {
+        pid=$1
+        remaining=$2
+        while kill -0 "$pid" 2>/dev/null && [ "$remaining" -gt 0 ]; do
+            sleep 1
+            remaining=$((remaining - 1))
+        done
+        kill -KILL "$pid" 2>/dev/null || :
+        wait "$pid" 2>/dev/null || :
+    }
+
     stop() {
         trap '' INT TERM HUP
         if [ -n "$dashboard_pid" ]; then
@@ -146,29 +168,33 @@ supervise() {
         if [ -n "$collector_pid" ]; then
             # An EXIT trap must still reap children if the state volume cannot create the stop file.
             if ( : > "$OVERWATCH_STOP_FILE" ) 2>/dev/null; then
-                remaining=10
+                reap_child "$collector_pid" 10
             else
-                remaining=0
+                reap_child "$collector_pid" 0
             fi
-            while kill -0 "$collector_pid" 2>/dev/null && [ "$remaining" -gt 0 ]; do
-                sleep 1
-                remaining=$((remaining - 1))
-            done
-            kill -KILL "$collector_pid" 2>/dev/null || :
-            wait "$collector_pid" 2>/dev/null || :
         fi
         if [ -n "$dashboard_pid" ]; then
-            wait "$dashboard_pid" 2>/dev/null || :
+            reap_child "$dashboard_pid" 3
         fi
-        rm -f "$OVERWATCH_STOP_FILE" 2>/dev/null || :
-        rmdir "$control" 2>/dev/null || :
+        if [ -n "$control" ]; then
+            rm -f "$OVERWATCH_STOP_FILE" 2>/dev/null || :
+            rmdir "$control" 2>/dev/null || :
+        fi
     }
     trap stop EXIT
     trap 'exit 0' INT TERM HUP
-    start_child "$@"
-    if [ "$mode" = start ]; then
-        "$project/overwatch" dashboard &
+    if [ "$mode" != dashboard ]; then
+        start_child "$@"
+    fi
+    if [ "$mode" = start ] || [ "$mode" = dashboard ]; then
+        run_dashboard "$@" &
         dashboard_pid=$!
+    fi
+    if [ "$mode" = dashboard ]; then
+        dashboard_status=0
+        wait "$dashboard_pid" || dashboard_status=$?
+        dashboard_pid=""
+        return "$dashboard_status"
     fi
 
     while :; do
@@ -235,11 +261,7 @@ case "${1:-}" in
         ;;
     dashboard)
         shift
-        spool="$OVERWATCH_STATE/request-spool"
-        [ ! -L "$spool" ] || { echo "Request spool must not be a symlink" >&2; exit 1; }
-        mkdir -p -m 700 "$spool"
-        KUJO_HTTP_SERVER_MAX_IN_FLIGHT=8 KUJO_HTTP_SERVER_READ_TIMEOUT_MS=2500 \
-            exec kujo run --scheduler-no-timeout --untrusted --allow-clock --allow-env-read --allow-database --allow-fs-read --allow-fs-write --allow-fs-delete --allow-process-exec --allow-net-server src/server.kujo -- "$@"
+        supervise dashboard "$@"
         ;;
     collect)
         shift

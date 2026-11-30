@@ -5,12 +5,12 @@
     "JavaScript": 3890,
     "Kujo": 8229,
     "Objective-C": 643,
-    "POSIX shell": 596
+    "POSIX shell": 618
   },
   "verification": {
     "JavaScript": 387,
     "Kujo": 964,
     "POSIX shell": 10,
-    "Python": 2505
+    "Python": 2506
   }
 }

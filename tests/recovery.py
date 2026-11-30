@@ -56,6 +56,7 @@ def check_missing_stop_directory(env, state, root, key):
             pids.extend(wait_until(lambda: children(parent.pid, "src/collector.kujo")))
             control, = state.glob(".collector.*")
             control.rmdir()
+            os.kill(pids[0], signal.SIGSTOP)
             parent.terminate()
             assert parent.wait(timeout=12) == 0
             for pid in pids:
