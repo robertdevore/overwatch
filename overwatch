@@ -148,6 +148,9 @@ case "${1:-}" in
     start)
         [ "$#" -eq 1 ] || { echo "start takes no arguments" >&2; exit 1; }
         [ -n "${OVERWATCH_DESKTOP_KEY:-}" ] || [ -f "$OVERWATCH_STATE/dashboard-key" ] || { echo "Run overwatch auth-init first" >&2; exit 1; }
+        if [ -n "${OVERWATCH_DESKTOP_KEY:-}" ]; then
+            (unset OVERWATCH_DESKTOP_KEY; "$project/overwatch" init >/dev/null)
+        fi
         supervise start
         ;;
     auth-init)

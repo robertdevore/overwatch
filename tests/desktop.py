@@ -23,6 +23,7 @@ def main():
     bundle = Path(arguments[0]).resolve() if arguments else ROOT / ".build/Overwatch.app"
     assets = bundle / "Contents/Resources/Overwatch"
     run(["codesign", "--verify", "--deep", "--strict", bundle])
+    run(["codesign", "--verify", "--strict", bundle / "Contents/MacOS/kujo"])
     metadata = plistlib.loads((bundle / "Contents/Info.plist").read_bytes())
     assert metadata["CFBundleIdentifier"] == "local.overwatch.workstation"
     assert metadata["NSBluetoothAlwaysUsageDescription"]
@@ -71,6 +72,16 @@ def main():
         assert "Desktop WebKit rendered the authenticated 36-sample synthetic replay" in stdout, (stdout, stderr)
         assert not list(state.glob(".collector.*"))
         assert not (state / "dashboard-key").exists()
+        empty_state = Path(temp) / "fresh desktop"
+        empty = run([main_binary, "--smoke-empty", empty_state], env, timeout=25)
+        assert "Desktop WebKit rendered a fresh private workstation" in empty
+        assert (empty_state / "overwatch.sqlite").exists() and not (empty_state / "dashboard-key").exists()
+        assert not list(empty_state.glob(".collector.*"))
+        unsafe_state = Path(temp) / "public desktop"
+        unsafe_state.mkdir()
+        unsafe_state.chmod(0o755)
+        run([main_binary, "--smoke-empty", unsafe_state], env, ok=False, timeout=20)
+        assert not (unsafe_state / "overwatch.sqlite").exists()
     print("Overwatch desktop bundle checks passed")
 
 

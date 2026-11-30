@@ -45,6 +45,7 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
 @property (nonatomic) BOOL terminating;
 @property (nonatomic) BOOL failed;
 @property (nonatomic) BOOL smoke;
+@property (nonatomic) BOOL emptySmoke;
 @property (nonatomic) int exitStatus;
 @end
 
@@ -158,6 +159,14 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
     NSMenu *appMenu = [NSMenu new];
     [appMenu addItemWithTitle:@"Quit Overwatch" action:@selector(terminate:) keyEquivalent:@"q"];
     appItem.submenu = appMenu;
+    NSMenuItem *editItem = [NSMenuItem new];
+    [menu addItem:editItem];
+    NSMenu *editMenu = [[NSMenu alloc] initWithTitle:@"Edit"];
+    [editMenu addItemWithTitle:@"Cut" action:@selector(cut:) keyEquivalent:@"x"];
+    [editMenu addItemWithTitle:@"Copy" action:@selector(copy:) keyEquivalent:@"c"];
+    [editMenu addItemWithTitle:@"Paste" action:@selector(paste:) keyEquivalent:@"v"];
+    [editMenu addItemWithTitle:@"Select All" action:@selector(selectAll:) keyEquivalent:@"a"];
+    editItem.submenu = editMenu;
     NSApp.mainMenu = menu;
     self.window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 1180, 800)
         styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskResizable|NSWindowStyleMaskMiniaturizable
@@ -212,10 +221,14 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
     NSString *script = selected
         ? @"!document.querySelector('#workspace').hidden && document.querySelector('#observation-count').textContent === '36'"
         : @"(() => { if (document.querySelector('#workspace').hidden) return false; const source = document.querySelector('#source'); source.value = 'synthetic'; source.dispatchEvent(new Event('change')); return true; })()";
+    if (self.emptySmoke) {
+        script = @"!document.querySelector('#workspace').hidden && document.querySelector('#observation-count').textContent === '0'";
+    }
     [self.web evaluateJavaScript:script completionHandler:^(id value, NSError *error) {
         BOOL success = !error && [value isEqual:@YES];
-        if (success && selected) {
-            puts("Desktop WebKit rendered the authenticated 36-sample synthetic replay");
+        if (success && (selected || self.emptySmoke)) {
+            puts(self.emptySmoke ? "Desktop WebKit rendered a fresh private workstation" :
+                "Desktop WebKit rendered the authenticated 36-sample synthetic replay");
             self.exitStatus = 0;
             [NSApp terminate:nil];
         } else {
@@ -249,7 +262,8 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
 int main(int argc, const char **argv) {
     @autoreleasepool {
         OverwatchApp *app = [OverwatchApp new];
-        if (argc == 3 && strcmp(argv[1], "--smoke") == 0) {
+        if (argc == 3 && (strcmp(argv[1], "--smoke") == 0 || strcmp(argv[1], "--smoke-empty") == 0)) {
+            app.emptySmoke = strcmp(argv[1], "--smoke-empty") == 0;
             app.smoke = YES;
             app.exitStatus = 1;
             app.stateOverride = @(argv[2]);
