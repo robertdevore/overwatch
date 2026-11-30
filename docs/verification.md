@@ -260,3 +260,11 @@ The Intel desktop installation and WebKit suite took 14.90 seconds and rendered 
 The replay test checked that the authenticated sample response carries the same digests, mean and target delta as the verified analysis. Expired baseline inputs left the reproduction status available and withheld plotting samples. Correlation fixtures checked the stored lookback, observations with both evidence roles, and availability after retention removes a linked observation.
 
 Chromium checked rendered baseline and correlation marks, playback labels, keyboard evidence inspection and clearing the plots on lock. The integration suite took 29.15 seconds. All nine Eval checks passed. Intel installation and embedded WebKit exercised both plots with synthetic replay in 13.41 seconds. The extracted signed archive matched 73 files. See the [finding evidence plots receipt](../artifacts/finding-visuals.json).
+
+## Module retention checkpoint
+
+The schema 19 upgrade preserved 36 fixture observations and initialized all four modules to inherit workstation limits. The retention fixtures exercised independent age and row caps, disabled archive tiers, workspace ceilings and rollback after an injected delete error. Repeated retention counted each expiring sample once. Backup and restore preserved the configured policy, and restore rejected a future schema. Chromium saved and reloaded settings and checked that replay hides the editor.
+
+On the Intel host, a separate synthetic probe retained 1,000 of 4,000 Wi-Fi readings and archived the other 3,000 in the daily tier. The first CLI pass took 285.991 ms and a repeat took 260.265 ms. These are wall times including CLI startup for this fixture.
+
+All nine Eval checks passed. Intel installation and embedded WebKit exercised the settings form in 22.65 seconds. The extracted signed archive matched 74 files. See the [module retention receipt](../artifacts/module-retention.json).

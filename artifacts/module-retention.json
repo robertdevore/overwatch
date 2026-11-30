@@ -1,0 +1,45 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "65fc5085ba8ff1da487ad31ece44ff3c03bd4d31",
+  "implementation_commit": "96d6faccf3e62e065f176173484d46e3a16f036f",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "kujo": "1.10.0",
+  "schema": 20,
+  "checks": {
+    "schema_19_upgrade_defaults_and_retained_evidence": "pass",
+    "authenticated_bounded_current_policy_and_timeline": "pass",
+    "module_age_count_archive_limits_and_workstation_ceilings": "pass",
+    "atomic_rollback_retry_and_policy_restore": "pass",
+    "future_schema_restore_rejected": "pass",
+    "chromium_and_intel_webkit_controls": "pass"
+  },
+  "chromium_integration_wall_seconds": 41.945,
+  "maintenance_wall_seconds": 11.244,
+  "desktop_install_wall_seconds": 22.65,
+  "synthetic_probe": {
+    "ingest": {
+      "average_query_ms": 3.023392760000006,
+      "history_queries": 100,
+      "ingestion_ms": 8439.266917,
+      "ingestion_rows_per_second": 473.9748178769447,
+      "rows": 4000
+    },
+    "initial_raw_rows": 4000,
+    "retained_raw_rows": 1000,
+    "daily_archived_rows": 3000,
+    "retention_wall_ms": 285.991,
+    "repeat_wall_ms": 260.265
+  },
+  "local_archive": {
+    "name": "Overwatch-macOS-x86_64-module-retention.tar.gz",
+    "bytes": 20696189,
+    "sha256": "e4eb21d8e9eefdb8de3f0e1c2f88ba22d8bb4fe289c3d31cbaeef2ab35b9c2d3",
+    "verified_files": 74
+  },
+  "eval": {
+    "run_id": "eval-616c73f0-266c-4a14-8410-82c13e79b903",
+    "passed": 9,
+    "failed": 0,
+    "verdict": "pass"
+  }
+}
