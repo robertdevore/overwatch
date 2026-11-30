@@ -115,6 +115,21 @@
       <section class="panel" id="module-panel">
         <header><h2>Collection modules</h2></header>
         <div id="modules"></div>
+        <details id="retention-settings" hidden>
+          <summary>Retention by module</summary>
+          <div class="note">
+            <p>Blank fields inherit workstation limits. Zero days disables an archive tier. Changes apply at the next retention pass.</p>
+            <form id="retention-form" class="inline" hidden>
+              <label>Module <select id="retention-module"></select></label>
+              <label>Raw days <input name="raw_days" type="number" min="1" max="365" placeholder="Inherit"></label>
+              <label>Raw rows <input name="raw_rows" type="number" min="1" max="100000" placeholder="Inherit"></label>
+              <label>Hourly archive days <input name="hourly_days" type="number" min="0" max="180" placeholder="Inherit"></label>
+              <label>Daily archive days <input name="daily_days" type="number" min="0" max="1095" placeholder="Inherit"></label>
+              <button type="submit">Save retention</button>
+            </form>
+            <p id="retention-status" role="status"></p>
+          </div>
+        </details>
         <details id="operational-diagnostics">
           <summary>Workstation diagnostics</summary>
           <div class="note">

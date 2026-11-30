@@ -1,0 +1,36 @@
+from src.store import failed
+
+const bounds = {"raw_days":[1,365],"raw_rows":[1,100000],"hourly_days":[0,180],"daily_days":[0,1095]}
+
+export func module_retention(db) {
+    return db_query(db,"SELECT m.id,p.raw_days,p.raw_rows,p.hourly_days,p.daily_days FROM modules m LEFT JOIN module_retention p ON p.id=m.id ORDER BY m.id",[])
+}
+
+export func configure_module_retention(db,request) {
+    if type(request)!="dict" || len(request)!=5 || has_key(request,"id")==0 || type(request["id"])!="string" {
+        return "invalid"
+    }
+    values := []
+    for field in ["raw_days","raw_rows","hourly_days","daily_days"] {
+        if has_key(request,field)==0 {
+            return "invalid"
+        }
+        value := request[field]
+        if type(value)!="null" {
+            limit := bounds[field]
+            if type(value)!="int" || value<limit[0] || value>limit[1] {
+                return "invalid"
+            }
+        }
+        values = append(values,value)
+    }
+    args := [request["id"],values[0],values[1],values[2],values[3],request["id"]]
+    result := db_query(db,"INSERT INTO module_retention(id,raw_days,raw_rows,hourly_days,daily_days) SELECT ?,?,?,?,? FROM modules WHERE id=? ON CONFLICT(id) DO UPDATE SET raw_days=excluded.raw_days,raw_rows=excluded.raw_rows,hourly_days=excluded.hourly_days,daily_days=excluded.daily_days RETURNING id",args)
+    if failed(result) {
+        return "storage-error"
+    }
+    if len(result)==0 {
+        return "missing"
+    }
+    return "updated"
+}

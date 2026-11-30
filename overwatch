@@ -70,11 +70,11 @@ if [ "${1:-}" = restore ]; then
         if [ -n "$receipt" ]; then
             "$project/overwatch" backup-check-files "$restored" "$receipt" >/dev/null || return 1
         fi
-        database_check=$(sqlite3 -readonly "$restored" 'PRAGMA quick_check; PRAGMA user_version;') || return 1
-        case "$database_check" in
-          "$(printf 'ok\n1')"|"$(printf 'ok\n2')"|"$(printf 'ok\n3')"|"$(printf 'ok\n4')"|"$(printf 'ok\n5')"|"$(printf 'ok\n6')"|"$(printf 'ok\n7')"|"$(printf 'ok\n8')"|"$(printf 'ok\n9')"|"$(printf 'ok\n10')"|"$(printf 'ok\n11')"|"$(printf 'ok\n12')"|"$(printf 'ok\n13')"|"$(printf 'ok\n14')"|"$(printf 'ok\n15')"|"$(printf 'ok\n16')"|"$(printf 'ok\n17')"|"$(printf 'ok\n18')"|"$(printf 'ok\n19')") ;;
-          *) echo "Backup is corrupt or has an incompatible schema" >&2; return 1 ;;
-        esac
+        database_check=$(sqlite3 -readonly "$restored" 'PRAGMA quick_check; SELECT user_version>0 FROM pragma_user_version;') || return 1
+        if [ "$database_check" != "$(printf 'ok\n1')" ]; then
+            echo "Backup is corrupt or has an incompatible schema" >&2
+            return 1
+        fi
         kujo run --untrusted --allow-clock --allow-env-read --allow-database --allow-fs-read --allow-process-exec src/cli.kujo -- verify
     }
     if ! verify_restore; then

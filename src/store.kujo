@@ -1,3 +1,5 @@
+const stream_audit = "CREATE TRIGGER stream_audit AFTER INSERT ON audit BEGIN INSERT INTO event_log(source,kind,module) VALUES(CASE WHEN new.action LIKE 'router-%' THEN 'router' WHEN new.action LIKE 'sensor-%' THEN 'sensor' ELSE 'local' END,'operational',CASE WHEN new.action LIKE 'router-%' THEN 'network' WHEN new.action LIKE 'bluetooth-equipment-%' THEN 'bluetooth' WHEN new.action='module-retention' OR new.action LIKE 'module:%' OR new.action LIKE 'module-health:%' OR new.action LIKE 'alert-policy:%' THEN new.subject ELSE '' END); END"
+
 export func failed(result) {
     return type(result) == "error"
 }
@@ -23,21 +25,21 @@ export func connection() {
 
 export func migrate(db) {
     version := db_query(db, "PRAGMA user_version", [])
-    if failed(version) || version[0]["user_version"] > 19 {
+    if failed(version) || version[0]["user_version"] > 20 {
         return false
     }
-    if version[0]["user_version"] == 19 {
+    if version[0]["user_version"] == 20 {
         return true
     }
     if failed(db_begin_immediate(db)) {
         return false
     }
     current := db_query(db, "PRAGMA user_version", [])
-    if failed(current) || current[0]["user_version"] > 19 {
+    if failed(current) || current[0]["user_version"] > 20 {
         db_rollback(db)
         return false
     }
-    if current[0]["user_version"] == 19 {
+    if current[0]["user_version"] == 20 {
         return !failed(db_commit(db))
     }
     statements := [
@@ -187,7 +189,7 @@ export func migrate(db) {
             "CREATE TRIGGER stream_alert_insert AFTER INSERT ON alerts BEGIN INSERT INTO event_log(source,kind,module) VALUES(new.source,'alert',new.module); END",
             "CREATE TRIGGER stream_alert_update AFTER UPDATE OF count,state ON alerts WHEN old.count!=new.count OR old.state!=new.state BEGIN INSERT INTO event_log(source,kind,module) VALUES(new.source,'alert',new.module); END",
             "CREATE TRIGGER stream_baseline AFTER INSERT ON baseline_versions BEGIN INSERT INTO event_log(source,kind,module) VALUES(new.source,'baseline',new.module); END",
-            "CREATE TRIGGER stream_audit AFTER INSERT ON audit BEGIN INSERT INTO event_log(source,kind,module) VALUES(CASE WHEN new.action LIKE 'router-%' THEN 'router' WHEN new.action LIKE 'sensor-%' THEN 'sensor' ELSE 'local' END,'operational',CASE WHEN new.action LIKE 'router-%' THEN 'network' WHEN new.action LIKE 'bluetooth-equipment-%' THEN 'bluetooth' WHEN new.action LIKE 'module:%' OR new.action LIKE 'module-health:%' OR new.action LIKE 'alert-policy:%' THEN new.subject ELSE '' END); END",
+            stream_audit,
             "CREATE TRIGGER stream_router_snapshot AFTER INSERT ON router_snapshots BEGIN INSERT INTO event_log(source,kind,module) VALUES('router','router-snapshot','network'); END",
             "CREATE TRIGGER stream_topology AFTER INSERT ON asset_dependency_events BEGIN INSERT INTO event_log(source,kind,module) VALUES('local','topology','network'); END",
             "CREATE TRIGGER stream_workflow AFTER UPDATE OF status ON job_runs WHEN new.status!=old.status BEGIN INSERT INTO event_log(source,kind) VALUES(new.source,'workflow'); END",
@@ -271,11 +273,24 @@ export func migrate(db) {
         statements = append(statements,"CREATE TABLE resource_samples (recorded_at INTEGER PRIMARY KEY, measurement TEXT NOT NULL)")
         statements = append(statements,"PRAGMA user_version=18")
     }
+    if current[0]["user_version"] < 19 {
+        for sql in [
+            "CREATE TABLE operational_log (id INTEGER PRIMARY KEY AUTOINCREMENT,bucket INTEGER NOT NULL,code TEXT NOT NULL,module TEXT NOT NULL,level INTEGER NOT NULL CHECK(level BETWEEN 0 AND 3),first_at INTEGER NOT NULL,last_at INTEGER NOT NULL,occurrences INTEGER NOT NULL CHECK(occurrences>=1),UNIQUE(bucket,code,module))",
+            "CREATE INDEX operational_log_recent ON operational_log(last_at DESC,id DESC)",
+            "CREATE TRIGGER operational_log_cap AFTER INSERT ON operational_log BEGIN DELETE FROM operational_log WHERE id<=(SELECT id FROM operational_log ORDER BY id DESC LIMIT 1 OFFSET 1024); END",
+            "PRAGMA user_version=19"
+        ] {
+            statements = append(statements,sql)
+        }
+    }
     for sql in [
-        "CREATE TABLE operational_log (id INTEGER PRIMARY KEY AUTOINCREMENT,bucket INTEGER NOT NULL,code TEXT NOT NULL,module TEXT NOT NULL,level INTEGER NOT NULL CHECK(level BETWEEN 0 AND 3),first_at INTEGER NOT NULL,last_at INTEGER NOT NULL,occurrences INTEGER NOT NULL CHECK(occurrences>=1),UNIQUE(bucket,code,module))",
-        "CREATE INDEX operational_log_recent ON operational_log(last_at DESC,id DESC)",
-        "CREATE TRIGGER operational_log_cap AFTER INSERT ON operational_log BEGIN DELETE FROM operational_log WHERE id<=(SELECT id FROM operational_log ORDER BY id DESC LIMIT 1 OFFSET 1024); END",
-        "PRAGMA user_version=19"
+        "CREATE TABLE module_retention (id TEXT PRIMARY KEY REFERENCES modules(id), raw_days INTEGER CHECK(raw_days BETWEEN 1 AND 365), raw_rows INTEGER CHECK(raw_rows BETWEEN 1 AND 100000), hourly_days INTEGER CHECK(hourly_days BETWEEN 0 AND 180), daily_days INTEGER CHECK(daily_days BETWEEN 0 AND 1095))",
+        "INSERT INTO module_retention(id) SELECT id FROM modules",
+        "CREATE INDEX observation_module_sequence ON observations(module,seq DESC)",
+        "CREATE TRIGGER module_retention_audit AFTER UPDATE ON module_retention WHEN OLD.raw_days IS NOT NEW.raw_days OR OLD.raw_rows IS NOT NEW.raw_rows OR OLD.hourly_days IS NOT NEW.hourly_days OR OLD.daily_days IS NOT NEW.daily_days BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'module-retention',new.id); END",
+        "DROP TRIGGER stream_audit",
+        stream_audit,
+        "PRAGMA user_version=20"
     ] {
         statements = append(statements,sql)
     }
@@ -292,16 +307,51 @@ export func migrate(db) {
     return true
 }
 
-func retain_rollup(db,span,days,cutoff,sequence_limit) {
-    oldest := to_int(now())-days*86400
-    if days>0 {
-        sql := "INSERT INTO observation_rollups(source,span,bucket,module,metric,unit,samples,value_sum,low,high,first_ts,last_ts,finding_count) SELECT o.source,?,(o.ts / ?) * ?,o.module,o.metric,o.unit,count(*),sum(o.value),min(o.value),max(o.value),min(o.ts),max(o.ts),count(f.id) FROM observations o LEFT JOIN findings f ON f.id=o.seq WHERE (o.ingested<? OR o.seq<=?) AND o.ts>=? GROUP BY o.source,3,o.module,o.metric,o.unit ON CONFLICT(source,span,bucket,module,metric,unit) DO UPDATE SET samples=samples+excluded.samples,value_sum=value_sum+excluded.value_sum,low=min(low,excluded.low),high=max(high,excluded.high),first_ts=min(first_ts,excluded.first_ts),last_ts=max(last_ts,excluded.last_ts),finding_count=finding_count+excluded.finding_count"
-        if failed(db_execute(db,sql,[span,span,span,cutoff,sequence_limit,oldest])) {
+func stage_expiration(db,stamp,days,max_rows) {
+    cutoff := stamp-days*86400
+    if failed(db_execute(db,"CREATE TEMP TABLE IF NOT EXISTS expiring_observations (seq INTEGER PRIMARY KEY)",[])) ||
+        failed(db_execute(db,"DELETE FROM expiring_observations",[])) ||
+        failed(db_execute(db,"INSERT INTO expiring_observations SELECT seq FROM observations WHERE ingested<? OR seq<=COALESCE((SELECT MAX(seq) FROM observations),0)-?",[cutoff,max_rows])) {
+        return false
+    }
+    policies := db_query(db,"SELECT id,raw_days,raw_rows FROM module_retention WHERE raw_days IS NOT NULL OR raw_rows IS NOT NULL",[])
+    if failed(policies) {
+        return false
+    }
+    for policy in policies {
+        if type(policy["raw_days"])!="null" && policy["raw_days"]<days &&
+            failed(db_execute(db,"INSERT OR IGNORE INTO expiring_observations SELECT seq FROM observations WHERE module=? AND ingested<?",
+                [policy["id"],stamp-policy["raw_days"]*86400])) {
             return false
         }
-        return !failed(db_execute(db,"DELETE FROM observation_rollups WHERE span=? AND bucket+span<=?",[span,oldest]))
+        if type(policy["raw_rows"])!="null" && policy["raw_rows"]<max_rows &&
+            failed(db_execute(db,"INSERT OR IGNORE INTO expiring_observations SELECT seq FROM observations WHERE module=? AND seq<=(SELECT seq FROM observations WHERE module=? ORDER BY seq DESC LIMIT 1 OFFSET ?)",
+                [policy["id"],policy["id"],policy["raw_rows"]])) {
+            return false
+        }
     }
-    return !failed(db_execute(db,"DELETE FROM observation_rollups WHERE span=?",[span]))
+    return true
+}
+
+func retain_rollup(db,span,days,stamp) {
+    if days==0 {
+        return !failed(db_execute(db,"DELETE FROM observation_rollups WHERE span=?",[span]))
+    }
+    column := "daily_days"
+    if span==3600 {
+        column = "hourly_days"
+    }
+    policy := "MIN(?,COALESCE(p."+column+",?))"
+    sql := "INSERT INTO observation_rollups(source,span,bucket,module,metric,unit,samples,value_sum,low,high,first_ts,last_ts,finding_count) "+
+        "SELECT o.source,?,(o.ts / ?) * ?,o.module,o.metric,o.unit,count(*),sum(o.value),min(o.value),max(o.value),min(o.ts),max(o.ts),count(f.id) "+
+        "FROM expiring_observations e JOIN observations o ON o.seq=e.seq LEFT JOIN findings f ON f.id=o.seq LEFT JOIN module_retention p ON p.id=o.module "+
+        "WHERE COALESCE(p."+column+",?)>0 AND o.ts>=?-86400*"+policy+" GROUP BY o.source,3,o.module,o.metric,o.unit "+
+        "ON CONFLICT(source,span,bucket,module,metric,unit) DO UPDATE SET samples=samples+excluded.samples,value_sum=value_sum+excluded.value_sum,low=min(low,excluded.low),high=max(high,excluded.high),first_ts=min(first_ts,excluded.first_ts),last_ts=max(last_ts,excluded.last_ts),finding_count=finding_count+excluded.finding_count"
+    if failed(db_execute(db,sql,[span,span,span,days,stamp,days,days])) {
+        return false
+    }
+    sql = "DELETE FROM observation_rollups WHERE span=? AND EXISTS(SELECT 1 FROM modules m LEFT JOIN module_retention p ON p.id=m.id WHERE m.id=observation_rollups.module AND (p."+column+"=0 OR bucket+span<=?-86400*"+policy+"))"
+    return !failed(db_execute(db,sql,[span,stamp,days,days]))
 }
 
 func retain_once(db, days) {
@@ -314,9 +364,15 @@ func retain_once(db, days) {
     if failed(db_begin_immediate(db)) {
         return false
     }
-    cutoff := now() - days * 86400
-    limit := db_query(db,"SELECT COALESCE(MAX(seq),0)-? AS bound FROM observations",[max_rows])
-    if failed(limit) || !retain_rollup(db,3600,hourly,cutoff,limit[0]["bound"]) || !retain_rollup(db,86400,daily,cutoff,limit[0]["bound"]) || failed(db_execute(db, "DELETE FROM observations WHERE ingested < ? OR seq <= ?", [cutoff,limit[0]["bound"]])) || failed(db_execute(db, "DELETE FROM audit WHERE ts < ? OR id <= (SELECT MAX(id)-10000 FROM audit)", [cutoff])) || failed(db_execute(db,"DELETE FROM job_runs WHERE finished<?",[cutoff])) || failed(db_execute(db,"DELETE FROM router_snapshots WHERE ts<?",[cutoff])) || failed(db_execute(db,"DELETE FROM event_log WHERE id<=(SELECT MAX(id) FROM event_log WHERE recorded_at<?)",[cutoff])) || failed(db_execute(db,"DELETE FROM alert_history WHERE recorded_at<?",[cutoff])) || failed(db_execute(db,"DELETE FROM alert_windows WHERE finishes<?",[cutoff])) || failed(db_execute(db,"DELETE FROM operational_log WHERE last_at<?",[to_int(now())-604800])) {
+    stamp := now()
+    cutoff := stamp - days * 86400
+    if !stage_expiration(db,stamp,days,max_rows) || !retain_rollup(db,3600,hourly,to_int(stamp)) ||
+        !retain_rollup(db,86400,daily,to_int(stamp)) || failed(db_execute(db,"DELETE FROM observations WHERE seq IN (SELECT seq FROM expiring_observations)",[])) ||
+        failed(db_execute(db,"DELETE FROM expiring_observations",[])) || failed(db_execute(db, "DELETE FROM audit WHERE ts < ? OR id <= (SELECT MAX(id)-10000 FROM audit)", [cutoff])) ||
+        failed(db_execute(db,"DELETE FROM job_runs WHERE finished<?",[cutoff])) || failed(db_execute(db,"DELETE FROM router_snapshots WHERE ts<?",[cutoff])) ||
+        failed(db_execute(db,"DELETE FROM event_log WHERE id<=(SELECT MAX(id) FROM event_log WHERE recorded_at<?)",[cutoff])) ||
+        failed(db_execute(db,"DELETE FROM alert_history WHERE recorded_at<?",[cutoff])) || failed(db_execute(db,"DELETE FROM alert_windows WHERE finishes<?",[cutoff])) ||
+        failed(db_execute(db,"DELETE FROM operational_log WHERE last_at<?",[to_int(stamp)-604800])) {
         db_rollback(db)
         return false
     }

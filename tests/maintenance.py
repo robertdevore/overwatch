@@ -97,6 +97,13 @@ def main():
         assert snapshot_paths(env) == available[:-1]
         assert not abandoned.exists() and (stray / "keep").read_text() == "untouched"
 
+        run(env, APP, "module-retention", "network", "3", "250", "inherit", "42")
+        policy_snapshot = root / "policy.sqlite"
+        run(env, APP, "backup", policy_snapshot)
+        recovered_policy = dict(env, OVERWATCH_STATE=str(root / "restored-policy"))
+        assert json.loads(run(recovered_policy, APP, "restore", policy_snapshot))["verified"] == 36
+        assert json.loads(run(recovered_policy, APP, "module-retention")) == json.loads(run(env, APP, "module-retention"))
+
         previous = root / "previous.sqlite"
         run(env, APP, "backup", previous)
         with sqlite3.connect(previous) as database:
@@ -120,8 +127,13 @@ def main():
         report = json.loads(run(tiers, APP, "brief", "daily", "synthetic", str(int(time.time()) - 7 * 86400), str(int(time.time()))))
         assert report["measurements"] == []
         assert sum(item["samples"] for item in report["archived_measurements"]) == 7
+        run(tiers, APP, "module-retention", "wifi", "inherit", "inherit", "180", "1095")
         run(dict(tiers, OVERWATCH_HOURLY_DAYS="0", OVERWATCH_DAILY_DAYS="0"), APP, "retain", "1")
         assert json.loads(run(tiers, APP, "rollups", "synthetic", "daily", "0", str(int(time.time())))) == []
+        assert json.loads(run(tiers, APP, "rollups", "synthetic", "hourly", "0", str(int(time.time())))) == []
+        module_tiers = dict(tiers, OVERWATCH_STATE=str(root / "module-tiers"))
+        run(module_tiers, APP, "init")
+        assert "Tiered retention checks passed" in run(module_tiers, "kujo", "run", "tests/retention.kujo", "--", "module-policies")
     print("Overwatch backup and compaction checks passed")
 
 

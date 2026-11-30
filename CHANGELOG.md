@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Schema 20 adds per-module raw retention and archive limits with authenticated dashboard and CLI controls.
+
 - Finding review plots verified baseline deviation and correlation timing, with evidence links and retained-evidence availability at playback cutoffs.
 
 - Measurement history area, distribution, paired scatter and heatmap views with quality filters, time zoom and evidence inspection.

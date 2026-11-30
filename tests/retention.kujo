@@ -1,3 +1,4 @@
+from src.module_retention import configure_module_retention
 from src.store import connection, retain, failed
 from src.observations import ingest
 from src.service import archived_measurements
@@ -32,4 +33,28 @@ for row in hourly {
 assert(total_daily==7 && total_hourly==7,"independent aggregate horizons")
 assert(findings==1,"archive count of findings before cascade")
 assert(len(archived_measurements(db,"local",86400,0,to_int(now()),"wifi"))==0,"isolate source")
+if len(args())>0 && args()[0]=="module-policies" {
+    assert(configure_module_retention(db,{"id":"wifi","raw_days":2,"raw_rows":null,"hourly_days":0,"daily_days":1})=="updated","shorten Wi-Fi age and disable hourly archive")
+    assert(configure_module_retention(db,{"id":"network","raw_days":null,"raw_rows":2,"hourly_days":null,"daily_days":null})=="updated","cap network observations only")
+    assert(ingest(db,{"module":"wifi","subject":"lab","metric":"signal","unit":"dBm","ts":stamp,"value":-40,"quality":"good"},"synthetic")=="stored","old Wi-Fi fixture")
+    assert(ingest(db,{"module":"bluetooth","subject":"lab","metric":"advertisements","unit":"count","ts":stamp,"value":1,"quality":"good"},"synthetic")=="stored","old Bluetooth fixture")
+    assert(!failed(db_execute(db,"UPDATE observations SET ingested=ts",[])),"use recent ingestion inside the workstation limit")
+    for i in range(0,3) {
+        assert(ingest(db,{"module":"network","subject":"lab","metric":"latency","unit":"ms","ts":stamp+i,"value":i,"quality":"good"},"synthetic")=="stored","seed independent network count")
+    }
+    assert(!failed(db_execute(db,"CREATE TRIGGER reject_retention BEFORE DELETE ON observations WHEN old.module='network' BEGIN SELECT RAISE(ABORT,'injected retention failure'); END",[])),"inject rollback after aggregate writes")
+    assert(!retain(db,30),"rollback failed deletion")
+    assert(db_query(db,"SELECT COUNT(*) AS count FROM observations",[])[0]["count"]==5,"preserve raw rows on failure")
+    assert(len(archived_measurements(db,"synthetic",3600,0,to_int(now()),"wifi"))>0,"preserve prior aggregates on failure")
+    assert(len(archived_measurements(db,"synthetic",3600,0,to_int(now()),"network"))==0,"rollback network aggregates")
+    assert(!failed(db_execute(db,"DROP TRIGGER reject_retention",[])),"resume normal retention")
+    assert(retain(db,30) && retain(db,30),"apply independent policies without recounting")
+    assert(db_query(db,"SELECT module,count(*) AS n FROM observations GROUP BY module ORDER BY module",[])==[{"module":"bluetooth","n":1},{"module":"network","n":2}],"age and count policies affect only their own modules")
+    assert(len(archived_measurements(db,"synthetic",3600,0,to_int(now()),"wifi"))==0,"remove disabled hourly archive")
+    assert(len(archived_measurements(db,"synthetic",86400,0,to_int(now()),"wifi"))==0,"retire old module daily archive")
+    assert(archived_measurements(db,"synthetic",3600,0,to_int(now()),"network")[0]["samples"]==1,"archive oldest network sample once")
+    assert(configure_module_retention(db,{"id":"bluetooth","raw_days":365,"raw_rows":null,"hourly_days":180,"daily_days":1095})=="updated","allow broader override within global limits")
+    assert(retain(db,1),"apply tighter workstation age")
+    assert(db_query(db,"SELECT count(*) AS n FROM observations WHERE module='bluetooth'",[])[0]["n"]==0,"module cannot widen the workstation age ceiling")
+}
 print("Tiered retention checks passed")

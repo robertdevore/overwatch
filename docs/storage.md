@@ -14,6 +14,18 @@ The collector applies retention at startup and about hourly. Run `overwatch reta
 
 Archive windows use the measurement timestamp and UTC hour or day boundaries. The archive retains counts, summed values, minima, maxima, first and last measurement times, and counts of findings present when the raw rows expired. Sources, modules, metrics and units stay distinct. Subject identifiers, raw values, and observation digests are omitted from aggregates. Channel groups have no mean. Set an archive window to zero and run retention to remove that tier. Existing SQLite files may require compaction before the effective page ceiling can be reduced.
 
+### Retention by module
+
+Set optional raw age, raw row count, hourly archive and daily archive overrides independently for each installed collection module. A blank dashboard field or CLI `inherit` uses the workstation ceiling. The shorter of the workstation and module limits applies. An archive override of zero removes that module's retained buckets in the named tier on the next pass. The raw row limit uses the newest sequences within the module across all sources. The workstation sequence-span limit also applies across the database.
+
+```sh
+./overwatch module-retention
+./overwatch module-retention wifi 7 10000 14 90
+./overwatch module-retention wifi inherit inherit inherit inherit
+```
+
+In the live workstation dashboard, open **Collection modules → Retention by module**. Saving updates policy and records it in the local timeline. Apply it immediately with `overwatch retain DAYS`, or let the collector apply it at its next retention pass. A policy can govern rows from the workstation, enrolled sensors, authorized routers or synthetic replay for that module. Existing backups retain the state they captured. Widening a limit applies to future passes and can retain surviving records for longer.
+
 Read up to 250 buckets through **Archived measurements** in the dashboard or with `overwatch rollups SOURCE hourly|daily SINCE UNTIL`. Timestamps refer to bucket start, with an inclusive beginning and exclusive end. The archive displays current retained summaries within the measurement range. Reports show whole-day archive statistics separately from raw totals and comparisons. A bucket can contain only the expired portion of a period while other readings in the same period are still retained. Finding counts preserve aggregate context. Individual findings and their review history expire with their primary observation.
 
 ## Managed backups

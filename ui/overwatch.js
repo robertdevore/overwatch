@@ -558,6 +558,78 @@ function renderModule(module) {
   return container;
 }
 
+const retentionPanel = byId("retention-settings");
+const retentionForm = byId("retention-form");
+const retentionModule = byId("retention-module");
+const retentionStatus = byId("retention-status");
+const retentionFields = ["raw_days", "raw_rows", "hourly_days", "daily_days"];
+let retentionPolicies = [];
+let retentionRequest = 0;
+
+function clearRetentionSettings() {
+  retentionRequest++;
+  retentionPolicies = [];
+  retentionStatus.textContent = "";
+  retentionForm.hidden = true;
+  retentionForm.reset();
+  retentionModule.replaceChildren();
+  retentionPanel.open = false;
+}
+
+function fillRetentionFields() {
+  const policy = retentionPolicies.find(item => item.id === retentionModule.value);
+  if (!policy) return;
+  for (const field of retentionFields) retentionForm.elements[field].value = policy[field] ?? "";
+  retentionForm.hidden = false;
+}
+
+retentionPanel.addEventListener("toggle", async () => {
+  if (!retentionPanel.open || retentionPanel.hidden || !key) return;
+  const request = ++retentionRequest;
+  retentionStatus.textContent = "Loading retention settings…";
+  retentionForm.hidden = true;
+  try {
+    const policies = await api("module-retention");
+    if (request !== retentionRequest || !retentionPanel.open) return;
+    const previous = retentionModule.value;
+    retentionPolicies = policies;
+    retentionModule.replaceChildren(...policies.map(row => new Option(names[row.id] || row.id, row.id)));
+    if (policies.some(row => row.id === previous)) retentionModule.value = previous;
+    fillRetentionFields();
+    retentionStatus.textContent = policies.length ? "" : "No modules available.";
+  } catch (error) {
+    if (request === retentionRequest) retentionStatus.textContent = error.message;
+  }
+});
+
+retentionModule.addEventListener("change", () => {
+  fillRetentionFields();
+  retentionStatus.textContent = "";
+});
+
+retentionForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!key || retentionPanel.hidden || retentionForm.hidden) return;
+  const request = retentionRequest;
+  const policy = { id: retentionModule.value };
+  for (const field of retentionFields) {
+    const value = retentionForm.elements[field].value;
+    policy[field] = value === "" ? null : Number(value);
+  }
+  const submit = event.submitter;
+  try {
+    if (submit) submit.disabled = true;
+    await api("module-retention", policy);
+    if (request !== retentionRequest) return;
+    retentionPolicies = retentionPolicies.map(row => row.id === policy.id ? policy : row);
+    if (retentionModule.value === policy.id) retentionStatus.textContent = "Retention saved.";
+  } catch (error) {
+    if (request === retentionRequest && retentionModule.value === policy.id) retentionStatus.textContent = error.message;
+  } finally {
+    if (submit) submit.disabled = false;
+  }
+});
+
 function renderFinding(finding) {
   const node = element("div", "", "row");
   const description = element("div");
@@ -1016,6 +1088,7 @@ async function refresh() {
     const historical = params.has("until");
     for (const id of ["alert-summary","alert-panel","module-panel"]) byId(id).hidden = historical;
     const source = params.get("source");
+    retentionPanel.hidden = historical || source !== "local";
     byId("asset-panel").hidden = source !== "local";
     byId("asset-register").hidden = historical;
     byId("sensor-panel").hidden = source !== "sensor" || historical;
@@ -1111,6 +1184,7 @@ byId("lock").addEventListener("click", () => {
   key = "";
   dashboardLayout.reset();
   diagnosticsPanel.reset();
+  clearRetentionSettings();
   activityView.clear();
   byId("activity-view").open = false;
   availabilityMatrix.clear();
@@ -1166,6 +1240,7 @@ byId("lock").addEventListener("click", () => {
 });
 function redraw() {
   generation++;
+  clearRetentionSettings();
   activityView.clear("Loading observation activity…");
   historyChart.clear("Loading measurement history…");
   availabilityMatrix.clear();

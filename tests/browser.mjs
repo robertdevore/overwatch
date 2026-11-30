@@ -89,6 +89,15 @@ try {
   await evaluate('document.getElementById("evidence").close()');
   execFileSync("./overwatch", ["register", "browser-feed", "Feed delivery fixture", "computer", "lab"], { stdio: "ignore" });
   await until(() => evaluate('document.getElementById("assets").textContent.includes("Feed delivery fixture")'));
+  await evaluate('document.querySelector("#retention-settings summary").click()');
+  await until(() => evaluate('!document.getElementById("retention-form").hidden'));
+  await evaluate('(() => { const picker = document.getElementById("retention-module"); picker.value = "wifi"; picker.dispatchEvent(new Event("change")); const form = document.getElementById("retention-form"); form.elements.raw_days.value = "4"; form.elements.hourly_days.value = "0"; form.requestSubmit(); })()');
+  await until(() => evaluate('document.getElementById("retention-status").textContent === "Retention saved."'));
+  await evaluate('document.querySelector("#retention-settings summary").click(); document.querySelector("#retention-settings summary").click()');
+  await until(() => evaluate('!document.getElementById("retention-form").hidden && document.getElementById("retention-form").elements.raw_days.value === "4"'));
+  assert.equal(await evaluate('document.getElementById("retention-form").elements.hourly_days.value'), "0");
+  await evaluate('(() => { const form = document.getElementById("retention-form"); form.elements.raw_days.value = ""; form.elements.hourly_days.value = ""; form.requestSubmit(); })()');
+  await until(() => evaluate('document.getElementById("retention-status").textContent === "Retention saved."'));
   await evaluate('document.querySelector("#availability-matrix summary").click()');
   await until(() => evaluate('document.getElementById("availability-table").textContent.includes("Fixture desk keyboard")'));
   assert.match(await evaluate('document.getElementById("availability-table").textContent'), /No sample/);
@@ -161,6 +170,7 @@ try {
   await evaluate('const mode = document.getElementById("source"); mode.value = "synthetic"; mode.dispatchEvent(new Event("change"));');
   await until(() => evaluate('document.getElementById("observation-count").textContent === "36"'));
   assert.equal(await evaluate('document.getElementById("source-status").textContent'), "Synthetic replay");
+  assert.equal(await evaluate('document.getElementById("retention-settings").hidden'), true);
   assert.equal(await evaluate('document.getElementById("availability-table").hidden'), true);
   assert.match(await evaluate('document.getElementById("availability-status").textContent'), /No availability history/);
   await until(() => evaluate('document.getElementById("activity-status").textContent.startsWith("Synthetic replay")'));
@@ -332,6 +342,7 @@ try {
   assert.equal(await evaluate('document.documentElement.scrollWidth <= 390'), true);
   await evaluate('document.getElementById("lock").click()');
   assert.equal(await evaluate('document.getElementById("workspace").hidden'), true);
+  assert.equal(await evaluate('document.getElementById("retention-module").options.length'), 0);
   assert.equal(await evaluate('document.getElementById("evidence-body").textContent'), "");
   assert.equal(await evaluate('document.getElementById("activity-rows").textContent'), "");
   assert.equal(await evaluate('document.getElementById("activity-chart").width'), 0);

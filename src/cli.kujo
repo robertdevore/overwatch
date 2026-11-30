@@ -1,3 +1,4 @@
+from src.module_retention import module_retention, configure_module_retention
 from src.operational_log import operational_events, record_operational_event, valid_supervisor_event
 from src.diagnostics import diagnostics_source, operational_diagnostics
 from src.registry import asset_list, asset_detail, revise_asset, change_asset_evidence
@@ -59,6 +60,7 @@ if command == "help" {
     print("Overwatch 0.1.0")
     print("init | start | dashboard | collect [once] | demo | status | observations [module] | report | synthetic-report")
     print("module ID enable|disable INTERVAL_SECONDS | assets | register ID LABEL CATEGORY SCOPE")
+    print("module-retention [ID RAW_DAYS RAW_ROWS HOURLY_DAYS DAILY_DAYS] (use inherit to leave a setting at its default)")
     print("asset ID [UNTIL] | asset-revise ID PATCH.json | asset-evidence ID link|unlink DIGEST REASON")
     print("finding ID open|acknowledged|resolved|dismissed|false-positive | evidence DIGEST | verify | retain DAYS | backup PATH | restore PATH")
     print("finding-note ID TEXT | finding-link ID DIGEST | finding-reviews ID | finding-replay ID")
@@ -140,7 +142,7 @@ if failed(db) || !migrate(db) {
 }
 
 if command == "init" {
-    output({"status":"ready","schema":19})
+    output({"status":"ready","schema":db_query(db,"PRAGMA user_version",[])[0]["user_version"]})
 } else if command=="supervisor-event" && len(argv)==2 && valid_supervisor_event(argv[1]) {
     if !record_operational_event(db,argv[1],"") {
         exit(1)
@@ -181,6 +183,23 @@ if command == "init" {
         enabled = 1
     }
     mutation(configure_module(db, argv[1], enabled, to_int(argv[3])), "updated")
+} else if command=="module-retention" && len(argv)==1 {
+    output(module_retention(db))
+} else if command=="module-retention" && len(argv)==6 {
+    policy := {"id":argv[1]}
+    fields := ["raw_days","raw_rows","hourly_days","daily_days"]
+    for i in range(0,len(fields)) {
+        token := argv[i+2]
+        value := null
+        if token!="inherit" {
+            if !regex_match(token,"^[0-9]{1,6}$") {
+                abort("invalid")
+            }
+            value = to_int(token)
+        }
+        policy[fields[i]] = value
+    }
+    mutation(configure_module_retention(db,policy),"updated")
 } else if command == "radio-replay" && len(argv)==1 {
     replay := load_radio_replay()
     if has_key(replay,"error") {

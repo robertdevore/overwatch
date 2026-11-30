@@ -195,3 +195,6 @@ button.topology-node { display: block; width: 100%; text-align: left; background
 #finding-baseline-chart, #finding-correlation-chart { height: 196px; background: var(--bg); border-radius: 4px }
 #finding-baseline .scroll { max-height: 210px }
 #finding-baseline-tooltip, #finding-correlation-tooltip { min-height: 1.5em }
+
+#retention-form { align-items: end }
+#retention-form input { display: block; width: 10ch }
