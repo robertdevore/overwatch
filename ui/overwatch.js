@@ -841,7 +841,7 @@ async function loadBaseline() {
   const state = byId("baseline-status");
   const readings = rows.filter(row => seriesKey(row) === byId("series").value);
   const row = readings[0];
-  if (!row || ["channel", "channel_band", "channel_width", "phy_mode", "security_mode", "ble_seen", "ble_connectable"].includes(row.metric)) {
+  if (!row || historyCategoricalMetrics.has(row.metric)) {
     state.textContent = "Select a numeric measurement series with retained readings.";
     return;
   }
@@ -905,61 +905,7 @@ byId("baseline-form").addEventListener("submit", async event => {
   }
 });
 
-function chart() {
-  const points = rows.filter(row => seriesKey(row) === byId("series").value).sort((a, b) => a.ts - b.ts);
-  const canvas = byId("chart");
-  canvas.hidden = !points.length;
-  byId("no-series").hidden = !!points.length;
-  if (!points.length || !canvas.clientWidth) return;
-  const scale = window.devicePixelRatio || 1;
-  const width = canvas.clientWidth;
-  const height = canvas.clientHeight;
-  canvas.width = width * scale;
-  canvas.height = height * scale;
-  const ctx = canvas.getContext("2d");
-  ctx.scale(scale, scale);
-  ctx.font = "11px ui-monospace, monospace";
-  const first = points[0].ts;
-  const last = points.at(-1).ts;
-  const values = points.map(point => point.value);
-  const low = Math.min(...values);
-  const high = Math.max(...values);
-  const span = high === low ? 2 : high - low;
-  const baseline = high === low ? low - 1 : low;
-  const left = 64, right = width - 12, top = 17, bottom = height - 26;
-  const x = seconds => first === last ? (left + right) / 2 : left + (seconds - first) / (last - first) * (right - left);
-  const y = value => bottom - (value - baseline) / span * (bottom - top);
-  for (let i = 0; i <= 4; i++) {
-    const value = baseline + i * span / 4;
-    ctx.strokeStyle = "#35403a";
-    ctx.beginPath();
-    ctx.moveTo(left, y(value));
-    ctx.lineTo(right, y(value));
-    ctx.stroke();
-    ctx.fillStyle = "#adb9b1";
-    ctx.fillText(value.toFixed(1), 4, y(value) + 4);
-  }
-  const timeLabel = seconds => new Date(seconds * 1000).toLocaleTimeString();
-  ctx.fillText(timeLabel(first), left, height - 7);
-  if (first !== last) {
-    ctx.textAlign = "right";
-    ctx.fillText(timeLabel(last), right, height - 7);
-  }
-  ctx.strokeStyle = "#bcef87";
-  ctx.fillStyle = "#bcef87";
-  ctx.beginPath();
-  points.forEach((point, index) => {
-    if (index) ctx.lineTo(x(point.ts), y(point.value));
-    else ctx.moveTo(x(point.ts), y(point.value));
-  });
-  ctx.stroke();
-  points.forEach(point => {
-    ctx.beginPath();
-    ctx.arc(x(point.ts), y(point.value), 2.5, 0, 2 * Math.PI);
-    ctx.fill();
-  });
-  canvas.setAttribute("aria-label", `${byId("series").value}. ${points.length} readings from ${time(first)} through ${time(last)}. Minimum ${low}, maximum ${high}. Exact measurements appear in the observation log.`);
-}
+const historyChart = createMeasurementHistory({ seriesKey, time, inspect: viewEvidence });
 
 const activityView = createActivityView({ names, time, inspect: viewEvidence, inspectAsset });
 const availabilityMatrix = createAvailabilityMatrix({ api, time, inspect: viewEvidence });
@@ -1109,7 +1055,7 @@ async function refresh() {
     const previous = series.value;
     series.replaceChildren(...Array.from(new Set(rows.map(seriesKey))).map(label => element("option", label)));
     if (Array.from(series.options).some(option => option.value === previous)) series.value = previous;
-    chart();
+    historyChart.update(rows, series.value, params);
     if (initialView || previous !== series.value) loadBaseline();
     showError();
     initialView = false;
@@ -1119,6 +1065,7 @@ async function refresh() {
     if (generation === requestGeneration) {
       showError(error.message);
       activityView.clear("Observation activity is unavailable.");
+      historyChart.clear("Measurement history is unavailable.");
       byId("connection").textContent = "Connection unavailable";
     }
   } finally {
@@ -1190,13 +1137,14 @@ byId("lock").addEventListener("click", () => {
   byId("replay-output").replaceChildren();
   byId("evidence-body").replaceChildren();
   for (const id of ["assets", "observations", "findings", "series", "modules", "alerts", "timeline", "sensor-list"]) byId(id).replaceChildren();
-  byId("chart").width = 0;
+  historyChart.clear();
   showError();
   byId("key").focus();
 });
 function redraw() {
   generation++;
   activityView.clear("Loading observation activity…");
+  historyChart.clear("Loading measurement history…");
   availabilityMatrix.clear();
   clearAsset();
   followLiveEvents();
@@ -1212,9 +1160,8 @@ function redraw() {
 }
 for (const id of ["source", "module", "since", "until"]) byId(id).addEventListener("change", redraw);
 byId("until").addEventListener("change", () => { loadRegistryTopology(); loadRouterSnapshots(); });
-byId("series").addEventListener("change", () => { chart(); loadBaseline(); });
+byId("series").addEventListener("change", () => { historyChart.update(rows, byId("series").value, query()); loadBaseline(); });
 byId("return-live").addEventListener("click", () => { byId("until").value = ""; byId("since").value = ""; redraw(); loadRegistryTopology(); loadRouterSnapshots(); });
-new ResizeObserver(chart).observe(byId("chart").parentElement);
 document.addEventListener("visibilitychange", followLiveEvents);
 // Recheck health deadlines and retain a fallback when event delivery is unavailable.
 setInterval(() => { if (!document.hidden && !query().has("until")) refresh(); }, 30000);

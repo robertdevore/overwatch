@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Measurement history area, distribution, paired scatter and heatmap views with quality filters, time zoom and evidence inspection.
+
 - Source-scoped availability history for registered Bluetooth equipment, enrolled sensors and monitored gateways, with time buckets and inspectable evidence.
 
 - Optional observation activity rings with source and time filters, reduced motion, and keyboard-accessible evidence and registry links.

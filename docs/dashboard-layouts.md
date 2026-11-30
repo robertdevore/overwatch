@@ -19,6 +19,14 @@ Load a preset or saved layout to edit a draft. Enter a name under **Save as** to
 
 Dashboard layouts contain display preferences. Collectors, authorization, data-source and playback filters, and workflow schedules are controlled elsewhere in the command center. If another dashboard window saves a newer revision, reopen Layout settings to load that revision before applying a new draft.
 
+## Measurement history charts
+
+Select one measurement series, then choose **Time series**, **Area**, **Distribution**, **Paired scatter**, or **Time and value heatmap**. Each view uses the same bounded observation page and global filters. Quality can restrict the plot to good or limited readings. Zoom can show the last five minutes or hour ending at the selected playback cutoff or the latest displayed series time. The legend shows the source, actual measurement times and counts.
+
+Time series and area views plot observations against measurement time. The area fill ends at the lower displayed bound. Recorded categorical codes use separate points and frequency bars. Numeric distributions group values into equal-width bins, with the upper endpoint included in the last bin. A heatmap groups numeric readings by time and value and uses stronger color for higher counts. Hover over a bar or heatmap cell to see its range, count and quality. Clicking selects the latest retained reading represented in that group.
+
+Paired scatter uses a second numeric series from the same source, subject and sensor. It pairs exact timestamps and uses the last retained sequence for each series when more than one reading shares that time. The plot shows how the measured values vary together at those timestamps. Select a point or use the keyboard-accessible **Reading** picker and **Inspect** buttons to open either underlying observation. Changing chart settings leaves the original samples intact.
+
 ## Observation activity
 
 Open **Observation activity** inside Measurement history to see a radial timeline for the selected source and module. Choose a five-minute, fifteen-minute, or one-hour window. Live views end at the current time, synthetic replay ends at the latest loaded sample, and historical playback ends at the selected cutoff. The global start filter can shorten the interval.

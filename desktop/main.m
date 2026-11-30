@@ -221,7 +221,10 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
     NSString *script = selected
         ? @"(() => { if (document.querySelector('#workspace').hidden || document.querySelector('#observation-count').textContent !== '36') return false;"
          " const activity = document.querySelector('#activity-view'); if (!activity.open) activity.open = true;"
-         " return !document.querySelector('#activity-summary').hidden && document.querySelectorAll('#activity-rows tr').length === 4; })()"
+         " const kind = document.querySelector('#history-chart-type');"
+         " if (kind.value !== 'area') { kind.value = 'area'; kind.dispatchEvent(new Event('change')); }"
+         " return !document.querySelector('#activity-summary').hidden && document.querySelectorAll('#activity-rows tr').length === 4"
+         " && document.querySelector('#history-legend').textContent.includes('Area'); })()"
         : @"(() => { if (document.querySelector('#workspace').hidden) return false; const source = document.querySelector('#source'); source.value = 'synthetic'; source.dispatchEvent(new Event('change')); return true; })()";
     if (self.emptySmoke) {
         script = @"(() => { if (document.querySelector('#workspace').hidden || document.querySelector('#observation-count').textContent !== '0') return false;"
@@ -232,7 +235,7 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
         BOOL success = !error && [value isEqual:@YES];
         if (success && (selected || self.emptySmoke)) {
             puts(self.emptySmoke ? "Desktop WebKit rendered a fresh private workstation and empty availability matrix" :
-                "Desktop WebKit rendered the authenticated 36-sample synthetic replay and activity summary");
+                "Desktop WebKit rendered the authenticated 36-sample synthetic replay, activity summary and area chart");
             self.exitStatus = 0;
             [NSApp terminate:nil];
         } else {

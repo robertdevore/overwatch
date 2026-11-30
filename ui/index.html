@@ -14,6 +14,7 @@
 <script defer src="/dashboard-layout.js"></script>
 <script defer src="/activity.js"></script>
 <script defer src="/availability-matrix.js"></script>
+<script defer src="/measurement-history.js"></script>
 <script defer src="/overwatch.js"></script>
 </head>
 <body>
@@ -69,7 +70,23 @@
     <div id="dashboard-panels" class="panels">
       <section class="panel" id="history-panel">
         <header><h2>Measurement history</h2><label for="series">Series</label><select id="series"></select></header>
-        <div class="plot"><canvas id="chart" role="img"></canvas><p id="no-series">No measurements in this view.</p></div>
+        <div class="plot" id="history-plot">
+          <div class="inline history-controls">
+            <label>Chart <select id="history-chart-type"><option value="line">Time series</option><option value="area">Area</option><option value="distribution">Distribution</option><option value="scatter">Paired scatter</option><option value="heatmap">Time and value heatmap</option></select></label>
+            <label>Quality <select id="history-quality"><option value="">All readings</option><option value="good">Good</option><option value="limited">Limited</option></select></label>
+            <label>Zoom <select id="history-zoom"><option value="0">Full range shown</option><option value="300">Last 5 minutes</option><option value="3600">Last hour</option></select></label>
+            <label id="history-peer-field" hidden>Horizontal series <select id="history-peer"></select></label>
+          </div>
+          <p id="no-series" role="status">No measurements in this view.</p>
+          <canvas id="chart" role="img" aria-describedby="history-legend" hidden></canvas>
+          <p id="history-legend" hidden></p>
+          <p id="history-tooltip" hidden></p>
+          <div class="inline history-controls" id="history-evidence" hidden>
+            <label>Reading <select id="history-reading"></select></label>
+            <button class="secondary" id="history-inspect" type="button">Inspect reading</button>
+            <button class="secondary" id="history-inspect-peer" type="button" hidden>Inspect paired reading</button>
+          </div>
+        </div>
         <details id="activity-view">
           <summary>Observation activity</summary>
           <div class="plot">
