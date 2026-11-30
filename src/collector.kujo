@@ -1,3 +1,4 @@
+from src.network_configuration_history import poll_configuration_history
 from src.adapter_poll import adapter_poll_options, run_selected_native_poll
 from src.store import connection, migrate, failed, retain
 from src.resource_collector import collect_resources
@@ -14,16 +15,23 @@ if failed(db) || !migrate(db) {
     exit(1)
 }
 
-func poll(db) {
+func poll(db,previous,continuous) {
+    history := previous
+    if len(history)>0 {
+        current := db_query(db,"SELECT configuration_epoch FROM modules WHERE id='network' AND enabled=1 AND configuration_history=1",[])
+        if failed(current) || len(current)!=1 || current[0]["configuration_epoch"]!=history["epoch"] {
+            history = {}
+        }
+    }
     rows := db_query(db, "SELECT id,health FROM modules WHERE enabled=1 AND (last_attempt IS NULL OR last_attempt+interval_s<=?) ORDER BY id", [now()])
     if failed(rows) {
-        return false
+        return {"ok":false,"history":history}
     }
     for row in rows {
         id := row["id"]
-        claim := db_query(db, "UPDATE modules SET last_attempt=? WHERE id=? AND enabled=1 AND (last_attempt IS NULL OR last_attempt+interval_s<=?) RETURNING id,last_attempt,poll_timeout_ms,poll_output_bytes,adapter_interface", [now(), id, now()])
+        claim := db_query(db, "UPDATE modules SET last_attempt=? WHERE id=? AND enabled=1 AND (last_attempt IS NULL OR last_attempt+interval_s<=?) RETURNING id,last_attempt,poll_timeout_ms,poll_output_bytes,adapter_interface,configuration_history,configuration_epoch", [now(), id, now()])
         if failed(claim) {
-            return false
+            return {"ok":false,"history":history}
         }
         if len(claim) == 0 {
             continue
@@ -33,7 +41,7 @@ func poll(db) {
         if id=="bluetooth" {
             health = bluetooth_poll(db,adapter_poll_options(id,claim[0]))
             if health!="ready" && failed(db_execute(db,"UPDATE availability_rules SET pending='[]' WHERE kind='bluetooth' AND ends_after IS NULL AND pending!='[]' AND EXISTS(SELECT 1 FROM modules WHERE id='bluetooth' AND enabled=1 AND last_attempt=?)",[claim[0]["last_attempt"]])) {
-                return false
+                return {"ok":false,"history":history}
             }
         } else if id=="wifi" {
             health = wifi_poll(db,adapter_poll_options(id,claim[0]),interface)
@@ -50,10 +58,13 @@ func poll(db) {
                     health = "invalid-adapter-reading"
                 }
             }
+            if continuous {
+                history = poll_configuration_history(db,history,claim[0])
+            }
         }
         updated := db_query(db, "UPDATE modules SET health=? WHERE id=? AND enabled=1 AND last_attempt=? RETURNING id", [health,id,claim[0]["last_attempt"]])
         if failed(updated) {
-            return false
+            return {"ok":false,"history":history}
         }
         if len(updated)>0 && health!=row["health"] {
             code := "OW-ADAPTER-TRANSITION"
@@ -69,11 +80,11 @@ func poll(db) {
             record_operational_event(db,code,id)
         }
     }
-    return scan_sensor_contact(db,to_int(now()))
+    return {"ok":scan_sensor_contact(db,to_int(now())),"history":history}
 }
 
 if len(args()) > 0 && args()[0] == "once" {
-    if !poll(db) {
+    if !poll(db,{},false)["ok"] {
         exit(1)
     }
     exit(0)
@@ -81,6 +92,7 @@ if len(args()) > 0 && args()[0] == "once" {
 next_retention := 0
 next_resources := 0
 previous_resources := {}
+configuration_history := {}
 retention := trim(env("OVERWATCH_RETENTION_DAYS"))
 days := 30
 if retention!="" {
@@ -99,7 +111,9 @@ next_poll_log := 0
 next_scheduler_log := 0
 record_operational_event(db,"OW-COLLECTOR-STARTED","")
 while stop_file == "" || !file_exists(stop_file) {
-    if !poll(db) && now()>=next_poll_log {
+    cycle := poll(db,configuration_history,true)
+    configuration_history = cycle["history"]
+    if !cycle["ok"] && now()>=next_poll_log {
         record_operational_event(db,"OW-COLLECTOR-POLL","")
         next_poll_log = now()+60
     }

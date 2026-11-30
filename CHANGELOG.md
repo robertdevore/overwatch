@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Schema 29 adds opt-in local network configuration history with redacted change categories.
+
 - Added on-demand macOS interface addresses, prefix lengths, link flags, default gateways, and primary DNS settings.
 
 - Keep the collector and dashboard available when native adapter input spooling fails.

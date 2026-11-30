@@ -1,3 +1,4 @@
+from src.network_configuration_history import configure_network_configuration_history
 from src.network_configuration import read_network_configuration
 from src.module_interfaces import configure_module_interface, discover_module_interfaces
 from src.adapter_poll import configure_adapter_poll
@@ -847,6 +848,16 @@ server := server.route_upload("POST", "/api/v1/module-observations", spool, 1024
         return respond(400,{"error":"Expected module id and enabled metrics"})
     }
     return write_result(configure_module_observations(db,data["id"],data["metrics"]))
+})
+server := server.route_upload("POST", "/api/v1/network-configuration-history", spool, 1024, authorize_write, func(req) {
+    if source_for(req)!="local" || has_key(req["query"],"since") || has_key(req["query"],"until") {
+        return respond(400,{"error":"Network configuration history settings require the current workstation view"})
+    }
+    data := body(req)
+    if len(data)!=2 || has_key(data,"id")==0 || data["id"]!="network" || has_key(data,"mode")==0 {
+        return respond(400,{"error":"Expected network module and history mode"})
+    }
+    return write_result(configure_network_configuration_history(db,data["mode"]))
 })
 server := server.route_upload("POST", "/api/v1/router-neighbor-policy", spool, 1024, authorize_write, func(req) {
     if !contains(["local","router"],source_for(req)) || has_key(req["query"],"until") {

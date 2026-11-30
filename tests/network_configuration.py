@@ -38,8 +38,17 @@ def main():
         shutil.copytree(ROOT / "src", project / "src")
         adapter = build / "workstation"
         adapter.write_text("""#!/bin/sh
-[ "$#" = 1 ] && [ "$1" = network-configuration ] || exit 64
-exec /bin/cat .build/network-config.json
+[ "$#" = 1 ] || exit 64
+case "$1" in
+  network-configuration)
+    /bin/cat .build/network-config.json
+    printf . >> .build/config-polls
+    ;;
+  network)
+    printf '{"status":"ready","rows":[{"module":"network","subject":"workstation","metric":"interfaces_up","unit":"count","ts":%s,"value":1,"quality":"good"}]}' "$(/bin/date +%s)"
+    ;;
+  *) exit 64 ;;
+esac
 """)
         adapter.chmod(0o700)
         payload = build / "network-config.json"
@@ -68,6 +77,15 @@ exec /bin/cat .build/network-config.json
                 for query in ("?source=synthetic", "?source=router", "?until=1", "?since=1"):
                     expect(base, path + query, 400, key)
                 assert expect(base, path, 200, key) == live
+                settings = "/api/v1/network-configuration-history"
+                mode = b'{"id":"network","mode":"off"}'
+                expect(base, settings, 401, data=mode)
+                expect(base, settings + "?source=router", 400, key, mode)
+                expect(base, settings + "?until=1", 400, key, mode)
+                expect(base, settings, 400, key, b'{"id":"wifi","mode":"off"}')
+                expect(base, settings, 200, key, mode)
+                modules = expect(base, "/api/v1/modules", 200, key)
+                assert next(row for row in modules if row["id"] == "network")["configuration_history"] == "off"
                 for invalid in (
                     {**VALID, "metadata": "unexpected sensitive data"},
                     {**VALID, "dns_servers": ["192.0.2.53", "2001:::53"]},
@@ -88,6 +106,62 @@ exec /bin/cat .build/network-config.json
             finally:
                 dash.terminate()
                 dash.wait(timeout=8)
+        payload.write_text(json.dumps(VALID))
+        run("module", "network", "enable", "60")
+        polls = build / "config-polls"
+        database = state / "overwatch.sqlite"
+        initial = polls.stat().st_size
+
+        def collect_configuration(data):
+            payload.write_text(json.dumps(data))
+            before = polls.stat().st_size
+            with sqlite3.connect(database) as db:
+                db.execute("UPDATE modules SET last_attempt=NULL WHERE id='network'")
+            wait_until(lambda: polls.stat().st_size > before)
+
+        def changes():
+            events = expect(base, "/api/v1/timeline?source=local&module=network", 200, key)
+            return [event["detail"] for event in events if event["detail"].startswith("network-configuration-change:")]
+
+        with subprocess.Popen([app, "start"], cwd=project, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as supervisor:
+            try:
+                wait_until(lambda: expect(base, "/api/v1/modules", 200, key))
+                wait_until(lambda: json.loads(run("observations", "network")))
+                assert polls.stat().st_size == initial, "configuration history is opt-in"
+                expect(base, settings, 200, key, b'{"id":"network","mode":"on"}')
+                collect_configuration(VALID)
+                reordered = copy.deepcopy(VALID)
+                reordered["rows"].reverse()
+                reordered["rows"][1]["addresses"].reverse()
+                collect_configuration(reordered)
+                collect_configuration({**VALID, "rows": [], "truncated": True})
+                changed = copy.deepcopy(VALID)
+                changed["rows"][0]["link"] = "up"
+                changed["rows"][0]["addresses"][0]["address"] = "192.0.2.31"
+                changed["rows"][1]["name"] = "en9"
+                changed["gateways"][0]["address"] = "fe80::2%en7"
+                changed["dns_servers"].reverse()
+                collect_configuration(changed)
+                combined = "network-configuration-change:interfaces,link-state,addresses,gateways,primary-dns"
+                wait_until(lambda: combined in changes())
+                assert changes() == [combined]
+                run("network-configuration-history", "off")
+                run("network-configuration-history", "on")
+                collect_configuration(VALID)
+                collect_configuration({**VALID, "search_domains": ["test.example"]})
+                dns = "network-configuration-change:primary-dns"
+                wait_until(lambda: dns in changes())
+                assert changes() == [dns, combined], "history is reseeded after opt-out"
+                with sqlite3.connect(database) as db:
+                    marked = db.execute("SELECT COUNT(*) FROM event_log WHERE source='local' AND module='network' AND kind='operational'").fetchone()[0]
+                    assert marked >= 2
+                    history = json.dumps(db.execute("SELECT action,subject FROM audit").fetchall())
+                    assert all(item not in history for item in ("192.0.2", "test.example", "en7", "fe80:"))
+                assert not any("network-configuration-change:" in row["detail"]
+                               for row in expect(base, "/api/v1/timeline?source=synthetic&module=network", 200, key))
+            finally:
+                supervisor.terminate()
+                supervisor.wait(timeout=17)
     print("Overwatch authenticated local network configuration checks passed")
 
 

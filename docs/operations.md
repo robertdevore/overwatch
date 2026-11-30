@@ -49,6 +49,8 @@ Successful data commands emit JSON. Failed validation, rejected mutations and st
 
 Use `./overwatch network-configuration` to view current macOS link flags, addresses, prefix lengths, configured defaults, and the primary DNS settings. The command can run before database initialization. In the dashboard, open **Network**, then **Local network configuration**.
 
+Turn redacted change history on or off with `./overwatch network-configuration-history on` or `./overwatch network-configuration-history off`. An enabled Network module and the continuous collector are required.
+
 ## Backup, upgrade and restore
 
 ```sh

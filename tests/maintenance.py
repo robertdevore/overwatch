@@ -106,6 +106,7 @@ def main():
         run(env, APP, "module-identity-policy", "wifi", "aggregate-only")
         run(env, APP, "router-add", "fixture-router", "opnsense", "127.0.0.1", "443", "192.168.43.0/24")
         run(env, APP, "router-neighbor-policy", "fixture-router", "scoped-neighbors")
+        run(env, APP, "network-configuration-history", "on")
         policy_snapshot = root / "policy.sqlite"
         run(env, APP, "backup", policy_snapshot)
         recovered_policy = dict(env, OVERWATCH_STATE=str(root / "restored-policy"))
@@ -114,6 +115,7 @@ def main():
         recovered_router, = json.loads(run(recovered_policy, APP, "routers"))
         assert recovered_router["id"] == "fixture-router" and recovered_router["neighbor_policy"] == "scoped-neighbors"
         recovered_modules = json.loads(run(recovered_policy, APP, "status"))["modules"]
+        assert next(row for row in recovered_modules if row["id"] == "network")["configuration_history"] == "on"
         recovered_wifi = next(row for row in recovered_modules if row["id"] == "wifi")
         assert recovered_wifi["intelligence"] == "deviation" and recovered_wifi["log_level"] == "error"
         assert recovered_wifi["poll_timeout_ms"] == 2500 and recovered_wifi["poll_output_bytes"] == 512

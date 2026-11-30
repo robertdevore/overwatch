@@ -1,4 +1,4 @@
-const stream_audit = "CREATE TRIGGER stream_audit AFTER INSERT ON audit BEGIN INSERT INTO event_log(source,kind,module) VALUES(CASE WHEN new.action LIKE 'router-%' THEN 'router' WHEN new.action LIKE 'sensor-%' THEN 'sensor' ELSE 'local' END,'operational',CASE WHEN new.action LIKE 'router-%' THEN 'network' WHEN new.action LIKE 'bluetooth-equipment-%' THEN 'bluetooth' WHEN new.action IN ('module-retention','module-intelligence','module-log-level','module-observation-types','module-poll-limits','module-interface','module-identity-policy') OR new.action LIKE 'module:%' OR new.action LIKE 'module-health:%' OR new.action LIKE 'alert-policy:%' THEN new.subject ELSE '' END); END"
+const stream_audit = "CREATE TRIGGER stream_audit AFTER INSERT ON audit BEGIN INSERT INTO event_log(source,kind,module) VALUES(CASE WHEN new.action LIKE 'router-%' THEN 'router' WHEN new.action LIKE 'sensor-%' THEN 'sensor' ELSE 'local' END,'operational',CASE WHEN new.action LIKE 'router-%' THEN 'network' WHEN new.action LIKE 'bluetooth-equipment-%' THEN 'bluetooth' WHEN new.action IN ('module-retention','module-intelligence','module-log-level','module-observation-types','module-poll-limits','module-interface','module-identity-policy') OR new.action LIKE 'network-configuration-%' OR new.action LIKE 'module:%' OR new.action LIKE 'module-health:%' OR new.action LIKE 'alert-policy:%' THEN new.subject ELSE '' END); END"
 
 export func failed(result) {
     return type(result) == "error"
@@ -25,21 +25,21 @@ export func connection() {
 
 export func migrate(db) {
     version := db_query(db, "PRAGMA user_version", [])
-    if failed(version) || version[0]["user_version"] > 28 {
+    if failed(version) || version[0]["user_version"] > 29 {
         return false
     }
-    if version[0]["user_version"] == 28 {
+    if version[0]["user_version"] == 29 {
         return true
     }
     if failed(db_begin_immediate(db)) {
         return false
     }
     current := db_query(db, "PRAGMA user_version", [])
-    if failed(current) || current[0]["user_version"] > 28 {
+    if failed(current) || current[0]["user_version"] > 29 {
         db_rollback(db)
         return false
     }
-    if current[0]["user_version"] == 28 {
+    if current[0]["user_version"] == 29 {
         return !failed(db_commit(db))
     }
     statements := [
@@ -373,10 +373,23 @@ export func migrate(db) {
             statements = append(statements,sql)
         }
     }
+    if current[0]["user_version"] < 28 {
+        for sql in [
+            "CREATE TABLE network_traffic_cursor (id INTEGER PRIMARY KEY CHECK(id=1),payload TEXT NOT NULL CHECK(json_valid(payload)))",
+            "CREATE TRIGGER network_traffic_cursor_reset AFTER UPDATE OF enabled,adapter_interface,observation_metrics ON modules WHEN new.id='network' AND (old.enabled!=new.enabled OR old.adapter_interface IS NOT new.adapter_interface OR (old.observation_metrics IS NOT new.observation_metrics AND new.observation_metrics IS NOT NULL AND NOT EXISTS(SELECT 1 FROM json_each(new.observation_metrics) WHERE value IN ('receive_throughput','transmit_throughput')))) BEGIN DELETE FROM network_traffic_cursor; END",
+            "PRAGMA user_version=28"
+        ] {
+            statements = append(statements,sql)
+        }
+    }
     for sql in [
-        "CREATE TABLE network_traffic_cursor (id INTEGER PRIMARY KEY CHECK(id=1),payload TEXT NOT NULL CHECK(json_valid(payload)))",
-        "CREATE TRIGGER network_traffic_cursor_reset AFTER UPDATE OF enabled,adapter_interface,observation_metrics ON modules WHEN new.id='network' AND (old.enabled!=new.enabled OR old.adapter_interface IS NOT new.adapter_interface OR (old.observation_metrics IS NOT new.observation_metrics AND new.observation_metrics IS NOT NULL AND NOT EXISTS(SELECT 1 FROM json_each(new.observation_metrics) WHERE value IN ('receive_throughput','transmit_throughput')))) BEGIN DELETE FROM network_traffic_cursor; END",
-        "PRAGMA user_version=28"
+        "ALTER TABLE modules ADD COLUMN configuration_history INTEGER NOT NULL DEFAULT 0 CHECK(configuration_history=0 OR (id='network' AND configuration_history=1))",
+        "ALTER TABLE modules ADD COLUMN configuration_epoch INTEGER NOT NULL DEFAULT 0 CHECK(configuration_epoch>=0)",
+        "CREATE TRIGGER network_configuration_epoch AFTER UPDATE OF enabled,configuration_history ON modules WHEN new.id='network' AND (old.enabled!=new.enabled OR old.configuration_history!=new.configuration_history) BEGIN UPDATE modules SET configuration_epoch=configuration_epoch+1 WHERE id='network'; END",
+        "CREATE TRIGGER network_configuration_history_audit AFTER UPDATE OF configuration_history ON modules WHEN old.configuration_history!=new.configuration_history BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'network-configuration-history:' || new.configuration_history,new.id); END",
+        "DROP TRIGGER stream_audit",
+        stream_audit,
+        "PRAGMA user_version=29"
     ] {
         statements = append(statements,sql)
     }

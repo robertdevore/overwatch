@@ -6,7 +6,7 @@ from src.reviews import add_review
 from src.registry import valid_asset_category
 
 export func module_list(db) {
-    rows := db_query(db, "SELECT id,enabled,interval_s,intelligence,log_level,last_attempt,poll_timeout_ms,poll_output_bytes,adapter_interface,CASE WHEN id IN ('wifi','bluetooth') THEN identity_policy END AS identity_policy,CASE WHEN enabled=1 AND last_attempt IS NOT NULL AND last_attempt+MAX(interval_s*2,30)<? THEN 'stale' ELSE health END AS health FROM modules ORDER BY id", [now()])
+    rows := db_query(db, "SELECT id,enabled,interval_s,intelligence,log_level,last_attempt,poll_timeout_ms,poll_output_bytes,adapter_interface,CASE WHEN id='network' THEN CASE configuration_history WHEN 1 THEN 'on' ELSE 'off' END END AS configuration_history,CASE WHEN id IN ('wifi','bluetooth') THEN identity_policy END AS identity_policy,CASE WHEN enabled=1 AND last_attempt IS NOT NULL AND last_attempt+MAX(interval_s*2,30)<? THEN 'stale' ELSE health END AS health FROM modules ORDER BY id", [now()])
     if failed(rows) {
         return rows
     }

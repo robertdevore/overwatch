@@ -1,3 +1,4 @@
+from src.network_configuration_history import configure_network_configuration_history
 from src.network_configuration import read_network_configuration
 from src.module_interfaces import configure_module_interface, discover_module_interfaces
 from src.adapter_poll import configure_adapter_poll
@@ -86,6 +87,7 @@ if command == "help" {
     print("ai-models [PORT] | ai-preview MODEL TASK SOURCE SINCE UNTIL QUESTION_FILE [PORT [SECONDS [MAX_RECORDS]]]")
     print("ai-run APPROVAL_SHA256 MODEL TASK SOURCE SINCE UNTIL QUESTION_FILE [PORT [SECONDS [MAX_RECORDS]]]")
     print("citadel-export KIND SOURCE SINCE UNTIL coarse|linked KEY_FILE [SELECTOR] | citadel-verify KEY_FILE FILE")
+    print("network-configuration-history on|off")
     print("network-configuration | inventory AUTHORIZED_PRIVATE_IPV4_CIDR | exchange local|synthetic | exchange-verify PATH")
     print("alerts SOURCE | alert-policy [MODULE enable|disable COOLDOWN_SECONDS] | alert ID acknowledged|resolved")
     print("alert-priority MODULE MINIMUM_RANK ESCALATE_AFTER | alert-history SOURCE [UNTIL]")
@@ -271,6 +273,8 @@ if command == "init" {
     } else {
         output(parse_json(result.stdout))
     }
+} else if command=="network-configuration-history" && len(argv)==2 {
+    mutation(configure_network_configuration_history(db,argv[1]),"updated")
 } else if command == "inventory" && len(argv) == 2 {
     result := inventory(argv[1])
     if has_key(result, "error") {

@@ -626,6 +626,8 @@ const moduleSettings = [
     values: [["Full analysis", "full"], ["Baseline deviations", "deviation"], ["Configured rules only", "rules"]] },
   { label: "Identity collection", field: "identity_policy", route: "module-identity-policy", parameter: "policy",
     values: [["Authorized devices", "authorized"], ["Aggregate only", "aggregate-only"]] },
+  { label: "Configuration history", field: "configuration_history", route: "network-configuration-history", parameter: "mode",
+    values: [["Off", "off"], ["Record change categories", "on"]] },
   { label: "Log level", field: "log_level", route: "module-log", parameter: "level",
     values: [["Workstation default", ""], ["Debug", "debug"], ["Info", "info"], ["Warning", "warn"], ["Error", "error"]] },
 ];
@@ -765,7 +767,8 @@ function renderModule(module) {
   container.append(label);
   if (byId("source").value === "local" && !byId("until").value) {
     for (const setting of moduleSettings) {
-      if (Object.hasOwn(module, setting.field) && (setting.field !== "identity_policy" || module.identity_policy !== null)) container.append(...renderModuleSetting(module, setting));
+      if (!Object.hasOwn(module, setting.field) || (setting.field !== "log_level" && module[setting.field] === null)) continue;
+      container.append(...renderModuleSetting(module, setting));
     }
   }
   if (module.id === "radio") return container;
@@ -1454,7 +1457,11 @@ async function refresh() {
     }
     list(byId("timeline"), events, event => {
       const node = element("div", "", "row");
-      node.append(element("span", time(event.ts)), element("span", `${event.subject} · ${event.kind} · ${event.detail}`));
+      const prefix = "network-configuration-change:";
+      const label = event.detail.startsWith(prefix)
+        ? "Network configuration changed · " + event.detail.slice(prefix.length).replaceAll("primary-dns", "primary DNS").replaceAll("-", " ").replaceAll(",", ", ")
+        : `${event.subject} · ${event.kind} · ${event.detail}`;
+      node.append(element("span", time(event.ts)), element("span", label));
       return node;
     }, "No recorded events in this range.");
     const observed = byId("observations");
