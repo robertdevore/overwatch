@@ -9,6 +9,7 @@
 | Scoped neighbor cache | Verified against fixtures and local macOS command | IPv4 private prefixes only. Stale entries and missing devices are possible. No traffic generation. |
 | RTL-SDR identification | IOKit probe executed | Two known Realtek USB identifier pairs are checked. Zero matching devices observed. A match is a candidate, pending driver and measurement validation. |
 | Live radio sampling | Unavailable | No receiver verified. Synthetic power history is labeled separately. |
+| macOS desktop bundle | Local Intel build and WebKit smoke verified | Ad-hoc code seal, embedded CLI, synthetic playback and supervised shutdown. Finder-launched collector prompts and Developer ID distribution remain unqualified. |
 | Apple Silicon macOS | Unverified | Native adapter uses the local SDK and architecture. Needs build, permission and workload checks. |
 | Linux and Windows | Unverified | No native adapters or packaging qualification. |
 | Enrolled macOS sensors | Verified over loopback TLS | Native host measurement, buffered reconnect and isolated storage verified on Intel macOS. Multi-host deployment is unqualified. |

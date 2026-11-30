@@ -1,10 +1,12 @@
 # OVERWATCH
 
-Overwatch is a local-first workstation for authorized wireless and infrastructure diagnostics, written in Kujo. It collects explicitly enabled workstation metrics, stores local history, detects changes with a transparent rolling baseline, and traces findings to retained measurements. The command center runs in a browser over an authenticated loopback API.
+Overwatch is a local-first workstation for authorized wireless and infrastructure diagnostics, written in Kujo. It collects explicitly enabled workstation metrics, stores local history, detects changes with a transparent rolling baseline, and traces findings to retained measurements. The command center runs in the native macOS app or in a browser over an authenticated loopback API.
 
 This checkout is a workstation preview. Review [platform coverage](docs/compatibility.md) and [release status](CHANGELOG.md) before relying on it.
 
 ## Install and start
+
+See [macOS desktop installation](docs/desktop.md) to build and install the AppKit and WebKit bundle. The source and browser workflow follows.
 
 On Intel macOS, put Kujo 1.10.0 on PATH, install Apple Command Line Tools, and check out this repository. Run these commands from the checkout.
 

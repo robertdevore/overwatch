@@ -1,0 +1,46 @@
+# Install Overwatch on macOS
+
+## Build and install
+
+Use a Mac with Apple Command Line Tools and a trusted Kujo 1.10.0 executable for its architecture. From the source checkout:
+
+```sh
+./scripts/package-macos
+./scripts/install-macos
+open "$HOME/Applications/Overwatch.app"
+```
+
+The build checks the SDK, runtime version and Mach-O architecture. Supply `OVERWATCH_PACKAGE_KUJO` to select an absolute runtime path. The bundle includes that runtime, the native adapter, its license and notices, the application sources, and the user interface. Installed operation uses the bundled runtime without relying on a shell profile or a separate Kujo installation. No database, key, or local observation is included in the bundle.
+
+The desktop app starts and stops the original Kujo services. It presents the command center in a nonpersistent WebKit view. It authenticates the child endpoint using a fresh challenge before sending the one-launch dashboard key to the embedded page. Services bind to IPv4 loopback on a per-launch port. The key is held in memory during the desktop session. The browser-based development workflow continues to use its separately initialized key.
+
+The build produces `.build/Overwatch.app` by default and accepts an alternate `.app` path. Extract a supplied desktop archive into a fresh directory and pass its Overwatch.app to the installer. The installer verifies a finished bundle and copies it to `~/Applications` by default. It also accepts an explicit source and installation directory. The build and installation use temporary staging space on the destination filesystem.
+
+The desktop bundle, bundled runtime and native adapter use local ad-hoc signing. Developer ID signing, notarization, Apple Silicon qualification, and distribution to unmanaged Macs remain open. Build and test on the intended host before distributing.
+
+## State, CLI and services
+
+The desktop app uses `~/Library/Application Support/Overwatch`. The first launch initializes that private state as needed. All collectors start disabled. The macOS Bluetooth usage description is included in the app and its adapter. Enable Bluetooth from the command center when you are ready to review the operating system permission prompt. The packaged Bluetooth prompt path still needs hardware qualification.
+
+Use the bundled CLI for diagnostics, fixtures and headless operation.
+
+```sh
+cli="$HOME/Applications/Overwatch.app/Contents/Resources/Overwatch/cli"
+"$cli" version
+"$cli" doctor
+"$cli" demo
+```
+
+Choose **Synthetic replay** in the window after loading the fixture. For a headless workstation, keep the app closed and use the bundled CLI with `auth-init` once to provide a browser key, then `start`. For a separate sensor agent or receiver, use the same bundled CLI and the explicit sensor state and certificate arguments. See [sensor setup](sensors.md).
+
+## Upgrade and uninstall
+
+Quit Overwatch before replacing it. Take a database backup with the existing CLI. Build the updated app and run `./scripts/install-macos --upgrade`. The installer leaves the previous bundle as `Overwatch.previous.app` in the same directory. Move that copy to an archival location before a further upgrade. Database migrations run on startup. To roll back an incompatible database change, use the pre-upgrade backup in a fresh state directory.
+
+Move the application bundle to Trash to uninstall it. State and backups are separate from the bundle and remain available for your retention policy. If an interruption leaves only the previous app in the Applications directory, move it back into place after confirming the install process has ended.
+
+## Qualification
+
+Run `python3 tests/desktop.py` after building. It verifies the code seal, uses the bundled CLI with system-only PATH, opens the authenticated synthetic replay through AppKit and WebKit, and checks service cleanup. Add `--install` to exercise copying and preserving an older installation in isolated temporary state. A logged-in macOS session is required for the WebKit test.
+
+Kennel can handle deterministic source and registry packages. The inspected Kennel workflow does not assemble native macOS bundles, embed a WebKit host, or sign Apple code. Overwatch uses a local platform build script for this native distribution step.

@@ -1,0 +1,37 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "694d538917c2267511c9eeb61c10f6675cfe5566",
+  "kujo": "1.10.0",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "architecture": "x86_64",
+  "input_kujo_sha256": "3cab11522ed34d22be09d33ac16d5c4af9887ec0e70f8c4ef93818864d514c14",
+  "signature": "local ad hoc",
+  "checks": {
+    "spec": "pass",
+    "installed_bundle_and_previous_copy": "pass",
+    "deep_code_seal": "pass",
+    "independent_runtime_signature": "pass",
+    "embedded_cli_system_only_path": "pass",
+    "webkit_synthetic_replay": "pass",
+    "fresh_private_state": "pass",
+    "public_state_rejected": "pass",
+    "service_shutdown": "pass",
+    "archive_matches_verified_bundle": "pass",
+    "developer_id_and_notarization": "unqualified",
+    "apple_silicon": "unqualified",
+    "finder_hardware_permissions": "unqualified"
+  },
+  "desktop_install_suite_wall_seconds": 13.42,
+  "local_archive": {
+    "filename": "Overwatch-macOS-x86_64.tar.gz",
+    "size_bytes": 20602880,
+    "sha256": "89348328765662802221836f833761fa9bbd03869f1218df3f7bed5f0885c5cb"
+  },
+  "eval": {
+    "run_id": "eval-b96388a2-325c-422a-a687-9a76194da4fd",
+    "passed": 4,
+    "failed": 0,
+    "verdict": "pass"
+  },
+  "runledger": "2026-11-30-codex-overwatch-macos-desktop-build-and-install-qualification-001"
+}

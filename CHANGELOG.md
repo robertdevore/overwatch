@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Native macOS command center bundle with an embedded Kujo runtime and local install and upgrade workflows.
+
 - Hourly and daily archive tiers, checked local backup rotation, and scheduled SQLite compaction.
 
 - Explicit sensor enrollment, TLS 1.3 intake, durable retry buffering, source-isolated history and credential rotation and revocation.

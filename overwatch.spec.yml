@@ -15,6 +15,7 @@ acceptance_criteria:
   - "Remote observations require pinned TLS, enrollment, authorized module scope and an increasing sequence."
   - "Managed backups publish verified private snapshots and restore only into fresh state."
   - "Raw retention folds each expired observation into enabled aggregate tiers once."
+  - "The macOS package uses its bundled runtime and authenticates the loopback service before opening the desktop dashboard."
   - "Release notes identify all unverified hardware and platform capabilities."
 eval_requirements:
   - description: "Run the core and API suite"

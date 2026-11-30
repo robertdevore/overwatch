@@ -77,3 +77,9 @@ The native-inclusive sensor suite ran in 3.64 seconds on the development Mac. Ch
 Schema 6 tests exercised local backup claim rules, private publication, receipt verification, rotation, age-based cleanup and stale staging cleanup. A quota failure preserved existing snapshots. Restore rejected altered snapshots and existing destination state. Scheduled compaction reclaimed pages while preserving all fixture observations. Migration preserved the job-run sequence high-water mark.
 
 Retention verification aged synthetic measurements in isolated state, checked that both archive tiers received the expiring data once, and confirmed source isolation and explicit tier removal. The dashboard and API checked the archived-measurement view and its empty state. The dedicated maintenance suite took 4.51 seconds on the development Mac. See the [storage maintenance receipt](../artifacts/storage-maintenance.json).
+
+## macOS desktop distribution checkpoint
+
+The Intel macOS test built and verified ad-hoc signatures for the app, bundled Kujo executable, and native adapter. The installer copied the bundle into an isolated Applications directory and preserved the previous copy on upgrade. The installed CLI used the packaged runtime with system-only PATH. The native WebKit smoke test opened an authenticated 36-observation synthetic replay and a fresh private workstation. It also rejected a state directory with public permissions and confirmed service shutdown left no collector control directory.
+
+Installation and launch qualification took 13.42 seconds. The compressed local archive was compared against the verified bundle file by file, including executable permissions, before the expanded copy was removed. The [macOS desktop receipt](../artifacts/macos-desktop.json) records the result and archive hash. Developer ID signing, notarization, Apple Silicon, and Finder-launched hardware prompts remain unqualified.

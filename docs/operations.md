@@ -2,7 +2,7 @@
 
 ## Dependencies and state
 
-Use Kujo 1.10.0, a POSIX shell, OpenSSL for the dashboard key, SQLite CLI for restore, and Apple Command Line Tools for native collection. The launcher checks the runtime and private state permissions. Build the adapter after a checkout or adapter upgrade. The same launcher serves the desktop-oriented command center and supports headless operation. Desktop app bundles, signing, notarization and Kennel distribution have yet to be qualified.
+Use Kujo 1.10.0, a POSIX shell, OpenSSL for the dashboard key, SQLite CLI for restore, and Apple Command Line Tools for native collection. The launcher checks the runtime and private state permissions. Build the adapter after a checkout or adapter upgrade. The same launcher serves the desktop-oriented command center and supports headless operation. Use the [native desktop bundle](desktop.md) for local macOS installation. Developer ID signing and notarization remain unqualified.
 
 | Setting | Default | Contract |
 |---|---|---|
