@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Schema 21 adds independent module intelligence modes for full analysis, baseline deviations, and configured rules.
+
 - Schema 20 adds per-module raw retention and archive limits with authenticated dashboard and CLI controls.
 
 - Finding review plots verified baseline deviation and correlation timing, with evidence links and retained-evidence availability at playback cutoffs.

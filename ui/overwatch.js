@@ -523,11 +523,34 @@ byId("export-report").addEventListener("click", async () => {
   }
 });
 
+function renderIntelligence(module) {
+  const field = element("label", "Intelligence");
+  const select = element("select");
+  select.id = "intelligence-" + module.id;
+  select.append(new Option("Full analysis", "full"), new Option("Baseline deviations", "deviation"), new Option("Configured rules only", "rules"));
+  select.value = module.intelligence;
+  field.append(select);
+  const save = button("Set intelligence", async () => {
+    save.disabled = true;
+    try {
+      await api("module-intelligence", { id: module.id, mode: select.value });
+      field.closest(".row").remove();
+      refresh();
+    } catch (error) {
+      showError(error.message);
+    } finally {
+      save.disabled = false;
+    }
+  });
+  return [field, save];
+}
+
 function renderModule(module) {
   const container = element("div", "", "row");
   const label = element("div");
   label.append(element("strong", names[module.id]), element("p", module.id === "radio" ? "Synthetic replay available" : module.health));
   container.append(label);
+  if (byId("source").value === "local" && !byId("until").value) container.append(...renderIntelligence(module));
   if (module.id === "radio") return container;
   const input = element("input");
   input.type = "number";

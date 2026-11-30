@@ -2,15 +2,15 @@
   "production": {
     "CSS": 200,
     "HTML": 360,
-    "JavaScript": 3666,
-    "Kujo": 7762,
-    "Objective-C": 600,
+    "JavaScript": 3689,
+    "Kujo": 7806,
+    "Objective-C": 601,
     "POSIX shell": 592
   },
   "verification": {
-    "JavaScript": 363,
-    "Kujo": 843,
+    "JavaScript": 367,
+    "Kujo": 892,
     "POSIX shell": 10,
-    "Python": 2211
+    "Python": 2246
   }
 }

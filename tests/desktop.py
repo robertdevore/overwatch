@@ -74,7 +74,7 @@ def main():
         assert not (state / "dashboard-key").exists()
         empty_state = Path(temp) / "fresh desktop"
         empty = run([main_binary, "--smoke-empty", empty_state], env, timeout=25)
-        assert "Desktop WebKit rendered a fresh private workstation, availability matrix and module retention controls" in empty
+        assert "Desktop WebKit rendered a fresh private workstation, availability matrix and module policy controls" in empty
         assert (empty_state / "overwatch.sqlite").exists() and not (empty_state / "dashboard-key").exists()
         assert not list(empty_state.glob(".collector.*"))
         unsafe_state = Path(temp) / "public desktop"

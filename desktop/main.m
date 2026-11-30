@@ -237,12 +237,13 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
           " const matrix = document.querySelector('#availability-matrix'); if (!matrix.open) matrix.open = true;"
           " const policy = document.querySelector('#retention-settings'); if (!policy.open) policy.open = true;"
           " return document.querySelector('#availability-table').hidden && document.querySelector('#availability-status').textContent.includes('No entries for this time range.')"
-          " && !document.querySelector('#retention-form').hidden && document.querySelector('#retention-module').options.length === 4; })()";
+          " && !document.querySelector('#retention-form').hidden && document.querySelector('#retention-module').options.length === 4"
+          " && document.querySelector('#intelligence-wifi')?.value === 'full'; })()";
     }
     [self.web evaluateJavaScript:script completionHandler:^(id value, NSError *error) {
         BOOL success = !error && [value isEqual:@YES];
         if (success && (selected || self.emptySmoke)) {
-            puts(self.emptySmoke ? "Desktop WebKit rendered a fresh private workstation, availability matrix and module retention controls" :
+            puts(self.emptySmoke ? "Desktop WebKit rendered a fresh private workstation, availability matrix and module policy controls" :
                 "Desktop WebKit rendered the authenticated 36-sample synthetic replay and finding evidence plots");
             self.exitStatus = 0;
             [NSApp terminate:nil];

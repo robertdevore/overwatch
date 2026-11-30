@@ -1,4 +1,4 @@
-const stream_audit = "CREATE TRIGGER stream_audit AFTER INSERT ON audit BEGIN INSERT INTO event_log(source,kind,module) VALUES(CASE WHEN new.action LIKE 'router-%' THEN 'router' WHEN new.action LIKE 'sensor-%' THEN 'sensor' ELSE 'local' END,'operational',CASE WHEN new.action LIKE 'router-%' THEN 'network' WHEN new.action LIKE 'bluetooth-equipment-%' THEN 'bluetooth' WHEN new.action='module-retention' OR new.action LIKE 'module:%' OR new.action LIKE 'module-health:%' OR new.action LIKE 'alert-policy:%' THEN new.subject ELSE '' END); END"
+const stream_audit = "CREATE TRIGGER stream_audit AFTER INSERT ON audit BEGIN INSERT INTO event_log(source,kind,module) VALUES(CASE WHEN new.action LIKE 'router-%' THEN 'router' WHEN new.action LIKE 'sensor-%' THEN 'sensor' ELSE 'local' END,'operational',CASE WHEN new.action LIKE 'router-%' THEN 'network' WHEN new.action LIKE 'bluetooth-equipment-%' THEN 'bluetooth' WHEN new.action IN ('module-retention','module-intelligence') OR new.action LIKE 'module:%' OR new.action LIKE 'module-health:%' OR new.action LIKE 'alert-policy:%' THEN new.subject ELSE '' END); END"
 
 export func failed(result) {
     return type(result) == "error"
@@ -25,21 +25,21 @@ export func connection() {
 
 export func migrate(db) {
     version := db_query(db, "PRAGMA user_version", [])
-    if failed(version) || version[0]["user_version"] > 20 {
+    if failed(version) || version[0]["user_version"] > 21 {
         return false
     }
-    if version[0]["user_version"] == 20 {
+    if version[0]["user_version"] == 21 {
         return true
     }
     if failed(db_begin_immediate(db)) {
         return false
     }
     current := db_query(db, "PRAGMA user_version", [])
-    if failed(current) || current[0]["user_version"] > 20 {
+    if failed(current) || current[0]["user_version"] > 21 {
         db_rollback(db)
         return false
     }
-    if current[0]["user_version"] == 20 {
+    if current[0]["user_version"] == 21 {
         return !failed(db_commit(db))
     }
     statements := [
@@ -283,14 +283,25 @@ export func migrate(db) {
             statements = append(statements,sql)
         }
     }
+    if current[0]["user_version"] < 20 {
+        for sql in [
+            "CREATE TABLE module_retention (id TEXT PRIMARY KEY REFERENCES modules(id), raw_days INTEGER CHECK(raw_days BETWEEN 1 AND 365), raw_rows INTEGER CHECK(raw_rows BETWEEN 1 AND 100000), hourly_days INTEGER CHECK(hourly_days BETWEEN 0 AND 180), daily_days INTEGER CHECK(daily_days BETWEEN 0 AND 1095))",
+            "INSERT INTO module_retention(id) SELECT id FROM modules",
+            "CREATE INDEX observation_module_sequence ON observations(module,seq DESC)",
+            "CREATE TRIGGER module_retention_audit AFTER UPDATE ON module_retention WHEN OLD.raw_days IS NOT NEW.raw_days OR OLD.raw_rows IS NOT NEW.raw_rows OR OLD.hourly_days IS NOT NEW.hourly_days OR OLD.daily_days IS NOT NEW.daily_days BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'module-retention',new.id); END",
+            "DROP TRIGGER stream_audit",
+            stream_audit,
+            "PRAGMA user_version=20"
+        ] {
+            statements = append(statements,sql)
+        }
+    }
     for sql in [
-        "CREATE TABLE module_retention (id TEXT PRIMARY KEY REFERENCES modules(id), raw_days INTEGER CHECK(raw_days BETWEEN 1 AND 365), raw_rows INTEGER CHECK(raw_rows BETWEEN 1 AND 100000), hourly_days INTEGER CHECK(hourly_days BETWEEN 0 AND 180), daily_days INTEGER CHECK(daily_days BETWEEN 0 AND 1095))",
-        "INSERT INTO module_retention(id) SELECT id FROM modules",
-        "CREATE INDEX observation_module_sequence ON observations(module,seq DESC)",
-        "CREATE TRIGGER module_retention_audit AFTER UPDATE ON module_retention WHEN OLD.raw_days IS NOT NEW.raw_days OR OLD.raw_rows IS NOT NEW.raw_rows OR OLD.hourly_days IS NOT NEW.hourly_days OR OLD.daily_days IS NOT NEW.daily_days BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'module-retention',new.id); END",
+        "ALTER TABLE modules ADD COLUMN intelligence TEXT NOT NULL DEFAULT 'full' CHECK(intelligence IN ('full','deviation','rules'))",
+        "CREATE TRIGGER module_intelligence_audit AFTER UPDATE OF intelligence ON modules WHEN old.intelligence!=new.intelligence BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'module-intelligence',new.id); END",
         "DROP TRIGGER stream_audit",
         stream_audit,
-        "PRAGMA user_version=20"
+        "PRAGMA user_version=21"
     ] {
         statements = append(statements,sql)
     }

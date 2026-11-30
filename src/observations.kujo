@@ -104,7 +104,7 @@ export func store_measurement(db,row,source,sensor) {
     record := normalized(row, source, sensor)
     payload := to_json(record)
     digest := sha256(payload)
-    state := db_query(db, "SELECT enabled FROM modules WHERE id=?", [record["module"]])
+    state := db_query(db, "SELECT enabled,intelligence FROM modules WHERE id=?", [record["module"]])
     if failed(state) || len(state) != 1 {
         return "storage-error"
     }
@@ -120,7 +120,7 @@ export func store_measurement(db,row,source,sensor) {
     }
     ingested := now()
     written := db_query(db, "INSERT INTO observations(digest,module,sensor,subject,metric,ts,ingested,value,unit,source,quality,payload) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) RETURNING seq", [digest, record["module"], record["sensor"], record["subject"], record["metric"], record["ts"], ingested, record["value"], record["unit"], source, record["quality"], payload])
-    if failed(written) || len(written) != 1 || !evaluate(db, record, written[0]["seq"], ingested) {
+    if failed(written) || len(written) != 1 || !evaluate(db, record, written[0]["seq"], ingested, state[0]["intelligence"]) {
         return "storage-error"
     }
     return "stored"

@@ -45,3 +45,15 @@ Schema 3 adds indexed review history and timeline queries. It backfills retained
 Observations are deduplicated by SHA-256 of their normalized JSON bytes. Verification also compares the indexed fields to the payload. Digests are unkeyed integrity checks. They do not authenticate collection origin or prevent a writer with database access from replacing both payload and digest.
 
 The collector deletes observations older than the configured ingestion age or outside a recent sequence window of about 100,000. The database targets a 16,384-page cap. Findings cascade with their primary observation. The audit table records module changes, registrations, finding review and alert changes. Retention also prunes old audit receipts and caps their recent sequence window at about 10,000. The [storage maintenance workflow](storage.md) archives hourly and daily aggregates and rotates verified local backups. Continuous production deployment and encrypted remote replication still need qualification.
+
+## Module intelligence modes
+
+The dashboard's Collection modules section and `overwatch module-intelligence ID MODE` set how future measurements are analyzed. Mode applies to a module across local, sensor, router and synthetic sources. Collection, storage and source authorization continue under their existing settings. All modes evaluate configured threshold and availability rules for eligible measurements.
+
+| Mode | Automatic processing |
+|---|---|
+| `full` | Rolling deviations, eligible correlation links and upstream alert grouping. This is the upgrade default. |
+| `deviation` | Rolling deviations and independent findings. |
+| `rules` | Configured thresholds and availability rules only. |
+
+New correlations use peers whose modules currently use `full`. Re-enabling a module allows its retained eligible findings to participate within the configured lookback. Mode changes leave saved findings, replay evidence and already recorded correlations available under retention. Analysis resumes with newly ingested measurements. The local operational timeline records changes by module.

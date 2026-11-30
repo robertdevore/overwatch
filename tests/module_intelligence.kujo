@@ -1,0 +1,48 @@
+from src.store import connection
+from src.service import configure_module_intelligence
+from src.observations import ingest
+from src.thresholds import add_threshold
+from src.replay import replay_finding
+
+db := connection()
+clock := to_int(now())
+start := clock-600
+
+func sample(db,subject,module,metric,unit,ts,value) {
+    row := {"module":module,"subject":subject,"metric":metric,"unit":unit,"ts":ts,"value":value,"quality":"good"}
+    assert(ingest(db,row,"synthetic")=="stored","collect fixture reading")
+}
+
+func finding(db,module,stamp) {
+    return db_query(db,"SELECT f.id,f.evidence,f.method FROM findings f JOIN observations o ON o.seq=f.id WHERE o.module=? AND o.ts=?",[module,stamp])
+}
+
+for i in range(0,5) {
+    sample(db,"lab","wifi","signal","dBm",start+i,-50)
+    sample(db,"lab","network","latency","ms",start+i,10)
+    sample(db,"rules-lab","wifi","signal","dBm",start+i,-50)
+}
+assert(configure_module_intelligence(db,"wifi","rules")=="updated","disable automatic deviation detection")
+sample(db,"rules-lab","wifi","signal","dBm",start+8,-90)
+assert(len(finding(db,"wifi",start+8))==0,"rules mode keeps the observation without a baseline finding")
+assert(add_threshold(db,"synthetic","wifi","local","rules-lab","signal","dBm","below",-80,-70,2)=="updated","configure explicit threshold under rules mode")
+sample(db,"rules-lab","wifi","signal","dBm",start+9,-85)
+assert(finding(db,"wifi",start+9)[0]["method"]=="threshold-rule-v1","rules mode preserves explicit alert thresholds")
+assert(configure_module_intelligence(db,"wifi","full")=="updated","resume automatic analysis")
+sample(db,"lab","wifi","signal","dBm",start+10,-90)
+assert(configure_module_intelligence(db,"wifi","deviation")=="updated","preserve rolling detection while excluding correlations")
+sample(db,"lab","network","latency","ms",start+11,110)
+network := finding(db,"network",start+11)[0]
+assert(len(parse_json(network["evidence"])["correlation"]["links"])==0,"active module excludes peers whose correlation is disabled")
+sample(db,"lab","wifi","signal","dBm",start+12,-95)
+unlinked := finding(db,"wifi",start+12)[0]
+assert(has_key(parse_json(unlinked["evidence"]),"correlation")==0,"deviation mode writes independent findings")
+assert(configure_module_intelligence(db,"wifi","full")=="updated","enable correlation again")
+sample(db,"lab","network","latency","ms",start+13,120)
+linked := finding(db,"network",start+13)[0]
+assert(len(parse_json(linked["evidence"])["correlation"]["links"])>0,"new analysis links eligible retained peers")
+assert(configure_module_intelligence(db,"wifi","rules")=="updated","change future analysis")
+assert(replay_finding(db,unlinked["id"],"synthetic",clock)["status"]=="reproduced","replay previously recorded deviation despite policy change")
+assert(finding(db,"network",start+13)[0]["evidence"]==linked["evidence"],"preserve previously recorded link snapshot")
+assert(db_query(db,"SELECT count(*) AS n FROM observations",[])[0]["n"]==21,"collect readings across modes")
+print("Module intelligence checks passed")

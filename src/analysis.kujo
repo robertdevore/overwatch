@@ -32,7 +32,7 @@ export func deviation(record, rows) {
 
 # Earlier, good measurements from the same source and subject are candidate evidence.
 # Quarantine prior deviations so an incident does not immediately redefine the baseline.
-export func evaluate(db, record, seq, ingested) {
+export func evaluate(db, record, seq, ingested, intelligence) {
     if record["quality"]!="good" {
         return true
     }
@@ -52,7 +52,7 @@ export func evaluate(db, record, seq, ingested) {
         written := db_execute(db,"INSERT INTO findings(id,title,severity,confidence,method,evidence) VALUES(?,?,?,'limited','threshold-rule-v1',?)",[seq,record["metric"]+" crossed its configured threshold",alert_severity(threshold["priority"]),to_json(details)])
         return !failed(written) && observe_finding(db,record,seq,null,threshold["priority"])
     }
-    if categorical_metric(record["metric"]) {
+    if intelligence=="rules" || categorical_metric(record["metric"]) {
         return true
     }
     policy := baseline_for_evaluation(db,record,seq)
@@ -74,18 +74,24 @@ export func evaluate(db, record, seq, ingested) {
     for row in rows {
         refs = append(refs,row["digest"])
     }
-    correlation := correlate(db,record,seq,score["delta"])
-    if failed(correlation) {
-        return false
+    details := {"version": 1, "sample_count": score["sample_count"], "mean": score["mean"], "sd": score["sd"], "delta": score["delta"], "threshold": score["threshold"], "analysis_version": "rolling-sample-deviation-v1", "baseline_version": 1, "evaluated_at": to_int(now()), "baseline_digests": refs, "related_deviations": [], "alternative_explanations": ["Normal operating changes", "Collection or equipment changes"], "verify": "Check the source health and compare with an independent measurement"}
+    upstream := null
+    if intelligence=="full" {
+        correlation := correlate(db,record,seq,score["delta"])
+        if failed(correlation) {
+            return false
+        }
+        prior := []
+        for link in correlation["links"] {
+            prior = append(prior,{"digest":link["digest"],"module":link["module"],"ts":link["ts"]})
+        }
+        details["related_deviations"] = prior
+        details["correlation"] = correlation
+        upstream = correlation["upstream_alert_finding"]
     }
-    prior := []
-    for link in correlation["links"] {
-        prior = append(prior,{"digest":link["digest"],"module":link["module"],"ts":link["ts"]})
-    }
-    details := {"version": 1, "sample_count": score["sample_count"], "mean": score["mean"], "sd": score["sd"], "delta": score["delta"], "threshold": score["threshold"], "analysis_version": "rolling-sample-deviation-v1", "baseline_version": 1, "evaluated_at": to_int(now()), "baseline_digests": refs, "related_deviations": prior, "correlation":correlation, "alternative_explanations": ["Normal operating changes", "Collection or equipment changes"], "verify": "Check the source health and compare with an independent measurement"}
     if policy["id"] > 0 {
         details["baseline_policy_id"] = policy["id"]
     }
     saved := db_execute(db, "INSERT INTO findings(id,title,severity,confidence,method,evidence) VALUES(?,?,'advisory','limited','rolling-sample-deviation-v1',?)", [seq, record["metric"] + " departed from its baseline", to_json(details)])
-    return !failed(saved) && observe_finding(db, record, seq, correlation["upstream_alert_finding"], 1)
+    return !failed(saved) && observe_finding(db, record, seq, upstream, 1)
 }

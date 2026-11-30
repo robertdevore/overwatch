@@ -8,7 +8,7 @@ from src.store import connection, migrate, failed
 from src.observations import verify_record, valid_identifier
 from src.alerts import alert_list, update_alert_scoped, alert_history
 from src.correlation import valid_source
-from src.service import module_list, configure_module, register_asset, observation_page, finding_page, history_filter, rollup_span, archived_measurements
+from src.service import module_list, configure_module, configure_module_intelligence, register_asset, observation_page, finding_page, history_filter, rollup_span, archived_measurements
 from src.reviews import add_review, review_entries
 from src.replay import replay_finding, replay_finding_with_samples
 from src.timeline import timeline
@@ -782,6 +782,16 @@ server := server.route("GET", "/api/v1/evidence", func(req) {
         return respond(404, {"error":"Evidence unavailable"})
     }
     return respond(200, {"digest":digest,"verified":verify_record(rows[0]),"record":parse_json(rows[0]["payload"])})
+})
+server := server.route_upload("POST", "/api/v1/module-intelligence", spool, 1024, authorize_write, func(req) {
+    if source_for(req)!="local" || has_key(req["query"],"until") {
+        return respond(400,{"error":"Intelligence settings require the current workstation view"})
+    }
+    data := body(req)
+    if len(data)!=2 || has_key(data,"id")==0 || has_key(data,"mode")==0 {
+        return respond(400,{"error":"Expected module id and intelligence mode"})
+    }
+    return write_result(configure_module_intelligence(db,data["id"],data["mode"]))
 })
 server := server.route_upload("POST", "/api/v1/module-retention", spool, 1024, authorize_write, func(req) {
     if source_for(req)!="local" || has_key(req["query"],"until") {

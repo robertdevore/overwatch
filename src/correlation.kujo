@@ -72,7 +72,7 @@ export func correlate(db,record,seq,delta) {
     seconds := policy[0]["seconds"]
     subject := record["subject"]
     args := [subject,subject,subject,record["source"],record["ts"]-seconds,record["ts"],seq]
-    sql := neighborhood + "SELECT o.seq AS finding_id,o.digest,o.module,o.sensor,o.subject,o.metric,o.ts, json_extract(f.evidence,'$.delta') AS delta,n.kind,n.upstream,n.weight FROM candidates n JOIN observations o ON o.subject=n.subject JOIN findings f ON f.id=o.seq WHERE n.preference=1 AND o.source=? AND o.ts BETWEEN ? AND ? AND o.seq<? AND (n.kind NOT IN ('same-subject','authorized-asset') OR (o.module!=? AND (o.sensor=? OR n.kind='authorized-asset'))) ORDER BY n.weight DESC,o.ts DESC,o.seq DESC LIMIT 8"
+    sql := neighborhood + "SELECT o.seq AS finding_id,o.digest,o.module,o.sensor,o.subject,o.metric,o.ts, json_extract(f.evidence,'$.delta') AS delta,n.kind,n.upstream,n.weight FROM candidates n JOIN observations o ON o.subject=n.subject JOIN findings f ON f.id=o.seq JOIN modules m ON m.id=o.module AND m.intelligence='full' WHERE n.preference=1 AND o.source=? AND o.ts BETWEEN ? AND ? AND o.seq<? AND (n.kind NOT IN ('same-subject','authorized-asset') OR (o.module!=? AND (o.sensor=? OR n.kind='authorized-asset'))) ORDER BY n.weight DESC,o.ts DESC,o.seq DESC LIMIT 8"
     peers := db_query(db,sql,append(append(args,record["module"]),record["sensor"]))
     if failed(peers) {
         return peers
