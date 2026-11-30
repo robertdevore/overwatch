@@ -1,0 +1,31 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "0260a74cd16c1d53fae0c89859894625ae1813e5",
+  "implementation_commit": "7d013632001e224cff70c606c216a72fd2cb1207",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "kujo": "1.10.0",
+  "schema": 19,
+  "checks": {
+    "authenticated_matrix_and_source_validation": "pass",
+    "bluetooth_retention_cutoffs_filters_and_caps": "pass",
+    "sensor_outage_cell_and_keyboard_evidence": "pass",
+    "gateway_down_to_online_via_https_fixture": "pass",
+    "mobile_matrix_scrolling_and_lock": "pass",
+    "intel_desktop_install_and_embedded_webkit": "pass"
+  },
+  "chromium_integration_wall_seconds": 34.54,
+  "router_fixture_wall_seconds": 10.401,
+  "desktop_install_wall_seconds": 14.61,
+  "local_archive": {
+    "name": "Overwatch-macOS-x86_64-availability-matrix.tar.gz",
+    "bytes": 20690655,
+    "sha256": "d042765b9e4ab8cb1e23c9b3d98e7bd42b9bb9feb0db63db60fbb1b8af564b06",
+    "verified_files": 71
+  },
+  "eval": {
+    "run_id": "eval-d3d33341-2e34-46e7-8dab-2604cfe30b35",
+    "passed": 9,
+    "failed": 0,
+    "verdict": "pass"
+  }
+}

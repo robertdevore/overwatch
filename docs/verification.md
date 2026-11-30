@@ -240,3 +240,9 @@ The [mixed workload receipt](../artifacts/mixed-soak.json) records each route, t
 Chromium rendered the rings with data, opened measurement evidence from the keyboard and inspected a linked registry asset. It also checked source isolation, playback, module selection, the five-minute window, the mobile layout and clearing data on lock. The full integration run took 35.31 seconds. A separate Chromium DevTools probe counted 53 canvas paints with motion enabled and 1 paint with reduced motion. The animated view stopped repainting after the pulse.
 
 The Intel installation and embedded WebKit check took 15.49 seconds and rendered the synthetic activity summary. The extracted signed archive matched the tested bundle in 69 files. All nine Eval checks passed. See the [observation activity receipt](../artifacts/observation-activity.json).
+
+## Availability history checkpoint
+
+Fixtures verified the newest evidence in each time bucket, empty intervals, ingestion cutoffs, retirement, raw retention, identifier filters and the 50-row cap. Chromium used the authenticated matrix, opened a sensor outage observation from the keyboard and checked synthetic isolation, mobile table scrolling and lock. The Chromium integration completed in 34.54 seconds. The local HTTPS router fixture recorded down and online states and exposed four retained gateway samples without returning router addresses.
+
+All nine Eval checks passed. The Intel desktop installation and WebKit suite took 14.61 seconds, including the empty matrix in a fresh workstation. The extracted signed archive matched 71 files in the tested bundle. The hardware and network sources in this checkpoint used controlled fixtures. See the [availability history receipt](../artifacts/availability-matrix.json).
