@@ -1,0 +1,396 @@
+from src.store import failed
+from src.service import finding_page, history_filter
+from src.reporting import generate_report, report_definition
+from src.timeline import timeline
+from src.observations import valid_identifier, verify_record
+
+const schema = "overwatch.citadel-exchange/v1"
+const domain = "overwatch-citadel/v1/"
+const modules = ["wifi","bluetooth","network","radio"]
+
+func hex_digest(value) {
+    return type(value)=="string" && regex_match(value,"^[0-9a-f]{64}$")
+}
+
+export func citadel_key(path) {
+    size := file_size(path)
+    if failed(size) || size<64 || size>66 {
+        return ""
+    }
+    value := read_file(path)
+    if !failed(value) && hex_digest(trim(value)) {
+        return trim(value)
+    }
+    return ""
+}
+
+func stamp(value,profile) {
+    if profile=="coarse" {
+        return value-value%60
+    }
+    return value
+}
+
+func reference(key,profile,namespace,value) {
+    if profile=="linked" && type(value)=="string" && value!="" {
+        return hmac_sha256(key,domain+"reference/"+namespace+"/"+value)
+    }
+    return ""
+}
+
+func measurement_series(row) {
+    for field in ["module","metric","unit"] {
+        if has_key(row,field)==0 || type(row[field])!="string" {
+            return false
+        }
+    }
+    signature := row["module"]+":"+row["metric"]+":"+row["unit"]
+    return contains(["wifi:signal:dBm","wifi:noise:dBm","wifi:link_rate:Mbps","bluetooth:advertisements:count","network:interfaces_up:count","network:latency:ms","network:gateway_latency:ms","network:gateway_loss:percent","radio:power:dBFS"],signature)
+}
+
+func measures(rows) {
+    records := []
+    skipped := 0
+    for row in rows {
+        if measurement_series(row) {
+            records = append(records,{"module":row["module"],"metric":row["metric"],"unit":row["unit"],"samples":row["samples"],"low":row["low"],"high":row["high"],"mean":row["mean"]})
+        } else {
+            skipped = skipped+1
+        }
+    }
+    return {"records":records,"omitted":skipped,"truncated":false,"report_findings":0}
+}
+
+func summaries(db,source,since,until) {
+    rows := db_query(db,"SELECT module,metric,unit,count(*) AS samples,min(value) AS low,max(value) AS high,avg(value) AS mean FROM observations WHERE source=? AND ts>=? AND ts<? AND (source='synthetic' OR ingested<?) AND quality='good' GROUP BY module,metric,unit ORDER BY module,metric,unit",[source,since,until,until])
+    if failed(rows) {
+        return {"error":"storage-error"}
+    }
+    return measures(rows)
+}
+
+func report_packet(report) {
+    records := []
+    omitted := 0
+    for interval in ["measurements","previous_measurements","archived_measurements"] {
+        selection := measures(report[interval])
+        for row in selection["records"] {
+            row["window"] = interval
+            records = append(records,row)
+        }
+        omitted = omitted+selection["omitted"]
+    }
+    return {"records":records,"omitted":omitted,"truncated":false,"report_findings":len(report["findings"])}
+}
+
+func health(db,source,since,until,profile) {
+    rows := db_query(db,"SELECT m.id AS module,count(o.seq) AS samples,count(CASE WHEN o.quality='good' THEN 1 END) AS good,max(o.ts) AS newest FROM modules m LEFT JOIN observations o ON o.module=m.id AND o.source=? AND o.ts>=? AND o.ts<? AND (o.source='synthetic' OR o.ingested<?) GROUP BY m.id ORDER BY m.id",[source,since,until,until])
+    if failed(rows) {
+        return {"error":"storage-error"}
+    }
+    records := []
+    for row in rows {
+        seen := null
+        if type(row["newest"])=="int" {
+            seen = stamp(row["newest"],profile)
+        }
+        records = append(records,{"module":row["module"],"samples":row["samples"],"good":row["good"],"last_observed":seen})
+    }
+    return {"records":records,"omitted":0,"truncated":false,"report_findings":0}
+}
+
+func findings_packet(db,source,since,until,profile,key) {
+    filter := history_filter("",0,until-1,true)
+    filter["since"] = since
+    rows := finding_page(db,source,filter)
+    if failed(rows) {
+        return {"error":"storage-error"}
+    }
+    records := []
+    for row in reverse(rows) {
+        if len(records)==64 {
+            break
+        }
+        records = append(records,{"module":row["module"],"at":stamp(row["ts"],profile),"severity":row["severity"],"confidence":row["confidence"],"method":row["method"],"state":row["state"],"ref":reference(key,profile,"observation",row["digest"])})
+    }
+    return {"records":records,"omitted":0,"truncated":len(rows)>64,"report_findings":0}
+}
+
+func events_packet(db,source,since,until,profile,key) {
+    rows := timeline(db,source,"",since,until-1)
+    if failed(rows) {
+        return {"error":"storage-error"}
+    }
+    records := []
+    for row in rows {
+        if len(records)==64 {
+            break
+        }
+        records = append(records,{"module":row["module"],"at":stamp(row["ts"],profile),"event":row["kind"],"ref":reference(key,profile,"observation",row["digest"])})
+    }
+    return {"records":records,"omitted":0,"truncated":len(rows)>64,"report_findings":0}
+}
+
+func asset_packet(db,id,until,profile,key) {
+    rows := db_query(db,"SELECT category,CAST(created AS INTEGER) AS created FROM assets WHERE id=? AND created<?",[id,until])
+    if failed(rows) {
+        return {"error":"storage-error"}
+    }
+    if len(rows)!=1 {
+        return {"error":"missing-selected-asset"}
+    }
+    row := rows[0]
+    return {"records":[{"category":row["category"],"at":stamp(row["created"],profile),"ref":reference(key,profile,"asset",id)}],"omitted":0,"truncated":false,"report_findings":0}
+}
+
+func evidence_packet(db,id,source,since,until,profile,key) {
+    rows := db_query(db,"SELECT o.*,f.evidence FROM findings f JOIN observations o ON o.seq=f.id WHERE f.id=? AND o.source=? AND o.ts>=? AND o.ts<? AND (o.source='synthetic' OR o.ingested<?)",[id,source,since,until,until])
+    if failed(rows) {
+        return {"error":"storage-error"}
+    }
+    if len(rows)!=1 {
+        return {"error":"missing-selected-finding"}
+    }
+    primary := rows[0]
+    if !verify_record(primary) || !measurement_series(primary) {
+        return {"error":"unsupported-primary-evidence"}
+    }
+    details := parse_json(primary["evidence"])
+    if type(details)!="dict" || has_key(details,"baseline_digests")==0 || type(details["baseline_digests"])!="array" || len(details["baseline_digests"])>32 {
+        return {"error":"invalid-finding-evidence"}
+    }
+    records := [export_observation(primary,"primary",profile,key)]
+    omitted := 0
+    seen := [primary["digest"]]
+    for digest in details["baseline_digests"] {
+        if !hex_digest(digest) || contains(seen,digest) {
+            return {"error":"invalid-finding-evidence"}
+        }
+        seen = append(seen,digest)
+        samples := db_query(db,"SELECT * FROM observations WHERE source=? AND digest=? AND seq<? AND ts<? AND (source='synthetic' OR ingested<?)",[source,digest,id,primary["ts"],until])
+        if failed(samples) {
+            return {"error":"storage-error"}
+        }
+        if len(samples)==1 && verify_record(samples[0]) && measurement_series(samples[0]) && same_series(primary,samples[0]) {
+            records = append(records,export_observation(samples[0],"baseline",profile,key))
+        } else {
+            omitted = omitted+1
+        }
+    }
+    return {"records":records,"omitted":omitted,"truncated":false,"report_findings":0}
+}
+
+func same_series(primary,sample) {
+    for name in ["module","metric","unit","sensor","subject"] {
+        if primary[name]!=sample[name] {
+            return false
+        }
+    }
+    return true
+}
+
+func export_observation(row,role,profile,key) {
+    return {"module":row["module"],"metric":row["metric"],"unit":row["unit"],"value":row["value"],"at":stamp(row["ts"],profile),"quality":row["quality"],"role":role,"ref":reference(key,profile,"observation",row["digest"])}
+}
+
+func project(db,kind,source,since,until,profile,key,selector) {
+    if kind=="summary" {
+        return summaries(db,source,since,until)
+    }
+    if kind=="health" {
+        return health(db,source,since,until,profile)
+    }
+    if kind=="findings" {
+        return findings_packet(db,source,since,until,profile,key)
+    }
+    if kind=="events" {
+        return events_packet(db,source,since,until,profile,key)
+    }
+    if kind=="assets" {
+        return asset_packet(db,selector,until,profile,key)
+    }
+    return evidence_packet(db,to_int(selector),source,since,until,profile,key)
+}
+
+func exact_fields(value,fields) {
+    if type(value)!="dict" || len(value)!=len(fields) {
+        return false
+    }
+    for field in fields {
+        if has_key(value,field)==0 {
+            return false
+        }
+    }
+    return true
+}
+
+func number(value) {
+    return (type(value)=="int" || type(value)=="float") && value>=-200 && value<=1000000000
+}
+
+func count(value) {
+    return type(value)=="int" && value>=0 && value<=1000000
+}
+
+func observation_stamp(value,payload,allow_earlier) {
+    if type(value)!="int" || value<0 || value>=payload["until"] {
+        return false
+    }
+    lower := payload["since"]
+    if payload["profile"]=="coarse" {
+        if value%60!=0 {
+            return false
+        }
+        lower = lower-lower%60
+    }
+    return allow_earlier || value>=lower
+}
+
+func row_valid(row,payload) {
+    kind := payload["kind"]
+    if contains(["summary","reports"],kind) {
+        fields := ["module","metric","unit","samples","low","high","mean"]
+        if kind=="reports" {
+            fields = append(fields,"window")
+            if type(row)!="dict" || has_key(row,"window")==0 || !contains(["measurements","previous_measurements","archived_measurements"],row["window"]) {
+                return false
+            }
+        }
+        return exact_fields(row,fields) && measurement_series(row) && count(row["samples"]) && row["samples"]>0 && number(row["low"]) && number(row["high"]) && number(row["mean"]) && row["low"]<=row["mean"]+0.0000001 && row["mean"]<=row["high"]+0.0000001
+    }
+    if kind=="health" {
+        return exact_fields(row,["module","samples","good","last_observed"]) && contains(modules,row["module"]) && count(row["samples"]) && count(row["good"]) && row["good"]<=row["samples"] && ((row["samples"]==0 && type(row["last_observed"])=="null") || (row["samples"]>0 && observation_stamp(row["last_observed"],payload,false)))
+    }
+    if type(row)!="dict" || has_key(row,"ref")==0 || (row["ref"]!="" && (payload["profile"]!="linked" || !hex_digest(row["ref"]))) {
+        return false
+    }
+    if payload["profile"]=="linked" && kind!="events" && row["ref"]=="" {
+        return false
+    }
+    if kind=="assets" {
+        return exact_fields(row,["category","at","ref"]) && contains(["computer","router","access-point","sensor","peripheral","receiver","other"],row["category"]) && observation_stamp(row["at"],payload,true)
+    }
+    if kind=="findings" {
+        return exact_fields(row,["module","at","severity","confidence","method","state","ref"]) && contains(modules,row["module"]) && observation_stamp(row["at"],payload,false) && row["severity"]=="advisory" && row["confidence"]=="limited" && row["method"]=="rolling-sample-deviation-v1" && contains(["open","acknowledged","resolved","dismissed","false-positive"],row["state"])
+    }
+    if kind=="events" {
+        return exact_fields(row,["module","at","event","ref"]) && (row["module"]=="" || contains(modules,row["module"])) && observation_stamp(row["at"],payload,false) && contains(["finding","review","operational","baseline","hypothesis"],row["event"])
+    }
+    return exact_fields(row,["module","metric","unit","value","quality","at","role","ref"]) && measurement_series(row) && number(row["value"]) && contains(["good","limited"],row["quality"]) && contains(["primary","baseline"],row["role"]) && observation_stamp(row["at"],payload,row["role"]=="baseline")
+}
+
+func selection_valid(kind,source,profile,since,until) {
+    return contains(["summary","findings","reports","evidence","events","assets","health"],kind) && contains(["local","synthetic","sensor","router"],source) && contains(["coarse","linked"],profile) && type(since)=="int" && type(until)=="int" && since>=0 && until>since && until-since<=2678400 && (kind!="assets" || source=="local")
+}
+
+func payload_valid(payload,key) {
+    if !exact_fields(payload,["producer","version","key_id","generated_at","kind","source","profile","since","until","report_kind","report_findings","omitted","truncated","records"]) || payload["producer"]!="overwatch" || payload["version"]!="0.1.0" || payload["key_id"]!=hmac_sha256(key,domain+"key-id") {
+        return false
+    }
+    kind := payload["kind"]
+    if !selection_valid(kind,payload["source"],payload["profile"],payload["since"],payload["until"]) || type(payload["generated_at"])!="int" || payload["generated_at"]+1<payload["until"] || payload["generated_at"]>to_int(now())+120 || !count(payload["omitted"]) || !count(payload["report_findings"]) || type(payload["truncated"])!="bool" || type(payload["records"])!="array" || len(payload["records"])>64 {
+        return false
+    }
+    if (kind=="reports" && (len(report_definition(payload["report_kind"]))==0 || payload["report_findings"]>8)) || (kind!="reports" && (payload["report_kind"]!="" || payload["report_findings"]!=0)) {
+        return false
+    }
+    length := len(payload["records"])
+    if (kind=="assets" && length!=1) || (kind=="evidence" && (length<1 || length>33 || length+payload["omitted"]>33)) || (kind=="health" && length!=4) {
+        return false
+    }
+    index := 0
+    seen := []
+    for row in payload["records"] {
+        if !row_valid(row,payload) || (kind=="evidence" && ((index==0 && row["role"]!="primary") || (index>0 && row["role"]!="baseline"))) {
+            return false
+        }
+        if kind=="health" || contains(["summary","reports"],kind) {
+            mark := row["module"]
+            if kind!="health" {
+                mark = mark+":"+row["metric"]+":"+row["unit"]
+            }
+            if kind=="reports" {
+                mark = row["window"]+":"+mark
+            }
+            if contains(seen,mark) {
+                return false
+            }
+            seen = append(seen,mark)
+        }
+        if kind=="evidence" && index>0 {
+            first := payload["records"][0]
+            if row["at"]>first["at"] || row["module"]!=first["module"] || row["metric"]!=first["metric"] || row["unit"]!=first["unit"] || row["quality"]!="good" || (row["ref"]!="" && contains(seen,row["ref"])) {
+                return false
+            }
+        }
+        if kind=="evidence" && row["ref"]!="" {
+            seen = append(seen,row["ref"])
+        }
+        index = index+1
+    }
+    return true
+}
+
+export func citadel_export(db,kind,source,since,until,profile,key,selector) {
+    generated := to_int(now())
+    if !hex_digest(key) || !selection_valid(kind,source,profile,since,until) || until>generated+1 {
+        return {"error":"invalid-citadel-selection"}
+    }
+    result := {}
+    report_kind := ""
+    if kind=="reports" {
+        report := generate_report(db,selector,source,since,until)
+        if has_key(report,"error") {
+            return report
+        }
+        result = report_packet(report)
+        report_kind = selector
+    } else {
+        if kind=="evidence" && (!regex_match(selector,"^[1-9][0-9]{0,17}$") || failed(to_int(selector))) {
+            return {"error":"invalid-finding-selector"}
+        }
+        if (kind=="assets" && !valid_identifier(selector)) || (!contains(["evidence","assets"],kind) && selector!="") {
+            return {"error":"invalid-citadel-selector"}
+        }
+        if failed(db_begin(db)) {
+            return {"error":"storage-error"}
+        }
+        result = project(db,kind,source,since,until,profile,key,selector)
+        if has_key(result,"error") {
+            db_rollback(db)
+            return result
+        }
+        if failed(db_commit(db)) {
+            db_rollback(db)
+            return {"error":"storage-error"}
+        }
+    }
+    payload := {"producer":"overwatch","version":"0.1.0","key_id":hmac_sha256(key,domain+"key-id"),"generated_at":generated,"kind":kind,"source":source,"profile":profile,"since":since,"until":until,"report_kind":report_kind,"report_findings":result["report_findings"],"omitted":result["omitted"],"truncated":result["truncated"],"records":result["records"]}
+    if !payload_valid(payload,key) {
+        return {"error":"invalid-citadel-projection"}
+    }
+    serialized := to_json(payload)
+    digest := sha256(serialized)
+    return {"schema":schema,"digest_algorithm":"sha256","digest":digest,"mac_algorithm":"hmac-sha256","mac":hmac_sha256(key,domain+"envelope/"+digest),"payload_json":serialized}
+}
+
+export func citadel_verify(text,key) {
+    if !hex_digest(key) || len(text)>131072 {
+        return {"error":"invalid-citadel-input"}
+    }
+    envelope := parse_json(text)
+    if !exact_fields(envelope,["schema","digest_algorithm","digest","mac_algorithm","mac","payload_json"]) || envelope["schema"]!=schema || envelope["digest_algorithm"]!="sha256" || envelope["mac_algorithm"]!="hmac-sha256" || !hex_digest(envelope["digest"]) || !hex_digest(envelope["mac"]) || type(envelope["payload_json"])!="string" {
+        return {"error":"invalid-citadel-envelope"}
+    }
+    if to_json(envelope)!=trim(text) {
+        return {"error":"invalid-citadel-envelope"}
+    }
+    if sha256(envelope["payload_json"])!=envelope["digest"] || !hmac_sha256_verify(key,domain+"envelope/"+envelope["digest"],envelope["mac"]) {
+        return {"error":"citadel-integrity-or-authentication-failed"}
+    }
+    payload := parse_json(envelope["payload_json"])
+    if !payload_valid(payload,key) || to_json(payload)!=envelope["payload_json"] {
+        return {"error":"invalid-citadel-payload"}
+    }
+    return {"verified":true,"schema":schema,"digest":envelope["digest"],"payload":payload}
+}

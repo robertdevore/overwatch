@@ -21,6 +21,7 @@ acceptance_criteria:
   - "Read-only router intake requires explicit private management scope and validates HTTPS and retained evidence."
   - "The associated Wi-Fi adapter commits a coherent poll, limits metadata to authorized local measurements, and preserves the sensor and summary exchange contracts."
   - "Bluetooth equipment diagnostics require an explicit local UUID allowlist and stop writing per-device readings when revoked."
+  - "All seven Citadel exchange kinds are locally verifiable with a scoped key and strict redaction rules."
   - "Authorized topology distinguishes operator-confirmed dependencies, router-reported targets and inferred cache relationships, with cutoff-aware inspection."
   - "Release notes identify all unverified hardware and platform capabilities."
 eval_requirements:

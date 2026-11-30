@@ -17,6 +17,26 @@ esac
 KUJO_MODULE_PATH="$project"
 export OVERWATCH_STATE KUJO_MODULE_PATH
 
+private_credential() {
+    [ -f "$1" ] && [ ! -L "$1" ] && [ -O "$1" ] || return 1
+    case "$(uname -s)" in
+        Darwin|FreeBSD) credential_mode=$(stat -f %Lp "$1") ;;
+        *) credential_mode=$(stat -c %a "$1") ;;
+    esac
+    [ "$credential_mode" = 600 ] || [ "$credential_mode" = 400 ]
+}
+
+if [ "${1:-}" = citadel-verify ]; then
+    [ "$#" -eq 3 ] || { echo "Specify a Citadel key and bundle file" >&2; exit 1; }
+    citadel_verify_key=$2
+    citadel_bundle=$3
+    case "$citadel_verify_key" in /*) ;; *) citadel_verify_key="$caller/$citadel_verify_key" ;; esac
+    case "$citadel_bundle" in /*) ;; *) citadel_bundle="$caller/$citadel_bundle" ;; esac
+    private_credential "$citadel_verify_key" || { echo "Citadel key needs an owner-only regular file" >&2; exit 1; }
+    [ -f "$citadel_bundle" ] && [ ! -L "$citadel_bundle" ] || { echo "Specify a regular Citadel bundle" >&2; exit 1; }
+    exec kujo run --untrusted --allow-clock --allow-fs-read src/cli.kujo -- citadel-verify "$citadel_verify_key" "$citadel_bundle"
+fi
+
 if [ "${1:-}" = backup-verify ]; then
     [ "$#" -eq 2 ] || { echo "Specify a snapshot directory" >&2; exit 1; }
     snapshot=$2
@@ -75,14 +95,7 @@ case "$(uname -s)" in
 esac
 [ "$mode" = 700 ] || { echo "State directory needs mode 700" >&2; exit 1; }
 
-private_credential() {
-    [ -f "$1" ] && [ ! -L "$1" ] && [ -O "$1" ] || return 1
-    case "$(uname -s)" in
-        Darwin|FreeBSD) credential_mode=$(stat -f %Lp "$1") ;;
-        *) credential_mode=$(stat -c %a "$1") ;;
-    esac
-    [ "$credential_mode" = 600 ] || [ "$credential_mode" = 400 ]
-}
+
 
 run_collector() {
     unset OVERWATCH_DESKTOP_KEY
@@ -205,6 +218,17 @@ case "${1:-}" in
             run_sensor_agent "$1" "$2" "$3" "$sensor_ca" "$5" "$sensor_token" "$7" "$8" "$9"
         else
             supervise sensor "$1" "$2" "$3" "$sensor_ca" "$5" "$sensor_token" "$7" "$8"
+        fi
+        ;;
+    citadel-export)
+        [ "$#" -eq 7 ] || [ "$#" -eq 8 ] || { echo "Run overwatch help for Citadel export arguments" >&2; exit 1; }
+        citadel_export_key=$7
+        case "$citadel_export_key" in /*) ;; *) citadel_export_key="$caller/$citadel_export_key" ;; esac
+        private_credential "$citadel_export_key" || { echo "Citadel key needs an owner-only regular file" >&2; exit 1; }
+        if [ "$#" -eq 8 ]; then
+            set -- "$1" "$2" "$3" "$4" "$5" "$6" "$citadel_export_key" "$8"
+        else
+            set -- "$1" "$2" "$3" "$4" "$5" "$6" "$citadel_export_key"
         fi
         ;;
     router-poll)

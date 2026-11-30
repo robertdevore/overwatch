@@ -6,27 +6,45 @@
     {
       "name": "end-to-end isolated workstation checks",
       "check": "command_succeeds",
-      "params": {"command": "python3 tests/check.py"}
+      "params": {
+        "command": "python3 tests/check.py"
+      }
     },
     {
       "name": "authenticated TLS receiver and sensor scope checks",
       "check": "command_succeeds",
-      "params": {"command": "python3 tests/sensors.py"}
+      "params": {
+        "command": "python3 tests/sensors.py"
+      }
     },
     {
       "name": "managed backup, compaction and tiered retention checks",
       "check": "command_succeeds",
-      "params": {"command": "python3 tests/maintenance.py"}
+      "params": {
+        "command": "python3 tests/maintenance.py"
+      }
     },
     {
       "name": "scoped read-only router TLS contract",
       "check": "command_succeeds",
-      "params": {"command": "python3 tests/routers.py"}
+      "params": {
+        "command": "python3 tests/routers.py"
+      }
+    },
+    {
+      "name": "authorized and redacted Citadel exchange",
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/citadel.py"
+      }
     },
     {
       "name": "named Kujo CLI entry point",
       "check": "output_contains",
-      "params": {"command": "./overwatch version", "expected": "0.1.0"}
+      "params": {
+        "command": "./overwatch version",
+        "expected": "0.1.0"
+      }
     }
   ]
 }
