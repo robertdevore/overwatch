@@ -326,3 +326,11 @@ Schema 28 adds a singleton counter cursor and preserves existing measurement his
 Two isolated native polls produced 0.324 Mbps receive and 0.244 Mbps transmit averaged over 16.40 seconds across ten active interfaces. A selected interface yielded 0.296 Mbps receive and 0.207 Mbps transmit over 16.14 seconds. These were passive samples of regular host traffic. Each series verified all four stored records.
 
 The initial evaluation stopped when the volume filled. A subsequent run reported SQLite I/O errors. After reclaiming space, all ten Eval checks passed, including Chromium integration in 76.75 seconds. Intel installation and WebKit passed in 18.73 seconds. The extracted signed archive matched all 78 files. See the [network throughput receipt](../artifacts/network-throughput.json).
+
+## Local network configuration checkpoint
+
+The Intel adapter reported 17 interfaces, two IPv4 and 16 IPv6 addresses with prefix lengths, configured defaults for both families, two primary DNS servers, and one search domain. The native probe recorded counts and address families. The CLI did not initialize a database.
+
+An isolated adapter and dashboard fixture exercised authorization, current-view restrictions, malformed fields and prefixes, output limits, and the absence of retained observations and audit entries. Chromium opened and cleared the panel. The development host exposed compact IPv4 netmasks, and the final adapter read their prefix lengths after expanding the zero-padded mask bytes.
+
+All 18 reported prefixes matched the independent `ifconfig` query. All 11 Eval checks passed, including Chromium integration in 107.00 seconds. The local Intel install and embedded WebKit took 32.47 seconds and rendered the local configuration panel. The signed bundle matched all 79 entries in the compressed archive. See the [local network configuration receipt](../artifacts/network-configuration.json).

@@ -1,0 +1,49 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "643893afb9699299460aa6316c4e983e5cb21140",
+  "implementation_commit": "dc70127dc55ddb2be17f9656ec01fdfbd41d3ce8",
+  "embedded_webkit_qualification_commit": "f2b7af363869f361614b871002a83671bbcc3271",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "kujo": "1.10.0",
+  "schema": 28,
+  "checks": {
+    "authenticated_current_view_and_no_cache": "pass",
+    "bounded_adapter_and_malformed_fields_rejected": "pass",
+    "ipv4_and_ipv6_prefixes_against_ifconfig": "pass",
+    "cli_without_database_and_no_dashboard_persistence": "pass",
+    "chromium_open_close_and_embedded_webkit": "pass"
+  },
+  "native": {
+    "interfaces": 17,
+    "address_counts": {
+      "IPv6": 16,
+      "IPv4": 2
+    },
+    "prefixes": 18,
+    "default_gateway_families": [
+      "IPv4",
+      "IPv6"
+    ],
+    "primary_dns_servers": 2,
+    "search_domains": 1,
+    "truncated": false,
+    "opened_database": false,
+    "prefixes_compared_with_ifconfig": 18
+  },
+  "chromium_integration_wall_seconds": 107.002,
+  "isolated_api_fixture_wall_seconds": 4.676,
+  "desktop_install_wall_seconds": 32.47,
+  "local_archive": {
+    "name": "Overwatch-macOS-x86_64-network-configuration.tar.gz",
+    "bytes": 20857482,
+    "sha256": "21ad57a383910e8a2848d41f5d2bac99a105daf531bed537cecbc2b3295e8f81",
+    "verified_files": 79,
+    "verification": "expanded signed bundle and streamed archive comparison"
+  },
+  "eval": {
+    "run_id": "eval-ba72c138-0de8-4cca-8505-f23a4988a7e5",
+    "passed": 11,
+    "failed": 0,
+    "verdict": "pass"
+  }
+}
