@@ -23,21 +23,21 @@ export func connection() {
 
 export func migrate(db) {
     version := db_query(db, "PRAGMA user_version", [])
-    if failed(version) || version[0]["user_version"] > 6 {
+    if failed(version) || version[0]["user_version"] > 7 {
         return false
     }
-    if version[0]["user_version"] == 6 {
+    if version[0]["user_version"] == 7 {
         return true
     }
     if failed(db_begin_immediate(db)) {
         return false
     }
     current := db_query(db, "PRAGMA user_version", [])
-    if failed(current) || current[0]["user_version"] > 6 {
+    if failed(current) || current[0]["user_version"] > 7 {
         db_rollback(db)
         return false
     }
-    if current[0]["user_version"] == 6 {
+    if current[0]["user_version"] == 7 {
         return !failed(db_commit(db))
     }
     statements := [
@@ -89,25 +89,38 @@ export func migrate(db) {
     ] {
         statements = append(statements,sql)
     }
+    if current[0]["user_version"] < 6 {
+        for sql in [
+            "ALTER TABLE job_runs RENAME TO job_runs_previous",
+            "ALTER TABLE jobs RENAME TO jobs_previous",
+            "CREATE TABLE jobs (name TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('report','verify','backup','compact')), report_kind TEXT NOT NULL, source TEXT NOT NULL CHECK(source IN ('local','synthetic','sensor')), every_min INTEGER NOT NULL CHECK(every_min BETWEEN 5 AND 43200), enabled INTEGER NOT NULL CHECK(enabled IN (0,1)), next_due INTEGER NOT NULL)",
+            "CREATE TABLE job_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL REFERENCES jobs(name), kind TEXT NOT NULL, report_kind TEXT NOT NULL, source TEXT NOT NULL, started INTEGER NOT NULL, deadline INTEGER NOT NULL, finished INTEGER, status TEXT NOT NULL CHECK(status IN ('running','completed','failed','interrupted')), summary TEXT NOT NULL DEFAULT '', result TEXT, digest TEXT)",
+            "INSERT INTO jobs SELECT * FROM jobs_previous",
+            "INSERT INTO job_runs SELECT * FROM job_runs_previous",
+            "INSERT INTO sqlite_sequence(name,seq) SELECT 'job_runs',seq FROM sqlite_sequence WHERE name='job_runs_previous' AND NOT EXISTS(SELECT 1 FROM sqlite_sequence WHERE name='job_runs')",
+            "UPDATE sqlite_sequence SET seq=MAX(seq,COALESCE((SELECT seq FROM sqlite_sequence WHERE name='job_runs_previous'),0)) WHERE name='job_runs'",
+            "DROP TABLE job_runs_previous",
+            "DROP TABLE jobs_previous",
+            "CREATE INDEX job_runs_name ON job_runs(name,id DESC)",
+            "CREATE UNIQUE INDEX job_runs_active ON job_runs(name) WHERE status='running'",
+            "CREATE UNIQUE INDEX job_singleton_maintenance ON jobs(kind) WHERE kind IN ('backup','compact')",
+            "CREATE TRIGGER job_created_audit AFTER INSERT ON jobs BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'workflow-created:' || new.kind,new.name); END",
+            "CREATE TRIGGER job_enabled_audit AFTER UPDATE OF enabled ON jobs WHEN old.enabled!=new.enabled BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'workflow-enabled:' || new.enabled,new.name); END",
+            "CREATE TABLE observation_rollups (source TEXT NOT NULL,span INTEGER NOT NULL CHECK(span IN (3600,86400)),bucket INTEGER NOT NULL,module TEXT NOT NULL,metric TEXT NOT NULL,unit TEXT NOT NULL,samples INTEGER NOT NULL,value_sum REAL NOT NULL,low REAL NOT NULL,high REAL NOT NULL,first_ts INTEGER NOT NULL,last_ts INTEGER NOT NULL,finding_count INTEGER NOT NULL,PRIMARY KEY(source,span,bucket,module,metric,unit)) WITHOUT ROWID",
+            "CREATE INDEX rollup_age ON observation_rollups(span,bucket)",
+            "PRAGMA user_version=6"
+        ] {
+            statements = append(statements,sql)
+        }
+    }
     for sql in [
-        "ALTER TABLE job_runs RENAME TO job_runs_previous",
-        "ALTER TABLE jobs RENAME TO jobs_previous",
-        "CREATE TABLE jobs (name TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('report','verify','backup','compact')), report_kind TEXT NOT NULL, source TEXT NOT NULL CHECK(source IN ('local','synthetic','sensor')), every_min INTEGER NOT NULL CHECK(every_min BETWEEN 5 AND 43200), enabled INTEGER NOT NULL CHECK(enabled IN (0,1)), next_due INTEGER NOT NULL)",
-        "CREATE TABLE job_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL REFERENCES jobs(name), kind TEXT NOT NULL, report_kind TEXT NOT NULL, source TEXT NOT NULL, started INTEGER NOT NULL, deadline INTEGER NOT NULL, finished INTEGER, status TEXT NOT NULL CHECK(status IN ('running','completed','failed','interrupted')), summary TEXT NOT NULL DEFAULT '', result TEXT, digest TEXT)",
-        "INSERT INTO jobs SELECT * FROM jobs_previous",
-        "INSERT INTO job_runs SELECT * FROM job_runs_previous",
-        "INSERT INTO sqlite_sequence(name,seq) SELECT 'job_runs',seq FROM sqlite_sequence WHERE name='job_runs_previous' AND NOT EXISTS(SELECT 1 FROM sqlite_sequence WHERE name='job_runs')",
-        "UPDATE sqlite_sequence SET seq=MAX(seq,COALESCE((SELECT seq FROM sqlite_sequence WHERE name='job_runs_previous'),0)) WHERE name='job_runs'",
-        "DROP TABLE job_runs_previous",
-        "DROP TABLE jobs_previous",
-        "CREATE INDEX job_runs_name ON job_runs(name,id DESC)",
-        "CREATE UNIQUE INDEX job_runs_active ON job_runs(name) WHERE status='running'",
-        "CREATE UNIQUE INDEX job_singleton_maintenance ON jobs(kind) WHERE kind IN ('backup','compact')",
-        "CREATE TRIGGER job_created_audit AFTER INSERT ON jobs BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'workflow-created:' || new.kind,new.name); END",
-        "CREATE TRIGGER job_enabled_audit AFTER UPDATE OF enabled ON jobs WHEN old.enabled!=new.enabled BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'workflow-enabled:' || new.enabled,new.name); END",
-        "CREATE TABLE observation_rollups (source TEXT NOT NULL,span INTEGER NOT NULL CHECK(span IN (3600,86400)),bucket INTEGER NOT NULL,module TEXT NOT NULL,metric TEXT NOT NULL,unit TEXT NOT NULL,samples INTEGER NOT NULL,value_sum REAL NOT NULL,low REAL NOT NULL,high REAL NOT NULL,first_ts INTEGER NOT NULL,last_ts INTEGER NOT NULL,finding_count INTEGER NOT NULL,PRIMARY KEY(source,span,bucket,module,metric,unit)) WITHOUT ROWID",
-        "CREATE INDEX rollup_age ON observation_rollups(span,bucket)",
-        "PRAGMA user_version=6"
+        "CREATE TABLE router_profiles (id TEXT PRIMARY KEY,adapter TEXT NOT NULL,host TEXT NOT NULL,port INTEGER NOT NULL,scope TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1,last_attempt INTEGER,last_success INTEGER,status TEXT NOT NULL DEFAULT 'ready',revision INTEGER NOT NULL DEFAULT 0)",
+        "CREATE TABLE router_snapshots (id INTEGER PRIMARY KEY AUTOINCREMENT,router TEXT NOT NULL REFERENCES router_profiles(id),ts INTEGER NOT NULL,payload TEXT NOT NULL,digest TEXT NOT NULL)",
+        "CREATE INDEX router_snapshot_history ON router_snapshots(router,id DESC)",
+        "CREATE INDEX router_snapshot_age ON router_snapshots(ts)",
+        "CREATE TRIGGER router_registered_audit AFTER INSERT ON router_profiles BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'router-registered',new.id); END",
+        "CREATE TRIGGER router_enabled_audit AFTER UPDATE OF enabled ON router_profiles WHEN old.enabled!=new.enabled BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'router-enabled:' || new.enabled,new.id); END",
+        "PRAGMA user_version=7"
     ] {
         statements = append(statements,sql)
     }
@@ -148,7 +161,7 @@ func retain_once(db, days) {
     }
     cutoff := now() - days * 86400
     limit := db_query(db,"SELECT COALESCE(MAX(seq),0)-? AS bound FROM observations",[max_rows])
-    if failed(limit) || !retain_rollup(db,3600,hourly,cutoff,limit[0]["bound"]) || !retain_rollup(db,86400,daily,cutoff,limit[0]["bound"]) || failed(db_execute(db, "DELETE FROM observations WHERE ingested < ? OR seq <= ?", [cutoff,limit[0]["bound"]])) || failed(db_execute(db, "DELETE FROM audit WHERE ts < ? OR id <= (SELECT MAX(id)-10000 FROM audit)", [cutoff])) || failed(db_execute(db,"DELETE FROM job_runs WHERE finished<?",[cutoff])) {
+    if failed(limit) || !retain_rollup(db,3600,hourly,cutoff,limit[0]["bound"]) || !retain_rollup(db,86400,daily,cutoff,limit[0]["bound"]) || failed(db_execute(db, "DELETE FROM observations WHERE ingested < ? OR seq <= ?", [cutoff,limit[0]["bound"]])) || failed(db_execute(db, "DELETE FROM audit WHERE ts < ? OR id <= (SELECT MAX(id)-10000 FROM audit)", [cutoff])) || failed(db_execute(db,"DELETE FROM job_runs WHERE finished<?",[cutoff])) || failed(db_execute(db,"DELETE FROM router_snapshots WHERE ts<?",[cutoff])) {
         db_rollback(db)
         return false
     }

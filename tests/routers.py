@@ -1,0 +1,114 @@
+"""Qualify the explicitly configured OPNsense reader without a live router."""
+import base64
+import http.server
+import json
+import os
+from pathlib import Path
+import ssl
+import sqlite3
+import tempfile
+import threading
+import time
+
+from check import APP, run
+from sensors import CERTIFICATE_CONF
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix="overwatch-router-") as temp:
+        root = Path(temp)
+        env = dict(os.environ, OVERWATCH_STATE=str(root / "private"))
+        cert, key, config = (root / leaf for leaf in ("ca.pem", "key.pem", "openssl.cnf"))
+        config.write_text(CERTIFICATE_CONF)
+        run(env, "openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2",
+            "-config", config, "-keyout", key, "-out", cert)
+        credentials = root / "credentials.json"
+        credentials.write_text(json.dumps({"key":"fixture-key","secret":"fixture-secret"}))
+        credentials.chmod(0o600)
+        calls = []
+        mode = ["normal"]
+        token = "Basic " + base64.b64encode(b"fixture-key:fixture-secret").decode()
+
+        class Router(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_GET(self):
+                calls.append(self.path)
+                if self.headers.get("Authorization") != token:
+                    self.send_error(401)
+                    return
+                if mode[0] == "redirect":
+                    self.send_response(302)
+                    self.send_header("Location", "/unexpected")
+                    self.end_headers()
+                    return
+                if self.path == "/api/routes/gateway/status":
+                    data = {"status":"ok","items":[
+                        {"name":"WAN","status":"none","delay":"12.5 ms","loss":"0.2 %","address":"203.0.113.10"},
+                        {"name":"WAN_SECONDARY","status":"none","delay":"~","loss":"~"},
+                    ]}
+                elif self.path == "/api/diagnostics/interface/get_arp":
+                    data = [
+                        {"ip":"192.168.43.2","intf":"igb1","mac":"01:23:45:67:89:ab","expired":False,"hostname":"discard-identifying-name"},
+                        {"ip":"192.168.44.2","intf":"igb1","mac":"01:23:45:67:89:ac","expired":False},
+                        {"ip":"192.168.43.3","intf":"igb1","mac":"01:23:45:67:89:ad","expired":True},
+                    ]
+                else:
+                    self.send_error(404)
+                    return
+                body = json.dumps(data).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        with http.server.HTTPServer(("127.0.0.1",0),Router) as server:
+            context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            context.load_cert_chain(cert, key)
+            server.socket = context.wrap_socket(server.socket, server_side=True)
+            worker = threading.Thread(target=server.serve_forever, daemon=True)
+            worker.start()
+            try:
+                port = str(server.server_port)
+                run(env, APP, "router-add", "public", "opnsense", "203.0.113.1", port, "192.168.43.0/24", ok=False)
+                run(env, APP, "router-add", "floor", "opnsense", "127.0.0.1", port, "192.168.43.0/24")
+                assert json.loads(run(env, APP, "router-history", "floor")) == []
+                result = json.loads(run(env, APP, "router-poll", "floor", cert, credentials))
+                assert calls == ["/api/routes/gateway/status", "/api/diagnostics/interface/get_arp"]
+                assert result["neighbors"] == [{"address":"192.168.43.2","interface":"igb1","evidence":"router-cache"}]
+                assert result["gateways"][0]["latency_ms"] == 12.5
+                assert result["gateways"][1]["state"] == "unmonitored" and result["gateways"][1]["loss_percent"] is None
+                snapshot = json.loads(run(env, APP, "router-history", "floor"))[0]
+                assert snapshot["verified"] and snapshot["snapshot"] == result
+                assert json.loads(run(env, APP, "verify")) == {"verified":2}
+                assert json.loads(run(env, APP, "observations", "network")) == []
+                end = int(time.time()) + 1
+                report = json.loads(run(env, APP, "brief", "monthly-network", "router", str(end-20), str(end)))
+                assert {item["metric"] for item in report["measurements"]} == {"gateway_latency","gateway_loss"}
+                run(env, APP, "router-poll", "floor", cert, credentials, ok=False)
+                assert len(calls) == 2
+                run(env, APP, "router-enable", "floor", "off")
+                run(env, APP, "router-poll", "floor", cert, credentials, ok=False)
+                assert len(calls) == 2
+                events = json.loads(run(env, APP, "timeline", "router"))
+                assert any(event["subject"] == "floor" and event["detail"] == "router-enabled:0" for event in events)
+                assert "fixture-secret" not in json.dumps(json.loads(run(env, APP, "routers")))
+                run(env, APP, "router-add", "redirect", "opnsense", "127.0.0.1", port, "192.168.43.0/24")
+                mode[0] = "redirect"
+                run(env, APP, "router-poll", "redirect", cert, credentials, ok=False)
+                assert calls[-1] == "/api/routes/gateway/status" and "/unexpected" not in calls
+                assert json.loads(run(env, APP, "router-history", "redirect")) == []
+                with sqlite3.connect(root / "private/overwatch.sqlite") as database:
+                    database.execute("UPDATE router_snapshots SET payload='{}'")
+                assert not json.loads(run(env, APP, "router-history", "floor"))[0]["verified"]
+                run(env, APP, "verify", ok=False)
+            finally:
+                server.shutdown()
+                worker.join(timeout=4)
+    print("Overwatch scoped read-only router checks passed")
+
+
+if __name__ == "__main__":
+    main()

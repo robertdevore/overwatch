@@ -19,6 +19,11 @@
       "params": {"command": "python3 tests/maintenance.py"}
     },
     {
+      "name": "scoped read-only router TLS contract",
+      "check": "command_succeeds",
+      "params": {"command": "python3 tests/routers.py"}
+    },
+    {
       "name": "named Kujo CLI entry point",
       "check": "output_contains",
       "params": {"command": "./overwatch version", "expected": "0.1.0"}

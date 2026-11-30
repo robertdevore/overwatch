@@ -52,7 +52,7 @@ if [ "${1:-}" = restore ]; then
         fi
         database_check=$(sqlite3 -readonly "$restored" 'PRAGMA quick_check; PRAGMA user_version;') || return 1
         case "$database_check" in
-          "$(printf 'ok\n1')"|"$(printf 'ok\n2')"|"$(printf 'ok\n3')"|"$(printf 'ok\n4')"|"$(printf 'ok\n5')"|"$(printf 'ok\n6')") ;;
+          "$(printf 'ok\n1')"|"$(printf 'ok\n2')"|"$(printf 'ok\n3')"|"$(printf 'ok\n4')"|"$(printf 'ok\n5')"|"$(printf 'ok\n6')"|"$(printf 'ok\n7')") ;;
           *) echo "Backup is corrupt or has an incompatible schema" >&2; return 1 ;;
         esac
         kujo run --untrusted --allow-clock --allow-env-read --allow-database --allow-fs-read --allow-process-exec src/cli.kujo -- verify
@@ -206,6 +206,16 @@ case "${1:-}" in
         else
             supervise sensor "$1" "$2" "$3" "$sensor_ca" "$5" "$sensor_token" "$7" "$8"
         fi
+        ;;
+    router-poll)
+        [ "$#" -eq 4 ] || { echo "Specify a router ID, CA PEM and credential file" >&2; exit 1; }
+        router_ca=$3
+        router_secret=$4
+        case "$router_ca" in /*) ;; *) router_ca="$caller/$router_ca" ;; esac
+        case "$router_secret" in /*) ;; *) router_secret="$caller/$router_secret" ;; esac
+        [ -f "$router_ca" ] || { echo "Router CA PEM missing" >&2; exit 1; }
+        private_credential "$router_secret" || { echo "Router credential needs an owner-only regular file" >&2; exit 1; }
+        set -- "$1" "$2" "$router_ca" "$router_secret"
         ;;
     sensor-rotate)
         [ "$#" -eq 3 ] || { echo "Specify sensor ID and credential path" >&2; exit 1; }

@@ -50,6 +50,12 @@ export func valid_record(row, source) {
     if metric == "interfaces_up" && module == "network" {
         return unit == "count" && value >= 0 && type(value) == "int"
     }
+    if source=="router" && module=="network" && metric=="gateway_latency" {
+        return unit=="ms" && value>=0 && value<=60000
+    }
+    if source=="router" && module=="network" && metric=="gateway_loss" {
+        return unit=="percent" && value>=0 && value<=100
+    }
     if source == "synthetic" && metric == "power" && module == "radio" {
         return unit == "dBFS" && value >= -160 && value <= 0
     }

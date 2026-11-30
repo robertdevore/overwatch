@@ -179,7 +179,7 @@ func report_snapshot(db, spec, source, since, until) {
 
 export func generate_report(db, kind, source, since, until) {
     definition := report_definition(kind)
-    if len(definition) == 0 || !contains(["local","synthetic","sensor"],source) || type(since) != "int" || type(until) != "int" || since < 0 || until <= since || until-since > 31622400 || until > to_int(now())+1 {
+    if len(definition) == 0 || !contains(["local","synthetic","sensor","router"],source) || type(since) != "int" || type(until) != "int" || since < 0 || until <= since || until-since > 31622400 || until > to_int(now())+1 {
         return {"error":"invalid-report-query"}
     }
     if failed(db_begin(db)) {

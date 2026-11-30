@@ -8,6 +8,7 @@ from src.timeline import timeline
 from src.sensors import list_sensors
 from src.reporting import report_catalog, generate_report
 from src.report_formats import report_format, render_report
+from src.routers import list_routers, router_history
 from src.jobs import jobs, job_history, job_result
 
 port := env_int("OVERWATCH_PORT", 8754)
@@ -161,6 +162,22 @@ server := server.route("GET", "/api/v1/modules", func(req) {
     }
     return deliver(module_list(db))
 })
+server := server.route("GET", "/api/v1/routers", func(req) {
+    if !authorized(req) {
+        return denied()
+    }
+    return deliver(list_routers(db))
+})
+server := server.route("GET", "/api/v1/router-history", func(req) {
+    if !authorized(req) {
+        return denied()
+    }
+    id := param(req,"id","")
+    if !valid_identifier(id) || len(id)>32 {
+        return respond(400,{"error":"Invalid router identifier"})
+    }
+    return deliver(router_history(db,id))
+})
 server := server.route("GET", "/api/v1/sensors", func(req) {
     if !authorized(req) {
         return denied()
@@ -192,7 +209,7 @@ func query_filters(req) {
     until := to_int(param(req,"until",to_string(to_int(now()))))
     module := param(req,"module","")
     latest := param(req,"latest","")
-    if !contains(["local","synthetic","sensor"],source_for(req)) || failed(after) || failed(since) || failed(until) || after < 0 || since < 0 || until < since || !contains(["","wifi","bluetooth","network","radio"],module) || !contains(["","0","1"],latest) {
+    if !contains(["local","synthetic","sensor","router"],source_for(req)) || failed(after) || failed(since) || failed(until) || after < 0 || since < 0 || until < since || !contains(["","wifi","bluetooth","network","radio"],module) || !contains(["","0","1"],latest) {
         return {}
     }
     filter := history_filter(module,after,until,latest=="1")

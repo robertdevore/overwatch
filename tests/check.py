@@ -141,7 +141,7 @@ def main():
         schema_three = root / "schema-three.sqlite"
         shutil.copyfile(backup, schema_three)
         with sqlite3.connect(schema_three) as database:
-            database.executescript("DROP TABLE observation_rollups; DROP TABLE sensors; DROP TABLE job_runs; DROP TABLE jobs; PRAGMA user_version=3;")
+            database.executescript("DROP TABLE router_snapshots; DROP TABLE router_profiles; DROP TABLE observation_rollups; DROP TABLE sensors; DROP TABLE job_runs; DROP TABLE jobs; PRAGMA user_version=3;")
             finding_id = database.execute("SELECT min(id) FROM findings").fetchone()[0]
             database.execute("INSERT INTO finding_reviews(finding_id,recorded_at,action,value) VALUES(?,?,?,?)",
                              (finding_id, int(time.time()), "state", "dismissed"))
@@ -152,7 +152,7 @@ def main():
         previous = root / "previous.sqlite"
         shutil.copyfile(backup, previous)
         with sqlite3.connect(previous) as database:
-            database.executescript("DROP TABLE observation_rollups; DROP TABLE sensors; DROP TABLE job_runs; DROP TABLE jobs; DROP TABLE finding_reviews; DROP TABLE alerts; DROP TABLE alert_policy; PRAGMA user_version=1;")
+            database.executescript("DROP TABLE router_snapshots; DROP TABLE router_profiles; DROP TABLE observation_rollups; DROP TABLE sensors; DROP TABLE job_runs; DROP TABLE jobs; DROP TABLE finding_reviews; DROP TABLE alerts; DROP TABLE alert_policy; PRAGMA user_version=1;")
             database.create_function("unixepoch", 0, lambda: int(time.time()))
             database.execute("UPDATE findings SET state='acknowledged' WHERE id=(SELECT min(id) FROM findings)")
         upgraded = dict(env, OVERWATCH_STATE=str(root / "upgraded"))
@@ -184,6 +184,9 @@ def main():
                     raise RuntimeError("dashboard did not start")
                 expect(base, "/api/v1/modules", 401)
                 expect(base, "/api/v1/reports", 401)
+                expect(base, "/api/v1/routers", 401)
+                assert expect(base, "/api/v1/routers", 200, key) == []
+                assert expect(base, "/api/v1/router-history?id=unregistered", 200, key) == []
                 expect(base, "/api/v1/desktop-proof?challenge=" + "a" * 64, 401)
                 expect(base, "/api/v1/rollups", 401)
                 assert expect(base, "/api/v1/rollups?source=synthetic&tier=hourly", 200, key) == []

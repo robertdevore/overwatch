@@ -1,6 +1,6 @@
 from src.store import failed
 
-func address_number(address) {
+export func address_number(address) {
     parts := split(address, ".")
     if len(parts) != 4 {
         return -1

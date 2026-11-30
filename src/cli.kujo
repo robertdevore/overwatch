@@ -7,6 +7,7 @@ from src.timeline import timeline
 from src.sensors import enroll_sensor, rotate_sensor, revoke_sensor, list_sensors
 from src.reporting import report_catalog, generate_report
 from src.report_formats import report_format, render_report, inspect_report_bundle
+from src.routers import router_adapters, register_router, router_enabled, list_routers, router_history, poll_router
 from src.backups import backup_receipt, verify_backup, compact_database, limited_snapshot
 from src.jobs import schedule_job, job_enabled, jobs, job_history, job_result, run_due_job
 from src.inventory import inventory
@@ -50,10 +51,12 @@ if command == "help" {
     print("jobs | schedule NAME report TYPE SOURCE MINUTES | schedule NAME verify|backup|compact MINUTES")
     print("backup-list | backup-verify SNAPSHOT_DIR | compact | rollups SOURCE hourly|daily SINCE UNTIL")
     print("job-enable NAME on|off | job-runs NAME | job-result RUN_ID [FORMAT] | jobs-tick")
+    print("router-adapters | routers | router-add ID ADAPTER HOST PORT CIDR | router-enable ID on|off")
+    print("router-poll ID CA_PEM CREDENTIAL_JSON | router-history ID")
     print("sensors | sensor-readings MODULE | sensor-enroll ID LABEL SCOPE MODULES TOKEN_FILE | sensor-rotate ID TOKEN_FILE | sensor-revoke ID")
     print("sensor-listen PRIVATE_BIND PORT CERT_PEM KEY_PEM")
     print("sensor-agent ID HOST PORT CA_PEM CERT_SHA256 TOKEN_FILE MODULES SECONDS [once]")
-    print("timeline local|synthetic [SINCE UNTIL] | auth-init | radio | doctor | version")
+    print("timeline local|synthetic|sensor|router [SINCE UNTIL] | auth-init | radio | doctor | version")
     exit(0)
 }
 if command == "version" {
@@ -84,7 +87,7 @@ if failed(db) || !migrate(db) {
 }
 
 if command == "init" {
-    output({"status":"ready","schema":6})
+    output({"status":"ready","schema":7})
 } else if command == "status" || command == "doctor" {
     output({"version":"0.1.0","modules":module_list(db),"database":db_query(db,"PRAGMA quick_check",[]),"radio":"synthetic only","external_services":"disabled"})
 } else if command == "demo" && len(argv) == 1 {
@@ -141,6 +144,30 @@ if command == "init" {
     if result["status"] != "reproduced" {
         exit(1)
     }
+} else if command=="router-adapters" && len(argv)==1 {
+    output(router_adapters())
+} else if command=="routers" && len(argv)==1 {
+    output(list_routers(db))
+} else if command=="router-add" && len(argv)==6 {
+    mutation(register_router(db,argv[1],argv[2],argv[3],to_int(argv[4]),argv[5]),"updated")
+} else if command=="router-enable" && len(argv)==3 && contains(["on","off"],argv[2]) {
+    value := 0
+    if argv[2]=="on" {
+        value = 1
+    }
+    mutation(router_enabled(db,argv[1],value),"updated")
+} else if command=="router-poll" && len(argv)==4 {
+    credential := read_file(argv[3])
+    if failed(credential) || len(credential)>1024 {
+        abort("Could not load the router credential")
+    }
+    snapshot := poll_router(db,argv[1],argv[2],credential)
+    if has_key(snapshot,"error") {
+        abort(snapshot["error"])
+    }
+    output(snapshot)
+} else if command=="router-history" && len(argv)==2 {
+    output(router_history(db,argv[1]))
 } else if command == "sensors" && len(argv)==1 {
     output(list_sensors(db))
 } else if command == "sensor-enroll" && len(argv)==6 {
@@ -159,7 +186,7 @@ if command == "init" {
     mutation(revoke_sensor(db,argv[1]),"updated")
 } else if command == "sensor-readings" && len(argv)==2 {
     output(history(db,"sensor",argv[1],0,now()))
-} else if command == "timeline" && contains([2,4],len(argv)) && contains(["local","synthetic","sensor"],argv[1]) {
+} else if command == "timeline" && contains([2,4],len(argv)) && contains(["local","synthetic","sensor","router"],argv[1]) {
     since := 0
     until := to_int(now())
     if len(argv) == 4 {
@@ -299,6 +326,22 @@ if command == "init" {
             abort("Workflow result verification failed at run " + to_string(run["id"]))
         }
     }
+    snapshot_cursor := 0
+    while true {
+        snapshots := db_query(db,"SELECT id,payload,digest FROM router_snapshots WHERE id>? ORDER BY id LIMIT 32",[snapshot_cursor])
+        if failed(snapshots) {
+            abort("Router snapshot verification failed")
+        }
+        if len(snapshots)==0 {
+            break
+        }
+        for snapshot in snapshots {
+            snapshot_cursor = snapshot["id"]
+            if sha256(snapshot["payload"])!=snapshot["digest"] {
+                abort("Router snapshot digest mismatch")
+            }
+        }
+    }
     output({"verified":count})
 } else if command == "retain" && len(argv) == 2 {
     if !retain(db, to_int(argv[1])) {
@@ -309,7 +352,7 @@ if command == "init" {
     span := rollup_span(argv[2])
     since := to_int(argv[3])
     until := to_int(argv[4])
-    if !contains(["local","sensor","synthetic"],argv[1]) || span==0 || failed(since) || failed(until) || since<0 || until<=since {
+    if !contains(["local","sensor","synthetic","router"],argv[1]) || span==0 || failed(since) || failed(until) || since<0 || until<=since {
         abort("Invalid rollup query")
     }
     output(archived_measurements(db,argv[1],span,since,until,""))
