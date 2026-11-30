@@ -1,0 +1,35 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "be9f424eb758f5f6ba5976c701d439f863050d65",
+  "implementation_commit": "6ce3b9737919a9e066087130213007c2a900f622",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "kujo": "1.10.0",
+  "schema": 27,
+  "checks": {
+    "schema_26_upgrade_preserved_existing_profile": "pass",
+    "new_profile_gateway_only_without_neighbor_request": "pass",
+    "explicit_scoped_neighbor_collection": "pass",
+    "in_flight_policy_change_discards_snapshot_and_measurements": "pass",
+    "policy_change_preserves_rate_limit": "pass",
+    "authenticated_current_view_controls_and_audit": "pass",
+    "retained_legacy_snapshot_topology": "pass",
+    "backup_restore_preserves_router_policy": "pass",
+    "chromium_dashboard_and_intel_webkit_smoke": "pass"
+  },
+  "router_qualification": "authorized local HTTPS fixture",
+  "chromium_integration_wall_seconds": 99.24,
+  "router_https_fixture_wall_seconds": 19.163,
+  "desktop_install_wall_seconds": 22.48,
+  "local_archive": {
+    "name": "Overwatch-macOS-x86_64-router-neighbor-policy.tar.gz",
+    "bytes": 20848290,
+    "sha256": "3d9a236552172748da97e8f9861e4900007d499b6b5e77a81328e84a8161de95",
+    "verified_files": 77
+  },
+  "eval": {
+    "run_id": "eval-dbf942fd-6f70-418a-9458-3cd0dc5b9aa3",
+    "passed": 10,
+    "failed": 0,
+    "verdict": "pass"
+  }
+}

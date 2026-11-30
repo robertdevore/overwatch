@@ -312,3 +312,9 @@ The first Eval run stopped when the workspace volume filled. The next runs expos
 Schema 26 upgrades preserved existing observations and left both wireless modules in authorized-device mode. Wi-Fi and Bluetooth fixtures verified that aggregate-only collection omits the adapter allowlist, drops identity from in-flight results, and retains aggregate measurements. Returning to authorized collection reuses the existing bindings. Bluetooth availability reports the deliberate pause. Authenticated controls, the module audit record and backup and restore were exercised.
 
 An isolated native Intel poll in aggregate-only mode retained eight associated Wi-Fi link readings and one Bluetooth advertisement count. Both modules reported ready. Intel installation and embedded WebKit passed in 20.13 seconds. The extracted signed archive matched 77 files. All ten Eval checks passed, including Chromium in 76.06 seconds. See the [wireless identity collection receipt](../artifacts/wireless-identity-policy.json).
+
+## Router neighbor collection checkpoint
+
+Schema 27 upgrades preserved scoped collection for existing router profiles. The authenticated HTTPS fixture verified that a new gateway-only profile sends one gateway request and leaves neighbor history empty. Opting in sends the scoped neighbor request. Changing policy during an ARP response discarded the in-flight snapshot and its observations. The setting preserved the poll rate limit and survived backup and restore. Older snapshots remained navigable with the collection policy they used.
+
+All ten Eval checks passed. Chromium saved and reloaded the router policy and inspected older snapshots in 99.24 seconds. Intel installation and embedded WebKit passed in 22.48 seconds. The extracted signed archive matched 77 files. The router collector ran against the loopback HTTPS fixture. See the [router neighbor policy receipt](../artifacts/router-neighbor-policy.json).
