@@ -16,6 +16,7 @@ from src.baselines import baseline_series, baseline_comparison, change_baseline
 from src.observations import verify_record, valid_identifier
 from src.exchange import summary_bundle, inspect_bundle
 from src.citadel import citadel_key, citadel_export, citadel_verify
+from src.local_ai import local_ai_command
 from src.correlation import valid_source, dependencies, configure_dependency, correlation_policies, configure_correlation
 from src.hypotheses import inspect_hypotheses, revise_hypothesis
 from src.topology import registry_topology, router_topology
@@ -53,6 +54,8 @@ if command == "help" {
     print("module ID enable|disable INTERVAL_SECONDS | assets | register ID LABEL CATEGORY SCOPE")
     print("finding ID open|acknowledged|resolved|dismissed|false-positive | evidence DIGEST | verify | retain DAYS | backup PATH | restore PATH")
     print("finding-note ID TEXT | finding-link ID DIGEST | finding-reviews ID | finding-replay ID")
+    print("ai-models [PORT] | ai-preview MODEL TASK SOURCE SINCE UNTIL QUESTION_FILE [PORT [SECONDS [MAX_RECORDS]]]")
+    print("ai-run APPROVAL_SHA256 MODEL TASK SOURCE SINCE UNTIL QUESTION_FILE [PORT [SECONDS [MAX_RECORDS]]]")
     print("citadel-export KIND SOURCE SINCE UNTIL coarse|linked KEY_FILE [SELECTOR] | citadel-verify KEY_FILE FILE")
     print("inventory AUTHORIZED_PRIVATE_IPV4_CIDR | exchange local|synthetic | exchange-verify PATH")
     print("alerts local|synthetic | alert-policy [MODULE enable|disable COOLDOWN_SECONDS] | alert ID acknowledged|resolved")
@@ -432,6 +435,12 @@ if command == "init" {
         abort("Report generation failed")
     }
     output({"version":1,"generated":now(),"source":source,"measurements":rows,"findings":deviations,"limits":"Findings limited to 250 records. Related deviations establish timing only."})
+} else if contains(["ai-models","ai-preview","ai-run"],command) {
+    result := local_ai_command(db,argv)
+    if has_key(result,"error") {
+        abort(result["error"])
+    }
+    output(result)
 } else if command=="citadel-export" && contains([7,8],len(argv)) {
     selector := ""
     if len(argv)==8 {

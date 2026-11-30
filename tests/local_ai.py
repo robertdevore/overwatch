@@ -1,0 +1,165 @@
+"""Exercise preview, approval, evidence validation and loopback-only inference."""
+import hashlib
+import http.server
+import json
+import os
+from pathlib import Path
+import signal
+import sqlite3
+import subprocess
+import tempfile
+import threading
+import time
+
+from check import APP, ROOT, run
+
+
+MODEL = "fixture:small"
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix="overwatch-ai-") as folder:
+        root = Path(folder)
+        env = dict(os.environ, OVERWATCH_STATE=str(root / "state"),
+                   HTTP_PROXY="http://127.0.0.1:1", ALL_PROXY="http://127.0.0.1:1")
+        question = root / "question"
+        question.write_text("Explain a retained observation.\n")
+        run(env, APP, "demo")
+        run(env, APP, "finding-note", "29", "Sensitive fixture note")
+        run(env, APP, "register", "private-node", "Private equipment", "router", "private-scope")
+        calls = []
+        mode = ["good"]
+        started = threading.Event()
+        closed = threading.Event()
+
+        class Provider(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def reply(self, data):
+                encoded = json.dumps(data).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(encoded)))
+                self.end_headers()
+                self.wfile.write(encoded)
+
+            def do_GET(self):
+                calls.append((self.path, None))
+                self.reply({"models": [
+                    {"name": MODEL, "size": 2000000, "digest": "a" * 64, "details": {"format": "gguf"}},
+                    {"name": "fixture:cloud", "size": 2000000, "digest": "b" * 64, "details": {"format": "gguf"}},
+                    {"name": "alias:small", "size": 2000000, "digest": "c" * 64, "details": {"format": "gguf"},
+                     "remote_host": "https://example.invalid"},
+                ]})
+
+            def do_POST(self):
+                raw = self.rfile.read(int(self.headers.get("Content-Length", "0")))
+                body = json.loads(raw)
+                calls.append((self.path, raw.decode()))
+                if self.path == "/api/show":
+                    self.reply({"details": {"format": "gguf"}, "model_info": {"general.architecture": "fixture"},
+                                "remote_host": "https://example.invalid" if mode[0] == "remote" else "",
+                                "capabilities": ["completion"]})
+                    return
+                if self.path != "/api/chat":
+                    self.send_error(404)
+                    return
+                if mode[0] in ("cancel", "timeout"):
+                    started.set()
+                    self.connection.settimeout(8)
+                    try:
+                        if self.connection.recv(1) == b"":
+                            closed.set()
+                    except (TimeoutError, ConnectionError):
+                        pass
+                    return
+                if mode[0] == "redirect":
+                    self.send_response(302)
+                    self.send_header("Location", "http://127.0.0.1:1/unexpected")
+                    self.end_headers()
+                    return
+                data = json.loads(body["messages"][1]["content"])
+                ref = data["evidence"]["current"][0]["ref"]
+                if mode[0] == "bad-ref":
+                    ref = "observation-999999"
+                answer = {"claims": [{"text": "A retained reading documents the observation.", "refs": [ref]}],
+                          "insufficient": False}
+                message = {"role": "assistant", "content": json.dumps(answer)}
+                if mode[0] == "tool":
+                    message["tool_calls"] = [{"function": {"name": "change_policy"}}]
+                self.reply({"model": MODEL, "done": True, "message": message, "eval_count": 17,
+                            "prompt_eval_count": 128, "total_duration": 30000000})
+
+        with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Provider) as provider:
+            thread = threading.Thread(target=provider.serve_forever, daemon=True)
+            thread.start()
+            try:
+                port = str(provider.server_port)
+                args = [MODEL, "compare", "synthetic", "1780000300", "1780000700", question, port, "3", "6"]
+                preview = json.loads(run(env, APP, "ai-preview", *args))
+                assert calls == []
+                encoded = preview["payload_json"]
+                call = json.loads(encoded)
+                assert call["stream"] is False and call["keep_alive"] == 0
+                assert call["options"]["num_ctx"] == 4096 and call["format"]["additionalProperties"] is False
+                selection = json.loads(call["messages"][1]["content"])["evidence"]
+                assert len(selection["previous"]) == len(selection["current"]) == 6
+                assert not any(fragment in encoded for fragment in (
+                    "lab-gateway", "Sensitive fixture note", "private-node", "Private equipment", "private-scope",
+                ))
+                canonical = json.dumps([preview["destination"], preview["timeout_seconds"], encoded],
+                                       separators=(",", ":"))
+                approval = hashlib.sha256(canonical.encode()).hexdigest()
+                assert approval == preview["approval_sha256"]
+                run(env, APP, "ai-run", "0" * 64, *args, ok=False)
+                question.write_text("Changed question.\n")
+                run(env, APP, "ai-run", approval, *args, ok=False)
+                question.write_text("Explain a retained observation.\n")
+                assert calls == []
+                assert [entry["name"] for entry in json.loads(run(env, APP, "ai-models", port))["models"]] == [MODEL]
+                output = json.loads(run(env, APP, "ai-run", approval, *args))
+                assert output["diagnostics"]["eval_count"] == 17 and output["model_digest"] == "a" * 64
+                assert [item["ref"] for item in output["evidence"]] == output["answer"]["claims"][0]["refs"]
+                assert calls[-1] == ("/api/chat", encoded)
+
+                for fault in ("bad-ref", "tool", "redirect"):
+                    mode[0] = fault
+                    run(env, APP, "ai-run", approval, *args, ok=False)
+                mode[0] = "remote"
+                before = len(calls)
+                run(env, APP, "ai-run", approval, *args, ok=False)
+                assert [path for path, _ in calls[before:]] == ["/api/tags", "/api/show"]
+                mode[0] = "timeout"
+                start = time.monotonic()
+                run(env, APP, "ai-run", approval, *args, ok=False)
+                assert 2 <= time.monotonic() - start < 8
+                assert closed.wait(2)
+
+                started.clear()
+                closed.clear()
+                mode[0] = "cancel"
+                proc = subprocess.Popen([APP, "ai-run", approval, *args], cwd=ROOT, env=env,
+                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                        start_new_session=True)
+                try:
+                    assert started.wait(4)
+                    os.killpg(proc.pid, signal.SIGINT)
+                    assert proc.wait(timeout=5) != 0
+                    assert closed.wait(3)
+                finally:
+                    if proc.poll() is None:
+                        os.killpg(proc.pid, signal.SIGKILL)
+                        proc.wait(timeout=5)
+                with sqlite3.connect(root / "state/overwatch.sqlite") as db:
+                    audited = db.execute("SELECT DISTINCT subject FROM audit WHERE action='local-ai-approved'").fetchall()
+                    assert audited == [(approval,)]
+                    assert db.execute("SELECT SUM(enabled) FROM modules").fetchone()[0] == 0
+            finally:
+                provider.shutdown()
+                thread.join(timeout=4)
+    print("Overwatch opt-in local AI checks passed")
+
+
+if __name__ == "__main__":
+    main()

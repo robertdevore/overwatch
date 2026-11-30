@@ -220,6 +220,32 @@ case "${1:-}" in
             supervise sensor "$1" "$2" "$3" "$sensor_ca" "$5" "$sensor_token" "$7" "$8"
         fi
         ;;
+    ai-preview|ai-run)
+        ai_command=$1
+        shift
+        ai_approval=""
+        if [ "$ai_command" = ai-run ]; then
+            [ "$#" -ge 1 ] || { echo "Specify the approved request digest" >&2; exit 1; }
+            ai_approval=$1
+            shift
+        fi
+        [ "$#" -ge 6 ] && [ "$#" -le 9 ] || { echo "Run overwatch help for local AI arguments" >&2; exit 1; }
+        ai_model=$1
+        ai_task=$2
+        ai_source=$3
+        ai_since=$4
+        ai_until=$5
+        ai_question=$6
+        shift 6
+        case "$ai_question" in /*) ;; *) ai_question="$caller/$ai_question" ;; esac
+        [ -f "$ai_question" ] || { echo "Specify a regular question file" >&2; exit 1; }
+        set -- "$ai_model" "$ai_task" "$ai_source" "$ai_since" "$ai_until" "$ai_question" "$@"
+        if [ "$ai_command" = ai-run ]; then
+            set -- "$ai_command" "$ai_approval" "$@"
+        else
+            set -- "$ai_command" "$@"
+        fi
+        ;;
     citadel-export)
         [ "$#" -eq 7 ] || [ "$#" -eq 8 ] || { echo "Run overwatch help for Citadel export arguments" >&2; exit 1; }
         citadel_export_key=$7

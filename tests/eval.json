@@ -46,6 +46,13 @@
       }
     },
     {
+      "name": "opt-in local AI evidence policy and cancellation",
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/local_ai.py"
+      }
+    },
+    {
       "name": "named Kujo CLI entry point",
       "check": "output_contains",
       "params": {

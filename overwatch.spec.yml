@@ -23,6 +23,7 @@ acceptance_criteria:
   - "Bluetooth equipment diagnostics require an explicit local UUID allowlist and stop writing per-device readings when revoked."
   - "All seven Citadel exchange kinds are locally verifiable with a scoped key and strict redaction rules."
   - "Committed events are delivered through an authenticated, source-scoped feed with bounded pages, resumable cursors and explicit reset."
+  - "Optional local interpretation requires approval of the exact loopback payload and returns only evidence-linked structured drafts."
   - "Authorized topology distinguishes operator-confirmed dependencies, router-reported targets and inferred cache relationships, with cutoff-aware inspection."
   - "Release notes identify all unverified hardware and platform capabilities."
 eval_requirements:
