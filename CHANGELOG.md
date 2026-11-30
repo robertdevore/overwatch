@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Opt-in Ollama interpretation with a local payload preview, approval digest, scoped evidence references and provider timing.
+
 - Authenticated, resumable live event feed with source-scoped cursors and bounded SSE pages.
 
 - Authenticated local Citadel exchange for findings, measurements, reports, evidence, events, selected assets, and system health.

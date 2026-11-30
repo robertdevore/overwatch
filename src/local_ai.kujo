@@ -243,9 +243,9 @@ export func run_local_ai(db,preview,approval,model,port) {
     if failed(db_execute(db,"INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'local-ai-approved',?)",[approval])) {
         return {"error":"local-ai-authorization-record-failed"}
     }
-    start := now()
+    start := time_ns()
     response := local_request(port,chat_path,preview["payload_json"],preview["timeout_seconds"])
-    duration := to_int((now()-start)*1000)
+    duration := to_int((time_ns()-start)/1000000)
     if type(response)!="dict" || has_key(response,"done")==0 || response["done"]!=true || has_key(response,"model")==0 || response["model"]!=model || has_key(response,"message")==0 || type(response["message"])!="dict" {
         return {"error":"local-ai-provider-failed"}
     }

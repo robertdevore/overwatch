@@ -50,7 +50,7 @@ See the redacted [verification receipt](../artifacts/verification.json) and [mea
 | Network | Live interface health, scoped cache, read-only router snapshots and topology inspection | Live managed router qualification, stronger reachability and device availability |
 | Intelligence | Approved baselines, dependency-aware evidence, grouped alerts and competing hypotheses | Real-world detector and dependency correlation calibration |
 | Command center | Chrome functional flow passes | Full accessibility, application bundle and additional distribution targets |
-| Advanced modules | Explicit local summary exchange works | Distributed authenticated sensors, automation registry, optional provider policy, additional reports and formats |
+| Advanced modules | Authenticated sensor intake, scheduled workflows, local AI and Citadel exchange | Multi-host qualification, external provider policy and broader workflow coverage |
 
 The current code is suitable for private workstation evaluation. The release candidate criteria in the original implementation directive remain open.
 
@@ -129,3 +129,9 @@ The independent Python signer checked the digest and HMAC for all seven payload 
 Schema 12 fixtures verified authentication, origin and cursor validation, uncommitted changes staying invisible, source isolation, ordered pagination without duplicates, stale-cursor reset, the retention cap, and HTTP 429 with a retry hint. Chromium observed an independently committed CLI change through the live feed. The feed suite took 1.07 seconds and the full Chromium integration suite took 21.91 seconds.
 
 The 4,000-row synthetic benchmark measured 587.69 ingested rows per second and 2.796 ms per bounded history query. The feed sends complete bounded SSE pages through Kujo 1.10.0. Persistent application-generated response bodies remain a runtime follow-up. See the [event feed qualification receipt](../artifacts/event-feed.json).
+
+## Opt-in local AI checkpoint
+
+The loopback fixture verified offline preview, exact approval, rejection before inference when the payload changes, installed model discovery, remote-alias exclusion, redirect rejection, timeout and Ctrl+C transport cancellation. It also rejected unapproved evidence references and tool calls. This isolated suite took 7.20 seconds.
+
+An installed Qwen2.5-Coder model on Ollama 0.40.17 returned one structured statement with a matching retained synthetic observation. The complete approved CLI request took 12.68 seconds. The result qualifies one model on this Intel macOS workstation. External providers remain disabled. See the [qualification receipt](../artifacts/local-ai.json).

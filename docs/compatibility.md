@@ -15,4 +15,5 @@
 | Linux and Windows | Unverified | No native adapters or packaging qualification. |
 | Enrolled macOS sensors | Verified over loopback TLS | Native host measurement, buffered reconnect and isolated storage verified on Intel macOS. Multi-host deployment is unqualified. |
 | OPNsense router API | HTTPS fixture qualified | Live appliance, account permissions and firmware qualification remain open. |
-| Raspberry Pi, ESP32, other router families and provider integrations | Unqualified | Requires separate adapters and authorized test infrastructure. |
+| Optional local Ollama | Verified for one installed model | Native local discovery, structured interpretation and evidence references were exercised with synthetic input. External providers and wider model coverage remain unqualified. |
+| Raspberry Pi, ESP32 and other router families | Unqualified | Requires separate adapters and authorized test infrastructure. |

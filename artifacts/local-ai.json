@@ -1,0 +1,37 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "b5f9ceb19bb11483ea4ee9be89f111dd61a7db1e",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "kujo": "1.10.0",
+  "checks": {
+    "spec": "pass",
+    "preview_exact_approval_and_redaction": "pass",
+    "loopback_and_remote_alias_exclusion": "pass",
+    "model_discovery_reference_validation_and_tool_call_rejection": "pass",
+    "timeout_and_transport_cancellation": "pass",
+    "installed_local_model_synthetic_evidence": "pass",
+    "external_providers": "disabled"
+  },
+  "fixture_suite_wall_seconds": 7.2,
+  "live": {
+    "ollama": "0.40.17",
+    "model": "qwen2.5-coder:1.5b-instruct",
+    "model_digest": "d7372fd828518a4d38b1eb196c673c31a85f2ed302b3d1e406c4c2d1b64a0668",
+    "cli_wall_seconds": 12.68,
+    "diagnostics": {
+      "eval_count": 63,
+      "prompt_eval_count": 221,
+      "total_duration": 12335505142,
+      "wall_ms": 12381
+    },
+    "claims": 1,
+    "cited_evidence_items": 1
+  },
+  "eval": {
+    "run_id": "eval-1a0c38b9-006f-433e-addf-a9dd87c95365",
+    "passed": 8,
+    "failed": 0,
+    "verdict": "pass"
+  },
+  "runledger": "2026-11-30-codex-overwatch-opt-in-local-ai-interpretation-qualification-001"
+}
