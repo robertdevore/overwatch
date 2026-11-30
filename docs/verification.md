@@ -171,3 +171,9 @@ Three live Intel adapter probes collected eight general associated-link metrics 
 Fixtures verified score clipping and evidence coverage, abstention when either channel lacks three pairs, and comparison within the same owned binding, band and 20 MHz width. Workstation health tests verified that only observed association signal interruptions contribute to the event count. Chromium displayed the score and a prior-channel validation candidate for an owned fixture. All eight Eval checks passed.
 
 Three native 5 GHz workstation polls scored 100/100 with all three signal and noise pairs available. That short run measured link quality under the documented heuristic. Live owned access point advice and airtime remain unqualified. The Intel installation and WebKit suite took 11.52 seconds. The extracted archive matched the signed bundle in 62 files and returned the quality fields through its bundled CLI. See the [Wi-Fi link quality receipt](../artifacts/wifi-link-quality.json).
+
+## Command center layout checkpoint
+
+Schema 17 tests verified authenticated preferences, six built-in presets, layout validation and stale-write rejection. Chromium moved a panel by keyboard, changed its width and expansion, saved compact density and reduced motion, and restored the settings on reload. Navigation revealed a hidden panel for the visit, and the mobile viewport showed no horizontal overflow. All eight Eval checks passed.
+
+The Intel installation and WebKit suite took 19.52 seconds. The extracted archive matched the signed bundle in 64 files. Its bundled dashboard read the same named layout after restarting on a new loopback port and after recovering the database from backup. See the [dashboard layout qualification receipt](../artifacts/dashboard-layouts.json).

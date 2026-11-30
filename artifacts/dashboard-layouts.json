@@ -1,0 +1,32 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "5b502407f4ffa3daa1e78ece92586afeb73976ca",
+  "implementation_commit": "814fe015b272887ab07fb871ce80d7cc1b26d0b6",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "kujo": "1.10.0",
+  "schema": 17,
+  "checks": {
+    "kujo_static_and_spec": "pass",
+    "authenticated_layout_preferences_and_stale_writes": "pass",
+    "schema_16_upgrade_and_backup_compatibility": "pass",
+    "chromium_presets_keyboard_order_visibility_width_expansion_and_density": "pass",
+    "chromium_reduced_motion_reload_and_navigation": "pass",
+    "chromium_mobile_panel_fit": "pass",
+    "intel_desktop_install_and_signed_archive": "pass",
+    "bundled_layout_restored_after_server_restart_and_database_recovery": "pass"
+  },
+  "chromium_integration_wall_seconds": 44.294,
+  "desktop_install_suite_wall_seconds": 19.52,
+  "local_archive": {
+    "name": "Overwatch-macOS-x86_64-dashboard-layouts.tar.gz",
+    "bytes": 20667607,
+    "sha256": "f085418004a0743c0124f4d459a2bf0756f9fc9fceb7653addb933681f811a0a"
+  },
+  "eval": {
+    "run_id": "eval-bfdc901c-af55-45f6-8878-6fbc3c4d0983",
+    "passed": 8,
+    "failed": 0,
+    "verdict": "pass"
+  },
+  "runledger": "2026-11-30-codex-overwatch-configurable-command-center-layout-qualification-001"
+}
