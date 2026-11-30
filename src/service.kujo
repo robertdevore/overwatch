@@ -76,3 +76,17 @@ export func findings(db, source, after, until) {
 export func latest_history(db, source, module, until) {
     return observation_page(db,source,history_filter(module,0,until,true))
 }
+
+export func rollup_span(tier) {
+    if tier=="hourly" {
+        return 3600
+    }
+    if tier=="daily" {
+        return 86400
+    }
+    return 0
+}
+
+export func archived_measurements(db,source,span,since,until,module) {
+    return db_query(db,"SELECT source,span,bucket,module,metric,unit,samples,low,high,CASE WHEN metric!='channel' THEN value_sum/samples END AS mean,first_ts,last_ts,finding_count FROM observation_rollups WHERE source=? AND span=? AND bucket>=? AND bucket<? AND (?='' OR module=?) ORDER BY bucket DESC,module,metric,unit LIMIT 250",[source,span,since,until,module,module])
+}

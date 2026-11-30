@@ -1,0 +1,116 @@
+#!/bin/sh
+set -eu
+umask 077
+cd "$(dirname "$0")/.."
+pool="${OVERWATCH_STATE:?}/backups"
+operation=${1:-}
+keep=3
+max_days=${OVERWATCH_BACKUP_DAYS:-30}
+bytes=${OVERWATCH_BACKUP_MAX_BYTES:-33554432}
+case "$max_days" in ''|0*|*[!0-9]*) exit 64 ;; esac
+case "$bytes" in ''|0*|*[!0-9]*) exit 64 ;; esac
+[ "$max_days" -ge 1 ] && [ "$max_days" -le 365 ] || exit 64
+[ "$bytes" -ge 1048576 ] && [ "$bytes" -le 67108864 ] || exit 64
+
+[ ! -L "$pool" ] || exit 1
+if [ "$operation" = create ]; then
+    mkdir -p -m 700 "$pool"
+elif [ ! -e "$pool" ]; then
+    exit 0
+fi
+[ -d "$pool" ] && [ -O "$pool" ] || exit 1
+case "$(uname -s)" in
+    Darwin|FreeBSD) pool_mode=$(stat -f %Lp "$pool") ;;
+    *) pool_mode=$(stat -c %a "$pool") ;;
+esac
+[ "$pool_mode" = 700 ] || exit 1
+
+numeric_id() {
+    case "$1" in ''|0|0*|*[!0-9]*) return 1 ;; esac
+    [ "${#1}" -le 19 ]
+}
+
+has_private_children() {
+    [ -d "$1" ] && [ ! -L "$1" ] && [ -O "$1" ] &&
+        [ ! -L "$1/database.sqlite" ] && [ ! -L "$1/receipt.json" ]
+}
+
+remove_managed() {
+    directory=$1
+    has_private_children "$directory" || return 1
+    # Inspect every entry before removing either managed file.
+    for child in "$directory"/* "$directory"/.[!.]* "$directory"/..?*; do
+        [ -e "$child" ] || [ -L "$child" ] || continue
+        case "${child##*/}" in
+            database.sqlite|receipt.json) [ -f "$child" ] && [ -O "$child" ] || return 1 ;;
+            *) return 1 ;;
+        esac
+    done
+    for child in "$directory/database.sqlite" "$directory/receipt.json"; do
+        if [ -f "$child" ]; then
+            unlink "$child" || return 1
+        fi
+    done
+    rmdir "$directory"
+}
+
+snapshot_ids() {
+    for entry in "$pool"/snapshot-*; do
+        id=${entry##*/snapshot-}
+        numeric_id "$id" && has_private_children "$entry" && [ -f "$entry/database.sqlite" ] &&
+            [ -f "$entry/receipt.json" ] && printf '%s\n' "$id"
+    done | sort -rn
+}
+
+prune() {
+    rank=0
+    for id in $(snapshot_ids); do
+        entry="$pool/snapshot-$id"
+        rank=$((rank + 1))
+        expired=$(find "$entry" -prune -mtime "+$((max_days - 1))" -print 2>/dev/null || :)
+        if [ "$rank" -gt "$keep" ] || [ -n "$expired" ]; then
+            remove_managed "$entry" || return 1
+        fi
+    done
+    for entry in "$pool"/.pending-*; do
+        id=${entry##*/.pending-}
+        numeric_id "$id" && has_private_children "$entry" || continue
+        expired=$(find "$entry" -prune -mmin +2 -print 2>/dev/null || :)
+        if [ -n "$expired" ]; then
+            remove_managed "$entry" || return 1
+        fi
+    done
+}
+
+case "$operation" in
+    list)
+        for id in $(snapshot_ids); do
+            printf '%s\n' "$pool/snapshot-$id"
+        done
+        ;;
+    prune)
+        prune
+        ;;
+    create)
+        run_id=${2:-}
+        numeric_id "$run_id" || exit 64
+        stage="$pool/.pending-$run_id"
+        final="$pool/snapshot-$run_id"
+        [ ! -e "$final" ] && [ ! -L "$final" ] || exit 1
+        # Remove expired crash remnants before staging a new file.
+        prune
+        mkdir -m 700 "$stage"
+        trap 'remove_managed "$stage" 2>/dev/null || :' EXIT
+        trap 'exit 1' HUP INT TERM
+        ./overwatch backup-limited "$stage/database.sqlite" "$bytes" >/dev/null
+        probe=$(sqlite3 -readonly "$stage/database.sqlite" 'PRAGMA quick_check;')
+        [ "$probe" = ok ] || exit 1
+        ./overwatch backup-receipt "$stage/database.sqlite" "$run_id" > "$stage/receipt.json"
+        mv "$stage" "$final"
+        trap - EXIT HUP INT TERM
+        # Successful publication survives even if an older artifact could not be pruned.
+        prune || exit 1
+        cat "$final/receipt.json"
+        ;;
+    *) exit 64 ;;
+esac

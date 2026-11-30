@@ -13,6 +13,8 @@ acceptance_criteria:
   - "Reports preserve source and period boundaries and reproduce retained finding evidence."
   - "Concurrent collectors claim each due workflow once and expired claims have an inspectable outcome."
   - "Remote observations require pinned TLS, enrollment, authorized module scope and an increasing sequence."
+  - "Managed backups publish verified private snapshots and restore only into fresh state."
+  - "Raw retention folds each expired observation into enabled aggregate tiers once."
   - "Release notes identify all unverified hardware and platform capabilities."
 eval_requirements:
   - description: "Run the core and API suite"
@@ -23,6 +25,10 @@ eval_requirements:
     check_type: "command"
     params:
       command: "python3 tests/sensors.py"
+  - description: "Run managed backup and storage maintenance validation"
+    check_type: "command"
+    params:
+      command: "python3 tests/maintenance.py"
 risks:
   - risk: "Generic wireless measurements may be misinterpreted as identified device observations."
     mitigation: "Record only the local LAN cache on explicit scoped query and coarse workstation radio readings with no third-party identifiers."

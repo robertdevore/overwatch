@@ -34,11 +34,15 @@ func csv_cell(value) {
 func report_sections(report) {
     metadata := {"title":report["title"],"kind":report["kind"],"source":report["source"],"generator":report["generator"],"generated_at":report["generated_at"],"summary":report["summary"],"since":report["period"]["since"],"until_exclusive":report["period"]["until_exclusive"],"previous_since":report["period"]["previous_since"]}
     sections := [{"name":"Overview","records":[metadata]}]
-    headers := ["Measurements","Previous window","Comparisons","Findings and evidence","Timeline events","Operational records","Collection limits","Unresolved questions","Recommendations"]
-    fields := ["measurements","previous_measurements","comparisons","findings","events","operational_records","collection_limits","unresolved_questions","recommendations"]
+    headers := ["Measurements","Previous window","Archived daily measurements","Comparisons","Findings and evidence","Timeline events","Operational records","Collection limits","Unresolved questions","Recommendations"]
+    fields := ["measurements","previous_measurements","archived_measurements","comparisons","findings","events","operational_records","collection_limits","unresolved_questions","recommendations"]
     for i in range(0,len(fields)) {
         items := []
-        for record in report[fields[i]] {
+        records := []
+        if has_key(report,fields[i]) {
+            records = report[fields[i]]
+        }
+        for record in records {
             if type(record) == "string" {
                 items = append(items,{"detail":record})
             } else {

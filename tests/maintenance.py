@@ -1,0 +1,128 @@
+"""Qualify managed backup rotation, checked restore and scheduled compaction."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import sqlite3
+import tempfile
+import time
+
+from check import APP, ROOT, run
+
+
+def make_due(state, name):
+    with sqlite3.connect(state / "overwatch.sqlite") as database:
+        database.execute("UPDATE jobs SET next_due=0 WHERE name=?", (name,))
+
+
+def snapshot_paths(env):
+    return [Path(line) for line in run(env, APP, "backup-list").splitlines()]
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix="overwatch-maintenance-") as temp:
+        root = Path(temp)
+        state = root / "state"
+        env = dict(os.environ, OVERWATCH_STATE=str(state), OVERWATCH_BACKUP_MAX_BYTES="1048576",
+                   OVERWATCH_BACKUP_DAYS="30")
+        run(dict(env, OVERWATCH_DB_MAX_PAGES="65537"), APP, "init", ok=False)
+        run(env, APP, "demo")
+        run(env, APP, "schedule", "snapshots", "backup", "59", ok=False)
+        run(env, APP, "schedule", "snapshots", "backup", "60")
+        run(env, APP, "schedule", "second-backup", "backup", "120", ok=False)
+        ids = []
+        for _ in range(4):
+            make_due(state, "snapshots")
+            result = json.loads(run(env, APP, "jobs-tick"))
+            assert result["status"] == "completed"
+            ids.append(result["id"])
+
+        available = snapshot_paths(env)
+        assert [p.name for p in available] == [f"snapshot-{i}" for i in reversed(ids[1:])]
+        pool = state / "backups"
+        assert pool.stat().st_mode & 0o777 == 0o700
+        assert not list(pool.glob(".pending-*"))
+        newest = available[0]
+        for path in (newest / "database.sqlite", newest / "receipt.json"):
+            assert path.stat().st_mode & 0o777 == 0o600
+        no_state = root / "verify-must-not-create-state"
+        receipt = json.loads(run(dict(env, OVERWATCH_STATE=str(no_state)), APP, "backup-verify", newest))
+        assert not no_state.exists()
+        assert receipt == json.loads(run(env, APP, "job-result", str(ids[-1])))
+        assert receipt["sha256"] == hashlib.sha256((newest / "database.sqlite").read_bytes()).hexdigest()
+        assert receipt["size_bytes"] == (newest / "database.sqlite").stat().st_size
+
+        restored = root / "recovered"
+        recovered = dict(env, OVERWATCH_STATE=str(restored))
+        assert json.loads(run(recovered, APP, "restore", newest)) == {"verified": 36}
+        before = hashlib.sha256((restored / "overwatch.sqlite").read_bytes()).hexdigest()
+        run(recovered, APP, "restore", newest, ok=False)
+        assert hashlib.sha256((restored / "overwatch.sqlite").read_bytes()).hexdigest() == before
+        damaged = root / "damaged"
+        shutil.copytree(newest, damaged)
+        with (damaged / "database.sqlite").open("ab") as handle:
+            handle.write(b"tampered")
+        run(env, APP, "backup-verify", damaged, ok=False)
+        rejected = root / "rejected"
+        run(dict(env, OVERWATCH_STATE=str(rejected)), APP, "restore", damaged, ok=False)
+        assert not rejected.exists()
+
+        with sqlite3.connect(state / "overwatch.sqlite") as database:
+            database.executescript("CREATE TABLE padding(value BLOB); INSERT INTO padding VALUES(zeroblob(2097152));")
+        make_due(state, "snapshots")
+        failure = json.loads(run(env, APP, "jobs-tick", ok=False))
+        assert failure["status"] == "failed"
+        assert snapshot_paths(env) == available and not list(pool.glob(".pending-*"))
+        with sqlite3.connect(state / "overwatch.sqlite") as database:
+            database.execute("DROP TABLE padding")
+
+        run(env, APP, "schedule", "compact-db", "compact", "60")
+        compacted = json.loads(run(env, APP, "jobs-tick"))
+        compact = json.loads(run(env, APP, "job-result", str(compacted["id"])))
+        assert compact["schema"] == "overwatch.compaction/v1"
+        assert compact["after_pages"] < compact["before_pages"]
+        assert json.loads(run(env, APP, "verify")) == {"verified": 36}
+
+        old = time.time() - 3 * 86400
+        os.utime(available[-1], (old, old))
+        abandoned = pool / ".pending-9999"
+        abandoned.mkdir(mode=0o700)
+        (abandoned / "database.sqlite").write_bytes(b"partial")
+        os.utime(abandoned, (old, old))
+        stray = pool / "unmanaged"
+        stray.mkdir()
+        (stray / "keep").write_text("untouched")
+        run(dict(env, OVERWATCH_BACKUP_DAYS="1"), ROOT / "scripts/managed-backup", "prune")
+        assert snapshot_paths(env) == available[:-1]
+        assert not abandoned.exists() and (stray / "keep").read_text() == "untouched"
+
+        previous = root / "previous.sqlite"
+        run(env, APP, "backup", previous)
+        with sqlite3.connect(previous) as database:
+            database.execute("DELETE FROM job_runs")
+            database.execute("UPDATE sqlite_sequence SET seq=500 WHERE name='job_runs'")
+            database.executescript("DROP TABLE observation_rollups; PRAGMA user_version=5;")
+        upgraded = root / "upgraded"
+        upgrade_env = dict(env, OVERWATCH_STATE=str(upgraded))
+        assert json.loads(run(upgrade_env, APP, "restore", previous)) == {"verified": 36}
+        assert len(json.loads(run(upgrade_env, APP, "jobs"))) == 2
+        make_due(upgraded, "snapshots")
+        run(upgrade_env, APP, "job-enable", "compact-db", "off")
+        assert json.loads(run(upgrade_env, APP, "jobs-tick"))["id"] == 501
+
+        tiers = dict(env, OVERWATCH_STATE=str(root / "tiered"), KUJO_MODULE_PATH=str(ROOT))
+        run(tiers, APP, "init")
+        assert "Tiered retention checks passed" in run(tiers, "kujo", "run", "tests/retention.kujo")
+        hourly = json.loads(run(tiers, APP, "rollups", "synthetic", "hourly", "0", str(int(time.time()))))
+        assert sum(item["samples"] for item in hourly) == 7
+        report = json.loads(run(tiers, APP, "brief", "daily", "synthetic", str(int(time.time()) - 7 * 86400), str(int(time.time()))))
+        assert report["measurements"] == []
+        assert sum(item["samples"] for item in report["archived_measurements"]) == 7
+        run(dict(tiers, OVERWATCH_HOURLY_DAYS="0", OVERWATCH_DAILY_DAYS="0"), APP, "retain", "1")
+        assert json.loads(run(tiers, APP, "rollups", "synthetic", "daily", "0", str(int(time.time())))) == []
+    print("Overwatch backup and compaction checks passed")
+
+
+if __name__ == "__main__":
+    main()

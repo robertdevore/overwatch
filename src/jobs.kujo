@@ -1,15 +1,16 @@
 from src.store import failed
 from src.observations import valid_identifier, verify_record
 from src.reporting import report_definition, generate_report
+from src.backups import valid_backup_receipt
 
 export func schedule_job(db,name,kind,report,source,minutes) {
-    if !valid_identifier(name) || !contains(["report","verify"],kind) || !contains(["local","synthetic"],source) || type(minutes)!="int" || minutes<5 || minutes>43200 {
+    if !valid_identifier(name) || !contains(["report","verify","backup","compact"],kind) || !contains(["local","synthetic","sensor"],source) || type(minutes)!="int" || minutes<5 || minutes>43200 {
         return "invalid"
     }
-    if (kind=="report" && len(report_definition(report))==0) || (kind=="verify" && (source!="local" || report!="")) {
+    if (kind=="report" && len(report_definition(report))==0) || (kind!="report" && (source!="local" || report!="")) || (contains(["backup","compact"],kind) && minutes<60) {
         return "invalid"
     }
-    result := db_query(db,"INSERT INTO jobs(name,kind,report_kind,source,every_min,enabled,next_due) SELECT ?,?,?,?,?,1,? WHERE (SELECT count(*) FROM jobs)<24 ON CONFLICT(name) DO NOTHING RETURNING name",[name,kind,report,source,minutes,to_int(now())])
+    result := db_query(db,"INSERT INTO jobs(name,kind,report_kind,source,every_min,enabled,next_due) SELECT ?,?,?,?,?,1,? WHERE (SELECT count(*) FROM jobs)<24 ON CONFLICT DO NOTHING RETURNING name",[name,kind,report,source,minutes,to_int(now())])
     if failed(result) {
         return "storage-error"
     }
@@ -34,7 +35,7 @@ export func job_enabled(db,name,enabled) {
 }
 
 export func jobs(db) {
-    return db_query(db,"SELECT j.*,CASE j.kind WHEN 'report' THEN 'Generate a retained-data report' ELSE 'Verify the most recent local observation digests' END AS description,'interval' AS trigger_type,'private-state-read-write' AS permission,60 AS lease_seconds,65536 AS result_limit_bytes,(SELECT status FROM job_runs r WHERE r.name=j.name ORDER BY r.id DESC LIMIT 1) AS last_status,(SELECT id FROM job_runs r WHERE r.name=j.name ORDER BY r.id DESC LIMIT 1) AS last_run_id FROM jobs j ORDER BY j.name",[])
+    return db_query(db,"SELECT j.*,CASE j.kind WHEN 'report' THEN 'Generate a retained-data report' WHEN 'backup' THEN 'Create a checked local SQLite backup' WHEN 'compact' THEN 'Checkpoint and compact local SQLite storage' ELSE 'Verify the most recent local observation digests' END AS description,'interval' AS trigger_type,'private-state-read-write' AS permission,60 AS lease_seconds,65536 AS result_limit_bytes,CASE WHEN j.kind='backup' THEN 3 END AS max_local_snapshots,(SELECT status FROM job_runs r WHERE r.name=j.name ORDER BY r.id DESC LIMIT 1) AS last_status,(SELECT id FROM job_runs r WHERE r.name=j.name ORDER BY r.id DESC LIMIT 1) AS last_run_id FROM jobs j ORDER BY j.name",[])
 }
 
 export func job_history(db,name) {
@@ -54,7 +55,7 @@ export func job_result(db,id) {
         return {"error":"result-integrity-mismatch"}
     }
     decoded := parse_json(raw)
-    if type(decoded)!="dict" || has_key(decoded,"schema")==0 || (rows[0]["kind"]=="report" && decoded["schema"]!="overwatch.report/v1") || (rows[0]["kind"]=="verify" && decoded["schema"]!="overwatch.verification/v1") {
+    if type(decoded)!="dict" || has_key(decoded,"schema")==0 || (rows[0]["kind"]=="report" && decoded["schema"]!="overwatch.report/v1") || (rows[0]["kind"]=="verify" && decoded["schema"]!="overwatch.verification/v1") || (rows[0]["kind"]=="backup" && !valid_backup_receipt(decoded)) || (rows[0]["kind"]=="compact" && decoded["schema"]!="overwatch.compaction/v1") {
         return {"error":"result-schema-mismatch"}
     }
     return {"kind":rows[0]["kind"],"data":decoded}
@@ -72,7 +73,7 @@ func claim_job(db, stamp) {
     if failed(db_execute(db,"UPDATE job_runs SET status='interrupted',finished=?,summary='Worker lease expired' WHERE status='running' AND deadline<=?",[stamp,stamp])) {
         return abandon(db)
     }
-    rows := db_query(db,"SELECT * FROM jobs j WHERE j.enabled=1 AND j.next_due<=? AND NOT EXISTS(SELECT 1 FROM job_runs r WHERE r.name=j.name AND r.status='running') ORDER BY j.next_due,j.name LIMIT 1",[stamp])
+    rows := db_query(db,"SELECT * FROM jobs j WHERE j.enabled=1 AND j.next_due<=? AND NOT EXISTS(SELECT 1 FROM job_runs r WHERE r.status='running' AND (r.name=j.name OR (j.kind IN ('backup','compact') AND r.kind IN ('backup','compact')))) ORDER BY j.next_due,j.name LIMIT 1",[stamp])
     if failed(rows) {
         return abandon(db)
     }
@@ -106,6 +107,39 @@ func verify_recent(db) {
         }
     }
     return {"schema":"overwatch.verification/v1","scope":"latest-at-most-1024-retained-local-observations","verified":len(rows),"generated_at":to_int(now())}
+}
+
+func perform_maintenance(kind,run_id) {
+    command := ["./overwatch","compact"]
+    if kind=="backup" {
+        command = ["./scripts/managed-backup","create",to_string(run_id)]
+    }
+    try {
+        proc := spawn_process(command,{"timeout_ms":35000,"max_output_bytes":4096})
+        if failed(proc) || !proc.success || proc.stdout_truncated {
+            return {"error":kind+"-operation-failed"}
+        }
+        payload := parse_json(trim(proc.stdout))
+        if type(payload)!="dict" || has_key(payload,"schema")==0 || (kind=="backup" && !valid_backup_receipt(payload)) || (kind=="compact" && payload["schema"]!="overwatch.compaction/v1") {
+            return {"error":kind+"-receipt-unavailable"}
+        }
+        return payload
+    } except err {
+        return {"error":kind+"-operation-failed"}
+    }
+}
+
+export func prune_backups() {
+    root := env("OVERWATCH_STATE")+"/backups"
+    if !file_exists(root) {
+        return true
+    }
+    try {
+        proc := spawn_process(["./scripts/managed-backup","prune"],{"timeout_ms":5000,"max_output_bytes":1024})
+        return !failed(proc) && proc.success
+    } except err {
+        return false
+    }
 }
 
 export func run_due_job(db) {
@@ -143,6 +177,8 @@ export func run_due_job(db) {
         } else {
             result = {"error":"unknown-report-kind"}
         }
+    } else if contains(["backup","compact"],claim["kind"]) {
+        result = perform_maintenance(claim["kind"],claim["run_id"])
     } else {
         result = verify_recent(db)
     }

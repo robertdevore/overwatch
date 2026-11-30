@@ -1,6 +1,6 @@
 from src.store import connection, migrate, failed, retain
 from src.observations import ingest
-from src.jobs import run_due_job
+from src.jobs import run_due_job, prune_backups
 
 db := connection()
 if failed(db) || !migrate(db) {
@@ -72,6 +72,9 @@ while stop_file == "" || !file_exists(stop_file) {
     if now() >= next_retention {
         if !retain(db, days) {
             print("Retention maintenance failed")
+        }
+        if !prune_backups() {
+            print("Managed backup retention failed")
         }
         next_retention = now() + 3600
     }

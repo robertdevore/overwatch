@@ -17,23 +17,50 @@ esac
 KUJO_MODULE_PATH="$project"
 export OVERWATCH_STATE KUJO_MODULE_PATH
 
+if [ "${1:-}" = backup-verify ]; then
+    [ "$#" -eq 2 ] || { echo "Specify a snapshot directory" >&2; exit 1; }
+    snapshot=$2
+    case "$snapshot" in /*) ;; *) snapshot="$caller/$snapshot" ;; esac
+    [ -d "$snapshot" ] && [ ! -L "$snapshot" ] && [ -f "$snapshot/database.sqlite" ] &&
+        [ ! -L "$snapshot/database.sqlite" ] && [ -f "$snapshot/receipt.json" ] && [ ! -L "$snapshot/receipt.json" ] ||
+        { echo "Specify a regular snapshot directory and files" >&2; exit 1; }
+    exec kujo run --untrusted --allow-clock --allow-fs-read src/cli.kujo -- backup-check-files "$snapshot/database.sqlite" "$snapshot/receipt.json"
+fi
+
 if [ -L "$OVERWATCH_STATE" ]; then
     echo "State directory must not be a symlink" >&2
     exit 1
 fi
 if [ "${1:-}" = restore ]; then
-    [ "$#" -eq 2 ] || { echo "Specify a backup file" >&2; exit 1; }
+    [ "$#" -eq 2 ] || { echo "Specify a backup file or snapshot directory" >&2; exit 1; }
     backup=$2
     case "$backup" in /*) ;; *) backup="$caller/$backup" ;; esac
-    [ -f "$backup" ] || { echo "Backup file is missing" >&2; exit 1; }
-    database_check=$(sqlite3 -readonly "$backup" 'PRAGMA quick_check; PRAGMA user_version;')
-    case "$database_check" in
-      "$(printf 'ok\n1')"|"$(printf 'ok\n2')"|"$(printf 'ok\n3')"|"$(printf 'ok\n4')"|"$(printf 'ok\n5')") ;;
-      *) echo "Backup is corrupt or has an incompatible schema" >&2; exit 1 ;;
-    esac
+    receipt=""
+    if [ -d "$backup" ] && [ ! -L "$backup" ]; then
+        receipt="$backup/receipt.json"
+        backup="$backup/database.sqlite"
+        [ -f "$receipt" ] && [ ! -L "$receipt" ] || { echo "Snapshot receipt is missing" >&2; exit 1; }
+    fi
+    [ -f "$backup" ] && [ ! -L "$backup" ] || { echo "Backup file is missing" >&2; exit 1; }
     mkdir -m 700 "$OVERWATCH_STATE" || { echo "Restore requires a new state directory" >&2; exit 1; }
-    if ! cp "$backup" "$OVERWATCH_STATE/overwatch.sqlite" || ! kujo run --untrusted --allow-clock --allow-env-read --allow-database --allow-fs-read --allow-process-exec src/cli.kujo -- verify; then
-        rm -f "$OVERWATCH_STATE/overwatch.sqlite" "$OVERWATCH_STATE/overwatch.sqlite-wal" "$OVERWATCH_STATE/overwatch.sqlite-shm"
+    restored="$OVERWATCH_STATE/overwatch.sqlite"
+    verify_restore() {
+        cp "$backup" "$restored" || return 1
+        chmod 600 "$restored" || return 1
+        if [ -n "$receipt" ]; then
+            "$project/overwatch" backup-check-files "$restored" "$receipt" >/dev/null || return 1
+        fi
+        database_check=$(sqlite3 -readonly "$restored" 'PRAGMA quick_check; PRAGMA user_version;') || return 1
+        case "$database_check" in
+          "$(printf 'ok\n1')"|"$(printf 'ok\n2')"|"$(printf 'ok\n3')"|"$(printf 'ok\n4')"|"$(printf 'ok\n5')"|"$(printf 'ok\n6')") ;;
+          *) echo "Backup is corrupt or has an incompatible schema" >&2; return 1 ;;
+        esac
+        kujo run --untrusted --allow-clock --allow-env-read --allow-database --allow-fs-read --allow-process-exec src/cli.kujo -- verify
+    }
+    if ! verify_restore; then
+        for file in "$restored" "$restored-wal" "$restored-shm"; do
+            if [ -f "$file" ]; then unlink "$file"; fi
+        done
         rmdir "$OVERWATCH_STATE"
         exit 1
     fi
@@ -185,6 +212,10 @@ case "${1:-}" in
         [ "$#" -eq 6 ] || { echo "Run overwatch help for sensor-enroll arguments" >&2; exit 1; }
         case "$6" in /*) ;; *) set -- "$1" "$2" "$3" "$4" "$5" "$caller/$6" ;; esac
         private_credential "$6" || { echo "Sensor credential needs an owner-only regular file" >&2; exit 1; }
+        ;;
+    backup-list)
+        [ "$#" -eq 1 ] || { echo "backup-list takes no arguments" >&2; exit 1; }
+        exec "$project/scripts/managed-backup" list
         ;;
     backup|exchange-verify|brief-verify)
         [ "$#" -eq 2 ] || { echo "Specify a file path" >&2; exit 1; }

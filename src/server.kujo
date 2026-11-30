@@ -1,7 +1,7 @@
 from src.store import connection, migrate, failed
 from src.observations import verify_record, valid_identifier
 from src.alerts import alert_list, update_alert
-from src.service import module_list, configure_module, observation_page, finding_page, history_filter
+from src.service import module_list, configure_module, observation_page, finding_page, history_filter, rollup_span, archived_measurements
 from src.reviews import add_review, review_entries
 from src.replay import replay_finding
 from src.timeline import timeline
@@ -324,9 +324,20 @@ server := server.route("GET", "/api/v1/job-result", func(req) {
         return respond(status,{"error":stored["error"]})
     }
     if stored["kind"]!="report" && format!="json" {
-        return respond(400,{"error":"Verification results use JSON"})
+        return respond(400,{"error":"Only report results support alternate formats"})
     }
     return format_response(stored["data"],format)
+})
+server := server.route("GET", "/api/v1/rollups", func(req) {
+    if !authorized(req) {
+        return denied()
+    }
+    query := query_filters(req)
+    span := rollup_span(param(req,"tier","daily"))
+    if len(query)==0 || span==0 || query["until"]<=query["since"] {
+        return respond(400,{"error":"Invalid rollup query"})
+    }
+    return deliver(archived_measurements(db,source_for(req),span,query["since"],query["until"],query["module"]))
 })
 server := server.route("GET", "/api/v1/evidence", func(req) {
     if !authorized(req) {

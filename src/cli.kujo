@@ -1,5 +1,5 @@
 from src.store import connection, migrate, failed, retain
-from src.service import module_list, configure_module, register_asset, update_finding, history, findings
+from src.service import module_list, configure_module, register_asset, update_finding, history, findings, rollup_span, archived_measurements
 from src.demo import demo
 from src.reviews import add_review, review_entries
 from src.replay import replay_finding
@@ -7,6 +7,7 @@ from src.timeline import timeline
 from src.sensors import enroll_sensor, rotate_sensor, revoke_sensor, list_sensors
 from src.reporting import report_catalog, generate_report
 from src.report_formats import report_format, render_report, inspect_report_bundle
+from src.backups import backup_receipt, verify_backup, compact_database, limited_snapshot
 from src.jobs import schedule_job, job_enabled, jobs, job_history, job_result, run_due_job
 from src.inventory import inventory
 from src.alerts import alert_list, alert_policies, configure_alerts, update_alert
@@ -46,7 +47,8 @@ if command == "help" {
     print("inventory AUTHORIZED_PRIVATE_IPV4_CIDR | exchange local|synthetic | exchange-verify PATH")
     print("alerts local|synthetic | alert-policy [MODULE enable|disable COOLDOWN_SECONDS] | alert ID acknowledged|resolved")
     print("brief-types | brief TYPE SOURCE SINCE UNTIL [json|csv|markdown|html|bundle] | brief-verify FILE")
-    print("jobs | schedule NAME report TYPE SOURCE MINUTES | schedule NAME verify MINUTES")
+    print("jobs | schedule NAME report TYPE SOURCE MINUTES | schedule NAME verify|backup|compact MINUTES")
+    print("backup-list | backup-verify SNAPSHOT_DIR | compact | rollups SOURCE hourly|daily SINCE UNTIL")
     print("job-enable NAME on|off | job-runs NAME | job-result RUN_ID [FORMAT] | jobs-tick")
     print("sensors | sensor-readings MODULE | sensor-enroll ID LABEL SCOPE MODULES TOKEN_FILE | sensor-rotate ID TOKEN_FILE | sensor-revoke ID")
     print("sensor-listen PRIVATE_BIND PORT CERT_PEM KEY_PEM")
@@ -59,13 +61,30 @@ if command == "version" {
     exit(0)
 }
 
+if command == "backup-receipt" && len(argv)==3 {
+    result := backup_receipt(argv[1],to_int(argv[2]))
+    if has_key(result,"error") {
+        abort(result["error"])
+    }
+    output(result)
+    exit(0)
+}
+if command == "backup-check-files" && len(argv)==3 {
+    result := verify_backup(argv[1],argv[2])
+    if has_key(result,"error") {
+        abort(result["error"])
+    }
+    output(result)
+    exit(0)
+}
+
 db := connection()
 if failed(db) || !migrate(db) {
     abort("Storage initialization failed")
 }
 
 if command == "init" {
-    output({"status":"ready","schema":5})
+    output({"status":"ready","schema":6})
 } else if command == "status" || command == "doctor" {
     output({"version":"0.1.0","modules":module_list(db),"database":db_query(db,"PRAGMA quick_check",[]),"radio":"synthetic only","external_services":"disabled"})
 } else if command == "demo" && len(argv) == 1 {
@@ -186,8 +205,8 @@ if command == "init" {
     output(jobs(db))
 } else if command == "schedule" && len(argv)==6 && argv[2]=="report" {
     mutation(schedule_job(db,argv[1],"report",argv[3],argv[4],to_int(argv[5])),"updated")
-} else if command == "schedule" && len(argv)==4 && argv[2]=="verify" {
-    mutation(schedule_job(db,argv[1],"verify","","local",to_int(argv[3])),"updated")
+} else if command == "schedule" && len(argv)==4 && contains(["verify","backup","compact"],argv[2]) {
+    mutation(schedule_job(db,argv[1],argv[2],"","local",to_int(argv[3])),"updated")
 } else if command == "job-enable" && len(argv)==3 && contains(["on","off"],argv[2]) {
     enabled := 0
     if argv[2]=="on" {
@@ -286,6 +305,25 @@ if command == "init" {
         abort("Retention failed")
     }
     output({"status":"retained"})
+} else if command=="rollups" && len(argv)==5 {
+    span := rollup_span(argv[2])
+    since := to_int(argv[3])
+    until := to_int(argv[4])
+    if !contains(["local","sensor","synthetic"],argv[1]) || span==0 || failed(since) || failed(until) || since<0 || until<=since {
+        abort("Invalid rollup query")
+    }
+    output(archived_measurements(db,argv[1],span,since,until,""))
+} else if command == "compact" && len(argv)==1 {
+    result := compact_database(db)
+    if has_key(result,"error") {
+        abort(result["error"])
+    }
+    output(result)
+} else if command == "backup-limited" && len(argv)==3 {
+    if !limited_snapshot(db,argv[1],to_int(argv[2])) {
+        abort("Backup exceeds its size allowance or could not be written")
+    }
+    output({"status":"backup written"})
 } else if command == "backup" && len(argv) == 2 {
     result := db_execute(db, "VACUUM INTO ?", [argv[1]])
     if failed(result) {

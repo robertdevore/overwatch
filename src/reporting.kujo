@@ -86,6 +86,7 @@ func report_snapshot(db, spec, source, since, until) {
     prior_since := to_int(max(0,since-width))
     current_data := []
     previous_data := []
+    archived := []
     events := []
     engineering := []
     limitations := ["Results cover retained records in the selected source and interval.", "Reproduction confirms detector arithmetic against retained inputs. Physical accuracy requires independent validation."]
@@ -97,6 +98,7 @@ func report_snapshot(db, spec, source, since, until) {
     if contains(["measurements","wireless"],mode) {
         current_data = measurements(db,source,spec["module"],mode=="wireless",since,until)
         previous_data = measurements(db,source,spec["module"],mode=="wireless",prior_since,since)
+        archived = db_query(db,"SELECT module,metric,unit,SUM(samples) AS samples,MIN(low) AS low,MAX(high) AS high,CASE WHEN metric!='channel' THEN SUM(value_sum)/SUM(samples) END AS mean,MIN(first_ts) AS first_ts,MAX(last_ts) AS last_ts,SUM(finding_count) AS finding_count FROM observation_rollups WHERE source=? AND span=86400 AND bucket>=? AND bucket+span<=? AND (?='' OR module=? OR (? AND module='bluetooth')) GROUP BY module,metric,unit ORDER BY module,metric,unit",[source,since,until,spec["module"],spec["module"],mode=="wireless"])
     }
     if mode == "events" {
         events = timeline(db,source,"",since,until-1)
@@ -118,7 +120,7 @@ func report_snapshot(db, spec, source, since, until) {
     }
     if mode == "diagnostics" && source == "local" {
         engineering = db_query(db,"SELECT id,enabled,interval_s,last_attempt,health FROM modules ORDER BY id",[])
-        storage := db_query(db,"SELECT 'storage' AS id,(SELECT page_count FROM pragma_page_count()) AS pages,(SELECT page_size FROM pragma_page_size()) AS bytes_per_page,(SELECT freelist_count FROM pragma_freelist_count()) AS reusable_pages",[])
+        storage := db_query(db,"SELECT 'storage' AS id,(SELECT page_count FROM pragma_page_count()) AS pages,(SELECT page_size FROM pragma_page_size()) AS bytes_per_page,(SELECT freelist_count FROM pragma_freelist_count()) AS reusable_pages,(SELECT max_page_count FROM pragma_max_page_count()) AS page_limit",[])
         if failed(storage) || failed(engineering) {
             return {"error":"diagnostics-query-failed"}
         }
@@ -131,7 +133,7 @@ func report_snapshot(db, spec, source, since, until) {
     if spec["module"] == "radio" && source == "local" {
         limitations = append(limitations,"Receiver-backed RF sampling is currently unqualified.")
     }
-    if failed(current_data) || failed(previous_data) || failed(events) || failed(engineering) {
+    if failed(current_data) || failed(previous_data) || failed(archived) || failed(events) || failed(engineering) {
         return {"error":"report-query-failed"}
     }
     event_rows := []
@@ -158,14 +160,21 @@ func report_snapshot(db, spec, source, since, until) {
     for row in current_data {
         observed = observed + row["samples"]
     }
-    if observed == 0 && len(summaries["records"]) == 0 && len(event_rows) == 0 {
+    archived_samples := 0
+    for row in archived {
+        archived_samples = archived_samples+row["samples"]
+    }
+    if len(archived)>0 {
+        limitations = append(limitations,"Archived measurements cover expired raw records only. The report includes whole retained daily buckets and does not mix them with raw totals.")
+    }
+    if observed == 0 && len(archived)==0 && len(summaries["records"]) == 0 && len(event_rows) == 0 {
         questions = append(questions,"Was in-scope collection active and retained throughout the selected interval?")
     }
     recommendations := ["Check collection coverage before drawing conclusions from absent or sparse records."]
     if len(summaries["records"]) > summaries["reproduced"] {
         recommendations = append(recommendations,"Inspect unavailable or contradictory finding evidence before relying on the summary.")
     }
-    return {"schema":"overwatch.report/v1","source":source,"kind":spec["id"],"title":spec["title"],"period":{"since":since,"until_exclusive":until,"previous_since":prior_since},"generated_at":to_int(now()),"generator":"deterministic","summary":to_string(observed)+" measurements, "+to_string(len(event_rows))+" timeline events, "+to_string(len(engineering))+" operational records and "+to_string(summaries["reproduced"])+" reproduced findings shown.","measurements":current_data,"previous_measurements":previous_data,"comparisons":comparisons(current_data,previous_data),"findings":summaries["records"],"events":event_rows,"operational_records":engineering,"collection_limits":limitations,"unresolved_questions":questions,"recommendations":recommendations}
+    return {"schema":"overwatch.report/v1","source":source,"kind":spec["id"],"title":spec["title"],"period":{"since":since,"until_exclusive":until,"previous_since":prior_since},"generated_at":to_int(now()),"generator":"deterministic","summary":to_string(observed)+" measurements in raw detail, "+to_string(archived_samples)+" archived measurements, "+to_string(len(event_rows))+" timeline events, "+to_string(len(engineering))+" operational records and "+to_string(summaries["reproduced"])+" reproduced findings shown.","measurements":current_data,"previous_measurements":previous_data,"archived_measurements":archived,"comparisons":comparisons(current_data,previous_data),"findings":summaries["records"],"events":event_rows,"operational_records":engineering,"collection_limits":limitations,"unresolved_questions":questions,"recommendations":recommendations}
 }
 
 export func generate_report(db, kind, source, since, until) {

@@ -3,12 +3,16 @@ export func failed(result) {
 }
 
 export func connection() {
+    page_limit := env_int("OVERWATCH_DB_MAX_PAGES",16384)
+    if failed(page_limit) || page_limit<1024 || page_limit>65536 {
+        throw "OVERWATCH_DB_MAX_PAGES must be between 1024 and 65536"
+    }
     root := env("OVERWATCH_STATE")
     db := db_connect("sqlite", root + "/overwatch.sqlite")
     if failed(db) {
         return db
     }
-    for pragma in ["PRAGMA busy_timeout=4000", "PRAGMA foreign_keys=ON", "PRAGMA journal_mode=WAL", "PRAGMA max_page_count=16384"] {
+    for pragma in ["PRAGMA busy_timeout=4000", "PRAGMA foreign_keys=ON", "PRAGMA journal_mode=WAL", "PRAGMA max_page_count="+to_string(page_limit)] {
         result := db_query(db, pragma, [])
         if failed(result) {
             return result
@@ -19,21 +23,21 @@ export func connection() {
 
 export func migrate(db) {
     version := db_query(db, "PRAGMA user_version", [])
-    if failed(version) || version[0]["user_version"] > 5 {
+    if failed(version) || version[0]["user_version"] > 6 {
         return false
     }
-    if version[0]["user_version"] == 5 {
+    if version[0]["user_version"] == 6 {
         return true
     }
     if failed(db_begin_immediate(db)) {
         return false
     }
     current := db_query(db, "PRAGMA user_version", [])
-    if failed(current) || current[0]["user_version"] > 5 {
+    if failed(current) || current[0]["user_version"] > 6 {
         db_rollback(db)
         return false
     }
-    if current[0]["user_version"] == 5 {
+    if current[0]["user_version"] == 6 {
         return !failed(db_commit(db))
     }
     statements := [
@@ -85,6 +89,28 @@ export func migrate(db) {
     ] {
         statements = append(statements,sql)
     }
+    for sql in [
+        "ALTER TABLE job_runs RENAME TO job_runs_previous",
+        "ALTER TABLE jobs RENAME TO jobs_previous",
+        "CREATE TABLE jobs (name TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('report','verify','backup','compact')), report_kind TEXT NOT NULL, source TEXT NOT NULL CHECK(source IN ('local','synthetic','sensor')), every_min INTEGER NOT NULL CHECK(every_min BETWEEN 5 AND 43200), enabled INTEGER NOT NULL CHECK(enabled IN (0,1)), next_due INTEGER NOT NULL)",
+        "CREATE TABLE job_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL REFERENCES jobs(name), kind TEXT NOT NULL, report_kind TEXT NOT NULL, source TEXT NOT NULL, started INTEGER NOT NULL, deadline INTEGER NOT NULL, finished INTEGER, status TEXT NOT NULL CHECK(status IN ('running','completed','failed','interrupted')), summary TEXT NOT NULL DEFAULT '', result TEXT, digest TEXT)",
+        "INSERT INTO jobs SELECT * FROM jobs_previous",
+        "INSERT INTO job_runs SELECT * FROM job_runs_previous",
+        "INSERT INTO sqlite_sequence(name,seq) SELECT 'job_runs',seq FROM sqlite_sequence WHERE name='job_runs_previous' AND NOT EXISTS(SELECT 1 FROM sqlite_sequence WHERE name='job_runs')",
+        "UPDATE sqlite_sequence SET seq=MAX(seq,COALESCE((SELECT seq FROM sqlite_sequence WHERE name='job_runs_previous'),0)) WHERE name='job_runs'",
+        "DROP TABLE job_runs_previous",
+        "DROP TABLE jobs_previous",
+        "CREATE INDEX job_runs_name ON job_runs(name,id DESC)",
+        "CREATE UNIQUE INDEX job_runs_active ON job_runs(name) WHERE status='running'",
+        "CREATE UNIQUE INDEX job_singleton_maintenance ON jobs(kind) WHERE kind IN ('backup','compact')",
+        "CREATE TRIGGER job_created_audit AFTER INSERT ON jobs BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'workflow-created:' || new.kind,new.name); END",
+        "CREATE TRIGGER job_enabled_audit AFTER UPDATE OF enabled ON jobs WHEN old.enabled!=new.enabled BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'workflow-enabled:' || new.enabled,new.name); END",
+        "CREATE TABLE observation_rollups (source TEXT NOT NULL,span INTEGER NOT NULL CHECK(span IN (3600,86400)),bucket INTEGER NOT NULL,module TEXT NOT NULL,metric TEXT NOT NULL,unit TEXT NOT NULL,samples INTEGER NOT NULL,value_sum REAL NOT NULL,low REAL NOT NULL,high REAL NOT NULL,first_ts INTEGER NOT NULL,last_ts INTEGER NOT NULL,finding_count INTEGER NOT NULL,PRIMARY KEY(source,span,bucket,module,metric,unit)) WITHOUT ROWID",
+        "CREATE INDEX rollup_age ON observation_rollups(span,bucket)",
+        "PRAGMA user_version=6"
+    ] {
+        statements = append(statements,sql)
+    }
     for sql in statements {
         if failed(db_execute(db, sql, [])) {
             db_rollback(db)
@@ -98,15 +124,31 @@ export func migrate(db) {
     return true
 }
 
-export func retain(db, days) {
-    if type(days) != "int" || days < 1 || days > 365 {
+func retain_rollup(db,span,days,cutoff,sequence_limit) {
+    oldest := to_int(now())-days*86400
+    if days>0 {
+        sql := "INSERT INTO observation_rollups(source,span,bucket,module,metric,unit,samples,value_sum,low,high,first_ts,last_ts,finding_count) SELECT o.source,?,(o.ts / ?) * ?,o.module,o.metric,o.unit,count(*),sum(o.value),min(o.value),max(o.value),min(o.ts),max(o.ts),count(f.id) FROM observations o LEFT JOIN findings f ON f.id=o.seq WHERE (o.ingested<? OR o.seq<=?) AND o.ts>=? GROUP BY o.source,3,o.module,o.metric,o.unit ON CONFLICT(source,span,bucket,module,metric,unit) DO UPDATE SET samples=samples+excluded.samples,value_sum=value_sum+excluded.value_sum,low=min(low,excluded.low),high=max(high,excluded.high),first_ts=min(first_ts,excluded.first_ts),last_ts=max(last_ts,excluded.last_ts),finding_count=finding_count+excluded.finding_count"
+        if failed(db_execute(db,sql,[span,span,span,cutoff,sequence_limit,oldest])) {
+            return false
+        }
+        return !failed(db_execute(db,"DELETE FROM observation_rollups WHERE span=? AND bucket+span<=?",[span,oldest]))
+    }
+    return !failed(db_execute(db,"DELETE FROM observation_rollups WHERE span=?",[span]))
+}
+
+func retain_once(db, days) {
+    hourly := env_int("OVERWATCH_HOURLY_DAYS",90)
+    daily := env_int("OVERWATCH_DAILY_DAYS",365)
+    max_rows := env_int("OVERWATCH_RAW_MAX_ROWS",100000)
+    if type(days) != "int" || days < 1 || days > 365 || failed(hourly) || hourly<0 || hourly>180 || failed(daily) || daily<0 || daily>1095 || failed(max_rows) || max_rows<1000 || max_rows>100000 {
         return false
     }
     if failed(db_begin_immediate(db)) {
         return false
     }
     cutoff := now() - days * 86400
-    if failed(db_execute(db, "DELETE FROM observations WHERE ingested < ? OR seq <= (SELECT MAX(seq)-100000 FROM observations)", [cutoff])) || failed(db_execute(db, "DELETE FROM audit WHERE ts < ? OR id <= (SELECT MAX(id)-10000 FROM audit)", [cutoff])) || failed(db_execute(db,"DELETE FROM job_runs WHERE finished<?",[cutoff])) {
+    limit := db_query(db,"SELECT COALESCE(MAX(seq),0)-? AS bound FROM observations",[max_rows])
+    if failed(limit) || !retain_rollup(db,3600,hourly,cutoff,limit[0]["bound"]) || !retain_rollup(db,86400,daily,cutoff,limit[0]["bound"]) || failed(db_execute(db, "DELETE FROM observations WHERE ingested < ? OR seq <= ?", [cutoff,limit[0]["bound"]])) || failed(db_execute(db, "DELETE FROM audit WHERE ts < ? OR id <= (SELECT MAX(id)-10000 FROM audit)", [cutoff])) || failed(db_execute(db,"DELETE FROM job_runs WHERE finished<?",[cutoff])) {
         db_rollback(db)
         return false
     }
@@ -115,4 +157,17 @@ export func retain(db, days) {
         return false
     }
     return true
+}
+
+export func retain(db,days) {
+    try {
+        return retain_once(db,days)
+    } except err {
+        try {
+            db_rollback(db)
+        } except rollback_error {
+            # Validation or lock acquisition may fail before the transaction starts.
+        }
+        return false
+    }
 }

@@ -14,6 +14,11 @@
       "params": {"command": "python3 tests/sensors.py"}
     },
     {
+      "name": "managed backup, compaction and tiered retention checks",
+      "check": "command_succeeds",
+      "params": {"command": "python3 tests/maintenance.py"}
+    },
+    {
       "name": "named Kujo CLI entry point",
       "check": "output_contains",
       "params": {"command": "./overwatch version", "expected": "0.1.0"}

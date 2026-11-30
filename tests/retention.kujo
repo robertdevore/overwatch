@@ -1,0 +1,35 @@
+from src.store import connection, retain, failed
+from src.observations import ingest
+from src.service import archived_measurements
+
+db := connection()
+stamp := to_int(now())-3*86400
+for i in range(0,7) {
+    value := -52
+    if i==6 {
+        value = -85
+    }
+    row := {"module":"wifi","subject":"fixture-id","metric":"signal","unit":"dBm","ts":stamp+i,"value":value,"quality":"good"}
+    assert(ingest(db,row,"synthetic")=="stored","fixture observation")
+}
+assert(!failed(db_execute(db,"UPDATE observations SET ingested=1",[])),"age test observations")
+assert(retain(db,1),"archive before deletion")
+assert(retain(db,1),"repeat retention without duplicating aggregates")
+counts := db_query(db,"SELECT COUNT(*) AS count FROM observations",[])
+assert(counts[0]["count"]==0,"remove raw rows")
+daily := archived_measurements(db,"synthetic",86400,0,to_int(now()),"wifi")
+hourly := archived_measurements(db,"synthetic",3600,0,to_int(now()),"wifi")
+total_daily := 0
+total_hourly := 0
+findings := 0
+for row in daily {
+    total_daily = total_daily+row["samples"]
+    findings = findings+row["finding_count"]
+}
+for row in hourly {
+    total_hourly = total_hourly+row["samples"]
+}
+assert(total_daily==7 && total_hourly==7,"independent aggregate horizons")
+assert(findings==1,"archive count of findings before cascade")
+assert(len(archived_measurements(db,"local",86400,0,to_int(now()),"wifi"))==0,"isolate source")
+print("Tiered retention checks passed")

@@ -1,0 +1,80 @@
+from src.store import failed
+
+export func backup_receipt(path,run_id) {
+    if type(run_id)!="int" || run_id<1 {
+        return {"error":"invalid-backup-id"}
+    }
+    size := file_size(path)
+    if failed(size) || size<1 || size>67108864 {
+        return {"error":"invalid-backup-size"}
+    }
+    digest := sha256_file(path)
+    if failed(digest) {
+        return {"error":"backup-digest-unavailable"}
+    }
+    return {"schema":"overwatch.backup/v1","run_id":run_id,"created_at":to_int(now()),"size_bytes":size,"sha256":digest,"directory":"snapshot-"+to_string(run_id)}
+}
+
+export func valid_backup_receipt(receipt) {
+    if type(receipt)!="dict" || len(receipt)!=6 {
+        return false
+    }
+    for field in ["schema","run_id","created_at","size_bytes","sha256","directory"] {
+        if has_key(receipt,field)==0 {
+            return false
+        }
+    }
+    return receipt["schema"]=="overwatch.backup/v1" && type(receipt["run_id"])=="int" && receipt["run_id"]>0 && type(receipt["created_at"])=="int" && receipt["created_at"]>0 && type(receipt["size_bytes"])=="int" && receipt["size_bytes"]>0 && receipt["size_bytes"]<=67108864 && type(receipt["sha256"])=="string" && regex_match(receipt["sha256"],"^[a-f0-9]{64}$") && receipt["directory"]=="snapshot-"+to_string(receipt["run_id"])
+}
+
+export func verify_backup(path,receipt_path) {
+    size := file_size(receipt_path)
+    if failed(size) || size>4096 {
+        return {"error":"invalid-backup-receipt"}
+    }
+    text := read_file(receipt_path)
+    if failed(text) {
+        return {"error":"invalid-backup-receipt"}
+    }
+    receipt := parse_json(text)
+    if !valid_backup_receipt(receipt) {
+        return {"error":"invalid-backup-receipt"}
+    }
+    snapshot := backup_receipt(path,receipt["run_id"])
+    if has_key(snapshot,"error") || snapshot["sha256"]!=receipt["sha256"] || snapshot["size_bytes"]!=receipt["size_bytes"] {
+        return {"error":"backup-integrity-mismatch"}
+    }
+    return receipt
+}
+
+export func compact_database(db) {
+    before := db_query(db,"PRAGMA page_count",[])
+    checkpoint := db_query(db,"PRAGMA wal_checkpoint(TRUNCATE)",[])
+    if failed(before) || failed(checkpoint) || checkpoint[0]["busy"]!=0 {
+        return {"error":"compaction-busy"}
+    }
+    if failed(db_execute(db,"VACUUM",[])) {
+        return {"error":"compaction-failed"}
+    }
+    after := db_query(db,"PRAGMA page_count",[])
+    checkpoint = db_query(db,"PRAGMA wal_checkpoint(TRUNCATE)",[])
+    if failed(after) || failed(checkpoint) {
+        return {"error":"compaction-status-unavailable"}
+    }
+    return {"schema":"overwatch.compaction/v1","generated_at":to_int(now()),"before_pages":before[0]["page_count"],"after_pages":after[0]["page_count"],"checkpoint_busy":checkpoint[0]["busy"]!=0}
+}
+
+export func limited_snapshot(db,path,limit) {
+    if type(limit)!="int" || limit<1048576 || limit>67108864 {
+        return false
+    }
+    estimate := db_query(db,"SELECT (p.page_count-f.freelist_count)*s.page_size AS estimate FROM pragma_page_count() p,pragma_freelist_count() f,pragma_page_size() s",[])
+    if failed(estimate) || estimate[0]["estimate"]>limit {
+        return false
+    }
+    if failed(db_execute(db,"VACUUM INTO ?",[path])) {
+        return false
+    }
+    size := file_size(path)
+    return !failed(size) && size<=limit
+}
