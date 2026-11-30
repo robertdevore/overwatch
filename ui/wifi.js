@@ -261,9 +261,14 @@ function createWifiPanel() {
         return;
       }
       byId("wifi-status").textContent = "Loading Wi-Fi diagnostics…";
-      const other = new URLSearchParams(request);
-      if (comparison) other.set("asset", comparison.id);
-      const [result, compared] = await Promise.all([api("wifi?" + request), comparison ? api("wifi?" + other) : null]);
+      const result = await api("wifi?" + request);
+      if (ticket !== generation) return;
+      let compared = null;
+      if (comparison) {
+        const other = new URLSearchParams(request);
+        other.set("asset", comparison.id);
+        compared = await api("wifi?" + other);
+      }
       if (ticket === generation) {
         draw(result, point, compared, comparison?.label);
         lastQuery = fingerprint;
