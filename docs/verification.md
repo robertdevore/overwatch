@@ -119,3 +119,7 @@ Chromium exercised the diagnostic panel, filter and accessible signal indicator 
 Schema 11 migration preserved the existing workstation observations. Fixtures exercised a validated match, RSSI and advertised connectability, non-detection, rejection of unknown equipment, in-flight revocation, and redaction from the API, timeline and summary exchange. Chromium exercised the authenticated registry view and adapter health. The integration suite took 14.90 seconds.
 
 The Intel macOS adapter measured aggregate advertisement activity and a non-detection for a supplied fixture UUID in 6.43 seconds. A live positive match and paired-device diagnostics remain unqualified. See the [Bluetooth qualification receipt](../artifacts/bluetooth-equipment.json).
+
+## Citadel file exchange checkpoint
+
+The independent Python signer checked the digest and HMAC for all seven payload kinds. Fixtures exercised redaction, stable keyed references, source and cutoff selection, private key file permissions, invalid fields, recomputed digests without a valid MAC, duplicate JSON keys, and validation without a state directory. The exchange suite took 5.50 seconds. The [qualification receipt](../artifacts/citadel-exchange.json) records the Eval result.

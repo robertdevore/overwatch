@@ -34,7 +34,11 @@ Requests must target `127.0.0.1:<port>`. Static UI files require the expected Ho
 
 Cursor queries return at most 250 results in ascending sequence order. Advance the cursor to the last returned sequence or ID. The browser checks the latest bounded page every five seconds while visible. Cursor delivery is pull-based. Each browser request expires locally after eight seconds and the browser avoids concurrent refresh cycles.
 
-## Citadel summary exchange v1
+## Citadel exchange
+
+See the [authenticated file exchange specification](citadel.md) for the seven payload types and local validation workflow.
+
+### Legacy summary exchange v1
 
 `overwatch exchange local` or `overwatch exchange synthetic` explicitly creates a local envelope. It declares `overwatch.environment-summary/v1`, producer version, digest algorithm, digest and the exact UTF-8 `payload_json` string. The digest is SHA-256 of those payload bytes. Receiver validation checks the envelope, type, digest, whitelisted measurement series and aggregate consistency. The recipient can run `overwatch exchange-verify PATH` without importing any data. The schema has no identifiers, precise timestamps, notes, credentials, raw source data or findings. Sample counts and extrema still disclose aggregate operating conditions, so review exports before sharing. The included fixture is synthetic. No integration endpoint, automatic delivery or Citadel installation is required.
 

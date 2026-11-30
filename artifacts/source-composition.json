@@ -3,14 +3,14 @@
     "CSS": 111,
     "HTML": 204,
     "JavaScript": 1519,
-    "Kujo": 4564,
+    "Kujo": 4990,
     "Objective-C": 476,
-    "POSIX shell": 489
+    "POSIX shell": 513
   },
   "verification": {
     "JavaScript": 185,
     "Kujo": 412,
     "POSIX shell": 10,
-    "Python": 1069
+    "Python": 1201
   }
 }

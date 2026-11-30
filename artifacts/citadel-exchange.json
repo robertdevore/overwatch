@@ -1,0 +1,23 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "db8527c41e9c97380322c139086b2d00c303a18b",
+  "kujo": "1.10.0",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "exchange_schema": "overwatch.citadel-exchange/v1",
+  "checks": {
+    "spec": "pass",
+    "seven_export_kinds": "pass",
+    "independent_digest_and_hmac": "pass",
+    "private_keys_and_read_only_verification": "pass",
+    "source_scope_redaction_and_evidence_links": "pass",
+    "strict_payload_and_tamper_rejection": "pass"
+  },
+  "exchange_suite_wall_seconds": 5.5,
+  "eval": {
+    "run_id": "eval-7718dcf0-1766-4086-bffe-e877e2bb8dbb",
+    "passed": 6,
+    "failed": 0,
+    "verdict": "pass"
+  },
+  "runledger": "2026-11-30-codex-overwatch-authenticated-citadel-file-exchange-qualification-001"
+}
