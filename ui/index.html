@@ -272,6 +272,16 @@
         <label>Router <select id="router-profile"></select></label>
         <label>Snapshot <select id="router-snapshot"></select></label>
         <button type="button" class="secondary" id="router-refresh">Refresh snapshots</button>
+        <form class="inline" id="router-neighbor-policy-form" hidden>
+          <label>Neighbor collection
+            <select name="policy">
+              <option value="gateway-only">Gateway only</option>
+              <option value="scoped-neighbors">Gateway and scoped neighbors</option>
+            </select>
+          </label>
+          <button type="submit" class="secondary">Save neighbor policy</button>
+          <span id="router-policy-status" role="status"></span>
+        </form>
         <p id="router-status" role="status"></p>
         <div id="router-snapshot-view"></div>
       </div>

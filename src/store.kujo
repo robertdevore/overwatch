@@ -25,21 +25,21 @@ export func connection() {
 
 export func migrate(db) {
     version := db_query(db, "PRAGMA user_version", [])
-    if failed(version) || version[0]["user_version"] > 26 {
+    if failed(version) || version[0]["user_version"] > 27 {
         return false
     }
-    if version[0]["user_version"] == 26 {
+    if version[0]["user_version"] == 27 {
         return true
     }
     if failed(db_begin_immediate(db)) {
         return false
     }
     current := db_query(db, "PRAGMA user_version", [])
-    if failed(current) || current[0]["user_version"] > 26 {
+    if failed(current) || current[0]["user_version"] > 27 {
         db_rollback(db)
         return false
     }
-    if current[0]["user_version"] == 26 {
+    if current[0]["user_version"] == 27 {
         return !failed(db_commit(db))
     }
     statements := [
@@ -353,12 +353,21 @@ export func migrate(db) {
             statements = append(statements,sql)
         }
     }
+    if current[0]["user_version"] < 26 {
+        for sql in [
+            "ALTER TABLE modules ADD COLUMN identity_policy TEXT NOT NULL DEFAULT 'authorized' CHECK(identity_policy='authorized' OR (id IN ('wifi','bluetooth') AND identity_policy='aggregate-only'))",
+            "CREATE TRIGGER module_identity_policy_changed AFTER UPDATE OF identity_policy ON modules WHEN old.identity_policy!=new.identity_policy BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'module-identity-policy',new.id); UPDATE availability_rules SET pending='[]' WHERE new.id='bluetooth' AND kind='bluetooth' AND ends_after IS NULL AND pending!='[]'; DELETE FROM wifi_ap_status WHERE new.id='wifi'; END",
+            "DROP TRIGGER stream_audit",
+            stream_audit,
+            "PRAGMA user_version=26"
+        ] {
+            statements = append(statements,sql)
+        }
+    }
     for sql in [
-        "ALTER TABLE modules ADD COLUMN identity_policy TEXT NOT NULL DEFAULT 'authorized' CHECK(identity_policy='authorized' OR (id IN ('wifi','bluetooth') AND identity_policy='aggregate-only'))",
-        "CREATE TRIGGER module_identity_policy_changed AFTER UPDATE OF identity_policy ON modules WHEN old.identity_policy!=new.identity_policy BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'module-identity-policy',new.id); UPDATE availability_rules SET pending='[]' WHERE new.id='bluetooth' AND kind='bluetooth' AND ends_after IS NULL AND pending!='[]'; DELETE FROM wifi_ap_status WHERE new.id='wifi'; END",
-        "DROP TRIGGER stream_audit",
-        stream_audit,
-        "PRAGMA user_version=26"
+        "ALTER TABLE router_profiles ADD COLUMN neighbor_policy TEXT NOT NULL DEFAULT 'scoped-neighbors' CHECK(neighbor_policy IN ('scoped-neighbors','gateway-only'))",
+        "CREATE TRIGGER router_neighbor_policy_audit AFTER UPDATE OF neighbor_policy ON router_profiles WHEN old.neighbor_policy!=new.neighbor_policy BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'router-neighbor-policy',new.id); END",
+        "PRAGMA user_version=27"
     ] {
         statements = append(statements,sql)
     }

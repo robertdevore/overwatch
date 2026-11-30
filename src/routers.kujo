@@ -14,7 +14,7 @@ export func register_router(db,id,adapter,host,port,scope) {
     if host!="127.0.0.1" && (!regex_match(host,"^([1-9][0-9]{0,2})(\\.(0|[1-9][0-9]{0,2})){3}$") || len(scope_for(host+"/32"))==0) {
         return "invalid"
     }
-    result := db_query(db,"INSERT INTO router_profiles(id,adapter,host,port,scope) SELECT ?,?,?,?,? WHERE (SELECT count(*) FROM router_profiles)<16 ON CONFLICT DO NOTHING RETURNING id",[id,adapter,host,port,scope])
+    result := db_query(db,"INSERT INTO router_profiles(id,adapter,host,port,scope,neighbor_policy) SELECT ?,?,?,?,?,'gateway-only' WHERE (SELECT count(*) FROM router_profiles)<16 ON CONFLICT DO NOTHING RETURNING id",[id,adapter,host,port,scope])
     if failed(result) {
         return "storage-error"
     }
@@ -30,6 +30,21 @@ export func router_enabled(db,id,value) {
         return "storage-error"
     }
     if len(result)==0 {
+        return "missing"
+    }
+    return "updated"
+}
+
+export func configure_router_neighbor_policy(db,id,policy) {
+    if !valid_identifier(id) || len(id)>32 || !contains(["gateway-only","scoped-neighbors"],policy) {
+        return "invalid"
+    }
+    sql := "UPDATE router_profiles SET revision=revision+CASE WHEN neighbor_policy!=? THEN 1 ELSE 0 END,status=CASE WHEN neighbor_policy!=? AND status='polling' THEN 'ready' ELSE status END,neighbor_policy=? WHERE id=? RETURNING id"
+    rows := db_query(db,sql,[policy,policy,policy,id])
+    if failed(rows) {
+        return "storage-error"
+    }
+    if len(rows)==0 {
         return "missing"
     }
     return "updated"
@@ -172,10 +187,14 @@ func persist_poll(db,profile,claim,neighbors,gateways) {
         return {"error":"storage-error"}
     }
     updated := db_query(db,"UPDATE router_profiles SET last_success=?,status='ready' WHERE id=? AND enabled=1 AND last_attempt=? AND revision=? RETURNING id",[stamp,id,claim,profile["revision"]])
-    if failed(updated) || len(updated)!=1 {
+    if failed(updated) {
         return abort_poll(db)
     }
-    snapshot := {"version":1,"adapter":profile["adapter"],"router":id,"scope":profile["scope"],"ts":stamp,"neighbors":neighbors,"gateways":gateways}
+    if len(updated)!=1 {
+        db_rollback(db)
+        return {"error":"router-poll-interrupted"}
+    }
+    snapshot := {"version":1,"adapter":profile["adapter"],"router":id,"scope":profile["scope"],"ts":stamp,"neighbor_policy":profile["neighbor_policy"],"neighbors":neighbors,"gateways":gateways}
     payload := to_json(snapshot)
     if failed(db_execute(db,"INSERT INTO router_snapshots(router,ts,payload,digest) VALUES(?,?,?,?)",[id,stamp,payload,sha256(payload)])) || failed(db_execute(db,"DELETE FROM router_snapshots WHERE router=? AND id NOT IN(SELECT id FROM router_snapshots WHERE router=? ORDER BY id DESC LIMIT 32)",[id,id])) {
         return abort_poll(db)
@@ -227,7 +246,10 @@ export func poll_router(db,id,ca,credentials) {
         if failed(active) || len(active)!=1 {
             return {"error":"router-poll-interrupted"}
         }
-        neighbors = scoped_arp(api_get(profile,"/api/diagnostics/interface/get_arp",ca,credential["key"],credential["secret"]),scope_for(profile["scope"]))
+        neighbors = []
+        if profile["neighbor_policy"]=="scoped-neighbors" {
+            neighbors = scoped_arp(api_get(profile,"/api/diagnostics/interface/get_arp",ca,credential["key"],credential["secret"]),scope_for(profile["scope"]))
+        }
     }
     if type(neighbors)!="array" {
         db_execute(db,"UPDATE router_profiles SET status='poll-failed' WHERE id=? AND enabled=1 AND last_attempt=? AND revision=?",[id,stamp,profile["revision"]])

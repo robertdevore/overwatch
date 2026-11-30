@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Schema 27 defaults new router profiles to gateway-only collection and lets operators opt in to scoped neighbor snapshots.
+
 - Schema 26 adds independent aggregate-only identity policies for Wi-Fi and Bluetooth collection.
 
 - Schema 25 adds local Wi-Fi and network interface selection with separate name-scoped observation series.

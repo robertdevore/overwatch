@@ -44,7 +44,8 @@ def main():
                 if self.headers.get("Authorization") != token:
                     self.send_error(401)
                     return
-                if mode[0] == "hold" and self.path == "/api/routes/gateway/status":
+                held_path = {"hold": "/api/routes/gateway/status", "hold-arp": "/api/diagnostics/interface/get_arp"}
+                if self.path == held_path.get(mode[0]):
                     request_in_flight.set()
                     if not allow_reply.wait(timeout=3):
                         self.send_error(503)
@@ -86,6 +87,7 @@ def main():
                 run(env, APP, "router-add", "public", "opnsense", "203.0.113.1", port, "192.168.43.0/24", ok=False)
                 run(env, APP, "router-add", "floor", "opnsense", "127.0.0.1", port, "192.168.43.0/24")
                 assert json.loads(run(env, APP, "router-history", "floor")) == []
+                run(env, APP, "router-neighbor-policy", "floor", "scoped-neighbors")
                 result = json.loads(run(env, APP, "router-poll", "floor", cert, credentials))
                 assert calls == ["/api/routes/gateway/status", "/api/diagnostics/interface/get_arp"]
                 assert result["neighbors"] == [{"address":"192.168.43.2","interface":"igb1","evidence":"router-cache"}]
@@ -107,6 +109,15 @@ def main():
                 run(env, APP, "router-enable", "floor", "off")
                 run(env, APP, "router-poll", "floor", cert, credentials, ok=False)
                 assert len(calls) == 2
+                run(env, APP, "router-add", "privacy", "opnsense", "127.0.0.1", port, "192.168.43.0/24")
+                gateway_only = json.loads(run(env, APP, "router-poll", "privacy", cert, credentials))
+                assert gateway_only["neighbor_policy"] == "gateway-only" and gateway_only["neighbors"] == [] and len(gateway_only["gateways"]) == 2
+                assert calls[2:] == ["/api/routes/gateway/status"]
+                privacy = json.loads(run(env, APP, "topology", "router", "privacy"))
+                assert privacy["neighbor_policy"] == "gateway-only" and {node["kind"] for node in privacy["nodes"]} == {"managed-router", "gateway"}
+                run(env, APP, "router-neighbor-policy", "privacy", "scoped-neighbors")
+                run(env, APP, "router-poll", "privacy", cert, credentials, ok=False)
+                assert len(calls) == 3, "policy updates preserve the poll rate limit"
                 events = json.loads(run(env, APP, "timeline", "router"))
                 assert any(event["subject"] == "floor" and event["detail"] == "router-enabled:0" for event in events)
                 assert "fixture-secret" not in json.dumps(json.loads(run(env, APP, "routers")))
@@ -135,6 +146,24 @@ def main():
                 assert process.returncode != 0 and "router-poll-interrupted" in stdout, (stdout, stderr)
                 assert len(calls) == requests_before + 1
                 assert json.loads(run(env, APP, "router-history", "interrupt")) == []
+
+                run(env, APP, "router-add", "pause", "opnsense", "127.0.0.1", port, "192.168.43.0/24")
+                run(env, APP, "router-neighbor-policy", "pause", "scoped-neighbors")
+                mode[0] = "hold-arp"
+                request_in_flight.clear()
+                allow_reply.clear()
+                process = subprocess.Popen([APP, "router-poll", "pause", cert, credentials], env=env,
+                                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                try:
+                    assert request_in_flight.wait(timeout=3)
+                    run(env, APP, "router-neighbor-policy", "pause", "gateway-only")
+                finally:
+                    allow_reply.set()
+                    stdout, stderr = process.communicate(timeout=8)
+                assert process.returncode != 0 and "router-poll-interrupted" in stdout, (stdout, stderr)
+                assert json.loads(run(env, APP, "router-history", "pause")) == []
+                with sqlite3.connect(root / "private/overwatch.sqlite") as database:
+                    assert database.execute("SELECT COUNT(*) FROM observations WHERE source='router' AND sensor='pause'").fetchone() == (0,)
                 run(env, APP, "router-add", "monitored", "opnsense", "127.0.0.1", port, "192.168.43.0/24")
                 run(env, APP, "availability", "gateway", "monitored", "WAN", "2", "4")
                 run(env, APP, "availability", "gateway", "monitored", "WAN_SECONDARY", "1", "3")

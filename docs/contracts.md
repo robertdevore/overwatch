@@ -88,7 +88,7 @@ Use authenticated `GET /api/v1/rollups` with `source`, `tier` (`hourly` or `dail
 
 ## Router telemetry
 
-Authenticated `GET /api/v1/routers` lists registered router profiles and health. Authenticated `GET /api/v1/router-history?id=ID` lists recent digest-checked snapshots. Observe router-derived measurements, timeline and findings with `source=router`. Router polling is an explicit local CLI action. See [router configuration](routers.md).
+Authenticated `GET /api/v1/routers` lists registered router profiles, health and the active `neighbor_policy`. Authenticated `POST /api/v1/router-neighbor-policy` accepts `id` and `policy` (`gateway-only` or `scoped-neighbors`) in current workstation or router views. Authenticated `GET /api/v1/router-history?id=ID` lists recent digest-checked snapshots. Observe router-derived measurements, timeline and findings with `source=router`. Router polling is an explicit local CLI action. See [router configuration](routers.md).
 
 ## Availability history v1
 

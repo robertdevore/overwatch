@@ -309,17 +309,25 @@ async function renderRouterSnapshot() {
     const data = await api("topology?" + params);
     if (key && request === routerRenderRequest) {
       routerTopology.draw(data);
-      status.textContent = "";
+      status.textContent = data.neighbor_policy === "gateway-only" ? "Gateway-only snapshot. Neighbor collection was disabled." : "";
     }
   } catch (error) {
     if (key && request === routerRenderRequest) status.textContent = error.message;
   }
 }
 
+const routerPolicyForm = byId("router-neighbor-policy-form");
+
+function editableRouterView() {
+  return !query().has("until") && ["local", "router"].includes(byId("source").value);
+}
+
 async function loadRouterSnapshots() {
   const request = ++routerRequest;
   routerRenderRequest++;
   routerTopology.clear();
+  routerPolicyForm.hidden = true;
+  byId("router-policy-status").textContent = "";
   if (!key || !byId("router-tools").open) return;
   const select = byId("router-profile");
   const snapshots = byId("router-snapshot");
@@ -338,6 +346,12 @@ async function loadRouterSnapshots() {
       return option;
     }));
     if (profiles.some(profile => profile.id === selected)) select.value = selected;
+    const profile = profiles.find(profile => profile.id === select.value);
+    if (profile?.neighbor_policy && editableRouterView()) {
+      routerPolicyForm.elements.policy.value = profile.neighbor_policy;
+      routerPolicyForm.querySelector("button").disabled = false;
+      routerPolicyForm.hidden = false;
+    }
     const history = select.value ? await api("router-history?id=" + encodeURIComponent(select.value)) : [];
     if (!key || routerRequest !== request) return;
     const visible = cutoff ? history.filter(row => row.ts <= Number(cutoff)) : history;
@@ -353,6 +367,24 @@ async function loadRouterSnapshots() {
     if (key && routerRequest === request) status.textContent = error.message;
   }
 }
+
+routerPolicyForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (routerPolicyForm.hidden || !key || !editableRouterView()) return;
+  const request = routerRequest;
+  const submit = routerPolicyForm.querySelector("button");
+  const status = byId("router-policy-status");
+  submit.disabled = true;
+  status.textContent = "";
+  try {
+    await api("router-neighbor-policy", { id: byId("router-profile").value, policy: routerPolicyForm.elements.policy.value });
+    if (request === routerRequest) status.textContent = "Neighbor policy saved.";
+  } catch (error) {
+    if (request === routerRequest) status.textContent = error.message;
+  } finally {
+    if (request === routerRequest) submit.disabled = false;
+  }
+});
 
 byId("router-tools").addEventListener("toggle", loadRouterSnapshots);
 byId("router-profile").addEventListener("change", loadRouterSnapshots);
@@ -1441,6 +1473,8 @@ byId("lock").addEventListener("click", () => {
   byId("topology-tools").open = false;
   byId("topology-scope-form").reset();
   byId("router-tools").open = false;
+  routerPolicyForm.hidden = true;
+  byId("router-policy-status").textContent = "";
   for (const id of ["router-profile","router-snapshot","router-snapshot-view","router-status"]) byId(id).replaceChildren();
   byId("archive-rows").replaceChildren();
   byId("archive-status").textContent = "";
@@ -1477,15 +1511,16 @@ function redraw() {
   baselineRequest++;
   baselineContext = undefined;
   byId("baseline-form").hidden = true;
+  loadRouterSnapshots();
   loadArchive();
   clearReport();
   initialView = true;
   refresh();
 }
 for (const id of ["source", "module", "since", "until"]) byId(id).addEventListener("change", redraw);
-byId("until").addEventListener("change", () => { loadRegistryTopology(); loadRouterSnapshots(); });
+byId("until").addEventListener("change", loadRegistryTopology);
 byId("series").addEventListener("change", () => { historyChart.update(rows, byId("series").value, query()); loadBaseline(); });
-byId("return-live").addEventListener("click", () => { byId("until").value = ""; byId("since").value = ""; redraw(); loadRegistryTopology(); loadRouterSnapshots(); });
+byId("return-live").addEventListener("click", () => { byId("until").value = ""; byId("since").value = ""; redraw(); loadRegistryTopology(); });
 document.addEventListener("visibilitychange", followLiveEvents);
 // Recheck health deadlines and retain a fallback when event delivery is unavailable.
 setInterval(() => { if (!document.hidden && !query().has("until")) refresh(); }, 30000);

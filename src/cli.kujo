@@ -14,7 +14,7 @@ from src.timeline import timeline
 from src.sensors import enroll_sensor, rotate_sensor, revoke_sensor, list_sensors
 from src.reporting import report_catalog, generate_report
 from src.report_formats import report_format, render_report, inspect_report_bundle
-from src.routers import router_adapters, register_router, router_enabled, list_routers, router_history, poll_router
+from src.routers import router_adapters, register_router, router_enabled, list_routers, router_history, poll_router, configure_router_neighbor_policy
 from src.backups import backup_receipt, verify_backup, compact_database, limited_snapshot
 from src.jobs import schedule_job, job_enabled, jobs, job_history, job_result, run_due_job
 from src.inventory import inventory
@@ -97,6 +97,7 @@ if command == "help" {
     print("backup-list | backup-verify SNAPSHOT_DIR | compact | rollups SOURCE hourly|daily SINCE UNTIL")
     print("job-enable NAME on|off | job-runs NAME | job-result RUN_ID [FORMAT] | jobs-tick")
     print("router-adapters | routers | router-add ID ADAPTER HOST PORT CIDR | router-enable ID on|off")
+    print("router-neighbor-policy ID gateway-only|scoped-neighbors")
     print("router-poll ID CA_PEM CREDENTIAL_JSON | router-history ID")
     print("sensors | sensor-readings MODULE | sensor-enroll ID LABEL SCOPE MODULES TOKEN_FILE | sensor-rotate ID TOKEN_FILE | sensor-revoke ID")
     print("sensor-listen PRIVATE_BIND PORT CERT_PEM KEY_PEM")
@@ -370,6 +371,8 @@ if command == "init" {
         value = 1
     }
     mutation(router_enabled(db,argv[1],value),"updated")
+} else if command=="router-neighbor-policy" && len(argv)==3 {
+    mutation(configure_router_neighbor_policy(db,argv[1],argv[2]),"updated")
 } else if command=="router-poll" && len(argv)==4 {
     credential := read_file(argv[3])
     if failed(credential) || len(credential)>1024 {

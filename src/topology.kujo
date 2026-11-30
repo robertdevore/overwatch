@@ -93,6 +93,13 @@ export func router_topology(db,id,requested,until) {
     if type(data["scope"])!="string" || len(data["neighbors"])>128 || len(data["gateways"])>32 {
         return {"error":"snapshot-integrity"}
     }
+    policy := "scoped-neighbors"
+    if has_key(data,"neighbor_policy") {
+        policy = data["neighbor_policy"]
+    }
+    if !contains(["scoped-neighbors","gateway-only"],policy) || (policy=="gateway-only" && len(data["neighbors"])>0) {
+        return {"error":"snapshot-integrity"}
+    }
     scope := scope_for(data["scope"])
     if len(scope)==0 {
         return {"error":"snapshot-integrity"}
@@ -129,5 +136,5 @@ export func router_topology(db,id,requested,until) {
         nodes = append(nodes,{"id":key,"key":neighbor["address"],"label":neighbor["address"],"kind":"scoped-neighbor","health":"cache-entry","origin":"router neighbor cache"})
         edges = append(edges,{"from":interface,"to":key,"certainty":"inferred","evidence":"IPv4 neighbor-cache association","recorded_at":stamp})
     }
-    return {"view":"router","as_of":until,"scope":data["scope"],"snapshot_id":record["id"],"snapshot_at":stamp,"sha256":record["sha256"],"nodes":nodes,"edges":edges,"truncated":false}
+    return {"view":"router","as_of":until,"scope":data["scope"],"snapshot_id":record["id"],"snapshot_at":stamp,"neighbor_policy":policy,"sha256":record["sha256"],"nodes":nodes,"edges":edges,"truncated":false}
 }

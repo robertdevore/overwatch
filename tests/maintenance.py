@@ -104,11 +104,15 @@ def main():
         run(env, APP, "module-poll-limits", "wifi", "2500", "512")
         run(env, APP, "module-interface", "wifi", "en0")
         run(env, APP, "module-identity-policy", "wifi", "aggregate-only")
+        run(env, APP, "router-add", "fixture-router", "opnsense", "127.0.0.1", "443", "192.168.43.0/24")
+        run(env, APP, "router-neighbor-policy", "fixture-router", "scoped-neighbors")
         policy_snapshot = root / "policy.sqlite"
         run(env, APP, "backup", policy_snapshot)
         recovered_policy = dict(env, OVERWATCH_STATE=str(root / "restored-policy"))
         assert json.loads(run(recovered_policy, APP, "restore", policy_snapshot))["verified"] == 36
         assert json.loads(run(recovered_policy, APP, "module-retention")) == json.loads(run(env, APP, "module-retention"))
+        recovered_router, = json.loads(run(recovered_policy, APP, "routers"))
+        assert recovered_router["id"] == "fixture-router" and recovered_router["neighbor_policy"] == "scoped-neighbors"
         recovered_modules = json.loads(run(recovered_policy, APP, "status"))["modules"]
         recovered_wifi = next(row for row in recovered_modules if row["id"] == "wifi")
         assert recovered_wifi["intelligence"] == "deviation" and recovered_wifi["log_level"] == "error"

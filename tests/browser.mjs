@@ -136,6 +136,12 @@ try {
   await evaluate('document.querySelector("#bluetooth-tools summary").click()');
   await evaluate('document.querySelector("#router-tools summary").click()');
   await until(() => evaluate('document.querySelectorAll("#router-snapshot-view .topology-node").length === 4'));
+  await until(() => evaluate('!document.getElementById("router-neighbor-policy-form").hidden'));
+  assert.equal(await evaluate('document.getElementById("router-neighbor-policy-form").elements.policy.value'), "gateway-only");
+  await evaluate('(() => { const form = document.getElementById("router-neighbor-policy-form"); form.elements.policy.value = "scoped-neighbors"; form.requestSubmit(); })()');
+  await until(() => evaluate('document.getElementById("router-policy-status").textContent === "Neighbor policy saved."'));
+  await evaluate('document.getElementById("router-refresh").click()');
+  await until(() => evaluate('!document.getElementById("router-neighbor-policy-form").hidden && document.getElementById("router-neighbor-policy-form").elements.policy.value === "scoped-neighbors" && document.querySelectorAll("#router-snapshot-view .topology-node").length === 4'));
   await evaluate('Array.from(document.querySelectorAll("#router-snapshot-view .topology-node")).find(node => node.textContent.includes("fixture_wan")).click()');
   await until(() => evaluate('document.querySelector("#router-snapshot-view .topology-details").textContent.includes("23 ms")'));
   await evaluate('const snapshots = document.getElementById("router-snapshot"); snapshots.selectedIndex = 1; snapshots.dispatchEvent(new Event("change"))');
