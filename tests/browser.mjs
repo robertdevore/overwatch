@@ -106,7 +106,9 @@ try {
   await evaluate('document.querySelector("#wifi-tools summary").click()');
   await until(() => evaluate('Array.from(document.getElementById("wifi-link").options).some(option => option.value === "asset:wifi-east")'));
   await evaluate('const link = document.getElementById("wifi-link"); link.value = "asset:wifi-east"; link.dispatchEvent(new Event("change"))');
-  await until(() => evaluate('document.querySelector("#wifi-diagnostics canvas")?.getAttribute("aria-label")?.includes("2 plotted readings")'));
+  await until(() => evaluate('document.querySelector("#wifi-diagnostics canvas")?.getAttribute("aria-label")?.includes("6 plotted readings")'));
+  assert.match(await evaluate('document.getElementById("wifi-diagnostics").textContent'), /Validate channel 36/);
+  assert.match(await evaluate('document.getElementById("wifi-diagnostics").textContent'), /6 of 6 readings included signal and noise/);
   await evaluate('const peer = document.getElementById("wifi-compare"); peer.value = "wifi-west"; peer.dispatchEvent(new Event("change"))');
   await until(() => evaluate('document.getElementById("wifi-diagnostics").textContent.includes("Both authorized access points reported the same network name")')).catch(async error => {
     const state = await evaluate('({ status: document.getElementById("wifi-status").textContent, comparison: document.getElementById("wifi-compare").value, diagnostics: document.getElementById("wifi-diagnostics").textContent.slice(0, 280) })');

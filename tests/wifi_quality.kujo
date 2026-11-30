@@ -1,0 +1,35 @@
+from src.store import connection,migrate,failed
+from src.wifi_quality import wifi_link_quality,wifi_channel_review,wifi_association_events
+
+func sample(signal,snr,channel,width,binding) {
+    return {"signal":signal,"snr_db":snr,"channel":channel,"width":width,"binding":binding,"band":2,"frequency_mhz":2407+5*channel}
+}
+
+low := sample(-85,10,1,20,1)
+high := sample(-50,35,6,20,1)
+empty := sample(-40,null,6,20,1)
+mid := sample(-67.5,22.5,6,20,1)
+quality := wifi_link_quality([low,high,mid,empty])
+assert(quality["score"]==50 && quality["paired_samples"]==3 && quality["sample_count"]==4,"normalized paired components and coverage")
+assert(type(quality["airtime_utilization_percent"])=="null","no fabricated utilization")
+assert(type(wifi_link_quality([high,low,empty])["score"])=="null","abstain with insufficient paired data")
+assert(wifi_link_quality([sample(-95,2,6,20,1),high,low])["low_snr_samples"]==1,"expose low SNR separately")
+assert(wifi_channel_review([high,low],null)["status"]=="owned-binding-required","require explicit owned binding")
+assert(wifi_channel_review([high,high,low,low,low],1)["status"]=="insufficient-evidence","each channel must have enough pairs")
+scoped := wifi_channel_review([high,high,high,low,low,low],1)
+assert(scoped["status"]=="validation-candidate" && scoped["candidate"]["channel"]==6 && scoped["candidate"]["score"]==100,"advertise only previously observed comparable channels")
+other := sample(-50,35,6,20,2)
+assert(wifi_channel_review([other,other,other,low,low,low],1)["status"]=="insufficient-evidence","do not combine older binding identity")
+assert(wifi_channel_review([high,high,high,sample(-70,14,1,40,1)],1)["status"]=="review-20-mhz","review a too-wide 2.4 GHz setting independently")
+flat := sample(-85,10,6,20,1)
+assert(wifi_channel_review([flat,flat,flat,low,low,low],1)["status"]=="no-advantage-observed","avoid a recommendation from ties")
+db := connection()
+assert(!failed(db) && migrate(db),"open isolated health database")
+for event in [[90,"module-health:ready"],[105,"module-health:associated-signal-unavailable"],[110,"module-health:ready"],[120,"module-health:adapter-unavailable"],[125,"module-health:associated-signal-unavailable"],[130,"module-health:ready"],[138,"module:0:15"],[139,"module-health:associated-signal-unavailable"],[145,"module-health:ready"],[150,"module-health:associated-signal-unavailable"]] {
+    assert(!failed(db_execute(db,"INSERT INTO audit(ts,action,subject) VALUES(?,?,'wifi')",event)),"seed retained health transitions")
+}
+association := wifi_association_events(db,100,160)
+assert(association["observed_interruptions"]==2 && association["events"][0]["ts"]==150,"count observed transitions only")
+assert(wifi_association_events(db,100,140)["observed_interruptions"]==1,"respect playback cutoff")
+assert(wifi_association_events(db,106,109)["observed_interruptions"]==0,"exclude prewindow interruption")
+print("Overwatch Wi-Fi quality checks passed")

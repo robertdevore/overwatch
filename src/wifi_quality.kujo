@@ -1,0 +1,139 @@
+from src.store import failed
+
+const minimum_samples = 3
+const improvement_points = 10
+
+func component(value,low,high) {
+    return 100.0*max(0,min(1,(value-low)/(high-low)))
+}
+
+export func wifi_link_quality(samples) {
+    coverage := 0
+    low_snr := 0
+    signal := 0.0
+    snr := 0.0
+    for sample in samples {
+        if type(sample["snr_db"])=="null" {
+            continue
+        }
+        coverage = coverage+1
+        signal = signal+component(sample["signal"],-85,-50)
+        snr = snr+component(sample["snr_db"],10,35)
+        if sample["snr_db"]<10 {
+            low_snr = low_snr+1
+        }
+    }
+    score := null
+    signal_component := null
+    snr_component := null
+    if coverage>=minimum_samples {
+        signal_component = signal/coverage
+        snr_component = snr/coverage
+        score = to_int((signal_component+snr_component)/2+0.5)
+    }
+    return {"method":"wifi-link-quality-v1","score":score,"sample_count":len(samples),"paired_samples":coverage,
+        "minimum_paired_samples":minimum_samples,"low_snr_samples":low_snr,"low_snr_threshold_db":10,
+        "signal":{"low_dbm":-85,"high_dbm":-50,"weight_percent":50,"component":signal_component},
+        "snr":{"low_db":10,"high_db":35,"weight_percent":50,"component":snr_component},
+        "airtime_utilization_percent":null}
+}
+
+# A candidate is a previously observed primary channel for this same owned,
+# active, 20 MHz binding. Observation scores are descriptive, never predictive.
+export func wifi_channel_review(samples,binding) {
+    if type(binding)=="null" {
+        return {"status":"owned-binding-required"}
+    }
+    current := {}
+    for sample in reverse(samples) {
+        if sample["binding"]==binding {
+            current = sample
+            break
+        }
+    }
+    if len(current)==0 || type(current["frequency_mhz"])=="null" || type(current["width"])=="null" {
+        return {"status":"insufficient-evidence"}
+    }
+    result := {"status":"insufficient-evidence","channel":current["channel"],"band":current["band"],
+        "width_mhz":current["width"],"minimum_paired_samples":minimum_samples,"minimum_improvement_points":improvement_points,
+        "current_score":null,"candidate":null,"evaluated_channels":[]}
+    if current["width"]!=20 {
+        result["status"] = "automatic-channel-selection"
+        if current["band"]==2 && current["width"]>20 {
+            result["status"] = "review-20-mhz"
+        }
+        return result
+    }
+    groups := {}
+    channels := []
+    for sample in samples {
+        if sample["binding"]==binding && sample["band"]==current["band"] && sample["width"]==20 &&
+            type(sample["frequency_mhz"])!="null" && type(sample["snr_db"])!="null" {
+            key := to_string(sample["channel"])
+            if has_key(groups,key)==0 {
+                groups[key] = []
+                channels = append(channels,sample["channel"])
+            }
+            groups[key] = append(groups[key],sample)
+        }
+    }
+    baseline_key := to_string(current["channel"])
+    if has_key(groups,baseline_key)==0 {
+        return result
+    }
+    baseline := wifi_link_quality(groups[baseline_key])
+    if type(baseline["score"])=="null" {
+        return result
+    }
+    result["current_score"] = baseline["score"]
+    result["current_paired_samples"] = baseline["paired_samples"]
+    best := {}
+    evaluated := []
+    for channel in channels {
+        quality := wifi_link_quality(groups[to_string(channel)])
+        if type(quality["score"])=="null" {
+            continue
+        }
+        entry := {"channel":channel,"score":quality["score"],"paired_samples":quality["paired_samples"]}
+        evaluated = append(evaluated,entry)
+        if channel==current["channel"] {
+            continue
+        }
+        if len(best)==0 || entry["score"]>best["score"] || (entry["score"]==best["score"] && channel<best["channel"]) {
+            best = entry
+        }
+    }
+    result["evaluated_channels"] = evaluated
+    if len(best)==0 {
+        return result
+    }
+    result["status"] = "no-advantage-observed"
+    if best["score"]-baseline["score"]>=improvement_points {
+        result["status"] = "validation-candidate"
+        result["candidate"] = best
+    }
+    return result
+}
+
+export func wifi_association_events(db,since,until) {
+    # A missing RSSI after a ready poll marks an observed transition. Adapter
+    # failures and a powered-off interface do not establish association loss.
+    sql := "WITH earlier AS (SELECT id,ts,action FROM audit WHERE subject='wifi' AND ts<? AND action GLOB 'module*:*' ORDER BY ts DESC,id DESC LIMIT 1), wanted AS (SELECT id,ts,action FROM audit WHERE subject='wifi' AND ts BETWEEN ? AND ? AND action GLOB 'module*:*' ORDER BY ts DESC,id DESC LIMIT 202), relevant AS (SELECT * FROM earlier UNION ALL SELECT * FROM wanted), compared AS (SELECT id,ts,action,LAG(action) OVER(ORDER BY ts,id) AS prior FROM relevant) SELECT id,ts,CASE WHEN action='module-health:associated-signal-unavailable' AND prior='module-health:ready' THEN 'signal-unavailable' WHEN action='module-health:ready' AND prior='module-health:associated-signal-unavailable' THEN 'signal-restored' END AS event FROM compared WHERE ts BETWEEN ? AND ? ORDER BY ts DESC,id DESC"
+    events := db_query(db,sql,[since,since,until,since,until])
+    if failed(events) {
+        return events
+    }
+    shown := []
+    interruptions := 0
+    for event in slice(events,0,to_int(min(200,len(events)))) {
+        if type(event["event"])=="null" {
+            continue
+        }
+        if event["event"]=="signal-unavailable" {
+            interruptions = interruptions+1
+        }
+        shown = append(shown,event)
+    }
+    return {"method":"workstation-association-transitions-v1","scope":"local-workstation-all-bands",
+        "observed_interruptions":interruptions,"events":shown,"truncated":len(events)>200}
+}

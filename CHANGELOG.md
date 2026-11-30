@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reproducible Wi-Fi link quality scoring, observed association interruptions and channel validation candidates for owned access points.
+
 - Opt-in access point identity for associated Wi-Fi history, evidence-linked changes, and comparison across authorized access points.
 
 - Authorized asset profiles, revision history, manual evidence links, revocation, and cutoff-aware dashboard and topology views.

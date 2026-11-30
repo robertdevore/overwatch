@@ -33,6 +33,8 @@ rows := result["samples"]
 assert(len(rows)==4 && result["previous_samples"]==1 && result["previous_mean_signal"]==-61,"preserve source, time and previous-period boundaries")
 assert(rows[0]["frequency_mhz"]==2412 && rows[0]["snr_db"]==35 && rows[2]["frequency_mhz"]==5180,"derive primary frequencies and SNR from matching samples")
 assert(rows[2]["security"]==11 && type(rows[3]["band"])=="null" && type(rows[3]["frequency_mhz"])=="null","retain optional metadata and unknown old bands")
+assert(result["quality"]["paired_samples"]==3 && type(result["quality"]["score"])=="int","expose quality for matched observations")
+assert(type(result["previous_quality"]["score"])=="null","prior window requires the same evidence minimum")
 assert(len(result["channels"])==3,"count the three observed channels separately")
 assert(len(result["changes"])==4,"record two channel changes, band change and security change")
 change := result["changes"][3]

@@ -6,7 +6,9 @@ from src.observations import ingest_wifi_poll
 from src.wifi import wifi_ap_overview,wifi_overview
 
 func rows(ts,signal,channel) {
-    return [{"module":"wifi","subject":"workstation","metric":"signal","unit":"dBm","value":signal,"ts":ts,"quality":"good"},
+    return [{"module":"wifi","subject":"workstation","metric":"noise","unit":"dBm","value":-96,"ts":ts,"quality":"good"},
+        {"module":"wifi","subject":"workstation","metric":"channel_width","unit":"MHz","value":20,"ts":ts,"quality":"good"},
+        {"module":"wifi","subject":"workstation","metric":"signal","unit":"dBm","value":signal,"ts":ts,"quality":"good"},
         {"module":"wifi","subject":"workstation","metric":"channel","unit":"channel","value":channel,"ts":ts,"quality":"good"},
         {"module":"wifi","subject":"workstation","metric":"channel_band","unit":"band","value":5,"ts":ts,"quality":"good"}]
 }
@@ -29,6 +31,11 @@ assert(ingest_wifi_poll(db,rows(clock-20,-52,36),east)=="ready","save East and i
 assert(ingest_wifi_poll(db,rows(clock-10,-59,44),west)=="ready","save West independently")
 assert(ingest_wifi_poll(db,rows(clock-5,-48,40),east)=="ready","record East configuration change")
 if len(args())>0 && args()[0]=="browser-fixture" {
+    asset := asset_detail(db,"wifi-east",to_int(now()))
+    assert(revise_asset(db,"wifi-east",{"revision":asset["revision"],"authorization":"owned","reason":"Fixture owned access point"})=="updated","record ownership")
+    for extra in [[clock-55,-50,36],[clock-45,-49,36],[clock-4,-79,40],[clock-3,-80,40]] {
+        assert(ingest_wifi_poll(db,rows(extra[0],extra[1],extra[2]),east)=="ready","seed prior channel comparison")
+    }
     exit(0)
 }
 assert(ingest_wifi_poll(db,rows(clock-5,-48,40),west)=="ready","retry does not reassign a signal")
@@ -36,6 +43,7 @@ assert(ingest_wifi_poll(db,rows(clock-4,-68,44),{"status":"unregistered","networ
 assert(ingest_wifi_poll(db,rows(clock-4,-68,44),{"status":"unregistered"})=="ready","preserve independent workstation measurements")
 east_view := wifi_ap_overview(db,"wifi-east",clock-60,clock,5)
 west_view := wifi_ap_overview(db,"wifi-west",clock-60,clock,5)
+assert(east_view["channel_review"]["status"]=="owned-binding-required","authorized data does not imply ownership")
 assert(len(east_view["samples"])==2 && len(west_view["samples"])==1,"strictly isolate per-AP history")
 assert(len(east_view["changes"])==1 && east_view["changes"][0]["before"]==36 && east_view["changes"][0]["after"]==40,"preserve exact per-AP change evidence")
 assert(east_view["samples"][0]["network_name"]==west_view["samples"][0]["network_name"],"retain same name under separate authorized identities")

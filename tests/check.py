@@ -157,6 +157,10 @@ def main():
         checked_wifi = run(wifi_env, "kujo", "run", "tests/wifi.kujo")
         assert "Overwatch associated Wi-Fi diagnostics checks passed" in checked_wifi
 
+        quality_env = dict(env, OVERWATCH_STATE=str(root / "wifi-quality"))
+        run(quality_env, APP, "init")
+        assert "Overwatch Wi-Fi quality checks passed" in run(quality_env, "kujo", "run", "tests/wifi_quality.kujo")
+
         wifi_ap_env = dict(env, OVERWATCH_STATE=str(root / "wifi-identity"))
         run(wifi_ap_env, APP, "init")
         assert "Overwatch access point history checks passed" in run(wifi_ap_env, "kujo", "run", "tests/wifi_ap.kujo")
@@ -559,7 +563,10 @@ def main():
                     points = expect(base, "/api/v1/wifi-access-points", 200, key)["access_points"]
                     assert {point["id"] for point in points} == {"wifi-east", "wifi-west"}
                     assert "02:00:00:" not in json.dumps(points)
-                    assert len(expect(base, "/api/v1/wifi?asset=wifi-east", 200, key)["samples"]) == 2
+                    east = expect(base, "/api/v1/wifi?asset=wifi-east", 200, key)
+                    assert len(east["samples"]) == 6 and east["quality"]["paired_samples"] == 6
+                    assert east["channel_review"]["status"] == "validation-candidate"
+                    assert expect(base, "/api/v1/wifi?asset=wifi-west", 200, key)["channel_review"]["status"] == "owned-binding-required"
                     print(run(env, "node", "tests/browser.mjs", base, str(key_file)).strip())
             finally:
                 server.terminate()

@@ -111,6 +111,76 @@ function wifiSignalHistory(samples) {
   return section;
 }
 
+function wifiQuality(result, compared, comparisonLabel) {
+  const section = element("section");
+  section.append(element("h3", "Observed link quality"));
+  const { quality, previous_quality: prior } = result;
+  const coverage = `${quality.paired_samples} of ${quality.sample_count} readings included signal and noise`;
+  if (quality.score == null) {
+    section.append(element("p", `Score unavailable · ${coverage} · ${quality.minimum_paired_samples} pairs required`));
+  } else {
+    section.append(element("strong", `${quality.score}/100`), element("p", coverage));
+    if (prior.score != null) section.append(element("p", `Preceding window · ${prior.score}/100 from ${prior.paired_samples} pairs`));
+  }
+  if (compared?.quality.score != null) {
+    section.append(element("p", `${comparisonLabel} · ${compared.quality.score}/100 from ${compared.quality.paired_samples} pairs`));
+  }
+  if (quality.paired_samples) {
+    section.append(element("p", `${quality.low_snr_samples} paired readings below ${quality.low_snr_threshold_db} dB SNR`));
+  }
+  const method = element("details");
+  method.append(element("summary", "Scoring method"),
+    element("p", `Each paired reading contributes ${quality.signal.weight_percent}% signal (from ${quality.signal.low_dbm} to ${quality.signal.high_dbm} dBm) and ${quality.snr.weight_percent}% SNR (from ${quality.snr.low_db} to ${quality.snr.high_db} dB). Each component scales to 0–100 within its range; values outside it are clipped. Overwatch averages the paired readings and rounds to an integer.`),
+    element("p", "This score describes received signal and noise. Airtime utilization is unavailable from these observations."));
+  section.append(method);
+  return section;
+}
+
+function wifiChannelReview(review) {
+  const section = element("section");
+  section.append(element("h3", "Channel advice"));
+  const messages = {
+    "owned-binding-required": "Channel advice requires an active access point marked Owned in the asset registry at this cutoff.",
+    "insufficient-evidence": "Use automatic channel selection if supported. The window has insufficient evidence to compare prior channels.",
+    "no-advantage-observed": "Use automatic channel selection if supported. No prior channel meets the observed improvement threshold.",
+    "automatic-channel-selection": "Use automatic channel selection if supported. The comparison method uses 20 MHz readings.",
+    "review-20-mhz": "Review using 20 MHz width on 2.4 GHz and automatic channel selection if supported.",
+  };
+  if (review.status === "validation-candidate") {
+    const { channel, score, paired_samples: count } = review.candidate;
+    section.append(element("p", `Validate channel ${channel} on ${wifiBand(review.band)} if the router offers it. Earlier readings scored ${score}/100 from ${count} pairs. Latest observed channel ${review.channel} scored ${review.current_score}/100 from ${review.current_paired_samples} pairs.`));
+    section.append(element("p", "The observations were collected at different times. Compare again before deciding whether to keep a channel change."));
+  } else {
+    section.append(element("p", messages[review.status] ?? "Channel advice unavailable."));
+  }
+  if (review.evaluated_channels?.length) {
+    const details = element("details");
+    details.append(element("summary", "Evaluated channels"));
+    const list = element("ul");
+    for (const channel of review.evaluated_channels) {
+      list.append(element("li", `Channel ${channel.channel} · ${channel.score}/100 · ${channel.paired_samples} pairs`));
+    }
+    details.append(list);
+    section.append(details);
+  }
+  return section;
+}
+
+function wifiAssociation(association) {
+  const section = element("section");
+  section.append(element("h3", "Workstation association history"));
+  const cap = association.truncated ? " · latest 200 collection status changes" : "";
+  section.append(element("p", `${association.observed_interruptions} observed signal interruptions across all bands${cap}`));
+  if (association.events.length) {
+    const list = element("ul");
+    for (const event of association.events) {
+      list.append(element("li", `${time(event.ts)} · ${event.event === "signal-restored" ? "Associated signal restored" : "Associated signal unavailable"}`));
+    }
+    section.append(list);
+  }
+  return section;
+}
+
 function createWifiPanel() {
   let generation = 0;
   let lastQuery = "";
@@ -132,6 +202,9 @@ function createWifiPanel() {
     const cap = result.truncated ? " · latest 200 samples per window" : "";
     byId("wifi-status").textContent = `${samples.length} associated-link observations · ${period}${cap}`;
     if (selected) content.append(element("h3", selected.label));
+    content.append(wifiQuality(result, comparisonResult, comparisonLabel));
+    if (result.channel_review) content.append(wifiChannelReview(result.channel_review));
+    if (result.association) content.append(wifiAssociation(result.association));
     if (!samples.length) return;
 
     const latest = samples.at(-1);
