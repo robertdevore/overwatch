@@ -26,6 +26,20 @@ export func valid_log_level(level) {
     return type(level)=="string" && has_key(levels,level)==1
 }
 
+export func configure_module_log_level(db,id,level) {
+    if type(id)!="string" || (type(level)!="null" && !valid_log_level(level)) {
+        return "invalid"
+    }
+    rows := db_query(db,"UPDATE modules SET log_level=? WHERE id=? RETURNING id",[level,id])
+    if failed(rows) {
+        return "storage-error"
+    }
+    if len(rows)==0 {
+        return "missing"
+    }
+    return "updated"
+}
+
 export func valid_supervisor_event(code) {
     return contains(["OW-COLLECTOR-RETRY","OW-COLLECTOR-EXHAUSTED","OW-COLLECTOR-EXIT","OW-DASHBOARD-EXIT","OW-SENSOR-EXIT"],code)
 }
@@ -39,6 +53,11 @@ func emit_event(code,module,stamp) {
     print(to_json({"schema":"overwatch.operational-log/v1","level":entry[1],"code":code,"at":stamp,"component":entry[0],"module":module}))
 }
 
+func emit_storage_error(component,stamp) {
+    print(to_json({"schema":"overwatch.operational-log/v1","level":"error","code":"OW-LOG-STORAGE","at":stamp,"component":component}))
+    return false
+}
+
 export func record_operational_event(db,code,module) {
     if has_key(events,code)==0 || !contains(["","wifi","bluetooth","network","radio"],module) {
         return false
@@ -48,16 +67,24 @@ export func record_operational_event(db,code,module) {
     if !valid_log_level(configured) {
         configured = "info"
     }
+    stamp := to_int(now())
+    if module!="" {
+        rows := db_query(db,"SELECT log_level FROM modules WHERE id=?",[module])
+        if failed(rows) || len(rows)!=1 {
+            return emit_storage_error(entry[0],stamp)
+        }
+        if valid_log_level(rows[0]["log_level"]) {
+            configured = rows[0]["log_level"]
+        }
+    }
     if levels[entry[1]]<levels[configured] {
         return true
     }
-    stamp := to_int(now())
     bucket := to_int(stamp/60)
     sql := "INSERT INTO operational_log(bucket,code,module,level,first_at,last_at,occurrences) VALUES(?,?,?,?,?,?,1) ON CONFLICT(bucket,code,module) DO UPDATE SET last_at=MAX(last_at,excluded.last_at),occurrences=occurrences+1 RETURNING id,occurrences"
     saved := db_query(db,sql,[bucket,code,module,levels[entry[1]],stamp,stamp])
     if failed(saved) {
-        print(to_json({"schema":"overwatch.operational-log/v1","level":"error","code":"OW-LOG-STORAGE","at":stamp,"component":entry[0]}))
-        return false
+        return emit_storage_error(entry[0],stamp)
     }
     if saved[0]["occurrences"]==1 {
         emit_event(code,module,stamp)

@@ -31,6 +31,7 @@ Requests must target `127.0.0.1:<port>`. Static UI files require the expected Ho
 | GET | `/api/v1/topology` | `view=registry` with optional authorized `scope`, or `view=router` with configured `router` and optional `snapshot` ID. Both accept `until`. Includes node health and evidence labels for relationships. |
 | GET | `/api/v1/observations` | `source`, optional `module`, `sensor`, `subject`, `metric` and `digest`, plus `after` sequence, `since` and `until` timestamps and `latest=1` for the most recent page |
 | POST | `/api/v1/module-intelligence` | Set `id` and `mode` in the current workstation view. Module status exposes the configured mode in `intelligence`. |
+| POST | `/api/v1/module-log` | Set `id` and `level` in the current workstation view. Use `debug`, `info`, `warn`, `error` or `null` to inherit. Module status exposes the override as `log_level`. |
 | GET | `/api/v1/module-retention` | List module storage overrides in the current workstation view. |
 | POST | `/api/v1/module-retention` | Set `id`, `raw_days`, `raw_rows`, `hourly_days`, and `daily_days` together. Send `null` to inherit the workstation limit. |
 | GET | `/api/v1/availability-history` | Use `source`, optional `module`, `since`, `until`, `sensor`, and `subject` for the [availability matrix](dashboard-layouts.md#availability-history). |

@@ -523,17 +523,24 @@ byId("export-report").addEventListener("click", async () => {
   }
 });
 
-function renderIntelligence(module) {
-  const field = element("label", "Intelligence");
+const moduleSettings = [
+  { label: "Intelligence", field: "intelligence", route: "module-intelligence", parameter: "mode",
+    values: [["Full analysis", "full"], ["Baseline deviations", "deviation"], ["Configured rules only", "rules"]] },
+  { label: "Log level", field: "log_level", route: "module-log", parameter: "level",
+    values: [["Workstation default", ""], ["Debug", "debug"], ["Info", "info"], ["Warning", "warn"], ["Error", "error"]] },
+];
+
+function renderModuleSetting(module, setting) {
+  const field = element("label", setting.label);
   const select = element("select");
-  select.id = "intelligence-" + module.id;
-  select.append(new Option("Full analysis", "full"), new Option("Baseline deviations", "deviation"), new Option("Configured rules only", "rules"));
-  select.value = module.intelligence;
+  select.id = setting.field.replace("_", "-") + "-" + module.id;
+  select.append(...setting.values.map(([title, value]) => new Option(title, value)));
+  select.value = module[setting.field] ?? "";
   field.append(select);
-  const save = button("Set intelligence", async () => {
+  const save = button("Set " + setting.label.toLowerCase(), async () => {
     save.disabled = true;
     try {
-      await api("module-intelligence", { id: module.id, mode: select.value });
+      await api(setting.route, { id: module.id, [setting.parameter]: select.value || null });
       field.closest(".row").remove();
       refresh();
     } catch (error) {
@@ -550,7 +557,11 @@ function renderModule(module) {
   const label = element("div");
   label.append(element("strong", names[module.id]), element("p", module.id === "radio" ? "Synthetic replay available" : module.health));
   container.append(label);
-  if (byId("source").value === "local" && !byId("until").value) container.append(...renderIntelligence(module));
+  if (byId("source").value === "local" && !byId("until").value) {
+    for (const setting of moduleSettings) {
+      if (Object.hasOwn(module, setting.field)) container.append(...renderModuleSetting(module, setting));
+    }
+  }
   if (module.id === "radio") return container;
   const input = element("input");
   input.type = "number";

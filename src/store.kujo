@@ -1,4 +1,4 @@
-const stream_audit = "CREATE TRIGGER stream_audit AFTER INSERT ON audit BEGIN INSERT INTO event_log(source,kind,module) VALUES(CASE WHEN new.action LIKE 'router-%' THEN 'router' WHEN new.action LIKE 'sensor-%' THEN 'sensor' ELSE 'local' END,'operational',CASE WHEN new.action LIKE 'router-%' THEN 'network' WHEN new.action LIKE 'bluetooth-equipment-%' THEN 'bluetooth' WHEN new.action IN ('module-retention','module-intelligence') OR new.action LIKE 'module:%' OR new.action LIKE 'module-health:%' OR new.action LIKE 'alert-policy:%' THEN new.subject ELSE '' END); END"
+const stream_audit = "CREATE TRIGGER stream_audit AFTER INSERT ON audit BEGIN INSERT INTO event_log(source,kind,module) VALUES(CASE WHEN new.action LIKE 'router-%' THEN 'router' WHEN new.action LIKE 'sensor-%' THEN 'sensor' ELSE 'local' END,'operational',CASE WHEN new.action LIKE 'router-%' THEN 'network' WHEN new.action LIKE 'bluetooth-equipment-%' THEN 'bluetooth' WHEN new.action IN ('module-retention','module-intelligence','module-log-level') OR new.action LIKE 'module:%' OR new.action LIKE 'module-health:%' OR new.action LIKE 'alert-policy:%' THEN new.subject ELSE '' END); END"
 
 export func failed(result) {
     return type(result) == "error"
@@ -25,21 +25,21 @@ export func connection() {
 
 export func migrate(db) {
     version := db_query(db, "PRAGMA user_version", [])
-    if failed(version) || version[0]["user_version"] > 21 {
+    if failed(version) || version[0]["user_version"] > 22 {
         return false
     }
-    if version[0]["user_version"] == 21 {
+    if version[0]["user_version"] == 22 {
         return true
     }
     if failed(db_begin_immediate(db)) {
         return false
     }
     current := db_query(db, "PRAGMA user_version", [])
-    if failed(current) || current[0]["user_version"] > 21 {
+    if failed(current) || current[0]["user_version"] > 22 {
         db_rollback(db)
         return false
     }
-    if current[0]["user_version"] == 21 {
+    if current[0]["user_version"] == 22 {
         return !failed(db_commit(db))
     }
     statements := [
@@ -296,12 +296,23 @@ export func migrate(db) {
             statements = append(statements,sql)
         }
     }
+    if current[0]["user_version"] < 21 {
+        for sql in [
+            "ALTER TABLE modules ADD COLUMN intelligence TEXT NOT NULL DEFAULT 'full' CHECK(intelligence IN ('full','deviation','rules'))",
+            "CREATE TRIGGER module_intelligence_audit AFTER UPDATE OF intelligence ON modules WHEN old.intelligence!=new.intelligence BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'module-intelligence',new.id); END",
+            "DROP TRIGGER stream_audit",
+            stream_audit,
+            "PRAGMA user_version=21"
+        ] {
+            statements = append(statements,sql)
+        }
+    }
     for sql in [
-        "ALTER TABLE modules ADD COLUMN intelligence TEXT NOT NULL DEFAULT 'full' CHECK(intelligence IN ('full','deviation','rules'))",
-        "CREATE TRIGGER module_intelligence_audit AFTER UPDATE OF intelligence ON modules WHEN old.intelligence!=new.intelligence BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'module-intelligence',new.id); END",
+        "ALTER TABLE modules ADD COLUMN log_level TEXT CHECK(log_level IN ('debug','info','warn','error'))",
+        "CREATE TRIGGER module_log_level_audit AFTER UPDATE OF log_level ON modules WHEN old.log_level IS NOT new.log_level BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'module-log-level',new.id); END",
         "DROP TRIGGER stream_audit",
         stream_audit,
-        "PRAGMA user_version=21"
+        "PRAGMA user_version=22"
     ] {
         statements = append(statements,sql)
     }

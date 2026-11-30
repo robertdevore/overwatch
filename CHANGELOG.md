@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Schema 22 adds per-module structured log thresholds with CLI and dashboard controls.
+
 - Schema 21 adds independent module intelligence modes for full analysis, baseline deviations, and configured rules.
 
 - Schema 20 adds per-module raw retention and archive limits with authenticated dashboard and CLI controls.

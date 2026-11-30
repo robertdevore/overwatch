@@ -93,6 +93,10 @@ try {
   await until(() => evaluate('document.getElementById("intelligence-wifi")?.value === "deviation" && !document.getElementById("intelligence-wifi").closest(".row").querySelector("label + button").disabled'));
   await evaluate('(() => { const field = document.getElementById("intelligence-wifi"); field.value = "full"; field.closest(".row").querySelector("label + button").click(); })()');
   await until(() => evaluate('document.getElementById("intelligence-wifi")?.value === "full" && !document.getElementById("intelligence-wifi").closest(".row").querySelector("label + button").disabled'));
+  await evaluate('(() => { const field = document.getElementById("log-level-wifi"); field.value = "debug"; field.closest("label").nextElementSibling.click(); })()');
+  await until(() => evaluate('document.getElementById("log-level-wifi")?.value === "debug" && !document.getElementById("log-level-wifi").closest("label").nextElementSibling.disabled'));
+  await evaluate('(() => { const field = document.getElementById("log-level-wifi"); field.value = ""; field.closest("label").nextElementSibling.click(); })()');
+  await until(() => evaluate('document.getElementById("log-level-wifi")?.value === "" && !document.getElementById("log-level-wifi").closest("label").nextElementSibling.disabled'));
   await evaluate('document.querySelector("#retention-settings summary").click()');
   await until(() => evaluate('!document.getElementById("retention-form").hidden'));
   await evaluate('(() => { const picker = document.getElementById("retention-module"); picker.value = "wifi"; picker.dispatchEvent(new Event("change")); const form = document.getElementById("retention-form"); form.elements.raw_days.value = "4"; form.elements.hourly_days.value = "0"; form.requestSubmit(); })()');

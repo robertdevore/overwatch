@@ -1,5 +1,5 @@
 from src.store import connection,migrate,failed
-from src.operational_log import record_operational_event,operational_events
+from src.operational_log import record_operational_event,operational_events,configure_module_log_level
 
 db := connection()
 assert(!failed(db) && migrate(db),"initialize operational log")
@@ -20,6 +20,17 @@ for event in visible["events"] {
 }
 assert(total==3 && len(operational_events(db,"error",stamp)["events"])>=1,"filter and preserve occurrence counts")
 assert(operational_events(db,"trace",stamp)["error"]=="invalid","reject unsupported level")
+assert(configure_module_log_level(db,"wifi","debug")=="updated","allow debugging for one module")
+assert(configure_module_log_level(db,"network","error")=="updated","suppress network warnings")
+assert(record_operational_event(db,"OW-ADAPTER-TRANSITION","wifi"),"record Wi-Fi debug above inherited threshold")
+assert(record_operational_event(db,"OW-ADAPTER-DEGRADED","network"),"skip added network warning")
+assert(record_operational_event(db,"OW-COLLECTOR-STARTED",""),"retain workstation threshold for global events")
+assert(configure_module_log_level(db,"wifi",null)=="updated","reset inheritance")
+assert(record_operational_event(db,"OW-ADAPTER-READY","wifi"),"restore inherited minimum")
+assert(db_query(db,"SELECT COALESCE(SUM(occurrences),0) AS n FROM operational_log WHERE module='network' AND code='OW-ADAPTER-DEGRADED'",[])[0]["n"]==1,"keep earlier network warning only")
+assert(db_query(db,"SELECT count(*) AS n FROM operational_log WHERE code IN ('OW-ADAPTER-READY','OW-COLLECTOR-STARTED')",[])[0]["n"]==0,"exclude events below configured thresholds")
+assert(len(db_query(db,"SELECT code FROM operational_log WHERE module='wifi' AND code='OW-ADAPTER-TRANSITION'",[]))==1,"retain recorded debug history after resetting")
+
 assert(!failed(db_execute(db,"WITH RECURSIVE fixtures(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM fixtures WHERE n<1030) INSERT INTO operational_log(bucket,code,module,level,first_at,last_at,occurrences) SELECT 200000000+n,'OW-ADAPTER-DEGRADED','wifi',2,n,n,1 FROM fixtures",[])),"exercise retention cap")
 assert(db_query(db,"SELECT count(*) AS total FROM operational_log",[])[0]["total"]==1024,"bound persistent log entries")
 print("Overwatch structured operational log checks passed")

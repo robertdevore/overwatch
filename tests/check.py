@@ -45,7 +45,12 @@ def expect(base, path, status, key=None, data=None, headers=None):
         return content
 
 
+def drop_module_log_schema(database):
+    database.executescript("DROP TRIGGER module_log_level_audit; ALTER TABLE modules DROP COLUMN log_level;")
+
+
 def drop_module_intelligence_schema(database):
+    drop_module_log_schema(database)
     database.executescript("DROP TRIGGER module_intelligence_audit; ALTER TABLE modules DROP COLUMN intelligence;")
 
 
@@ -129,26 +134,26 @@ def main():
         with sqlite3.connect(legacy_alert_db) as db:
             drop_alert_schema(db)
             db.execute("PRAGMA user_version=12")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 21
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 22
         migrated_alerts = json.loads(run(legacy_alert_env, APP, "alert-history", "synthetic"))
         assert len(migrated_alerts) == 3 and all(row["event"] == "checkpoint" for row in migrated_alerts)
         with sqlite3.connect(legacy_alert_db) as db:
             drop_availability_schema(db)
             db.execute("PRAGMA user_version=13")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 21
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 22
         assert json.loads(run(legacy_alert_env, APP, "alert-history", "synthetic")) == migrated_alerts
         run(legacy_alert_env, APP, "register", "legacy-device", "Original label", "peripheral", "lab")
         with sqlite3.connect(legacy_alert_db) as db:
             drop_registry_schema(db)
             db.execute("PRAGMA user_version=14")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 21
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 22
         legacy_asset = json.loads(run(legacy_alert_env, APP, "asset", "legacy-device"))
         assert legacy_asset["history"][0]["reason"] == "legacy registration"
         assert legacy_asset["created"] == legacy_asset["recorded_at"] and legacy_asset["label"] == "Original label"
         with sqlite3.connect(legacy_alert_db) as db:
             drop_wifi_identity_schema(db)
             db.execute("PRAGMA user_version=15")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 21
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 22
         assert json.loads(run(legacy_alert_env, APP, "asset", "legacy-device")) == legacy_asset
 
         with sqlite3.connect(legacy_alert_db) as db:
@@ -157,7 +162,7 @@ def main():
             db.execute("DROP TABLE resource_samples")
             db.execute("DROP TABLE dashboard_preferences")
             db.execute("PRAGMA user_version=16")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 21
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 22
         assert json.loads(run(legacy_alert_env, APP, "asset", "legacy-device")) == legacy_asset
 
         with sqlite3.connect(legacy_alert_db) as db:
@@ -165,20 +170,20 @@ def main():
             db.execute("DROP TABLE operational_log")
             db.execute("DROP TABLE resource_samples")
             db.execute("PRAGMA user_version=17")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 21
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 22
         assert json.loads(run(legacy_alert_env, APP, "diagnostics"))["resources"]["status"] == "unavailable"
 
         with sqlite3.connect(legacy_alert_db) as db:
             drop_module_retention_schema(db)
             db.execute("DROP TABLE operational_log")
             db.execute("PRAGMA user_version=18")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 21
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 22
         assert json.loads(run(legacy_alert_env, APP, "diagnostic-events"))["events"] == []
 
         with sqlite3.connect(legacy_alert_db) as db:
             drop_module_retention_schema(db)
             db.execute("PRAGMA user_version=19")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 21
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 22
         policies = json.loads(run(legacy_alert_env, APP, "module-retention"))
         assert len(policies) == 4 and all(row["raw_days"] is None and row["daily_days"] is None for row in policies)
         assert json.loads(run(legacy_alert_env, APP, "verify"))["verified"] == 36
@@ -194,13 +199,28 @@ def main():
         with sqlite3.connect(legacy_alert_db) as db:
             drop_module_intelligence_schema(db)
             db.execute("PRAGMA user_version=20")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 21
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 22
         assert all(row["intelligence"] == "full" for row in json.loads(run(legacy_alert_env, APP, "status"))["modules"])
         assert next(row for row in json.loads(run(legacy_alert_env, APP, "module-retention")) if row["id"] == "wifi")["raw_rows"] == 25
         run(legacy_alert_env, APP, "module-intelligence", "wifi", "rules")
         assert next(row for row in json.loads(run(legacy_alert_env, APP, "status"))["modules"] if row["id"] == "wifi")["intelligence"] == "rules"
         assert json.loads(run(legacy_alert_env, APP, "verify"))["verified"] == 36
         run(legacy_alert_env, APP, "module-intelligence", "wifi", "invalid", ok=False)
+
+        with sqlite3.connect(legacy_alert_db) as db:
+            drop_module_log_schema(db)
+            db.execute("PRAGMA user_version=21")
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 22
+        modules = json.loads(run(legacy_alert_env, APP, "status"))["modules"]
+        assert all(row["log_level"] is None for row in modules)
+        assert next(row for row in modules if row["id"] == "wifi")["intelligence"] == "rules"
+        assert json.loads(run(legacy_alert_env, APP, "verify"))["verified"] == 36
+        run(legacy_alert_env, APP, "module-log", "wifi", "debug")
+        modules = json.loads(run(legacy_alert_env, APP, "status"))["modules"]
+        assert next(row for row in modules if row["id"] == "wifi")["log_level"] == "debug"
+        run(legacy_alert_env, APP, "module-log", "wifi", "trace", ok=False)
+        run(legacy_alert_env, APP, "module-log", "wifi", "inherit")
+        assert all(row["log_level"] is None for row in json.loads(run(legacy_alert_env, APP, "status"))["modules"])
 
         log_env = dict(env, OVERWATCH_STATE=str(root / "logs"), OVERWATCH_LOG_LEVEL="warn")
         run(log_env, APP, "init")
@@ -370,7 +390,7 @@ def main():
         from_future = root / "future.sqlite"
         shutil.copyfile(backup, from_future)
         with sqlite3.connect(from_future) as database:
-            database.execute("PRAGMA user_version=22")
+            database.execute("PRAGMA user_version=23")
         unsupported = dict(env, OVERWATCH_STATE=str(root / "unsupported"))
         run(unsupported, APP, "restore", from_future, ok=False)
         assert not Path(unsupported["OVERWATCH_STATE"]).exists()
@@ -419,7 +439,7 @@ def main():
             database.executescript("DROP TABLE bluetooth_equipment; DROP TRIGGER topology_dependency_added; DROP TRIGGER topology_dependency_removed; DROP TABLE asset_dependency_events; DROP TABLE topology_history; DROP TABLE hypothesis_revisions; DROP TABLE correlation_policy; DROP TABLE asset_dependencies; DROP INDEX observation_correlation; DROP TABLE baseline_members; DROP TABLE baseline_versions; PRAGMA user_version=7;")
         v7_upgrade = dict(env, OVERWATCH_STATE=str(root / "v7-upgrade"))
         assert json.loads(run(v7_upgrade, APP, "restore", str(schema_seven))) == {"verified": 36}
-        assert json.loads(run(v7_upgrade, APP, "init"))["schema"] == 21
+        assert json.loads(run(v7_upgrade, APP, "init"))["schema"] == 22
         series = ["synthetic", "wifi", "local", "lab-gateway", "signal"]
         run(v7_upgrade, APP, "baseline-approve", *series, "0", "168", "6", "all")
         baseline = json.loads(run(v7_upgrade, APP, "baseline", *series, "1780000481"))
@@ -472,6 +492,17 @@ def main():
                 else:
                     raise RuntimeError("dashboard did not start")
                 expect(base, "/api/v1/modules", 401)
+                log_policy = "/api/v1/module-log"
+                log_change = b'{"id":"radio","level":"error"}'
+                expect(base, log_policy, 401, data=log_change)
+                expect(base, log_policy + "?until=1", 400, key, log_change)
+                expect(base, log_policy + "?source=sensor", 400, key, log_change)
+                expect(base, log_policy, 400, key, b'{"id":"radio","level":"trace"}')
+                expect(base, log_policy, 404, key, b'{"id":"absent","level":"error"}')
+                expect(base, log_policy, 200, key, log_change)
+                assert next(row for row in expect(base, "/api/v1/modules", 200, key) if row["id"] == "radio")["log_level"] == "error"
+                assert any(row["detail"] == "module-log-level" for row in expect(base, "/api/v1/timeline?source=local&module=radio", 200, key))
+                expect(base, log_policy, 200, key, b'{"id":"radio","level":null}')
                 intelligence_path = "/api/v1/module-intelligence"
                 change_mode = json.dumps({"id": "radio", "mode": "rules"}).encode()
                 expect(base, intelligence_path, 401, data=change_mode)

@@ -1,5 +1,5 @@
 from src.module_retention import module_retention, configure_module_retention
-from src.operational_log import operational_events, record_operational_event, valid_supervisor_event
+from src.operational_log import operational_events, record_operational_event, valid_supervisor_event, configure_module_log_level
 from src.diagnostics import diagnostics_source, operational_diagnostics
 from src.registry import asset_list, asset_detail, revise_asset, change_asset_evidence
 from src.store import connection, migrate, failed, retain
@@ -60,7 +60,7 @@ if command == "help" {
     print("Overwatch 0.1.0")
     print("init | start | dashboard | collect [once] | demo | status | observations [module] | report | synthetic-report")
     print("module ID enable|disable INTERVAL_SECONDS | assets | register ID LABEL CATEGORY SCOPE")
-    print("module-intelligence ID full|deviation|rules")
+    print("module-intelligence ID full|deviation|rules | module-log ID inherit|debug|info|warn|error")
     print("module-retention [ID RAW_DAYS RAW_ROWS HOURLY_DAYS DAILY_DAYS] (use inherit to leave a setting at its default)")
     print("asset ID [UNTIL] | asset-revise ID PATCH.json | asset-evidence ID link|unlink DIGEST REASON")
     print("finding ID open|acknowledged|resolved|dismissed|false-positive | evidence DIGEST | verify | retain DAYS | backup PATH | restore PATH")
@@ -186,6 +186,12 @@ if command == "init" {
     mutation(configure_module(db, argv[1], enabled, to_int(argv[3])), "updated")
 } else if command=="module-intelligence" && len(argv)==3 {
     mutation(configure_module_intelligence(db,argv[1],argv[2]),"updated")
+} else if command=="module-log" && len(argv)==3 {
+    level := argv[2]
+    if level=="inherit" {
+        level = null
+    }
+    mutation(configure_module_log_level(db,argv[1],level),"updated")
 } else if command=="module-retention" && len(argv)==1 {
     output(module_retention(db))
 } else if command=="module-retention" && len(argv)==6 {
