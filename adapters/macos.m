@@ -10,7 +10,10 @@
 #import <IOKit/IOKitLib.h>
 #include <ifaddrs.h>
 #include <net/if.h>
+#include <net/route.h>
 #include <sys/socket.h>
+#include <sys/sysctl.h>
+#include <sys/time.h>
 
 static NSDictionary *readingAt(NSString *module, NSString *metric, NSString *unit, NSInteger value, long long timestamp) {
     return @{
@@ -67,6 +70,43 @@ static NSArray<NSString *> *boundedInterfaceNames(NSSet<NSString *> *names) {
     return sorted.count <= 32 ? sorted : [sorted subarrayWithRange:NSMakeRange(0, 32)];
 }
 
+static NSDictionary *trafficCounters(NSSet<NSString *> *active) {
+    if (!active.count || active.count > 32) return nil;
+    struct timeval boot = {0};
+    size_t bootSize = sizeof(boot);
+    struct timespec stamp = {0};
+    if (sysctlbyname("kern.boottime", &boot, &bootSize, NULL, 0) ||
+        clock_gettime(CLOCK_MONOTONIC_RAW, &stamp) || boot.tv_sec <= 0) return nil;
+    int mib[] = {CTL_NET, PF_ROUTE, 0, 0, NET_RT_IFLIST2, 0};
+    size_t size = 0;
+    if (sysctl(mib, 6, NULL, &size, NULL, 0) || !size || size > 2 * 1024 * 1024) return nil;
+    NSMutableData *buffer = [NSMutableData dataWithLength:size];
+    if (sysctl(mib, 6, buffer.mutableBytes, &size, NULL, 0)) return nil;
+    const uint8_t *bytes = buffer.bytes;
+    NSMutableDictionary *rows = [NSMutableDictionary dictionary];
+    for (size_t offset = 0; offset < size;) {
+        struct { uint16_t length; uint8_t version; uint8_t type; } header;
+        if (size - offset < sizeof(header)) return nil;
+        memcpy(&header, bytes + offset, sizeof(header));
+        if (header.length < sizeof(header) || header.length > size - offset) return nil;
+        if (header.version == RTM_VERSION && header.type == RTM_IFINFO2 && header.length >= sizeof(struct if_msghdr2)) {
+            struct if_msghdr2 info;
+            memcpy(&info, bytes + offset, sizeof(info));
+            char name[IF_NAMESIZE];
+            if (if_indextoname(info.ifm_index, name)) {
+                NSString *label = @(name);
+                if ([active containsObject:label]) {
+                    if (info.ifm_data.ifi_ibytes > INT64_MAX || info.ifm_data.ifi_obytes > INT64_MAX) return nil;
+                    rows[label] = @[@(info.ifm_index), @(info.ifm_data.ifi_ibytes), @(info.ifm_data.ifi_obytes)];
+                }
+            }
+        }
+        offset += header.length;
+    }
+    if (rows.count != active.count) return nil;
+    return @{@"boot": @(boot.tv_sec * 1000000LL + boot.tv_usec), @"milliseconds": @(stamp.tv_sec * 1000LL + stamp.tv_nsec / 1000000), @"interfaces": rows};
+}
+
 static NSDictionary *network(NSString *selected, BOOL discovery) {
     struct ifaddrs *entries = NULL;
     if (getifaddrs(&entries) != 0) {
@@ -86,8 +126,11 @@ static NSDictionary *network(NSString *selected, BOOL discovery) {
     freeifaddrs(entries);
     if (discovery) return @{@"version":@1, @"status":@"ready", @"rows":boundedInterfaceNames(available)};
     if (selected && ![available containsObject:selected]) return @{@"status":@"interface-selection-unavailable", @"rows":@[]};
-    NSUInteger count = selected ? [active containsObject:selected] : active.count;
-    return @{@"status": @"ready", @"rows": @[reading(@"network", @"interfaces_up", @"count", count)]};
+    if (selected) [active intersectSet:[NSSet setWithObject:selected]];
+    NSMutableDictionary *result = [@{@"status": @"ready", @"rows": @[reading(@"network", @"interfaces_up", @"count", active.count)]} mutableCopy];
+    NSDictionary *counters = trafficCounters(active);
+    if (counters) result[@"counters"] = counters;
+    return result;
 }
 
 static NSDictionary *wifi(NSDictionary<NSString *, NSNumber *> *allowed, NSString *selected) {

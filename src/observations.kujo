@@ -1,5 +1,6 @@
 from src.module_interfaces import valid_interface_name
 from src.store import failed
+from src.network_throughput import valid_traffic_counters, advance_traffic_cursor
 from src.analysis import evaluate
 from src.wifi_identity import valid_wifi_identity, save_wifi_identity
 
@@ -73,6 +74,9 @@ export func valid_record(row, source) {
     }
     if metric == "interfaces_up" && module == "network" {
         return unit == "count" && value >= 0 && type(value) == "int"
+    }
+    if source=="local" && module=="network" && contains(["receive_throughput","transmit_throughput"],metric) {
+        return unit=="Mbps" && value>=0
     }
     if source=="sensor" && module=="network" && metric=="sensor_contact_age" {
         return unit=="seconds" && type(value)=="int" && value>=0
@@ -162,7 +166,7 @@ export func ingest(db, row, source) {
 # The collector validates each poll before taking the write lock. An overlapping
 # disable is checked by the existing store primitive inside the same transaction.
 export func ingest_poll(db,module,rows) {
-    return save_poll(db,module,rows,null,null)
+    return save_poll(db,module,rows,null,null,null)
 }
 
 export func ingest_wifi_poll(db,rows,identity) {
@@ -174,10 +178,25 @@ export func ingest_interface_poll(db,module,rows,identity,interface) {
         (type(identity)!="null" && (!valid_wifi_identity(identity) || (type(interface)!="null" && has_key(identity,"interface")==1 && identity["interface"]!=interface))) {
         return "invalid-adapter-reading"
     }
-    return save_poll(db,module,rows,identity,interface)
+    return save_poll(db,module,rows,identity,interface,null)
 }
 
-func save_poll(db,module,rows,identity,interface) {
+export func ingest_network_poll(db,envelope,interface,attempt) {
+    rows := envelope["rows"]
+    if type(rows)!="array" || len(rows)!=1 || !valid_record(rows[0],"local") || rows[0]["metric"]!="interfaces_up" {
+        return "invalid-adapter-reading"
+    }
+    sample := null
+    if has_key(envelope,"counters") {
+        sample = envelope["counters"]
+        if !valid_traffic_counters(sample,rows[0]["value"],interface) {
+            return "invalid-adapter-reading"
+        }
+    }
+    return save_poll(db,"network",rows,null,interface,{"attempt":attempt,"counters":sample})
+}
+
+func save_poll(db,module,rows,identity,interface,network) {
     limit := 1
     if module=="wifi" {
         limit = 8
@@ -204,12 +223,16 @@ func save_poll(db,module,rows,identity,interface) {
     if failed(db_begin_immediate(db)) {
         return "storage-error"
     }
-    configured := db_query(db,"SELECT adapter_interface,identity_policy FROM modules WHERE id=?",[module])
+    configured := db_query(db,"SELECT adapter_interface,identity_policy,last_attempt,interval_s,CASE WHEN observation_metrics IS NULL OR EXISTS(SELECT 1 FROM json_each(observation_metrics) WHERE value IN ('receive_throughput','transmit_throughput')) THEN 1 ELSE 0 END AS retain_traffic FROM modules WHERE id=?",[module])
     if failed(configured) || len(configured)!=1 {
         db_rollback(db)
         return "storage-error"
     }
     if configured[0]["adapter_interface"]!=interface {
+        db_rollback(db)
+        return "selection-changed"
+    }
+    if type(network)!="null" && configured[0]["last_attempt"]!=network["attempt"] {
         db_rollback(db)
         return "selection-changed"
     }
@@ -233,6 +256,23 @@ func save_poll(db,module,rows,identity,interface) {
             digests[row["metric"]] = sha256(to_json(normalized(row,"local","local")))
             if row["metric"]=="signal" {
                 fresh_signal = true
+            }
+        }
+    }
+    if type(network)!="null" && configured[0]["retain_traffic"]==1 {
+        rates := advance_traffic_cursor(db,network["counters"],configured[0]["interval_s"])
+        if type(rates)=="null" {
+            db_rollback(db)
+            return "storage-error"
+        }
+        if len(rates)==2 {
+            for i in range(0,2) {
+                metric := ["receive_throughput","transmit_throughput"][i]
+                row := {"module":"network","subject":subject,"metric":metric,"unit":"Mbps","ts":stamp,"value":rates[i],"quality":"good"}
+                if valid_record(row,"local") && !contains(["stored","duplicate","filtered"],store_measurement(db,row,"local","local")) {
+                    db_rollback(db)
+                    return "storage-error"
+                }
             }
         }
     }

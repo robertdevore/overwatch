@@ -25,21 +25,21 @@ export func connection() {
 
 export func migrate(db) {
     version := db_query(db, "PRAGMA user_version", [])
-    if failed(version) || version[0]["user_version"] > 27 {
+    if failed(version) || version[0]["user_version"] > 28 {
         return false
     }
-    if version[0]["user_version"] == 27 {
+    if version[0]["user_version"] == 28 {
         return true
     }
     if failed(db_begin_immediate(db)) {
         return false
     }
     current := db_query(db, "PRAGMA user_version", [])
-    if failed(current) || current[0]["user_version"] > 27 {
+    if failed(current) || current[0]["user_version"] > 28 {
         db_rollback(db)
         return false
     }
-    if current[0]["user_version"] == 27 {
+    if current[0]["user_version"] == 28 {
         return !failed(db_commit(db))
     }
     statements := [
@@ -364,10 +364,19 @@ export func migrate(db) {
             statements = append(statements,sql)
         }
     }
+    if current[0]["user_version"] < 27 {
+        for sql in [
+            "ALTER TABLE router_profiles ADD COLUMN neighbor_policy TEXT NOT NULL DEFAULT 'scoped-neighbors' CHECK(neighbor_policy IN ('scoped-neighbors','gateway-only'))",
+            "CREATE TRIGGER router_neighbor_policy_audit AFTER UPDATE OF neighbor_policy ON router_profiles WHEN old.neighbor_policy!=new.neighbor_policy BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'router-neighbor-policy',new.id); END",
+            "PRAGMA user_version=27"
+        ] {
+            statements = append(statements,sql)
+        }
+    }
     for sql in [
-        "ALTER TABLE router_profiles ADD COLUMN neighbor_policy TEXT NOT NULL DEFAULT 'scoped-neighbors' CHECK(neighbor_policy IN ('scoped-neighbors','gateway-only'))",
-        "CREATE TRIGGER router_neighbor_policy_audit AFTER UPDATE OF neighbor_policy ON router_profiles WHEN old.neighbor_policy!=new.neighbor_policy BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'router-neighbor-policy',new.id); END",
-        "PRAGMA user_version=27"
+        "CREATE TABLE network_traffic_cursor (id INTEGER PRIMARY KEY CHECK(id=1),payload TEXT NOT NULL CHECK(json_valid(payload)))",
+        "CREATE TRIGGER network_traffic_cursor_reset AFTER UPDATE OF enabled,adapter_interface,observation_metrics ON modules WHEN new.id='network' AND (old.enabled!=new.enabled OR old.adapter_interface IS NOT new.adapter_interface OR (old.observation_metrics IS NOT new.observation_metrics AND new.observation_metrics IS NOT NULL AND NOT EXISTS(SELECT 1 FROM json_each(new.observation_metrics) WHERE value IN ('receive_throughput','transmit_throughput')))) BEGIN DELETE FROM network_traffic_cursor; END",
+        "PRAGMA user_version=28"
     ] {
         statements = append(statements,sql)
     }

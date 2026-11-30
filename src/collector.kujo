@@ -2,7 +2,7 @@ from src.adapter_poll import adapter_poll_options, run_selected_native_poll
 from src.store import connection, migrate, failed, retain
 from src.resource_collector import collect_resources
 from src.operational_log import record_operational_event, emit_startup_error
-from src.observations import ingest_interface_poll
+from src.observations import ingest_network_poll
 from src.bluetooth import bluetooth_poll
 from src.wifi_collect import wifi_poll
 from src.availability_probe import scan_sensor_contact
@@ -43,7 +43,7 @@ func poll(db) {
             if health=="ready" {
                 envelope := result["envelope"]
                 if envelope["status"]=="ready" {
-                    health = ingest_interface_poll(db,id,envelope["rows"],null,interface)
+                    health = ingest_network_poll(db,envelope,interface,claim[0]["last_attempt"])
                 } else if contains(["interface-query-failed","interface-selection-unavailable"],envelope["status"]) {
                     health = envelope["status"]
                 } else {

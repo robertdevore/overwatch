@@ -108,3 +108,9 @@ In **Collection modules**, set **Identity collection** independently for Wi-Fi a
 ```
 
 The collector omits the identity allowlist from new polls while the policy is aggregate only. It checks the policy again inside the ingest transaction before storing identity data from an in-flight poll. Returning to authorized collection reuses eligible registrations. Schema 26 upgrades preserve prior behavior and the audit records a policy change without including device identifiers.
+
+## Passive network throughput
+
+The macOS collector reads the operating system's 64-bit byte counters for active local interfaces. Look for `receive_throughput` and `transmit_throughput` in Network measurements and history charts. Both report decimal Mbps averaged over the time between two successful polls. Select one interface for its own traffic series. Automatic mode sums the active interfaces, including virtual and tunnel interfaces, where the same traffic can appear on more than one interface.
+
+The first poll seeds the comparison. Changes to the active interface set, interface identity, boot or selection, counter resets and gaps longer than twice the poll interval start a fresh comparison. When counters are unavailable, interface counts can still be retained. When either rate is allowed, Overwatch stores only the latest private counter sample for comparison. Opting out of both rates clears that sample. The observation policy can allow either rate independently and retention applies to resulting rate measurements. Collection reads metadata from the local operating system without sending probes or reading packet contents.

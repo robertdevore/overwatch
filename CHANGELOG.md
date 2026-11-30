@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Schema 28 adds passive receive and transmit throughput from 64-bit macOS interface counters.
+
 - Schema 27 defaults new router profiles to gateway-only collection and lets operators opt in to scoped neighbor snapshots.
 
 - Schema 26 adds independent aggregate-only identity policies for Wi-Fi and Bluetooth collection.

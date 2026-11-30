@@ -1,0 +1,74 @@
+from src.store import failed
+from src.module_interfaces import valid_interface_name
+
+export func valid_traffic_counters(sample,count,interface) {
+    if type(sample)!="dict" || len(sample)!=3 || has_key(sample,"boot")==0 || has_key(sample,"milliseconds")==0 ||
+        has_key(sample,"interfaces")==0 || type(sample["boot"])!="int" || sample["boot"]<=0 ||
+        type(sample["milliseconds"])!="int" || sample["milliseconds"]<=0 || type(sample["interfaces"])!="dict" {
+        return false
+    }
+    entries := sample["interfaces"]
+    if count<1 || count>32 || len(entries)!=count || (type(interface)!="null" && (count!=1 || has_key(entries,interface)==0)) {
+        return false
+    }
+    for name in keys(entries) {
+        values := entries[name]
+        if !valid_interface_name(name) || type(values)!="array" || len(values)!=3 || type(values[0])!="int" ||
+            values[0]<1 || values[0]>65535 || type(values[1])!="int" || values[1]<0 || type(values[2])!="int" || values[2]<0 {
+            return false
+        }
+    }
+    return true
+}
+
+func rates(previous,current,max_gap) {
+    if type(previous)!="dict" || previous["boot"]!=current["boot"] ||
+        len(previous["interfaces"])!=len(current["interfaces"]) {
+        return []
+    }
+    elapsed := current["milliseconds"]-previous["milliseconds"]
+    if elapsed<1000 || elapsed>max_gap*1000 {
+        return []
+    }
+    received := 0.0
+    sent := 0.0
+    for name in keys(current["interfaces"]) {
+        if has_key(previous["interfaces"],name)==0 {
+            return []
+        }
+        before := previous["interfaces"][name]
+        after := current["interfaces"][name]
+        if before[0]!=after[0] || before[1]>after[1] || before[2]>after[2] {
+            return []
+        }
+        received = received+to_float(after[1]-before[1])
+        sent = sent+to_float(after[2]-before[2])
+    }
+    return [received*0.008/elapsed,sent*0.008/elapsed]
+}
+
+# Keep only the latest raw counter sample. Capture and observation writes share a transaction.
+export func advance_traffic_cursor(db,sample,interval) {
+    if type(sample)=="null" {
+        if failed(db_execute(db,"DELETE FROM network_traffic_cursor",[])) {
+            return null
+        }
+        return []
+    }
+    rows := db_query(db,"SELECT payload FROM network_traffic_cursor WHERE id=1",[])
+    if failed(rows) {
+        return null
+    }
+    previous := null
+    if len(rows)==1 {
+        previous = parse_json(rows[0]["payload"])
+    }
+    if type(previous)=="dict" && (has_key(previous,"interfaces")==0 || type(previous["interfaces"])!="dict" ||
+        !valid_traffic_counters(previous,len(previous["interfaces"]),null)) {
+        previous = null
+    }
+    if failed(db_execute(db,"INSERT INTO network_traffic_cursor(id,payload) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload",[to_json(sample)])) {
+        return null
+    }
+    return rates(previous,sample,2*interval)
+}

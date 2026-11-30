@@ -1,0 +1,66 @@
+from src.store import connection, failed, migrate
+from src.service import configure_module
+from src.module_interfaces import configure_module_interface
+from src.module_observations import configure_module_observations
+from src.observations import ingest_network_poll, valid_record
+
+db := connection()
+assert(!failed(db) && migrate(db),"initialize network fixture")
+assert(configure_module(db,"network",1,15)=="updated","enable 15 second network poll")
+start := to_int(now())-200
+
+func poll(offset,count,counters) {
+    reading := {"module":"network","subject":"workstation","metric":"interfaces_up","unit":"count","ts":start+offset,"value":count,"quality":"good"}
+    result := {"rows":[reading]}
+    if type(counters)!="null" {
+        result["counters"] = counters
+    }
+    return result
+}
+
+func counters(boot,stamp,entries) {
+    return {"boot":boot,"milliseconds":stamp,"interfaces":entries}
+}
+
+func throughput(offset) {
+    return db_query(db,"SELECT subject,metric,value FROM observations WHERE ts=? AND module='network' AND metric LIKE '%_throughput' ORDER BY metric",[start+offset])
+}
+
+a := {"en1":[1,9000000000,10000000000],"en2":[2,100,10]}
+b := {"en1":[1,9020000000,10010000000],"en2":[2,5000100,10]}
+assert(ingest_network_poll(db,poll(0,2,counters(1,100000,a)),null,null)=="ready","seed two 64-bit interface counters")
+assert(len(throughput(0))==0,"first capture has no rate interval")
+assert(ingest_network_poll(db,poll(20,2,counters(1,120000,b)),null,null)=="ready","derive rates from matching interface counters")
+rate := throughput(20)
+assert(len(rate)==2 && rate[0]["subject"]=="workstation" && rate[0]["metric"]=="receive_throughput" && rate[1]["metric"]=="transmit_throughput","write two automatic series")
+assert(abs(rate[0]["value"]-10)<0.00001 && abs(rate[1]["value"]-4)<0.00001,"use bytes, decimal megabits and elapsed milliseconds")
+assert(ingest_network_poll(db,poll(22,1,counters(1,122000,b)),null,null)=="invalid-adapter-reading","reject mismatched active interface count")
+assert(ingest_network_poll(db,poll(40,2,counters(1,140000,a)),null,null)=="ready" && len(throughput(40))==0,"reseed after counters decrease")
+assert(ingest_network_poll(db,poll(60,2,counters(2,80000,b)),null,null)=="ready" && len(throughput(60))==0,"reseed after boot changes")
+b["en2"][0] = 99
+assert(ingest_network_poll(db,poll(80,2,counters(2,100000,b)),null,null)=="ready" && len(throughput(80))==0,"reseed after the interface index changes")
+assert(ingest_network_poll(db,poll(120,2,counters(2,140000,b)),null,null)=="ready" && len(throughput(120))==0,"skip gaps longer than two poll intervals")
+assert(ingest_network_poll(db,poll(141,1,counters(2,161000,{"en1":b["en1"]})),null,null)=="ready" && len(throughput(141))==0,"reseed after the active set changes")
+assert(ingest_network_poll(db,poll(142,1,null),null,null)=="ready","older adapter still retains interface count")
+assert(len(db_query(db,"SELECT id FROM network_traffic_cursor",[]))==0,"clear cursor if counters disappear")
+
+assert(configure_module_interface(db,"network","en7")=="updated","select a named interface")
+c := {"en7":[7,900,100]}
+assert(ingest_network_poll(db,poll(143,1,counters(2,162000,c)),"en8",null)=="invalid-adapter-reading","reject mismatched counter scope")
+assert(ingest_network_poll(db,poll(143,1,counters(2,162000,c)),"en7",0)=="selection-changed","reject superseded collector claim")
+assert(ingest_network_poll(db,poll(150,1,counters(2,170000,c)),"en7",null)=="ready" && len(throughput(150))==0,"start new selected cursor")
+assert(configure_module_observations(db,"network",["receive_throughput"])=="updated","allow only receive throughput")
+c["en7"][1] = 20000900
+assert(ingest_network_poll(db,poll(170,1,counters(2,190000,c)),"en7",null)=="ready","derive selected throughput")
+rate = throughput(170)
+assert(len(rate)==1 && rate[0]["subject"]=="if-en7" && abs(rate[0]["value"]-8)<0.00001,"scope data and honor the metric allowlist")
+assert(!valid_record({"module":"network","subject":"workstation","metric":"receive_throughput","unit":"Mbps","ts":start,"value":1,"quality":"good"},"sensor"),"reject rates from sensor contract")
+assert(configure_module_observations(db,"network",["interfaces_up"])=="updated","pause both rate series")
+assert(len(db_query(db,"SELECT id FROM network_traffic_cursor",[]))==0,"metrics policy removes the pending counter")
+assert(ingest_network_poll(db,poll(180,1,counters(2,200000,c)),"en7",null)=="ready","retain interface count without a pending counter")
+assert(len(db_query(db,"SELECT id FROM network_traffic_cursor",[]))==0,"counts-only mode does not write raw counters")
+assert(configure_module_observations(db,"network",null)=="updated","resume network series")
+assert(ingest_network_poll(db,poll(185,1,counters(2,205000,c)),"en7",null)=="ready" && len(throughput(185))==0,"resume seeds a new interval")
+assert(configure_module(db,"network",0,15)=="updated","disable local network collection")
+assert(len(db_query(db,"SELECT id FROM network_traffic_cursor",[]))==0,"disable clears counters")
+print("Overwatch passive network throughput checks passed")
