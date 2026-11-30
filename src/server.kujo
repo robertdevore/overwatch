@@ -1,3 +1,4 @@
+from src.availability_history import availability_history
 from src.operational_log import operational_events
 from src.diagnostics import diagnostics_source, operational_diagnostics
 from src.dashboard_layouts import dashboard_layouts, save_dashboard_layouts
@@ -170,6 +171,7 @@ server := server.route("GET", "/wifi.js", func(req) { return static_file(req, "u
 server := server.route("GET", "/topology.js", func(req) { return static_file(req, "ui/topology.js", "text/javascript; charset=utf-8") })
 server := server.route("GET", "/spectrum.js", func(req) { return static_file(req, "ui/spectrum.js", "text/javascript; charset=utf-8") })
 server := server.route("GET", "/diagnostics.js", func(req) { return static_file(req, "ui/diagnostics.js", "text/javascript; charset=utf-8") })
+server := server.route("GET", "/availability-matrix.js", func(req) { return static_file(req, "ui/availability-matrix.js", "text/javascript; charset=utf-8") })
 server := server.route("GET", "/activity.js", func(req) { return static_file(req, "ui/activity.js", "text/javascript; charset=utf-8") })
 server := server.route("GET", "/dashboard-layout.js", func(req) { return static_file(req, "ui/dashboard-layout.js", "text/javascript; charset=utf-8") })
 server := server.route("GET", "/api/v1/diagnostic-events", func(req) {
@@ -557,6 +559,27 @@ func query_filters(req) {
     return filter
 }
 
+server := server.route("GET", "/api/v1/availability-history", func(req) {
+    if !authorized(req) {
+        return denied()
+    }
+    filter := query_filters(req)
+    if len(filter)==0 || filter["until"]>to_int(now()) {
+        return respond(400,{"error":"Invalid availability history range"})
+    }
+    live := has_key(req["query"],"until")==0
+    requested := filter["since"]
+    if has_key(req["query"],"since")==0 {
+        requested = max(0,filter["until"]-21599)
+    }
+    since := to_int(max(requested,filter["until"]-2678399))
+    result := availability_history(db,source_for(req),filter["module"],since,filter["until"],live,filter["sensor"],filter["subject"])
+    if failed(result) {
+        return respond(503,{"error":"Availability history unavailable"})
+    }
+    result["range_limited"] = since>requested
+    return respond(200,result)
+})
 server := server.route("GET", "/api/v1/observations", func(req) {
     if !authorized(req) {
         return denied()

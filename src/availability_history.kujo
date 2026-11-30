@@ -1,0 +1,68 @@
+from src.store import failed
+
+# A time bin describes retained evidence. Detector thresholds and alert
+# lifecycle remain in the availability and alert engines.
+export func availability_history(db,source,module,since,until,live,sensor,subject) {
+    width := to_int((until-since+12)/12)
+    result := {"schema":"overwatch.availability-history/v1","source":source,"since":since,"until":until,
+        "bucket_seconds":width,"bucket_count":to_int((until-since)/width)+1,"rows":[],"truncated":false}
+    metrics := {
+        "local":{"module":"bluetooth","condition":"o.metric='ble_seen' AND o.sensor='local'","clock":"o.ts",
+            "state":"CASE o.value WHEN 1 THEN 'seen' ELSE 'not-seen' END",
+            "registry":"SELECT 'local' AS sensor,'bt-'||id AS subject,label,revoked_at AS retired FROM bluetooth_equipment,bounds WHERE registered_at<=last AND (revoked_at IS NULL OR revoked_at>=first)"},
+        "sensor":{"module":"network","condition":"o.sensor=o.subject AND o.ingested>=first","clock":"CAST(o.ingested AS INTEGER)",
+            "state":"CASE WHEN o.metric!='sensor_contact_age' THEN 'contact-observed' WHEN o.value=0 THEN 'contact-restored' ELSE 'contact-overdue' END",
+            "registry":"SELECT id AS sensor,id AS subject,label,revoked_at AS retired FROM sensors,bounds WHERE enrolled_at<=last AND (revoked_at IS NULL OR revoked_at>=first)"},
+        "router":{"module":"network","condition":"o.metric='gateway_health'","clock":"o.ts",
+            "state":"CASE o.value WHEN 0 THEN 'online' WHEN 1 THEN 'degraded' ELSE 'down' END",
+            "registry":"SELECT sensor,subject,sensor||' / '||subject AS label,NULL AS retired FROM availability_rules,bounds WHERE kind='gateway' AND ends_after IS NULL AND live=1 UNION SELECT sensor,subject,sensor||' / '||subject,NULL FROM samples"}
+    }
+    if has_key(metrics,source)==0 || (module!="" && metrics[source]["module"]!=module) {
+        return result
+    }
+    config := metrics[source]
+    sql := "WITH bounds(first,last,width,live,sensor_filter,subject_filter) AS (VALUES (?,?,?,?,?,?)), " +
+        "samples AS (SELECT o.seq,o.sensor,o.subject,o.ts,o.digest,o.quality,"+config["clock"]+" AS observed_at,"+config["state"]+" AS state FROM observations o,bounds " +
+        "WHERE o.source=? AND "+config["condition"]+" AND "+config["clock"]+" BETWEEN first AND last AND o.ts<=last AND o.ingested<last+1), " +
+        "registry AS ("+config["registry"]+"), roster AS (SELECT registry.* FROM registry,bounds " +
+        "WHERE (sensor_filter='' OR sensor=sensor_filter) AND (subject_filter='' OR subject=subject_filter) " +
+        "ORDER BY label COLLATE NOCASE,sensor,subject LIMIT 51), " +
+        "ranked AS (SELECT s.*, CAST((observed_at-first)/width AS INTEGER) AS bucket, " +
+        "ROW_NUMBER() OVER (PARTITION BY s.sensor,s.subject,CAST((observed_at-first)/width AS INTEGER) ORDER BY observed_at DESC,seq DESC) AS rank, " +
+        "COUNT(*) OVER (PARTITION BY s.sensor,s.subject,CAST((observed_at-first)/width AS INTEGER)) AS samples " +
+        "FROM samples s JOIN roster r ON r.sensor=s.sensor AND r.subject=s.subject CROSS JOIN bounds " +
+        "WHERE r.retired IS NULL OR s.observed_at<=r.retired) " +
+        "SELECT r.sensor,r.subject,r.label,CASE WHEN r.retired<=last THEN 1 ELSE 0 END AS retired," +
+        "e.bucket,e.state,e.ts,e.observed_at,e.samples,e.quality,e.digest FROM roster r CROSS JOIN bounds " +
+        "LEFT JOIN ranked e ON e.sensor=r.sensor AND e.subject=r.subject AND e.rank=1 " +
+        "ORDER BY r.label COLLATE NOCASE,r.sensor,r.subject,e.bucket"
+    entries := db_query(db,sql,[since,until,width,live,sensor,subject,source])
+    if failed(entries) {
+        return entries
+    }
+    rows := []
+    current := {}
+    for entry in entries {
+        if len(current)==0 || entry["sensor"]!=current["sensor"] || entry["subject"]!=current["subject"] {
+            if len(current)>0 {
+                rows = append(rows,current)
+            }
+            if len(rows)>=50 {
+                result["truncated"] = true
+                current = {}
+                break
+            }
+            current = {"sensor":entry["sensor"],"subject":entry["subject"],"label":entry["label"],
+                "retired":entry["retired"]==1,"cells":[]}
+        }
+        if type(entry["bucket"])!="null" {
+            current["cells"] = append(current["cells"],{"bucket":entry["bucket"],"state":entry["state"],"ts":entry["ts"],
+                "observed_at":entry["observed_at"],"samples":entry["samples"],"quality":entry["quality"],"digest":entry["digest"]})
+        }
+    }
+    if len(current)>0 {
+        rows = append(rows,current)
+    }
+    result["rows"] = rows
+    return result
+}

@@ -30,6 +30,7 @@ Requests must target `127.0.0.1:<port>`. Static UI files require the expected Ho
 | GET | `/api/v1/wifi` | Optional local `asset` selects an authorized access point. Otherwise use `source`, `sensor`, `subject`, optional `since`, `until` and `band` (0, 2, 5 or 6). Returns up to 200 good associated-link samples, per-channel counts, configuration changes with evidence digests, and current and preceding link quality with sample coverage. Owned access points include a channel review. The local workstation view includes retained association transitions across all bands. |
 | GET | `/api/v1/topology` | `view=registry` with optional authorized `scope`, or `view=router` with configured `router` and optional `snapshot` ID. Both accept `until`. Includes node health and evidence labels for relationships. |
 | GET | `/api/v1/observations` | `source`, optional `module`, `sensor`, `subject`, `metric` and `digest`, plus `after` sequence, `since` and `until` timestamps and `latest=1` for the most recent page |
+| GET | `/api/v1/availability-history` | Use `source`, optional `module`, `since`, `until`, `sensor`, and `subject` for the [availability matrix](dashboard-layouts.md#availability-history). |
 | GET | `/api/v1/findings` | `source`, `module`, `sensor`, `subject`, `severity`, `confidence`, `after` ID, `since`, `until`, and `latest=1`. Disposition is projected at the cutoff. |
 | GET | `/api/v1/timeline` | Most recent 250 intelligence and operational events in the requested `source`, `module`, and `since`–`until` range |
 | GET | `/api/v1/finding-reviews` | `source`, finding `id`, `until`, and `after` review sequence |
@@ -78,3 +79,11 @@ Use authenticated `GET /api/v1/rollups` with `source`, `tier` (`hourly` or `dail
 ## Router telemetry
 
 Authenticated `GET /api/v1/routers` lists registered router profiles and health. Authenticated `GET /api/v1/router-history?id=ID` lists recent digest-checked snapshots. Observe router-derived measurements, timeline and findings with `source=router`. Router polling is an explicit local CLI action. See [router configuration](routers.md).
+
+## Availability history v1
+
+The authenticated endpoint returns an `overwatch.availability-history/v1` object with `source`, the inclusive Unix-second `since` and `until`, `bucket_seconds`, `bucket_count`, `rows`, `truncated`, and `range_limited`. Without a start time the response covers up to six hours ending at the requested cutoff or current time. Longer requests show at most the latest 31 days. Future cutoffs and inverted ranges return HTTP 400. The server returns at most 50 rows and 12 buckets.
+
+For each row, `sensor` and `subject` identify the registered series and `label` is its authorized display label. `retired` applies at the cutoff. Nonempty `cells` carry the zero-based `bucket` index, the latest retained sample's `state`, `quality`, `ts`, `observed_at`, `digest`, and the number of retained `samples` in that bucket. Buckets use measurement time for Bluetooth and gateways and ingestion time for sensor contact evidence. The digest opens the corresponding observation from the same source. Every sample must have been ingested by the cutoff.
+
+Use `local` for registered Bluetooth detection, `sensor` for enrolled sensor contact, and `router` for monitored gateway states. A module filter can restrict the matrix to Bluetooth or network respectively. Synthetic data yields an empty matrix. A registered Bluetooth device or sensor can appear with no retained cells. Live router history can include a configured gateway with no retained samples, while cutoff playback includes gateway rows only when retained samples establish they were known then.

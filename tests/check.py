@@ -421,6 +421,18 @@ def main():
                 else:
                     raise RuntimeError("dashboard did not start")
                 expect(base, "/api/v1/modules", 401)
+                matrix_route = "/api/v1/availability-history"
+                expect(base, matrix_route, 401)
+                expect(base, matrix_route + "?source=unknown", 400, key)
+                expect(base, matrix_route + "?since=12&until=11", 400, key)
+                expect(base, matrix_route + "?until=20000000000", 400, key)
+                matrix = expect(base, matrix_route + "?source=local&since=0", 200, key)
+                assert matrix["bucket_count"] == 12 and matrix["range_limited"]
+                assert len(matrix["rows"]) == 1 and matrix["rows"][0]["label"] == "Fixture desk keyboard"
+                assert matrix["rows"][0]["cells"] == [] and registered_uuid not in json.dumps(matrix)
+                assert expect(base, matrix_route + "?source=synthetic", 200, key)["rows"] == []
+                assert expect(base, matrix_route + "?source=local&module=wifi", 200, key)["rows"] == []
+                assert expect(base, matrix_route + "?source=local&until=1", 200, key)["rows"] == []
                 expect(base, "/api/v1/reports", 401)
                 expect(base, "/api/v1/diagnostic-events", 401)
                 expect(base, "/api/v1/diagnostic-events?source=synthetic", 400, key)

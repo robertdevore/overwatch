@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Source-scoped availability history for registered Bluetooth equipment, enrolled sensors and monitored gateways, with time buckets and inspectable evidence.
+
 - Optional observation activity rings with source and time filters, reduced motion, and keyboard-accessible evidence and registry links.
 
 - Ten-minute native Wi-Fi, Bluetooth, network and TLS sensor qualification with concurrent API reads, scheduled jobs and verified restore.

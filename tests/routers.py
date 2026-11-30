@@ -5,14 +5,16 @@ import http.server
 import json
 import os
 from pathlib import Path
+import socket
 import ssl
 import subprocess
 import sqlite3
 import tempfile
 import threading
 import time
+import urllib.error
 
-from check import APP, run
+from check import APP, expect, run
 from sensors import CERTIFICATE_CONF
 
 
@@ -147,6 +149,7 @@ def main():
                         time.sleep(0.05)
                     return json.loads(run(env, APP, "router-poll", "monitored", cert, credentials))
 
+                matrix_start = int(time.time()) - 1
                 poll_gateway("down")
                 poll_gateway("unknown")
                 poll_gateway("down")
@@ -159,6 +162,33 @@ def main():
                 poll_gateway("normal")
                 alerts = json.loads(run(env, APP, "alerts", "router"))
                 assert next(row for row in alerts if row["id"] == incident["id"])["state"] == "resolved"
+
+                run(env, APP, "auth-init")
+                dashboard_key = (root / "private/dashboard-key").read_text().strip()
+                with socket.socket() as reservation:
+                    reservation.bind(("127.0.0.1", 0))
+                    dashboard_port = reservation.getsockname()[1]
+                base = f"http://127.0.0.1:{dashboard_port}"
+                dashboard_env = dict(env, OVERWATCH_PORT=str(dashboard_port))
+                with subprocess.Popen([APP, "dashboard"], env=dashboard_env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as dashboard:
+                    try:
+                        path = f"/api/v1/availability-history?source=router&sensor=monitored&subject=WAN&since={matrix_start}"
+                        for _ in range(60):
+                            try:
+                                matrix = expect(base, path, 200, dashboard_key)
+                                break
+                            except urllib.error.URLError:
+                                time.sleep(.05)
+                        else:
+                            raise AssertionError("availability history dashboard did not start")
+                        gateway, = matrix["rows"]
+                        assert gateway["subject"] == "WAN"
+                        assert {cell["state"] for cell in gateway["cells"]} == {"down", "online"}
+                        assert sum(cell["samples"] for cell in gateway["cells"]) == 4
+                        assert "203.0.113.10" not in json.dumps(matrix)
+                    finally:
+                        dashboard.terminate()
+                        dashboard.wait(timeout=6)
 
                 wrong_scope = dict(result, neighbors=[{"address":"192.168.44.2", "interface":"igb1"}])
                 payload = json.dumps(wrong_scope)

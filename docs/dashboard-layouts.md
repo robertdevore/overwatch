@@ -26,3 +26,9 @@ Open **Observation activity** inside Measurement history to see a radial timelin
 The four fixed directions distinguish modules. Radius shows age, with the newest time near the center. Dots increase in size with the number of observations in each time bin. Diamonds indicate recorded events and older marks fade. A brief expanding ring highlights new activity when motion is enabled. The view honors both the OS preference and the dashboard's **Reduced** setting.
 
 The activity table shows good and limited observation counts and event counts. Select a module's latest observation to inspect its retained evidence. The all-module local view can show registered assets whose verified evidence falls in the interval. Asset labels link to the registry. The scope and time interval appear above the chart, along with a notice when the latest-250 response cap is reached.
+
+## Availability history
+
+Open **Availability history** under Measurement history. Select **Live workstation** for registered Bluetooth equipment, **Enrolled sensors** for contact evidence, or **Router telemetry** for monitored gateways. The matrix covers six hours by default. Use the dashboard time filters to change the window or play back a cutoff. Each column shows the newest retained sample in its time bucket and the number and quality of samples. Select a populated cell to inspect the original measurement. The table scrolls horizontally on smaller screens.
+
+A Bluetooth miss means the registered device was not detected during that scan. Sensor contact reflects authenticated measurements or a recorded outage or recovery, so heartbeat-only traffic can leave a gap. Router cells report the configured gateway's monitored state. An empty cell means no sample was retained for that interval. Use alert history for policy-level availability decisions and recovery.

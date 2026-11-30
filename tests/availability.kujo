@@ -1,3 +1,4 @@
+from src.availability_history import availability_history
 from src.store import connection, failed, migrate
 from src.alerts import alert_history, alert_list
 from src.availability import configure_availability, list_availability
@@ -42,5 +43,26 @@ assert(sample(db,allowed,stamp+8,true)=="ready" && alert_list(db,"local")[0]["st
 history := alert_history(db,"local",to_int(now()))
 assert(history[0]["event"]=="resolved" && history[0]["reason"]=="availability-recovered","record recovery in lifecycle")
 assert(replay_finding(db,alerts[0]["finding_id"],"local",to_int(now()))["status"]=="reproduced","preserve prior rule for replay")
+matrix := availability_history(db,"local","bluetooth",stamp,to_int(now()),true,"","bt-beacon")
+assert(len(matrix["rows"])==1 && matrix["rows"][0]["label"]=="Fixture device","registered device appears in matrix")
+cells := matrix["rows"][0]["cells"]
+assert(len(cells)>1 && cells[len(cells)-1]["state"]=="seen","latest detection in its interval")
+for cell in cells {
+    assert(type(cell["bucket"])=="int" && cell["bucket"]<matrix["bucket_count"],"bucket is an integer table column")
+}
+assert(contains(to_json(cells),"not-seen") && contains(to_json(matrix),"00000000-")==0,"keep prior non-detection and omit platform address")
+assert(len(availability_history(db,"local","bluetooth",stamp,stamp+8,false,"","")["rows"])==0,"cutoff excludes evidence and registration learned later")
+assert(len(availability_history(db,"local","wifi",stamp,to_int(now()),true,"","")["rows"])==0,"module filters isolate availability")
 assert(revoke_equipment(db,"beacon")=="updated" && len(list_availability(db))==0,"revocation retires the monitor")
+retired := availability_history(db,"local","",stamp,to_int(now()),true,"","")
+assert(retired["rows"][0]["retired"] && len(retired["rows"][0]["cells"])==len(cells),"retirement retains earlier evidence")
+assert(!failed(db_execute(db,"DELETE FROM observations WHERE metric='ble_seen'",[])),"age out raw observations")
+assert(len(availability_history(db,"local","",stamp,to_int(now()),true,"","")["rows"][0]["cells"])==0,"expired evidence remains empty")
+for index in range(0,51) {
+    key := "matrix-test-"+to_string(index)
+    assert(!failed(db_execute(db,"INSERT INTO bluetooth_equipment(id,label,category,peripheral,registered_at) VALUES(?,?,'other',?,?)",[key,key,key,to_int(now())])),"seed bounded roster")
+}
+bounded := availability_history(db,"local","",stamp,to_int(now()),true,"","")
+assert(len(bounded["rows"])==50 && bounded["truncated"],"cap matrix at fifty registered entries")
+assert(len(availability_history(db,"local","",stamp,to_int(now()),true,"","bt-matrix-test-50")["rows"])==1,"series filter applies before roster cap")
 print("Overwatch Bluetooth availability checks passed")

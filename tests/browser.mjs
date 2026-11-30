@@ -89,6 +89,9 @@ try {
   await evaluate('document.getElementById("evidence").close()');
   execFileSync("./overwatch", ["register", "browser-feed", "Feed delivery fixture", "computer", "lab"], { stdio: "ignore" });
   await until(() => evaluate('document.getElementById("assets").textContent.includes("Feed delivery fixture")'));
+  await evaluate('document.querySelector("#availability-matrix summary").click()');
+  await until(() => evaluate('document.getElementById("availability-table").textContent.includes("Fixture desk keyboard")'));
+  assert.match(await evaluate('document.getElementById("availability-table").textContent'), /No sample/);
   await evaluate('document.querySelector("#bluetooth-tools summary").click()');
   await until(() => evaluate('document.getElementById("bluetooth-detail").textContent.includes("Fixture desk keyboard")'));
   assert.match(await evaluate('document.getElementById("bluetooth-detail").textContent'), /No retained readings/);
@@ -138,6 +141,15 @@ try {
   await evaluate('const sensorSource = document.getElementById("source"); sensorSource.value = "sensor"; sensorSource.dispatchEvent(new Event("change"));');
   await until(() => evaluate('!document.getElementById("sensor-panel").hidden && document.getElementById("sensor-list").textContent.includes("Fixture sensor")'));
   assert.equal(await evaluate('document.getElementById("source-status").textContent'), "Enrolled sensors");
+  await until(() => evaluate('document.querySelector("#availability-table [data-state=contact-overdue]") !== null')).catch(async error => {
+    const status = await evaluate('document.getElementById("availability-status").textContent');
+    throw new Error(`${error.message} (${status})`);
+  });
+  await evaluate('document.querySelector("#availability-table [data-state=contact-overdue]").focus()');
+  await call("Input.dispatchKeyEvent", { type: "keyDown", key: " ", code: "Space", windowsVirtualKeyCode: 32 });
+  await call("Input.dispatchKeyEvent", { type: "keyUp", key: " ", code: "Space", windowsVirtualKeyCode: 32 });
+  await until(() => evaluate('document.getElementById("evidence").open && document.getElementById("evidence-body").textContent.includes("sensor_contact_age")'));
+  await evaluate('document.getElementById("evidence").close()');
   await until(() => evaluate('document.getElementById("findings").textContent.includes("1 availability sample") && document.getElementById("alerts").textContent.includes("High")'));
   await evaluate('document.querySelector("#findings details summary").click(); document.querySelector("#findings details button").click()');
   await until(() => evaluate('document.getElementById("evidence").open && document.getElementById("evidence").textContent.includes("sensor_contact_age")'));
@@ -145,6 +157,8 @@ try {
   await evaluate('const mode = document.getElementById("source"); mode.value = "synthetic"; mode.dispatchEvent(new Event("change"));');
   await until(() => evaluate('document.getElementById("observation-count").textContent === "36"'));
   assert.equal(await evaluate('document.getElementById("source-status").textContent'), "Synthetic replay");
+  assert.equal(await evaluate('document.getElementById("availability-table").hidden'), true);
+  assert.match(await evaluate('document.getElementById("availability-status").textContent'), /No availability history/);
   await until(() => evaluate('document.getElementById("activity-status").textContent.startsWith("Synthetic replay")'));
   assert.equal(await evaluate('document.getElementById("activity-assets").hidden'), true);
   assert.equal(await evaluate('document.querySelectorAll("#activity-rows tr").length'), 4);
@@ -270,6 +284,9 @@ try {
   await evaluate('document.getElementById("layout-load-saved").click(); document.getElementById("dashboard-layout-settings").close()');
   await call("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await until(() => evaluate("screen.width === 390"));
+  await evaluate('document.getElementById("availability-matrix").open = true');
+  await until(() => evaluate('!document.getElementById("availability-table").hidden'));
+  assert.equal(await evaluate('(() => { const matrix = document.getElementById("availability-table").parentElement; return matrix.scrollWidth > matrix.clientWidth && document.documentElement.scrollWidth <= 390; })()'), true);
   await evaluate('(() => { const source = document.getElementById("source"); source.value = "synthetic"; source.dispatchEvent(new Event("change")); document.getElementById("activity-view").open = true; })()');
   await until(() => evaluate('!document.getElementById("activity-chart").hidden && document.getElementById("activity-chart").width > 0'));
   assert.match(await evaluate('document.getElementById("activity-status").textContent'), /Synthetic replay/);
@@ -281,6 +298,7 @@ try {
   assert.equal(await evaluate('document.getElementById("evidence-body").textContent'), "");
   assert.equal(await evaluate('document.getElementById("activity-rows").textContent'), "");
   assert.equal(await evaluate('document.getElementById("activity-chart").width'), 0);
+  assert.equal(await evaluate('document.getElementById("availability-table").tBodies[0].textContent'), "");
   assert.deepEqual(faults, []);
   console.log("Chromium dashboard flow passed");
 } finally {

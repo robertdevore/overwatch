@@ -13,6 +13,7 @@
 <script defer src="/diagnostics.js"></script>
 <script defer src="/dashboard-layout.js"></script>
 <script defer src="/activity.js"></script>
+<script defer src="/availability-matrix.js"></script>
 <script defer src="/overwatch.js"></script>
 </head>
 <body>
@@ -78,6 +79,18 @@
             <p id="activity-guide">Nearer the center is more recent. Larger dots show more observations, diamonds show recorded events, and older marks fade. The four directions separate modules. The display measures activity over time.</p>
             <div class="scroll"><table id="activity-summary" hidden><thead><tr><th>Module</th><th>Good</th><th>Limited</th><th>Events</th><th>Latest observation</th></tr></thead><tbody id="activity-rows"></tbody></table></div>
             <div id="activity-assets" hidden><h3>Registered assets with linked evidence</h3><ul id="activity-asset-list"></ul></div>
+          </div>
+        </details>
+        <details id="availability-matrix">
+          <summary>Availability history</summary>
+          <div class="plot">
+            <p id="availability-status" role="status"></p>
+            <div class="scroll" tabindex="0" role="region" aria-label="Availability evidence by time window" hidden>
+              <table id="availability-table" hidden>
+                <caption>Most recent retained sample in each time bucket</caption>
+                <thead></thead><tbody></tbody>
+              </table>
+            </div>
           </div>
         </details>
       </section>

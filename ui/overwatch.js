@@ -60,17 +60,18 @@ function time(seconds) {
 }
 
 async function viewEvidence(digest, includeEarlier = false, source) {
+  const requestedView = generation;
   try {
     const params = query();
     if (includeEarlier) params.delete("since");
     if (source) params.set("source", source);
     params.set("digest", digest);
     const record = await api("evidence?" + params);
-    if (!key) return;
+    if (!key || generation !== requestedView) return;
     byId("evidence-body").textContent = JSON.stringify(record, null, 2);
     byId("evidence").showModal();
   } catch (error) {
-    showError(error.message);
+    if (key && generation === requestedView) showError(error.message);
   }
 }
 
@@ -961,6 +962,11 @@ function chart() {
 }
 
 const activityView = createActivityView({ names, time, inspect: viewEvidence, inspectAsset });
+const availabilityMatrix = createAvailabilityMatrix({ api, time, inspect: viewEvidence });
+byId("availability-matrix").addEventListener("toggle", () => {
+  if (key && byId("availability-matrix").open) availabilityMatrix.load(query(), byId("module").value);
+  else availabilityMatrix.clear();
+});
 
 const diagnosticsPanel = createDiagnosticsPanel(api);
 const eventFeed = createEventFeed(refresh, diagnosticsPanel.connection);
@@ -1035,6 +1041,7 @@ async function refresh() {
     if (generation !== requestGeneration) return;
     rows = readings;
     activityView.update(params, module, readings, events, assets);
+    availabilityMatrix.load(params, module);
     bluetoothHealth = modules.find(module => module.id === "bluetooth");
     bluetoothPanel.load(params, bluetoothHealth, readings);
     wifiPanel.load(rows, params);
@@ -1137,6 +1144,8 @@ byId("lock").addEventListener("click", () => {
   diagnosticsPanel.reset();
   activityView.clear();
   byId("activity-view").open = false;
+  availabilityMatrix.clear();
+  byId("availability-matrix").open = false;
   byId("operational-diagnostics").open = false;
   eventFeed.stop();
   generation++;
@@ -1188,6 +1197,7 @@ byId("lock").addEventListener("click", () => {
 function redraw() {
   generation++;
   activityView.clear("Loading observation activity…");
+  availabilityMatrix.clear();
   clearAsset();
   followLiveEvents();
   wifiPanel.clear();
