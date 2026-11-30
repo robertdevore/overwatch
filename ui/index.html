@@ -93,6 +93,22 @@
         <ul id="job-list"></ul>
       </div>
     </details>
+    <details class="panel alerts-panel" id="baseline-tools">
+      <summary>Environmental baseline</summary>
+      <div class="note">
+        <p id="baseline-status" role="status"></p>
+        <ul id="baseline-comparison"></ul>
+        <form id="baseline-form" hidden>
+          <label>Window in hours <input id="baseline-hours" type="number" min="1" max="720" required></label>
+          <label>Minimum samples <input id="baseline-minimum" type="number" min="5" max="32" required></label>
+          <label>Group by UTC <select id="baseline-calendar"><option value="all">All readings</option><option value="hour">Hour of day</option><option value="weekday">Day of week</option></select></label>
+          <button type="submit" value="approve">Approve rolling policy</button>
+          <button type="submit" value="freeze" class="secondary">Freeze samples</button>
+          <button type="submit" value="reset" class="secondary">Reset baseline</button>
+        </form>
+        <button type="button" id="baseline-refresh" class="secondary">Refresh baseline</button>
+      </div>
+    </details>
     <details class="panel alerts-panel" id="router-tools">
       <summary>Router snapshots</summary>
       <div class="note">

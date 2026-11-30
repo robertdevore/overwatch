@@ -23,7 +23,7 @@ An adapter extension should expose permissions and acquisition failure, pass mea
 | Record | Meaning |
 |---|---|
 | Measurement | Normalized timestamp, module, metric, unit, value, quality, source, sensor and subject |
-| Baseline | Up to 32 preceding good samples from the same series in the prior seven days, with five minimum |
+| Baseline | Up to 32 preceding good samples from the same series. Default window is seven days with five minimum. Operators can approve [versioned policies](baselines.md). |
 | Finding | A deviation from that baseline, with a method version, magnitude, threshold, evidence digests and alternative explanations |
 | Related deviation | A separate finding for the same subject, sensor and source in the previous 120 seconds, from a different module |
 | Alert group | One unresolved in-app alert per series, counting repeated deviations and linking the most recent supporting finding |

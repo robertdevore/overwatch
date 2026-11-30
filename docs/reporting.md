@@ -24,7 +24,7 @@ Use `local` for retained workstation data and `synthetic` for fixtures. CLI and 
 | Infrastructure Change Report | 7 days | Retained workstation configuration and equipment registration events |
 | Sensor Health Report | 1 day | Retained workstation adapter outcome transitions |
 | Significant Event Report | 7 days | Timeline excerpt and evidence-linked findings |
-| Baseline Comparison Report | 7 days | Current and preceding window summaries and detector comparisons |
+| Baseline Comparison Report | 7 days | Current and preceding window summaries plus active and previous policies for up to twelve retained series |
 | Evidence Review | 7 days | Findings, verified reproduction inputs, observation digests and timeline excerpt |
 | System Diagnostics Report | 1 day | Current local collection and SQLite page status |
 

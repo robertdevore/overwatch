@@ -9,6 +9,7 @@ from src.sensors import list_sensors
 from src.reporting import report_catalog, generate_report
 from src.report_formats import report_format, render_report
 from src.routers import list_routers, router_history
+from src.baselines import baseline_series, baseline_comparison, change_baseline
 from src.jobs import jobs, job_history, job_result
 
 port := env_int("OVERWATCH_PORT", 8754)
@@ -161,6 +162,46 @@ server := server.route("GET", "/api/v1/modules", func(req) {
         return denied()
     }
     return deliver(module_list(db))
+})
+func requested_baseline(req) {
+    return baseline_series(source_for(req),param(req,"module",""),param(req,"sensor",""),param(req,"subject",""),param(req,"metric",""))
+}
+
+server := server.route("GET", "/api/v1/baseline", func(req) {
+    if !authorized(req) {
+        return denied()
+    }
+    series := requested_baseline(req)
+    clock := to_int(now())
+    until := to_int(param(req,"until",to_string(clock)))
+    ts := to_int(param(req,"at",to_string(until)))
+    if len(series)==0 || failed(until) || failed(ts) || until>clock || ts<=0 || ts>until {
+        return respond(400,{"error":"Invalid baseline series or clock"})
+    }
+    return deliver(baseline_comparison(db,series,ts,until))
+})
+server := server.route_upload("POST", "/api/v1/baseline", spool, 1024, authorize_write, func(req) {
+    series := requested_baseline(req)
+    data := body(req)
+    if param(req,"until","")!="" || has_key(data,"action")==0 || has_key(data,"version")==0 {
+        return respond(400,{"error":"Invalid baseline action"})
+    }
+    hours := 0
+    minimum := 0
+    calendar := ""
+    if data["action"] == "approve" {
+        if has_key(data,"hours")==0 || has_key(data,"minimum")==0 || has_key(data,"calendar")==0 {
+            return respond(400,{"error":"Incomplete baseline policy"})
+        }
+        hours = data["hours"]
+        minimum = data["minimum"]
+        calendar = data["calendar"]
+    }
+    status := change_baseline(db,series,data["action"],data["version"],hours,minimum,calendar)
+    if status == "baseline-conflict" {
+        return respond(409,{"error":"Baseline version changed. Refresh before approving."})
+    }
+    return write_result(status)
 })
 server := server.route("GET", "/api/v1/routers", func(req) {
     if !authorized(req) {

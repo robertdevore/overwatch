@@ -76,6 +76,11 @@ try {
   await until(() => evaluate('document.getElementById("observation-count").textContent === "36"'));
   assert.equal(await evaluate('document.getElementById("source-status").textContent'), "Synthetic replay");
   assert.match(await evaluate('document.getElementById("chart").getAttribute("aria-label")'), /9 readings/);
+  await evaluate('const picker = document.getElementById("series"); picker.value = Array.from(picker.options).find(option => option.text.includes("signal")).value; picker.dispatchEvent(new Event("change")); document.querySelector("#baseline-tools summary").click()');
+  await until(() => evaluate('document.getElementById("baseline-comparison").textContent.includes("Previous")'));
+  assert.equal(await evaluate('document.getElementById("baseline-form").hidden'), false);
+  await evaluate('document.getElementById("baseline-minimum").value = "6"; document.querySelector("#baseline-form button[value=approve]").click()');
+  await until(() => evaluate('document.getElementById("baseline-comparison").textContent.includes("minimum 6")'));
   await evaluate('document.querySelector("#archive-tools summary").click()');
   await until(() => evaluate('document.getElementById("archive-status").textContent.includes("No archived measurements")'));
   await evaluate('document.querySelector("#archive-tools summary").click()');
@@ -102,6 +107,9 @@ try {
   await evaluate('document.getElementById("review").close()');
   await evaluate('const until = document.getElementById("until"); const cutoff = new Date(1780000700 * 1000); until.value = new Date(cutoff.getTime() - cutoff.getTimezoneOffset() * 60000).toISOString().slice(0, 19); until.dispatchEvent(new Event("change"));');
   await until(() => evaluate('document.getElementById("alert-panel").hidden && document.getElementById("findings").textContent.includes("Review activity after the playback cutoff")'));
+  await until(() => evaluate('document.getElementById("baseline-comparison").textContent.includes("Default rolling policy")'));
+  assert.equal(await evaluate('document.getElementById("baseline-form").hidden'), true);
+  await evaluate('document.querySelector("#baseline-tools summary").click()');
   await evaluate('Array.from(document.querySelectorAll("#findings button")).find(button => button.textContent === "Review").click()');
   await until(() => evaluate('document.getElementById("review-entries").textContent.includes("No review activity")'));
   assert.equal(await evaluate('document.getElementById("add-review").hidden'), true);

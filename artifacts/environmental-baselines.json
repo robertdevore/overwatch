@@ -1,0 +1,35 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "e1b949a05c3a81964f0da1913ebecec95445dbcd",
+  "kujo": "1.10.0",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "schema": 8,
+  "checks": {
+    "spec": "pass",
+    "approved_scope_and_calendar_groups": "pass",
+    "maturity_freeze_reset_and_retention": "pass",
+    "source_and_sensor_isolation": "pass",
+    "point_in_time_policy_and_finding_reproduction": "pass",
+    "schema_7_restore_and_legacy_findings": "pass",
+    "local_api_and_chromium": "pass",
+    "live_detector_calibration": "unqualified"
+  },
+  "integration_wall_seconds": 16.53,
+  "synthetic_benchmark": {
+    "average_query_ms": 2.6689719800000056,
+    "history_queries": 100,
+    "ingestion_ms": 5889.648603,
+    "ingestion_rows_per_second": 679.1576662082228,
+    "rows": 4000,
+    "sqlite_bytes": 2383872,
+    "wall_seconds": 6.21,
+    "max_rss_bytes": 18583552
+  },
+  "eval": {
+    "run_id": "eval-8110a60a-2f95-48f5-ab1b-c1135c04268b",
+    "passed": 5,
+    "failed": 0,
+    "verdict": "pass"
+  },
+  "runledger": "2026-11-30-codex-overwatch-approved-environmental-baseline-qualification-001"
+}

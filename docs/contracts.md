@@ -18,6 +18,8 @@ Requests must target `127.0.0.1:<port>`. Static UI files require the expected Ho
 | GET | `/api/v1/findings` | `source`, `module`, `sensor`, `subject`, `severity`, `confidence`, `after` ID, `since`, `until`, and `latest=1`. Disposition is projected at the cutoff. |
 | GET | `/api/v1/timeline` | Most recent 250 intelligence and operational events in the requested `source`, `module`, and `since`–`until` range |
 | GET | `/api/v1/finding-reviews` | `source`, finding `id`, `until`, and `after` review sequence |
+| GET | `/api/v1/baseline` | Series fields `source`, `module`, `sensor`, `subject`, `metric`. Optional `at` selects the observation clock and `until` the policy and ingestion cutoff. Returns maturity, current and previous policies, and up to 64 versions. |
+| POST | `/api/v1/baseline` | Same series query fields. JSON action `approve`, `freeze` or `reset` and current `version`. Approval also requires integers `hours`, `minimum` and string `calendar`. Stale versions return HTTP 409. |
 | GET | `/api/v1/finding-replay` | `source`, finding `id`, and optional `until`. Recompute the detector against the retained record and baseline. |
 | GET | `/api/v1/evidence` | `digest`, `source`, and optional `until` |
 | POST | `/api/v1/modules` | Body with `id`, integer `enabled` (0 or 1) and integer `interval_s` |

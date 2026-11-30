@@ -48,7 +48,7 @@ See the redacted [verification receipt](../artifacts/verification.json) and [mea
 | Core, storage and CLI | Local and synthetic suites pass | Extended retention, corruption, multi-day soak, resource and upgrade coverage |
 | Wireless collection | Associated link metrics and Bluetooth callback count measured | Environmental scans, AP history keyed by authorized identity, per-device availability and RF receiver |
 | Network | Live interface health and bounded scoped cache inventory | Managed router accounts, stronger reachability, device availability and topology |
-| Intelligence | Rolling deviations, cross-module time evidence and grouped alerts | Baseline lifecycle, richer hypothesis and correlation models, real-world detector calibration |
+| Intelligence | Approved baseline lifecycle, rolling deviations, cross-module time evidence and grouped alerts | Richer hypothesis and correlation models, real-world detector calibration |
 | Command center | Chrome functional flow passes | Full accessibility, application bundle and additional distribution targets |
 | Advanced modules | Explicit local summary exchange works | Distributed authenticated sensors, automation registry, optional provider policy, additional reports and formats |
 
@@ -89,3 +89,9 @@ Installation and launch qualification took 13.42 seconds. The compressed local a
 Schema 7 qualification used an isolated HTTPS fixture for the documented OPNsense gateway and ARP endpoints. The suite checked private credentials, certificate trust, redirect rejection, request throttling, disabling a poll in flight, IPv4 scope filtering, per-source analysis and reporting, event history, and snapshot integrity during restore. Chromium also exercised the authenticated router panel.
 
 The router suite took 2.96 seconds. The [router integration receipt](../artifacts/router-integration.json) records the result. Live OPNsense firmware and the remaining router families still require qualification.
+
+## Environmental baseline checkpoint
+
+Schema 8 checks exercised operator approval, stale-version rejection, UTC time grouping, source and sensor isolation, fixed frozen membership, reset, and maturity recovery. When frozen inputs expired, the detector reported insufficient data and finding reproduction reported unavailable evidence. Reproduction rejected a substituted policy version. A schema 7 backup upgraded with its legacy findings still reproducible.
+
+Chromium exercised approval and historical read-only comparison. The integration suite took 16.53 seconds. The 4,000-row synthetic benchmark measured 679.16 ingested rows per second and 2.669 ms per bounded history query. These measurements do not calibrate the detector in a live environment. See the [baseline qualification receipt](../artifacts/environmental-baselines.json).

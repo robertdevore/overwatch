@@ -25,6 +25,7 @@ All collectors start disabled. To enable authorized workstation Wi-Fi, run `./ov
 ## Reference
 
 - [Authorized router telemetry](docs/routers.md)
+- [Environmental baseline policies](docs/baselines.md)
 - [Enrolled sensors and TLS intake](docs/sensors.md)
 - [Storage tiers, scheduled backups and recovery](docs/storage.md)
 - [Reports and local workflows](docs/reporting.md)

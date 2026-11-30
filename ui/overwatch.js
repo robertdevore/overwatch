@@ -465,8 +465,84 @@ function renderAlert(alert) {
 }
 
 function seriesKey(row) {
-  return `${names[row.module]} · ${row.subject} · ${row.metric} (${row.unit})`;
+  return `${names[row.module]} · ${row.sensor} · ${row.subject} · ${row.metric} (${row.unit})`;
 }
+
+let baselineRequest = 0;
+let baselineContext;
+
+async function loadBaseline() {
+  if (!key || !byId("baseline-tools").open) return;
+  const request = ++baselineRequest;
+  baselineContext = undefined;
+  byId("baseline-form").hidden = true;
+  byId("baseline-comparison").replaceChildren();
+  const state = byId("baseline-status");
+  const readings = rows.filter(row => seriesKey(row) === byId("series").value);
+  const row = readings[0];
+  if (!row || row.metric === "channel") {
+    state.textContent = "Select a numeric measurement series with retained readings.";
+    return;
+  }
+  const params = new URLSearchParams({ source: row.source, module: row.module, sensor: row.sensor, subject: row.subject, metric: row.metric });
+  const lookup = new URLSearchParams(params);
+  const cutoff = query().get("until");
+  if (cutoff) lookup.set("until", cutoff);
+  if (row.source === "synthetic") {
+    const latest = Math.max(...readings.map(reading => reading.ts)) + 1;
+    lookup.set("at", String(Math.min(latest, Number(cutoff || Infinity))));
+  }
+  state.textContent = "Loading baseline…";
+  try {
+    const result = await api("baseline?" + lookup);
+    if (request !== baselineRequest) return;
+    const summarize = (label, policy) => {
+      const name = policy.id ? `Version ${policy.id} · ${policy.action}` : "Default rolling policy";
+      const samples = `${policy.sample_count} samples · minimum ${policy.minimum} · ${policy.window_hours}h · ${policy.calendar}`;
+      const estimate = policy.mean === null ? "Insufficient data" : `Mean ${policy.mean.toFixed(2)} ${row.unit}`;
+      return element("li", `${label} · ${name} · ${estimate} · ${samples}`);
+    };
+    byId("baseline-comparison").append(summarize("Current", result.current));
+    if (result.previous) byId("baseline-comparison").append(summarize("Previous", result.previous));
+    state.textContent = `${seriesKey(row)} · comparison at ${time(result.at)}`;
+    if (!cutoff) {
+      baselineContext = { params, version: result.current.id };
+      byId("baseline-hours").value = result.current.window_hours;
+      byId("baseline-minimum").value = result.current.minimum;
+      byId("baseline-calendar").value = result.current.calendar;
+      byId("baseline-form").hidden = false;
+    }
+  } catch (error) {
+    if (request === baselineRequest) state.textContent = error.message;
+  }
+}
+
+byId("baseline-tools").addEventListener("toggle", loadBaseline);
+byId("baseline-refresh").addEventListener("click", loadBaseline);
+byId("baseline-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const context = baselineContext;
+  if (!context) return;
+  const data = { action: event.submitter.value, version: context.version };
+  if (data.action === "approve") {
+    data.hours = byId("baseline-hours").valueAsNumber;
+    data.minimum = byId("baseline-minimum").valueAsNumber;
+    data.calendar = byId("baseline-calendar").value;
+  }
+  baselineContext = undefined;
+  try {
+    await api("baseline?" + context.params, data);
+    if (key) {
+      loadBaseline();
+      refresh();
+    }
+  } catch (error) {
+    if (!baselineContext && key) {
+      byId("baseline-status").textContent = error.message;
+      byId("baseline-form").hidden = true;
+    }
+  }
+});
 
 function chart() {
   const points = rows.filter(row => seriesKey(row) === byId("series").value).sort((a, b) => a.ts - b.ts);
@@ -604,6 +680,7 @@ async function refresh() {
     series.replaceChildren(...Array.from(new Set(rows.map(seriesKey))).map(label => element("option", label)));
     if (Array.from(series.options).some(option => option.value === previous)) series.value = previous;
     chart();
+    if (initialView || previous !== series.value) loadBaseline();
     showError();
     initialView = false;
   } catch (error) {
@@ -635,6 +712,12 @@ byId("lock").addEventListener("click", () => {
   byId("job-list").replaceChildren();
   byId("report-tools").open = false;
   byId("archive-tools").open = false;
+  baselineRequest++;
+  baselineContext = undefined;
+  byId("baseline-tools").open = false;
+  byId("baseline-comparison").replaceChildren();
+  byId("baseline-status").textContent = "";
+  byId("baseline-form").hidden = true;
   archiveRequest++;
   routerRequest++;
   byId("router-tools").open = false;
@@ -660,13 +743,16 @@ byId("lock").addEventListener("click", () => {
 });
 function redraw() {
   generation++;
+  baselineRequest++;
+  baselineContext = undefined;
+  byId("baseline-form").hidden = true;
   loadArchive();
   clearReport();
   initialView = true;
   refresh();
 }
 for (const id of ["source", "module", "since", "until"]) byId(id).addEventListener("change", redraw);
-byId("series").addEventListener("change", chart);
+byId("series").addEventListener("change", () => { chart(); loadBaseline(); });
 byId("return-live").addEventListener("click", () => { byId("until").value = ""; byId("since").value = ""; redraw(); });
 new ResizeObserver(chart).observe(document.querySelector(".plot"));
 setInterval(() => { if (!document.hidden) refresh(); }, 5000);

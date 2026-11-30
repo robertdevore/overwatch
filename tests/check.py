@@ -53,6 +53,11 @@ def main():
         output = run(dict(env, OVERWATCH_STATE=str(root / "core")), "kujo", "run", "tests/core.kujo")
         assert "Overwatch core checks passed" in output, output
 
+        baseline_env = dict(env, OVERWATCH_STATE=str(root / "baseline"))
+        run(baseline_env, APP, "init")
+        baseline_check = run(baseline_env, "kujo", "run", "tests/baselines.kujo")
+        assert "Overwatch approved baseline lifecycle checks passed" in baseline_check
+
         run(env, APP, "init")
         run(env, APP, "auth-init")
         remote_key = root / "fixture-sensor-key"
@@ -76,6 +81,11 @@ def main():
         report = json.loads(run(env, APP, "brief", "daily", "synthetic", "1780000300", "1780000700"))
         assert report["comparisons"]
         assert all(row["reproduction"] == "reproduced" and row["baseline_digests"] for row in report["findings"])
+        baseline_report = json.loads(run(env, APP, "brief", "baseline", "synthetic", "1780000000", "1780000700"))
+        assert len(baseline_report["baseline_policies"]) == 4
+        assert all(row["slot"] == "current" and row["version"] == 0 for row in baseline_report["baseline_policies"])
+        baseline_export = run(env, APP, "brief", "baseline", "synthetic", "1780000000", "1780000700", "markdown")
+        assert "## Baseline policy comparisons" in baseline_export
         wireless = json.loads(run(env, APP, "brief", "wireless", "synthetic", "1780000000", "1780000700"))
         assert {row["module"] for row in wireless["measurements"]} == {"wifi", "bluetooth"}
         run(env, APP, "register", "export-check", "=1+1, <img src=x>", "router", "lab")
@@ -138,10 +148,22 @@ def main():
         bad_state = dict(env, OVERWATCH_STATE=str(root / "bad-workflow-state"))
         run(bad_state, APP, "restore", str(bad_workflow), ok=False)
         assert not Path(bad_state["OVERWATCH_STATE"]).exists()
+        schema_seven = root / "schema-seven.sqlite"
+        shutil.copyfile(backup, schema_seven)
+        with sqlite3.connect(schema_seven) as database:
+            database.executescript("DROP TABLE baseline_members; DROP TABLE baseline_versions; PRAGMA user_version=7;")
+        v7_upgrade = dict(env, OVERWATCH_STATE=str(root / "v7-upgrade"))
+        assert json.loads(run(v7_upgrade, APP, "restore", str(schema_seven))) == {"verified": 36}
+        assert json.loads(run(v7_upgrade, APP, "init"))["schema"] == 8
+        series = ["synthetic", "wifi", "local", "lab-gateway", "signal"]
+        run(v7_upgrade, APP, "baseline-approve", *series, "0", "168", "6", "all")
+        baseline = json.loads(run(v7_upgrade, APP, "baseline", *series, "1780000481"))
+        assert baseline["current"]["minimum"] == 6 and baseline["previous"]["id"] == 0
+        assert json.loads(run(v7_upgrade, APP, "finding-replay", "25"))["status"] == "reproduced"
         schema_three = root / "schema-three.sqlite"
         shutil.copyfile(backup, schema_three)
         with sqlite3.connect(schema_three) as database:
-            database.executescript("DROP TABLE router_snapshots; DROP TABLE router_profiles; DROP TABLE observation_rollups; DROP TABLE sensors; DROP TABLE job_runs; DROP TABLE jobs; PRAGMA user_version=3;")
+            database.executescript("DROP TABLE baseline_members; DROP TABLE baseline_versions; DROP TABLE router_snapshots; DROP TABLE router_profiles; DROP TABLE observation_rollups; DROP TABLE sensors; DROP TABLE job_runs; DROP TABLE jobs; PRAGMA user_version=3;")
             finding_id = database.execute("SELECT min(id) FROM findings").fetchone()[0]
             database.execute("INSERT INTO finding_reviews(finding_id,recorded_at,action,value) VALUES(?,?,?,?)",
                              (finding_id, int(time.time()), "state", "dismissed"))
@@ -152,7 +174,7 @@ def main():
         previous = root / "previous.sqlite"
         shutil.copyfile(backup, previous)
         with sqlite3.connect(previous) as database:
-            database.executescript("DROP TABLE router_snapshots; DROP TABLE router_profiles; DROP TABLE observation_rollups; DROP TABLE sensors; DROP TABLE job_runs; DROP TABLE jobs; DROP TABLE finding_reviews; DROP TABLE alerts; DROP TABLE alert_policy; PRAGMA user_version=1;")
+            database.executescript("DROP TABLE baseline_members; DROP TABLE baseline_versions; DROP TABLE router_snapshots; DROP TABLE router_profiles; DROP TABLE observation_rollups; DROP TABLE sensors; DROP TABLE job_runs; DROP TABLE jobs; DROP TABLE finding_reviews; DROP TABLE alerts; DROP TABLE alert_policy; PRAGMA user_version=1;")
             database.create_function("unixepoch", 0, lambda: int(time.time()))
             database.execute("UPDATE findings SET state='acknowledged' WHERE id=(SELECT min(id) FROM findings)")
         upgraded = dict(env, OVERWATCH_STATE=str(root / "upgraded"))
@@ -184,6 +206,23 @@ def main():
                     raise RuntimeError("dashboard did not start")
                 expect(base, "/api/v1/modules", 401)
                 expect(base, "/api/v1/reports", 401)
+                baseline_path = "/api/v1/baseline?source=synthetic&module=wifi&sensor=local&subject=lab-gateway&metric=signal"
+                fixture_point = "&at=1780000481"
+                expect(base, baseline_path, 401)
+                approve = b'{"action":"approve","version":0,"hours":168,"minimum":5,"calendar":"all"}'
+                expect(base, baseline_path, 401, data=approve)
+                expect(base, baseline_path + "&until=1780000700", 400, key, approve)
+                expect(base, baseline_path, 400, key, b'{"action":"approve","version":0,"hours":0,"minimum":5,"calendar":"all"}')
+                assert expect(base, baseline_path + fixture_point, 200, key)["current"]["id"] == 0
+                expect(base, baseline_path, 200, key, approve)
+                expect(base, baseline_path, 409, key, approve)
+                current_baseline = expect(base, baseline_path + fixture_point, 200, key)
+                assert current_baseline["current"]["action"] == "approve" and current_baseline["current"]["maturity"] == "ready"
+                assert current_baseline["previous"]["id"] == 0 and len(current_baseline["versions"]) == 1
+                historical_baseline = expect(base, baseline_path + fixture_point + "&until=1780000700", 200, key)
+                assert historical_baseline["current"]["id"] == 0
+                assert any(row["detail"] == "baseline-approve:signal"
+                           for row in expect(base, "/api/v1/timeline?source=synthetic&module=wifi", 200, key))
                 expect(base, "/api/v1/routers", 401)
                 assert expect(base, "/api/v1/routers", 200, key) == []
                 assert expect(base, "/api/v1/router-history?id=unregistered", 200, key) == []

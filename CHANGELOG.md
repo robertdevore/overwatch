@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Versioned environmental baselines with explicit approval, UTC grouping, sample freezing, reset, comparison and finding reproduction.
+
 - Read-only OPNsense gateway history and scoped neighbor-cache snapshots through the CLI, API and command center.
 
 - Native macOS command center bundle with an embedded Kujo runtime and local install and upgrade workflows.
