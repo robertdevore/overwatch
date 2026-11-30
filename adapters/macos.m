@@ -1,3 +1,9 @@
+#import <libproc.h>
+#import <mach/mach.h>
+#import <sys/resource.h>
+#import <sys/statvfs.h>
+#import <time.h>
+#import <unistd.h>
 #import <Foundation/Foundation.h>
 #import <CoreBluetooth/CoreBluetooth.h>
 #import <CoreWLAN/CoreWLAN.h>
@@ -197,6 +203,51 @@ static NSDictionary *bluetooth(NSDictionary<NSUUID *, NSString *> *allowed) {
              @"matches": counter.matched.allValues};
 }
 
+static NSDictionary *resources(void) {
+    NSMutableDictionary *sample = [@{
+        @"monotonic_ns": @(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)),
+        @"host_memory_bytes": @(NSProcessInfo.processInfo.physicalMemory)
+    } mutableCopy];
+    struct rusage_info_v2 usage = {0};
+    if (proc_pid_rusage(getppid(), RUSAGE_INFO_V2, (rusage_info_t *)&usage) == 0) {
+        sample[@"collector_started"] = @(usage.ri_proc_start_abstime);
+        sample[@"collector_cpu_ns"] = @(usage.ri_user_time + usage.ri_system_time);
+        sample[@"collector_resident_bytes"] = @(usage.ri_resident_size);
+        sample[@"collector_footprint_bytes"] = @(usage.ri_phys_footprint);
+    }
+    mach_port_t host = mach_host_self();
+    host_cpu_load_info_data_t cpu;
+    mach_msg_type_number_t count = HOST_CPU_LOAD_INFO_COUNT;
+    if (host_statistics(host, HOST_CPU_LOAD_INFO, (host_info_t)&cpu, &count) == KERN_SUCCESS) {
+        sample[@"host_cpu_ticks"] = @[@(cpu.cpu_ticks[CPU_STATE_USER]), @(cpu.cpu_ticks[CPU_STATE_SYSTEM]),
+            @(cpu.cpu_ticks[CPU_STATE_NICE]), @(cpu.cpu_ticks[CPU_STATE_IDLE])];
+    }
+    vm_statistics64_data_t vm;
+    count = HOST_VM_INFO64_COUNT;
+    vm_size_t pageSize = 0;
+    if (host_page_size(host, &pageSize) == KERN_SUCCESS &&
+        host_statistics64(host, HOST_VM_INFO64, (host_info64_t)&vm, &count) == KERN_SUCCESS) {
+        sample[@"memory_wired_bytes"] = @((uint64_t)vm.wire_count * pageSize);
+        sample[@"memory_compressed_bytes"] = @((uint64_t)vm.compressor_page_count * pageSize);
+    }
+    mach_port_deallocate(mach_task_self(), host);
+    unsigned char bytes[4097];
+    size_t length = fread(bytes, 1, sizeof(bytes), stdin);
+    if (length && length < sizeof(bytes) && !ferror(stdin)) {
+        NSData *input = [NSData dataWithBytes:bytes length:length];
+        id value = [NSJSONSerialization JSONObjectWithData:input options:NSJSONReadingFragmentsAllowed error:nil];
+        if ([value isKindOfClass:NSString.class] && [value hasPrefix:@"/"]) {
+            const char *path = [value fileSystemRepresentation];
+            struct statvfs volume;
+            if (path && statvfs(path, &volume) == 0) {
+                sample[@"volume_bytes"] = @((uint64_t)volume.f_blocks * volume.f_frsize);
+                sample[@"volume_available_bytes"] = @((uint64_t)volume.f_bavail * volume.f_frsize);
+            }
+        }
+    }
+    return sample;
+}
+
 static NSDictionary *radio(void) {
     io_iterator_t devices = IO_OBJECT_NULL;
     kern_return_t result = IOServiceGetMatchingServices(kIOMainPortDefault,
@@ -245,6 +296,7 @@ int main(int argc, const char **argv) {
         }
         if ([module isEqualToString:@"network"]) result = network();
         if ([module isEqualToString:@"radio"]) result = radio();
+        if ([module isEqualToString:@"resources"]) result = resources();
         if (!result) return 64;
         NSData *json = [NSJSONSerialization dataWithJSONObject:result options:0 error:nil];
         if (!json) return 1;

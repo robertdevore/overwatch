@@ -1,0 +1,44 @@
+from src.store import connection,migrate,failed
+from src.diagnostics import summarize_resources,operational_diagnostics
+from src.service import configure_module
+from src.observations import ingest
+
+prior := {"monotonic_ns":1000000000,"host_cpu_ticks":[100,100,0,100],"collector_started":42,"collector_cpu_ns":300000000}
+current := {"monotonic_ns":2000000000,"host_cpu_ticks":[110,110,0,180],"collector_started":42,"collector_cpu_ns":550000000,
+    "collector_resident_bytes":8000000,"volume_available_bytes":5000000,"volume_bytes":20000000}
+sample := summarize_resources(current,prior)
+assert(sample["host_cpu_percent"]==20 && sample["collector_cpu_percent_of_core"]==25,"calculate independent CPU metrics")
+assert(sample["interval_seconds"]==1 && sample["volume_bytes"]==20000000,"preserve duration and storage evidence")
+assert(has_key(sample,"collector_started")==0,"strip raw process identity")
+assert(type(summarize_resources(current,{})["host_cpu_percent"])=="null","first CPU sample is unavailable")
+restart := current
+restart["collector_started"] = 43
+assert(type(summarize_resources(restart,prior)["collector_cpu_percent_of_core"])=="null","no collector delta across restarts")
+restart["host_cpu_ticks"] = [20,110,0,180]
+assert(type(summarize_resources(restart,prior)["host_cpu_percent"])=="null","reject discontinuous kernel counters")
+restart["monotonic_ns"] = 300000000000
+assert(type(summarize_resources(restart,prior)["interval_seconds"])=="null","reject stale intervals")
+
+db := connection()
+assert(!failed(db) && migrate(db),"initialize diagnostics fixture")
+now_s := to_int(now())
+assert(configure_module(db,"network",1,15)=="updated","enable local fixture metrics")
+for sample_row in [[50,0],[60,0],[270,0],[301,0],[1,10]] {
+    available := now_s-sample_row[0]
+    stamp := available-3+sample_row[1]
+    row := {"module":"network","subject":"workstation","metric":"interfaces_up","unit":"count","value":2,"ts":stamp,"quality":"good"}
+    assert(ingest(db,row,"local")=="stored","ingest fixture metric")
+    assert(!failed(db_execute(db,"UPDATE observations SET ingested=? WHERE source='local' AND ts=?",[available,stamp])),"seed deterministic ingress clock")
+}
+assert(ingest(db,{"module":"network","subject":"workstation","metric":"interfaces_up","unit":"count","value":2,"ts":now_s-1,"quality":"good"},"synthetic")=="stored","keep synthetic traffic separate")
+assert(!failed(db_execute(db,"INSERT INTO resource_samples(recorded_at,measurement) VALUES(?,?)",[now_s-181,to_json(sample)])),"seed old measurement")
+result := operational_diagnostics(db,"local","network",now_s)
+assert(result["resources"]["status"]=="stale","label old resource samples")
+assert(result["storage"]["pages"]>0 && result["storage"]["page_limit"]>=result["storage"]["pages"],"return database page budget")
+counts := result["observations"]
+assert(counts["accepted_last_minute"]==2 && counts["accepted_last_five_minutes"]==4,"scope ingress and honor window edges")
+assert(counts["modules"][0]["mean_nonnegative_ingestion_lag_seconds"]==3 && counts["modules"][0]["future_timestamps"]==1,"separate lag from clock discrepancy")
+assert(operational_diagnostics(db,"sensor","",now_s)["observations"]["accepted_last_minute"]==0,"preserve source boundaries")
+assert(operational_diagnostics(db,"local","wifi",now_s)["observations"]["accepted_last_minute"]==0,"preserve module boundaries")
+assert(operational_diagnostics(db,"local","",now_s-360)["resources"]["status"]=="unavailable","exclude resource samples known later")
+print("Overwatch operational diagnostics checks passed")

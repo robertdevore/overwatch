@@ -1,0 +1,26 @@
+from src.store import failed
+from src.diagnostics import summarize_resources
+
+export func collect_resources(db,previous) {
+    allowed := {"stdin":to_json(env("OVERWATCH_STATE")),"timeout_ms":2500,"max_output_bytes":2048,"inherit_env":false}
+    result := spawn_process(["./.build/workstation","resources"],allowed)
+    if failed(result) || !result.success || result.stdout_truncated {
+        return {}
+    }
+    sample := parse_json(result.stdout)
+    if type(sample)!="dict" || has_key(sample,"monotonic_ns")==0 {
+        return {}
+    }
+    stamp := to_int(now())
+    metrics := summarize_resources(sample,previous)
+    if failed(db_begin_immediate(db)) {
+        return {}
+    }
+    if failed(db_execute(db,"INSERT INTO resource_samples(recorded_at,measurement) VALUES(?,?) ON CONFLICT(recorded_at) DO NOTHING",[stamp,to_json(metrics)])) ||
+        failed(db_execute(db,"DELETE FROM resource_samples WHERE recorded_at<=? OR recorded_at<(SELECT recorded_at FROM resource_samples ORDER BY recorded_at DESC LIMIT 1 OFFSET 1439)",[stamp-86400])) ||
+        failed(db_commit(db)) {
+        db_rollback(db)
+        return {}
+    }
+    return sample
+}

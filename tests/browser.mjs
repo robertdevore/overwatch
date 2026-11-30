@@ -66,6 +66,10 @@ try {
   await evaluate(`document.getElementById("key").value = ${JSON.stringify(key)}; document.getElementById("unlock").requestSubmit()`);
   await until(() => evaluate('!document.getElementById("workspace").hidden'));
   assert.equal(await evaluate('document.getElementById("source-status").textContent'), "Local measurements");
+  await until(() => evaluate('!document.getElementById("observation-rate-tile").hidden && document.getElementById("observation-rate").textContent !== "Unavailable"'));
+  await evaluate('document.querySelector("#operational-diagnostics summary").click()');
+  await until(() => evaluate('document.getElementById("diagnostics-content").textContent.includes("Collector resident memory") && document.getElementById("diagnostics-events").textContent.includes("receiving updates")'));
+  await evaluate('document.querySelector("#operational-diagnostics summary").click()');
   await until(() => evaluate('performance.getEntriesByType("resource").filter(entry => entry.name.includes("/api/v1/events")).length >= 2'));
   execFileSync("./overwatch", ["register", "browser-feed", "Feed delivery fixture", "computer", "lab"], { stdio: "ignore" });
   await until(() => evaluate('document.getElementById("assets").textContent.includes("Feed delivery fixture")'));
@@ -125,6 +129,7 @@ try {
   await evaluate('const mode = document.getElementById("source"); mode.value = "synthetic"; mode.dispatchEvent(new Event("change"));');
   await until(() => evaluate('document.getElementById("observation-count").textContent === "36"'));
   assert.equal(await evaluate('document.getElementById("source-status").textContent'), "Synthetic replay");
+  assert.equal(await evaluate('document.getElementById("observation-rate-tile").hidden'), true);
   assert.match(await evaluate('document.getElementById("chart").getAttribute("aria-label")'), /9 readings/);
   await evaluate('const picker = document.getElementById("series"); picker.value = Array.from(picker.options).find(option => option.text.includes("signal")).value; picker.dispatchEvent(new Event("change")); document.querySelector("#baseline-tools summary").click()');
   await until(() => evaluate('document.getElementById("baseline-comparison").textContent.includes("Previous")'));

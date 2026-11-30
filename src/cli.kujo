@@ -1,3 +1,4 @@
+from src.diagnostics import diagnostics_source, operational_diagnostics
 from src.registry import asset_list, asset_detail, revise_asset, change_asset_evidence
 from src.store import connection, migrate, failed, retain
 from src.service import module_list, configure_module, register_asset, update_finding, history, findings, rollup_span, archived_measurements
@@ -88,6 +89,7 @@ if command == "help" {
     print("topology registry [SCOPE [UNTIL]] | topology router ID [SNAPSHOT_ID [UNTIL]]")
     print("dependencies | dependency DEPENDENT UPSTREAM add|remove | correlation-policy [SOURCE SECONDS]")
     print("hypotheses SOURCE FINDING_ID [UNTIL] | hypothesis-revise SOURCE FINDING_ID JSON_FILE")
+    print("diagnostics [local|sensor|router]")
     print("timeline local|synthetic|sensor|router [SINCE UNTIL] | auth-init | radio | radio-replay | doctor | version")
     exit(0)
 }
@@ -137,7 +139,20 @@ if failed(db) || !migrate(db) {
 }
 
 if command == "init" {
-    output({"status":"ready","schema":17})
+    output({"status":"ready","schema":18})
+} else if command=="diagnostics" && len(argv)<=2 {
+    source := "local"
+    if len(argv)==2 {
+        source = argv[1]
+    }
+    if !diagnostics_source(source) {
+        abort("Select a live diagnostics source")
+    }
+    result := operational_diagnostics(db,source,"",to_int(now()))
+    if has_key(result,"error") {
+        abort(result["error"])
+    }
+    output(result)
 } else if command == "status" || command == "doctor" {
     output({"version":"0.1.0","modules":module_list(db),"database":db_query(db,"PRAGMA quick_check",[]),"radio":"synthetic only","external_services":"disabled"})
 } else if command == "demo" && len(argv) == 1 {

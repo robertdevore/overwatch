@@ -155,3 +155,12 @@ button.topology-node { display: block; width: 100%; text-align: left; background
   .layout-panel-option { grid-template-columns: repeat(3, minmax(0, auto)) 1.8rem 1.8rem; gap: .25rem }
   .layout-panel-option strong { grid-column: 1 / -1 }
 }
+
+#operational-diagnostics > summary { padding: .7rem 1rem; cursor: pointer; border-top: 1px solid var(--line) }
+#diagnostics-content h3 { font-size: .94rem; margin: 1rem 0 .45rem }
+#diagnostics-content dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(5rem, auto); gap: .3rem .8rem; margin: 0 }
+#diagnostics-content dt { color: var(--muted) }
+#diagnostics-content dd { margin: 0; overflow-wrap: anywhere }
+@media (min-width: 900px) {
+  .summary { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)) }
+}

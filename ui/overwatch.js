@@ -960,7 +960,11 @@ function chart() {
   canvas.setAttribute("aria-label", `${byId("series").value}. ${points.length} readings from ${time(first)} through ${time(last)}. Minimum ${low}, maximum ${high}. Exact measurements appear in the observation log.`);
 }
 
-const eventFeed = createEventFeed(refresh);
+const diagnosticsPanel = createDiagnosticsPanel(api);
+const eventFeed = createEventFeed(refresh, diagnosticsPanel.connection);
+byId("operational-diagnostics").addEventListener("toggle", () => {
+  if (byId("operational-diagnostics").open) diagnosticsPanel.load(query(), byId("module").value, true);
+});
 
 const dashboardLayout = createDashboardLayout({ api, isUnlocked: () => Boolean(key), onChange: refresh });
 
@@ -1057,6 +1061,7 @@ async function refresh() {
     byId("connection").textContent = "Connected";
     byId("source-status").textContent = source === "synthetic" ? "Synthetic replay" : params.has("until") ? "Historical playback" : source === "sensor" ? "Enrolled sensors" : source === "router" ? "Router telemetry" : "Local measurements";
     byId("observation-count").textContent = readings.length;
+    diagnosticsPanel.load(params, module);
     const alertsInView = alerts.filter(alert => !module || module === alert.module);
     byId("alert-count").textContent = alertsInView.filter(alert => alert.state !== "resolved").length;
     if (!byId("alerts").contains(document.activeElement) || initialView) {
@@ -1125,6 +1130,8 @@ byId("unlock").addEventListener("submit", event => {
 byId("lock").addEventListener("click", () => {
   key = "";
   dashboardLayout.reset();
+  diagnosticsPanel.reset();
+  byId("operational-diagnostics").open = false;
   eventFeed.stop();
   generation++;
   rows = [];

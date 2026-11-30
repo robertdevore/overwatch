@@ -1,0 +1,136 @@
+from src.store import failed
+
+export func diagnostics_source(source) {
+    return contains(["local","sensor","router"],source)
+}
+
+func metric_number(record,key) {
+    if has_key(record,key)==0 {
+        return null
+    }
+    value := record[key]
+    if (type(value)=="int" || type(value)=="float") && value>=0 && value<=9000000000000000000 {
+        return value
+    }
+    return null
+}
+
+func cpu_ticks(record) {
+    if has_key(record,"host_cpu_ticks")==0 || type(record["host_cpu_ticks"])!="array" || len(record["host_cpu_ticks"])!=4 {
+        return []
+    }
+    for tick in record["host_cpu_ticks"] {
+        if type(tick)!="int" || tick<0 || tick>4294967295 {
+            return []
+        }
+    }
+    return record["host_cpu_ticks"]
+}
+
+export func summarize_resources(sample,previous) {
+    metrics := {}
+    for key in ["host_memory_bytes","memory_wired_bytes","memory_compressed_bytes","volume_bytes","volume_available_bytes",
+        "collector_resident_bytes","collector_footprint_bytes"] {
+        metrics[key] = metric_number(sample,key)
+    }
+    if type(metrics["volume_available_bytes"])!="null" &&
+        (type(metrics["volume_bytes"])=="null" || metrics["volume_available_bytes"]>metrics["volume_bytes"]) {
+        metrics["volume_available_bytes"] = null
+    }
+    metrics["host_cpu_percent"] = null
+    metrics["collector_cpu_percent_of_core"] = null
+    metrics["interval_seconds"] = null
+    stamp := metric_number(sample,"monotonic_ns")
+    prior_stamp := metric_number(previous,"monotonic_ns")
+    if type(stamp)=="null" || type(prior_stamp)=="null" || stamp<=prior_stamp || stamp-prior_stamp>180000000000 {
+        return metrics
+    }
+    elapsed := stamp-prior_stamp
+    metrics["interval_seconds"] = elapsed/1000000000.0
+    current := cpu_ticks(sample)
+    before := cpu_ticks(previous)
+    if len(current)==4 && len(before)==4 {
+        total := 0
+        busy := 0
+        for index in [0,1,2,3] {
+            delta := current[index]-before[index]
+            if delta<0 {
+                total = 0
+                break
+            }
+            total = total+delta
+            if index<3 {
+                busy = busy+delta
+            }
+        }
+        if total>0 {
+            metrics["host_cpu_percent"] = 100.0*busy/total
+        }
+    }
+    started := metric_number(sample,"collector_started")
+    cpu := metric_number(sample,"collector_cpu_ns")
+    prior_cpu := metric_number(previous,"collector_cpu_ns")
+    if type(started)!="null" && started==metric_number(previous,"collector_started") && type(cpu)!="null" && type(prior_cpu)!="null" && cpu>=prior_cpu {
+        metrics["collector_cpu_percent_of_core"] = 100.0*(cpu-prior_cpu)/elapsed
+    }
+    return metrics
+}
+
+export func storage_diagnostics(db) {
+    return db_query(db,"SELECT 'storage' AS id,(SELECT page_count FROM pragma_page_count()) AS pages,(SELECT page_size FROM pragma_page_size()) AS bytes_per_page,(SELECT freelist_count FROM pragma_freelist_count()) AS reusable_pages,(SELECT max_page_count FROM pragma_max_page_count()) AS page_limit",[])
+}
+
+func observation_diagnostics(db,source,module,stamp) {
+    sql := "SELECT module,count(*) AS accepted_last_five_minutes,sum(CASE WHEN ingested>? THEN 1 ELSE 0 END) AS accepted_last_minute,max(ingested) AS latest_ingested,avg(CASE WHEN ingested>=ts THEN ingested-ts END) AS mean_nonnegative_ingestion_lag_seconds,sum(CASE WHEN ts>ingested THEN 1 ELSE 0 END) AS future_timestamps FROM observations WHERE ingested>? AND ingested<=? AND source=? AND (?='' OR module=?) GROUP BY module ORDER BY module"
+    return db_query(db,sql,[stamp-60,stamp-300,stamp,source,module,module])
+}
+
+export func resource_diagnostics(db,stamp,limit) {
+    rows := db_query(db,"SELECT recorded_at,measurement FROM resource_samples WHERE recorded_at<=? AND recorded_at>? ORDER BY recorded_at DESC LIMIT ?",[stamp,stamp-86400,limit])
+    if failed(rows) {
+        return rows
+    }
+    points := []
+    for row in rows {
+        metrics := parse_json(row["measurement"])
+        if type(metrics)=="dict" {
+            points = append(points,{"recorded_at":row["recorded_at"],"metrics":metrics})
+        }
+    }
+    return points
+}
+
+export func operational_diagnostics(db,source,module,stamp) {
+    diagnostics := observation_diagnostics(db,source,module,stamp)
+    resources := resource_diagnostics(db,stamp,12)
+    storage := storage_diagnostics(db)
+    sensor_status := db_query(db,"SELECT count(*) AS enrolled,coalesce(sum(last_seen>=?),0) AS recently_connected,coalesce(sum(last_seen<?),0) AS stale,coalesce(sum(last_seen IS NULL),0) AS awaiting_contact,coalesce(sum(CASE WHEN last_seen>=? THEN queue_depth ELSE 0 END),0) AS reported_queue_depth FROM sensors WHERE revoked_at IS NULL",[stamp-180,stamp-180,stamp-180])
+    workflows := db_query(db,"SELECT count(*) AS total,coalesce(sum(enabled=1),0) AS enabled,(SELECT count(*) FROM job_runs WHERE status='running' AND deadline>=?) AS running,(SELECT count(*) FROM job_runs WHERE status IN ('failed','interrupted') AND finished>?) AS unsuccessful_last_day FROM jobs",[stamp,stamp-86400])
+    if failed(diagnostics) || failed(resources) || failed(storage) || failed(sensor_status) || failed(workflows) {
+        return {"error":"storage-error"}
+    }
+    latest := db_query(db,"SELECT ts AS measurement_time,CAST(ingested AS INTEGER) AS ingested_at FROM observations WHERE source=? AND (?='' OR module=?) AND ingested<=? ORDER BY seq DESC LIMIT 1",[source,module,module,stamp])
+    if failed(latest) {
+        return {"error":"storage-error"}
+    }
+    activity := {"accepted_last_minute":0,"accepted_last_five_minutes":0,"last_observation":null,"modules":diagnostics}
+    for row in diagnostics {
+        activity["accepted_last_minute"] = activity["accepted_last_minute"]+row["accepted_last_minute"]
+        activity["accepted_last_five_minutes"] = activity["accepted_last_five_minutes"]+row["accepted_last_five_minutes"]
+    }
+    if len(latest)>0 {
+        activity["last_observation"] = latest[0]
+    }
+    availability := "unavailable"
+    current := null
+    if len(resources)>0 {
+        current = resources[0]
+        availability = "sampled"
+        if stamp-current["recorded_at"]>180 {
+            availability = "stale"
+        }
+    }
+    return {"schema":"overwatch.diagnostics/v1","as_of":stamp,"source":source,"module":module,
+        "observations":activity,"resources":{"status":availability,"latest":current,"history":resources},
+        "storage":storage[0],"sensors":sensor_status[0],"workflows":workflows[0]}
+}

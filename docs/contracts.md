@@ -11,6 +11,7 @@ Requests must target `127.0.0.1:<port>`. Static UI files require the expected Ho
 | Method | Path | Details |
 |---|---|---|
 | GET | `/api/v1/capabilities` | Versioned local API and event feed capabilities |
+| GET | `/api/v1/diagnostics` | Current live `source` and optional `module`. Returns retained ingress windows and workstation resource, database, sensor and workflow counters. See [diagnostics](diagnostics.md). |
 | GET | `/api/v1/dashboard-layouts` | Current workstation layout revision and preferences. A new workspace has revision 0. |
 | POST | `/api/v1/dashboard-layouts` | Save `revision` and `preferences` for the [command center](dashboard-layouts.md). Stale revisions return HTTP 409. |
 | GET | `/api/v1/events` | Authenticated [resumable event feed](events.md). Use `source` and the `Last-Event-ID` header. |

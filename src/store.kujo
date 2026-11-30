@@ -23,21 +23,21 @@ export func connection() {
 
 export func migrate(db) {
     version := db_query(db, "PRAGMA user_version", [])
-    if failed(version) || version[0]["user_version"] > 17 {
+    if failed(version) || version[0]["user_version"] > 18 {
         return false
     }
-    if version[0]["user_version"] == 17 {
+    if version[0]["user_version"] == 18 {
         return true
     }
     if failed(db_begin_immediate(db)) {
         return false
     }
     current := db_query(db, "PRAGMA user_version", [])
-    if failed(current) || current[0]["user_version"] > 17 {
+    if failed(current) || current[0]["user_version"] > 18 {
         db_rollback(db)
         return false
     }
-    if current[0]["user_version"] == 17 {
+    if current[0]["user_version"] == 18 {
         return !failed(db_commit(db))
     }
     statements := [
@@ -263,8 +263,12 @@ export func migrate(db) {
             statements = append(statements,sql)
         }
     }
-    statements = append(statements,"CREATE TABLE dashboard_preferences (id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL CHECK(revision>=1), preferences TEXT NOT NULL)")
-    statements = append(statements,"PRAGMA user_version=17")
+    if current[0]["user_version"] < 17 {
+        statements = append(statements,"CREATE TABLE dashboard_preferences (id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL CHECK(revision>=1), preferences TEXT NOT NULL)")
+        statements = append(statements,"PRAGMA user_version=17")
+    }
+    statements = append(statements,"CREATE TABLE resource_samples (recorded_at INTEGER PRIMARY KEY, measurement TEXT NOT NULL)")
+    statements = append(statements,"PRAGMA user_version=18")
     for sql in statements {
         if failed(db_execute(db, sql, [])) {
             db_rollback(db)

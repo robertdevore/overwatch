@@ -1,3 +1,4 @@
+from src.diagnostics import diagnostics_source, operational_diagnostics
 from src.dashboard_layouts import dashboard_layouts, save_dashboard_layouts
 from src.registry import asset_list, asset_detail, revise_asset, change_asset_evidence
 from src.store import connection, migrate, failed
@@ -167,7 +168,23 @@ server := server.route("GET", "/bluetooth.js", func(req) { return static_file(re
 server := server.route("GET", "/wifi.js", func(req) { return static_file(req, "ui/wifi.js", "text/javascript; charset=utf-8") })
 server := server.route("GET", "/topology.js", func(req) { return static_file(req, "ui/topology.js", "text/javascript; charset=utf-8") })
 server := server.route("GET", "/spectrum.js", func(req) { return static_file(req, "ui/spectrum.js", "text/javascript; charset=utf-8") })
+server := server.route("GET", "/diagnostics.js", func(req) { return static_file(req, "ui/diagnostics.js", "text/javascript; charset=utf-8") })
 server := server.route("GET", "/dashboard-layout.js", func(req) { return static_file(req, "ui/dashboard-layout.js", "text/javascript; charset=utf-8") })
+server := server.route("GET", "/api/v1/diagnostics", func(req) {
+    if !authorized(req) {
+        return denied()
+    }
+    source := source_for(req)
+    module := param(req,"module","")
+    if !diagnostics_source(source) || !contains(["","wifi","bluetooth","network","radio"],module) || has_key(req["query"],"since") || has_key(req["query"],"until") {
+        return respond(400,{"error":"Diagnostics require a current live source"})
+    }
+    result := operational_diagnostics(db,source,module,to_int(now()))
+    if has_key(result,"error") {
+        return write_result(result["error"])
+    }
+    return respond(200,result)
+})
 server := server.route("GET", "/api/v1/dashboard-layouts", func(req) {
     if !authorized(req) {
         return denied()

@@ -4,14 +4,16 @@ import os
 from pathlib import Path
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 from check import APP, ROOT, expect, run
 
-DURATION_SECONDS = 65
+DURATION_SECONDS = 68
 
 
 def main():
+    idle = sys.argv[1:] == ["--idle"]
     with tempfile.TemporaryDirectory(prefix="overwatch-soak-") as temp:
         directory = Path(temp) / "state"
         env = dict(os.environ, OVERWATCH_STATE=str(directory))
@@ -21,7 +23,8 @@ def main():
         base = "http://127.0.0.1:" + env["OVERWATCH_PORT"]
         run(env, APP, "init")
         run(env, APP, "auth-init")
-        run(env, APP, "module", "network", "enable", "15")
+        if not idle:
+            run(env, APP, "module", "network", "enable", "15")
         key = (directory / "dashboard-key").read_text().strip()
         start = time.monotonic()
         checks = 0
@@ -34,8 +37,18 @@ def main():
                     checks += 1
                     time.sleep(2)
                 rows = expect(base, "/api/v1/observations?module=network", 200, key)
-                assert len(rows) >= 4, "network collector stopped recording"
-                run(env, APP, "module", "network", "disable", "15")
+                diagnostics = expect(base, "/api/v1/diagnostics?source=local&module=network", 200, key)
+                if idle:
+                    assert rows == [] and diagnostics["observations"]["accepted_last_minute"] == 0
+                else:
+                    assert len(rows) >= 4, "network collector stopped recording"
+                    assert diagnostics["observations"]["accepted_last_minute"] > 0
+                    run(env, APP, "module", "network", "disable", "15")
+                resources = diagnostics["resources"]
+                assert resources["status"] == "sampled" and len(resources["history"]) >= 2
+                metrics = resources["latest"]["metrics"]
+                assert 0 <= metrics["host_cpu_percent"] <= 100 and metrics["collector_cpu_percent_of_core"] >= 0
+                assert metrics["collector_resident_bytes"] > 0 and metrics["volume_bytes"] > 0
             finally:
                 process.terminate()
                 try:
@@ -50,7 +63,9 @@ def main():
             pass
         else:
             raise AssertionError("dashboard listener survived supervisor shutdown")
-        print(json.dumps({"duration_seconds": round(time.monotonic() - start, 1),
+        print(json.dumps({"mode": "idle" if idle else "active", "duration_seconds": round(time.monotonic() - start, 1),
+                          "resource_samples": len(resources["history"]), "latest_resources": metrics,
+                          "accepted_last_minute": diagnostics["observations"]["accepted_last_minute"],
                           "authenticated_health_checks": checks, "native_network_observations": len(rows),
                           "supervisor_shutdown": "verified"}))
 

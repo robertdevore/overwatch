@@ -1,3 +1,4 @@
+from src.diagnostics import storage_diagnostics, resource_diagnostics
 from src.registry import asset_list
 from src.metric_fields import numeric_metric_sql, categorical_metric
 from src.store import failed
@@ -154,11 +155,15 @@ func report_snapshot(db, spec, source, since, until) {
     }
     if mode == "diagnostics" && source == "local" {
         engineering = db_query(db,"SELECT id,enabled,interval_s,last_attempt,health FROM modules ORDER BY id",[])
-        storage := db_query(db,"SELECT 'storage' AS id,(SELECT page_count FROM pragma_page_count()) AS pages,(SELECT page_size FROM pragma_page_size()) AS bytes_per_page,(SELECT freelist_count FROM pragma_freelist_count()) AS reusable_pages,(SELECT max_page_count FROM pragma_max_page_count()) AS page_limit",[])
-        if failed(storage) || failed(engineering) {
+        storage := storage_diagnostics(db)
+        resources := resource_diagnostics(db,to_int(now()),1)
+        if failed(storage) || failed(engineering) || failed(resources) {
             return {"error":"diagnostics-query-failed"}
         }
         engineering = append(engineering,storage[0])
+        if len(resources)>0 {
+            engineering = append(engineering,{"id":"workstation-resources","recorded_at":resources[0]["recorded_at"],"metrics":resources[0]["metrics"]})
+        }
         limitations = append(limitations,"Diagnostics show collection state at generation time.")
     }
     if source == "synthetic" && contains(["equipment","health","diagnostics","infrastructure"],mode) {

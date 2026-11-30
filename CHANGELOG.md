@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Live ingress rates, local CPU and memory diagnostics, database and volume budgets, and event-feed status in the command center.
+
 - Six command center presets, keyboard panel reordering, wide and collapsed panels, named layouts, display density, and reduced motion.
 
 - Reproducible Wi-Fi link quality scoring, observed association interruptions and channel validation candidates for owned access points.

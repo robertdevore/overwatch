@@ -1,0 +1,131 @@
+"use strict";
+
+function createDiagnosticsPanel(api) {
+  const tile = document.getElementById("observation-rate-tile");
+  const rate = document.getElementById("observation-rate");
+  const panel = document.getElementById("operational-diagnostics");
+  const content = document.getElementById("diagnostics-content");
+  const status = document.getElementById("diagnostics-api");
+  const stream = document.getElementById("diagnostics-events");
+  let currentScope = "";
+  let updatedAt = 0;
+  let generation = 0;
+  let inFlight = false;
+
+  function reset() {
+    generation++;
+    currentScope = "";
+    updatedAt = 0;
+    inFlight = false;
+    tile.hidden = true;
+    rate.textContent = "Unavailable";
+    status.textContent = "";
+    stream.textContent = "";
+    content.replaceChildren();
+  }
+
+  function connection(state) {
+    const labels = {
+      paused: "Event feed paused", connecting: "Connecting to event feed", live: "Event feed receiving updates",
+      locked: "Event feed requires unlock", "rate-limited": "Event feed waiting to reconnect", retrying: "Event feed retrying",
+    };
+    stream.textContent = labels[state] || "";
+  }
+
+  const bytes = value => value == null ? "Unavailable" : `${(value / 1048576).toLocaleString(undefined, { maximumFractionDigits: 1 })} MiB`;
+  const percent = value => value == null ? "Unavailable" : `${value.toFixed(1)}%`;
+
+  function measurements(title, entries) {
+    const section = element("section");
+    const list = element("dl");
+    for (const [label, value] of entries) list.append(element("dt", label), element("dd", String(value)));
+    section.append(element("h3", title), list);
+    return section;
+  }
+
+  function draw(data) {
+    const { observations, resources, sensors, storage, workflows } = data;
+    rate.textContent = observations.accepted_last_minute.toLocaleString();
+    status.textContent = `Diagnostics received ${time(data.as_of)}`;
+    const last = observations.last_observation;
+    const rows = [
+      ["Scope", [data.source, data.module].filter(Boolean).join(" · ")],
+      ["Accepted in last five minutes", observations.accepted_last_five_minutes],
+      ["Last retained observation", last ? time(last.measurement_time) : "Unavailable"],
+      ["Last ingestion", last ? time(last.ingested_at) : "Unavailable"],
+    ];
+    const arrivals = measurements("Observation ingress", rows);
+    const byModule = element("ul");
+    for (const module of observations.modules) {
+      const lag = module.mean_nonnegative_ingestion_lag_seconds;
+      const duration = lag == null ? "unavailable" : `${lag.toFixed(1)} s`;
+      byModule.append(element("li", `${names[module.module]} · ${module.accepted_last_minute}/min · ${module.accepted_last_five_minutes} in five minutes · mean ingestion lag ${duration} · ${module.future_timestamps} future timestamps`));
+    }
+    if (byModule.children.length) arrivals.append(byModule);
+    const latest = resources.latest;
+    const values = latest?.metrics;
+    const system = measurements("Workstation resources", [
+      ["Sample", latest ? `${time(latest.recorded_at)}${resources.status === "stale" ? " · stale" : ""}` : "Unavailable"],
+      ["Host CPU", percent(values?.host_cpu_percent)],
+      ["Collector CPU · one core", percent(values?.collector_cpu_percent_of_core)],
+      ["Collector resident memory", bytes(values?.collector_resident_bytes)],
+      ["Collector physical footprint", bytes(values?.collector_footprint_bytes)],
+      ["Host physical memory", bytes(values?.host_memory_bytes)],
+      ["Host wired memory", bytes(values?.memory_wired_bytes)],
+      ["Host compressed memory", bytes(values?.memory_compressed_bytes)],
+      ["State volume free for writes", bytes(values?.volume_available_bytes)],
+      ["State volume capacity", bytes(values?.volume_bytes)],
+    ]);
+    if (resources.history.length > 1) {
+      const history = element("details");
+      const list = element("ul");
+      history.append(element("summary", "Recent resource samples"));
+      for (const sample of resources.history) {
+        list.append(element("li", `${time(sample.recorded_at)} · host CPU ${percent(sample.metrics.host_cpu_percent)} · collector resident memory ${bytes(sample.metrics.collector_resident_bytes)}`));
+      }
+      history.append(list);
+      system.append(history);
+    }
+    content.replaceChildren(arrivals, system, measurements("Workstation queues and storage", [
+      ["Recently connected sensors", `${sensors.recently_connected} of ${sensors.enrolled}`],
+      ["Sensors with stale contact", sensors.stale],
+      ["Reported queue depth · connected sensors", sensors.reported_queue_depth],
+      ["Running workflows", workflows.running],
+      ["Unsuccessful workflows · last day", workflows.unsuccessful_last_day],
+      ["SQLite allocated pages", `${storage.pages.toLocaleString()} of ${storage.page_limit.toLocaleString()}`],
+      ["SQLite reusable pages", storage.reusable_pages.toLocaleString()],
+    ]));
+  }
+
+  async function load(filters, module, force = false) {
+    const source = filters.get("source");
+    if (source === "synthetic" || filters.has("since") || filters.has("until")) {
+      if (currentScope) reset();
+      status.textContent = "Choose a live source and clear the time filter to view diagnostics.";
+      return;
+    }
+    const scope = new URLSearchParams({ source, module }).toString();
+    if (currentScope !== scope) {
+      reset();
+      currentScope = scope;
+    }
+    tile.hidden = false;
+    if (inFlight || (!force && Date.now() - updatedAt < 10000)) return;
+    const ticket = ++generation;
+    inFlight = true;
+    updatedAt = Date.now();
+    try {
+      const data = await api("diagnostics?" + scope);
+      if (ticket === generation) draw(data);
+    } catch {
+      if (ticket !== generation) return;
+      rate.textContent = "Unavailable";
+      status.textContent = "Diagnostics request unavailable";
+      content.replaceChildren();
+    } finally {
+      if (ticket === generation) inFlight = false;
+    }
+  }
+
+  return { load, reset, connection };
+}

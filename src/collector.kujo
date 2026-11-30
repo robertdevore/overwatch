@@ -1,4 +1,5 @@
 from src.store import connection, migrate, failed, retain
+from src.resource_collector import collect_resources
 from src.observations import ingest_poll
 from src.bluetooth import bluetooth_poll
 from src.wifi_collect import wifi_poll
@@ -61,6 +62,8 @@ if len(args()) > 0 && args()[0] == "once" {
     exit(0)
 }
 next_retention := 0
+next_resources := 0
+previous_resources := {}
 days := env_int("OVERWATCH_RETENTION_DAYS", 30)
 if failed(days) || days < 1 || days > 365 {
     print("Retention must be 1 to 365 days")
@@ -70,6 +73,10 @@ stop_file := env("OVERWATCH_STOP_FILE")
 while stop_file == "" || !file_exists(stop_file) {
     if !poll(db) {
         print("Collector poll failed")
+    }
+    if now()>=next_resources {
+        previous_resources = collect_resources(db,previous_resources)
+        next_resources = now()+60
     }
     if now() >= next_retention {
         if !retain(db, days) {

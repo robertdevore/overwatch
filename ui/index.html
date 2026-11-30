@@ -10,6 +10,7 @@
 <script defer src="/wifi.js"></script>
 <script defer src="/bluetooth.js"></script>
 <script defer src="/event-feed.js"></script>
+<script defer src="/diagnostics.js"></script>
 <script defer src="/dashboard-layout.js"></script>
 <script defer src="/overwatch.js"></script>
 </head>
@@ -61,6 +62,7 @@
       <div><p>Observations shown</p><strong id="observation-count"></strong></div>
       <div id="alert-summary"><p>Unresolved alerts shown</p><strong id="alert-count"></strong></div>
       <div><p>Latest measurement</p><strong id="freshness"></strong></div>
+      <div id="observation-rate-tile" hidden><p>Accepted in last minute</p><strong id="observation-rate">Unavailable</strong></div>
     </section>
     <div id="dashboard-panels" class="panels">
       <section class="panel" id="history-panel">
@@ -70,6 +72,14 @@
       <section class="panel" id="module-panel">
         <header><h2>Collection modules</h2></header>
         <div id="modules"></div>
+        <details id="operational-diagnostics">
+          <summary>Workstation diagnostics</summary>
+          <div class="note">
+            <p id="diagnostics-api" role="status"></p>
+            <p id="diagnostics-events"></p>
+            <div id="diagnostics-content"></div>
+          </div>
+        </details>
       </section>
     <section class="panel alerts-panel" id="radio-replay" hidden>
       <header><h2>Synthetic spectrum replay</h2><button class="secondary" id="radio-play" type="button">Play</button><button class="secondary" id="radio-export" type="button">Export PNG</button></header>

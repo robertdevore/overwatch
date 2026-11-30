@@ -1,6 +1,6 @@
 "use strict";
 
-function createEventFeed(onChange) {
+function createEventFeed(onChange, onState = () => {}) {
   let session;
   let timer;
 
@@ -8,6 +8,7 @@ function createEventFeed(onChange) {
     clearTimeout(timer);
     session?.controller?.abort();
     session = undefined;
+    onState("paused");
   }
 
   function follow(key, source) {
@@ -15,6 +16,7 @@ function createEventFeed(onChange) {
     stop();
     if (!key || document.hidden) return;
     session = { key, source, cursor: "", failures: 0 };
+    onState("connecting");
     request(session);
   }
 
@@ -56,9 +58,11 @@ function createEventFeed(onChange) {
       if (session !== current) return;
       if (response.status === 401) {
         stop();
+        onState("locked");
         return;
       }
       if (response.status === 429) {
+        onState("rate-limited");
         const seconds = Number(response.headers.get("Retry-After"));
         next = Math.max(1000, Math.min(5000, seconds * 1000 || 1000));
       } else {
@@ -69,8 +73,10 @@ function createEventFeed(onChange) {
         if (session !== current) return;
         next = processPage(body, current);
         current.failures = 0;
+        onState("live");
       }
     } catch {
+      if (session === current) onState("retrying");
       current.failures++;
       next = Math.min(15000, 1000 * 2 ** Math.min(current.failures, 4));
     } finally {
