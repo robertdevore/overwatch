@@ -8,7 +8,7 @@ import sqlite3
 import tempfile
 import time
 
-from check import APP, ROOT, run
+from check import drop_event_schema, APP, ROOT, run
 
 
 def make_due(state, name):
@@ -102,6 +102,7 @@ def main():
         with sqlite3.connect(previous) as database:
             database.execute("DELETE FROM job_runs")
             database.execute("UPDATE sqlite_sequence SET seq=500 WHERE name='job_runs'")
+            drop_event_schema(database)
             database.executescript("DROP TABLE bluetooth_equipment; DROP TRIGGER topology_dependency_added; DROP TRIGGER topology_dependency_removed; DROP TABLE asset_dependency_events; DROP TABLE topology_history; DROP TABLE hypothesis_revisions; DROP TABLE correlation_policy; DROP TABLE asset_dependencies; DROP INDEX observation_correlation; DROP TABLE baseline_members; DROP TABLE baseline_versions; DROP TABLE router_snapshots; DROP TABLE router_profiles; DROP TABLE observation_rollups; PRAGMA user_version=5;")
         upgraded = root / "upgraded"
         upgrade_env = dict(env, OVERWATCH_STATE=str(upgraded))

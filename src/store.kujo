@@ -23,21 +23,21 @@ export func connection() {
 
 export func migrate(db) {
     version := db_query(db, "PRAGMA user_version", [])
-    if failed(version) || version[0]["user_version"] > 11 {
+    if failed(version) || version[0]["user_version"] > 12 {
         return false
     }
-    if version[0]["user_version"] == 11 {
+    if version[0]["user_version"] == 12 {
         return true
     }
     if failed(db_begin_immediate(db)) {
         return false
     }
     current := db_query(db, "PRAGMA user_version", [])
-    if failed(current) || current[0]["user_version"] > 11 {
+    if failed(current) || current[0]["user_version"] > 12 {
         db_rollback(db)
         return false
     }
-    if current[0]["user_version"] == 11 {
+    if current[0]["user_version"] == 12 {
         return !failed(db_commit(db))
     }
     statements := [
@@ -164,12 +164,33 @@ export func migrate(db) {
             statements = append(statements,sql)
         }
     }
+    if current[0]["user_version"] < 11 {
+        for sql in [
+            "CREATE TABLE bluetooth_equipment (id TEXT PRIMARY KEY, label TEXT NOT NULL, category TEXT NOT NULL, peripheral TEXT NOT NULL, registered_at INTEGER NOT NULL, revoked_at INTEGER)",
+            "CREATE UNIQUE INDEX bluetooth_active_peripheral ON bluetooth_equipment(peripheral) WHERE revoked_at IS NULL",
+            "CREATE TRIGGER bluetooth_equipment_added AFTER INSERT ON bluetooth_equipment BEGIN INSERT INTO audit(ts,action,subject) VALUES(new.registered_at,'bluetooth-equipment-registered',new.id); END",
+            "CREATE TRIGGER bluetooth_equipment_revoked AFTER UPDATE OF revoked_at ON bluetooth_equipment WHEN old.revoked_at IS NULL AND new.revoked_at IS NOT NULL BEGIN INSERT INTO audit(ts,action,subject) VALUES(new.revoked_at,'bluetooth-equipment-revoked',new.id); END",
+            "PRAGMA user_version=11"
+        ] {
+            statements = append(statements,sql)
+        }
+    }
     for sql in [
-        "CREATE TABLE bluetooth_equipment (id TEXT PRIMARY KEY, label TEXT NOT NULL, category TEXT NOT NULL, peripheral TEXT NOT NULL, registered_at INTEGER NOT NULL, revoked_at INTEGER)",
-        "CREATE UNIQUE INDEX bluetooth_active_peripheral ON bluetooth_equipment(peripheral) WHERE revoked_at IS NULL",
-        "CREATE TRIGGER bluetooth_equipment_added AFTER INSERT ON bluetooth_equipment BEGIN INSERT INTO audit(ts,action,subject) VALUES(new.registered_at,'bluetooth-equipment-registered',new.id); END",
-        "CREATE TRIGGER bluetooth_equipment_revoked AFTER UPDATE OF revoked_at ON bluetooth_equipment WHEN old.revoked_at IS NULL AND new.revoked_at IS NOT NULL BEGIN INSERT INTO audit(ts,action,subject) VALUES(new.revoked_at,'bluetooth-equipment-revoked',new.id); END",
-        "PRAGMA user_version=11"
+        "CREATE TABLE event_log (id INTEGER PRIMARY KEY AUTOINCREMENT, recorded_at INTEGER NOT NULL DEFAULT(CAST(strftime('%s','now') AS INTEGER)), source TEXT NOT NULL, kind TEXT NOT NULL, module TEXT NOT NULL DEFAULT '')",
+        "CREATE INDEX event_log_source ON event_log(source,id)",
+        "CREATE TRIGGER stream_trim AFTER INSERT ON event_log WHEN new.id%128=0 BEGIN DELETE FROM event_log WHERE id<=new.id-4096; END",
+        "CREATE TRIGGER stream_observation AFTER INSERT ON observations BEGIN INSERT INTO event_log(source,kind,module) VALUES(new.source,'observation',new.module); END",
+        "CREATE TRIGGER stream_finding AFTER INSERT ON findings BEGIN INSERT INTO event_log(source,kind,module) SELECT source,'finding',module FROM observations WHERE seq=new.id; END",
+        "CREATE TRIGGER stream_review AFTER INSERT ON finding_reviews BEGIN INSERT INTO event_log(source,kind,module) SELECT source,'review',module FROM observations WHERE seq=new.finding_id; END",
+        "CREATE TRIGGER stream_hypothesis AFTER INSERT ON hypothesis_revisions BEGIN INSERT INTO event_log(source,kind,module) SELECT source,'hypothesis',module FROM observations WHERE seq=new.finding_id; END",
+        "CREATE TRIGGER stream_alert_insert AFTER INSERT ON alerts BEGIN INSERT INTO event_log(source,kind,module) VALUES(new.source,'alert',new.module); END",
+        "CREATE TRIGGER stream_alert_update AFTER UPDATE OF count,state ON alerts WHEN old.count!=new.count OR old.state!=new.state BEGIN INSERT INTO event_log(source,kind,module) VALUES(new.source,'alert',new.module); END",
+        "CREATE TRIGGER stream_baseline AFTER INSERT ON baseline_versions BEGIN INSERT INTO event_log(source,kind,module) VALUES(new.source,'baseline',new.module); END",
+        "CREATE TRIGGER stream_audit AFTER INSERT ON audit BEGIN INSERT INTO event_log(source,kind,module) VALUES(CASE WHEN new.action LIKE 'router-%' THEN 'router' WHEN new.action LIKE 'sensor-%' THEN 'sensor' ELSE 'local' END,'operational',CASE WHEN new.action LIKE 'router-%' THEN 'network' WHEN new.action LIKE 'bluetooth-equipment-%' THEN 'bluetooth' WHEN new.action LIKE 'module:%' OR new.action LIKE 'module-health:%' OR new.action LIKE 'alert-policy:%' THEN new.subject ELSE '' END); END",
+        "CREATE TRIGGER stream_router_snapshot AFTER INSERT ON router_snapshots BEGIN INSERT INTO event_log(source,kind,module) VALUES('router','router-snapshot','network'); END",
+        "CREATE TRIGGER stream_topology AFTER INSERT ON asset_dependency_events BEGIN INSERT INTO event_log(source,kind,module) VALUES('local','topology','network'); END",
+        "CREATE TRIGGER stream_workflow AFTER UPDATE OF status ON job_runs WHEN new.status!=old.status BEGIN INSERT INTO event_log(source,kind) VALUES(new.source,'workflow'); END",
+        "PRAGMA user_version=12"
     ] {
         statements = append(statements,sql)
     }
@@ -210,7 +231,7 @@ func retain_once(db, days) {
     }
     cutoff := now() - days * 86400
     limit := db_query(db,"SELECT COALESCE(MAX(seq),0)-? AS bound FROM observations",[max_rows])
-    if failed(limit) || !retain_rollup(db,3600,hourly,cutoff,limit[0]["bound"]) || !retain_rollup(db,86400,daily,cutoff,limit[0]["bound"]) || failed(db_execute(db, "DELETE FROM observations WHERE ingested < ? OR seq <= ?", [cutoff,limit[0]["bound"]])) || failed(db_execute(db, "DELETE FROM audit WHERE ts < ? OR id <= (SELECT MAX(id)-10000 FROM audit)", [cutoff])) || failed(db_execute(db,"DELETE FROM job_runs WHERE finished<?",[cutoff])) || failed(db_execute(db,"DELETE FROM router_snapshots WHERE ts<?",[cutoff])) {
+    if failed(limit) || !retain_rollup(db,3600,hourly,cutoff,limit[0]["bound"]) || !retain_rollup(db,86400,daily,cutoff,limit[0]["bound"]) || failed(db_execute(db, "DELETE FROM observations WHERE ingested < ? OR seq <= ?", [cutoff,limit[0]["bound"]])) || failed(db_execute(db, "DELETE FROM audit WHERE ts < ? OR id <= (SELECT MAX(id)-10000 FROM audit)", [cutoff])) || failed(db_execute(db,"DELETE FROM job_runs WHERE finished<?",[cutoff])) || failed(db_execute(db,"DELETE FROM router_snapshots WHERE ts<?",[cutoff])) || failed(db_execute(db,"DELETE FROM event_log WHERE id<=(SELECT MAX(id) FROM event_log WHERE recorded_at<?)",[cutoff])) {
         db_rollback(db)
         return false
     }

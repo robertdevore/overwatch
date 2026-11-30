@@ -1,0 +1,95 @@
+from src.store import failed
+
+export func setup_feed(db) {
+    budget := db_execute(db,"CREATE TEMP TABLE event_budget (source TEXT PRIMARY KEY, bucket INTEGER NOT NULL, hits INTEGER NOT NULL) WITHOUT ROWID",[])
+    session := db_query(db,"SELECT lower(hex(randomblob(16))) AS id",[])
+    if failed(budget) || failed(session) {
+        return ""
+    }
+    return session[0]["id"]
+}
+
+export func charge_feed(db,source) {
+    clock := to_int(now())
+    bucket := clock-clock%5
+    used := db_query(db,"INSERT INTO event_budget(source,bucket,hits) VALUES(?,?,1) ON CONFLICT(source) DO UPDATE SET hits=CASE WHEN bucket=excluded.bucket THEN min(41,hits+1) ELSE 1 END,bucket=excluded.bucket RETURNING hits",[source,bucket])
+    if failed(used) {
+        return -1
+    }
+    if used[0]["hits"]>40 {
+        return 5-clock%5
+    }
+    return 0
+}
+
+export func parse_feed_cursor(raw) {
+    if raw=="" {
+        return {"initial":true}
+    }
+    if !regex_match(raw,"^[0-9a-f]{32}:(local|synthetic|sensor|router):[0-9]{1,18}$") {
+        return {}
+    }
+    parts := split(raw,":")
+    return {"initial":false,"session":parts[0],"source":parts[1],"after":to_int(parts[2])}
+}
+
+func encode_frame(prefix,event,id,body) {
+    return "id: "+prefix+to_string(id)+"\nevent: "+event+"\ndata: "+to_json(body)+"\n\n"
+}
+
+func snapshot(db,session,source,cursor) {
+    bounds := db_query(db,"SELECT COALESCE((SELECT min(id) FROM event_log),0) AS floor,COALESCE((SELECT seq FROM sqlite_sequence WHERE name='event_log'),0) AS head",[])
+    if failed(bounds) {
+        return bounds
+    }
+    head := bounds[0]["head"]
+    floor := bounds[0]["floor"]
+    if floor==0 {
+        floor = head+1
+    }
+    prefix := session+":"+source+":"
+    metadata := {"schema":"overwatch.events/v1","source":source,"sequence":head,"more":false}
+    if cursor["initial"] {
+        return "retry: 1000\n"+encode_frame(prefix,"checkpoint",head,metadata)
+    }
+    after := cursor["after"]
+    if cursor["session"]!=session || cursor["source"]!=source || after<floor-1 || after>head {
+        metadata["reason"] = "cursor-outside-retained-stream"
+        return "retry: 1000\n"+encode_frame(prefix,"reset",head,metadata)
+    }
+    rows := db_query(db,"SELECT id,recorded_at,kind,module FROM event_log WHERE source=? AND id>? AND id<=? ORDER BY id LIMIT 65",[source,after,head])
+    if failed(rows) {
+        return rows
+    }
+    result := "retry: 1000\n"
+    page_end := head
+    for index in range(0,to_int(min(64,len(rows)))) {
+        row := rows[index]
+        message := {"schema":"overwatch.events/v1","source":source,"sequence":row["id"],"recorded_at":row["recorded_at"],"kind":row["kind"],"module":row["module"]}
+        result = result+encode_frame(prefix,"change",row["id"],message)
+        if index==63 && len(rows)>64 {
+            page_end = row["id"]
+            metadata["more"] = true
+        }
+    }
+    metadata["sequence"] = page_end
+    return result+encode_frame(prefix,"checkpoint",page_end,metadata)
+}
+
+export func event_page(db,session,source,cursor) {
+    begin := db_begin(db)
+    if failed(begin) {
+        return begin
+    }
+    frames := snapshot(db,session,source,cursor)
+    if failed(frames) {
+        db_rollback(db)
+        return frames
+    }
+    committed := db_commit(db)
+    if failed(committed) {
+        db_rollback(db)
+        return committed
+    }
+    return frames
+}

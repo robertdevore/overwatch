@@ -45,6 +45,12 @@ def expect(base, path, status, key=None, data=None, headers=None):
         return content
 
 
+def drop_event_schema(database):
+    for (name,) in database.execute("SELECT name FROM sqlite_master WHERE type='trigger' AND name GLOB 'stream_*'").fetchall():
+        database.execute(f'DROP TRIGGER "{name}"')
+    database.execute("DROP TABLE event_log")
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix="overwatch-check-") as temp:
         root = Path(temp)
@@ -206,6 +212,7 @@ def main():
         schema_ten = root / "schema-ten.sqlite"
         shutil.copyfile(backup, schema_ten)
         with sqlite3.connect(schema_ten) as database:
+            drop_event_schema(database)
             database.executescript("DROP TABLE bluetooth_equipment; PRAGMA user_version=10;")
         v10_upgrade = dict(env, OVERWATCH_STATE=str(root / "v10-upgrade"))
         assert json.loads(run(v10_upgrade, APP, "restore", str(schema_ten))) == {"verified": 36}
@@ -213,6 +220,7 @@ def main():
         schema_nine = root / "schema-nine.sqlite"
         shutil.copyfile(backup, schema_nine)
         with sqlite3.connect(schema_nine) as database:
+            drop_event_schema(database)
             database.executescript("DROP TABLE bluetooth_equipment; DROP TRIGGER topology_dependency_added; DROP TRIGGER topology_dependency_removed; DROP TABLE asset_dependency_events; DROP TABLE topology_history; PRAGMA user_version=9;")
         v9_upgrade = dict(env, OVERWATCH_STATE=str(root / "v9-upgrade"))
         assert json.loads(run(v9_upgrade, APP, "restore", str(schema_nine))) == {"verified": 36}
@@ -221,6 +229,7 @@ def main():
         schema_eight = root / "schema-eight.sqlite"
         shutil.copyfile(backup, schema_eight)
         with sqlite3.connect(schema_eight) as database:
+            drop_event_schema(database)
             database.executescript("DROP TABLE bluetooth_equipment; DROP TRIGGER topology_dependency_added; DROP TRIGGER topology_dependency_removed; DROP TABLE asset_dependency_events; DROP TABLE topology_history; DROP TABLE hypothesis_revisions; DROP TABLE correlation_policy; DROP TABLE asset_dependencies; DROP INDEX observation_correlation; PRAGMA user_version=8;")
             row = database.execute("SELECT evidence FROM findings WHERE id=29").fetchone()
             evidence = json.loads(row[0])
@@ -233,10 +242,11 @@ def main():
         schema_seven = root / "schema-seven.sqlite"
         shutil.copyfile(backup, schema_seven)
         with sqlite3.connect(schema_seven) as database:
+            drop_event_schema(database)
             database.executescript("DROP TABLE bluetooth_equipment; DROP TRIGGER topology_dependency_added; DROP TRIGGER topology_dependency_removed; DROP TABLE asset_dependency_events; DROP TABLE topology_history; DROP TABLE hypothesis_revisions; DROP TABLE correlation_policy; DROP TABLE asset_dependencies; DROP INDEX observation_correlation; DROP TABLE baseline_members; DROP TABLE baseline_versions; PRAGMA user_version=7;")
         v7_upgrade = dict(env, OVERWATCH_STATE=str(root / "v7-upgrade"))
         assert json.loads(run(v7_upgrade, APP, "restore", str(schema_seven))) == {"verified": 36}
-        assert json.loads(run(v7_upgrade, APP, "init"))["schema"] == 11
+        assert json.loads(run(v7_upgrade, APP, "init"))["schema"] == 12
         series = ["synthetic", "wifi", "local", "lab-gateway", "signal"]
         run(v7_upgrade, APP, "baseline-approve", *series, "0", "168", "6", "all")
         baseline = json.loads(run(v7_upgrade, APP, "baseline", *series, "1780000481"))
@@ -245,6 +255,7 @@ def main():
         schema_three = root / "schema-three.sqlite"
         shutil.copyfile(backup, schema_three)
         with sqlite3.connect(schema_three) as database:
+            drop_event_schema(database)
             database.executescript("DROP TABLE bluetooth_equipment; DROP TRIGGER topology_dependency_added; DROP TRIGGER topology_dependency_removed; DROP TABLE asset_dependency_events; DROP TABLE topology_history; DROP TABLE hypothesis_revisions; DROP TABLE correlation_policy; DROP TABLE asset_dependencies; DROP INDEX observation_correlation; DROP TABLE baseline_members; DROP TABLE baseline_versions; DROP TABLE router_snapshots; DROP TABLE router_profiles; DROP TABLE observation_rollups; DROP TABLE sensors; DROP TABLE job_runs; DROP TABLE jobs; PRAGMA user_version=3;")
             finding_id = database.execute("SELECT min(id) FROM findings").fetchone()[0]
             database.execute("INSERT INTO finding_reviews(finding_id,recorded_at,action,value) VALUES(?,?,?,?)",
@@ -256,6 +267,7 @@ def main():
         previous = root / "previous.sqlite"
         shutil.copyfile(backup, previous)
         with sqlite3.connect(previous) as database:
+            drop_event_schema(database)
             database.executescript("DROP TABLE bluetooth_equipment; DROP TRIGGER topology_dependency_added; DROP TRIGGER topology_dependency_removed; DROP TABLE asset_dependency_events; DROP TABLE topology_history; DROP TABLE hypothesis_revisions; DROP TABLE correlation_policy; DROP TABLE asset_dependencies; DROP INDEX observation_correlation; DROP TABLE baseline_members; DROP TABLE baseline_versions; DROP TABLE router_snapshots; DROP TABLE router_profiles; DROP TABLE observation_rollups; DROP TABLE sensors; DROP TABLE job_runs; DROP TABLE jobs; DROP TABLE finding_reviews; DROP TABLE alerts; DROP TABLE alert_policy; PRAGMA user_version=1;")
             database.create_function("unixepoch", 0, lambda: int(time.time()))
             database.execute("UPDATE findings SET state='acknowledged' WHERE id=(SELECT min(id) FROM findings)")
