@@ -46,7 +46,7 @@ See the redacted [verification receipt](../artifacts/verification.json) and [mea
 | Area | Preview result | Outstanding production evidence |
 |---|---|---|
 | Core, storage and CLI | Local and synthetic suites pass | Extended retention, corruption, multi-day soak, resource and upgrade coverage |
-| Wireless collection | Associated link metrics and Bluetooth callback count measured | Environmental scans, AP history keyed by authorized identity, per-device availability and RF receiver |
+| Wireless collection | Associated link metrics and Bluetooth callback count measured | Environmental scans, AP history keyed by authorized identity, live per-device availability and RF receiver |
 | Network | Live interface health, scoped cache, read-only router snapshots and topology inspection | Live managed router qualification, stronger reachability and device availability |
 | Intelligence | Approved baselines, dependency-aware evidence, grouped alerts and competing hypotheses | Real-world detector and dependency correlation calibration |
 | Command center | Chrome functional flow passes | Full accessibility, application bundle and additional distribution targets |
@@ -147,3 +147,9 @@ The native Intel probe found zero recognized RTL-SDR or Airspy USB candidates. T
 Schema 13 fixtures tested exact-series threshold selection, high and low boundaries, hysteresis, stale samples, replay of a disabled rule, and report generation. They also tested severity filtering, maintenance, resolution cooldown, group escalation, source-scoped actions, and migration of schema 12 alerts into a bounded decision history. The Chromium flow displayed current alert history and checked that later alert decisions were absent from historical playback.
 
 All eight Eval checks passed, including the Chromium integration in 32.149 seconds. Sequential 4,000-row synthetic runs measured 425 observations/s on the parent and 437 observations/s on the implementation with no rules configured. Mean bounded history queries took 3.71 ms and 3.65 ms respectively. These are two same-host runs. See the [alert qualification receipt](../artifacts/alert-controls.json).
+
+## Availability alerts checkpoint
+
+Schema 14 evaluation exercised consecutive Bluetooth non-detections and recovery in an authorized fixture, sensor absence and authenticated contact recovery over TLS, and gateway degradation, unknown states and recovery through the HTTPS router fixture. Chromium inspected a source-scoped sensor availability finding and its supporting sample. The integration also verified that a schema 13 database kept its existing alert history after migration.
+
+All eight Eval checks passed. The native sensor test included the Intel workstation adapter and took 5.42 seconds. The ad-hoc-signed Intel desktop package passed installation and WebKit checks in 12.82 seconds. The local archive was extracted, its code seal verified, and all 58 files were compared against the signed bundle. Physical Bluetooth availability and live managed gateway alerting still require field verification. See the [availability qualification receipt](../artifacts/availability-alerts.json).

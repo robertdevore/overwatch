@@ -1,0 +1,34 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "03b5b556592909f2c43fe4f1a58b715b3b9eaf55",
+  "implementation_commit": "ba43f1eafe21911a444642e443ba497b10f07a7c",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "kujo": "1.10.0",
+  "schema": 14,
+  "checks": {
+    "kujo_checks_spec_and_browser": "pass",
+    "bluetooth_consecutive_misses_and_recovery_fixture": "pass",
+    "authenticated_native_sensor_and_contact_fixture": "pass",
+    "https_gateway_loss_unknown_and_recovery_fixture": "pass",
+    "alert_deduplication_scope_disposition_and_replay": "pass",
+    "version_13_migration_and_backup_restore": "pass",
+    "intel_desktop_install_and_embedded_webkit": "pass",
+    "archive_contents_permissions_and_signature": "pass",
+    "physical_device_and_live_gateway_availability": "unqualified"
+  },
+  "chromium_integration_wall_seconds": 21.287,
+  "native_sensor_suite_wall_seconds": 5.42,
+  "desktop_install_suite_wall_seconds": 12.82,
+  "local_archive": {
+    "name": "Overwatch-macOS-x86_64-availability.tar.gz",
+    "bytes": 20651665,
+    "sha256": "4366d2e3e6872a09efdff61cbb50adbe1fc0e15a864d68ac0470cfb9d70dd235"
+  },
+  "eval": {
+    "run_id": "eval-5f4aa072-4e26-4b45-b7c8-b29fa507bc39",
+    "passed": 8,
+    "failed": 0,
+    "verdict": "pass"
+  },
+  "runledger": "2026-11-30-codex-overwatch-availability-alert-qualification-001"
+}
