@@ -10,6 +10,8 @@ Requests must target `127.0.0.1:<port>`. Static UI files require the expected Ho
 
 | Method | Path | Details |
 |---|---|---|
+| GET | `/api/v1/capabilities` | Versioned local API and event feed capabilities |
+| GET | `/api/v1/events` | Authenticated [resumable event feed](events.md). Use `source` and the `Last-Event-ID` header. |
 | GET | `/api/v1/modules` | Collection flags, interval and health |
 | GET | `/api/v1/alerts` | Most recent 250 alert groups for the requested source |
 | GET | `/api/v1/radio/replay` | Synthetic spectrum fixture for the waterfall |
@@ -32,7 +34,7 @@ Requests must target `127.0.0.1:<port>`. Static UI files require the expected Ho
 | POST | `/api/v1/findings` | Legacy disposition endpoint with integer `id` and `state` |
 | POST | `/api/v1/finding-reviews` | `source` plus body with integer `id`, `action` (state, note, or link), and string `value`. This endpoint requires a current view. |
 
-Cursor queries return at most 250 results in ascending sequence order. Advance the cursor to the last returned sequence or ID. The browser checks the latest bounded page every five seconds while visible. Cursor delivery is pull-based. Each browser request expires locally after eight seconds and the browser avoids concurrent refresh cycles.
+Cursor queries return at most 250 results in ascending sequence order. Advance the cursor to the last returned sequence or ID. The browser follows the bounded event feed while visible and refreshes the relevant data views when changes arrive. A periodic refresh also checks aging health states. Each browser request expires locally after eight seconds and the browser avoids concurrent refresh cycles.
 
 ## Citadel exchange
 

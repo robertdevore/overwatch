@@ -12,6 +12,7 @@ from src.routers import list_routers, router_history
 from src.baselines import baseline_series, baseline_comparison, change_baseline
 from src.hypotheses import inspect_hypotheses, revise_hypothesis
 from src.topology import registry_topology, router_topology
+from src.event_feed import setup_feed, charge_feed, parse_feed_cursor, event_page
 from src.wifi import wifi_overview
 from src.bluetooth import valid_equipment_id, equipment_list, equipment_history
 from src.jobs import jobs, job_history, job_result
@@ -28,6 +29,11 @@ if token=="" {
 }
 if failed(db) || !migrate(db) || failed(port) || port < 1024 || port > 65535 || len(token)!=64 || (desktop_key!="" && !regex_match(token,"^[a-f0-9]{64}$")) {
     print("Dashboard initialization failed. Run overwatch auth-init and check OVERWATCH_PORT.")
+    exit(1)
+}
+feed_session := setup_feed(db)
+if feed_session=="" {
+    print("Dashboard event initialization failed.")
     exit(1)
 }
 proof := hmac_sha256(token, "overwatch-dashboard-v1")
@@ -151,6 +157,7 @@ func body(req) {
 server := server.route("GET", "/", func(req) { return static_file(req, "ui/index.html", "text/html; charset=utf-8") })
 server := server.route("GET", "/overwatch.css", func(req) { return static_file(req, "ui/overwatch.css", "text/css; charset=utf-8") })
 server := server.route("GET", "/overwatch.js", func(req) { return static_file(req, "ui/overwatch.js", "text/javascript; charset=utf-8") })
+server := server.route("GET", "/event-feed.js", func(req) { return static_file(req, "ui/event-feed.js", "text/javascript; charset=utf-8") })
 server := server.route("GET", "/bluetooth.js", func(req) { return static_file(req, "ui/bluetooth.js", "text/javascript; charset=utf-8") })
 server := server.route("GET", "/wifi.js", func(req) { return static_file(req, "ui/wifi.js", "text/javascript; charset=utf-8") })
 server := server.route("GET", "/topology.js", func(req) { return static_file(req, "ui/topology.js", "text/javascript; charset=utf-8") })
@@ -167,6 +174,34 @@ server := server.route("GET", "/api/v1/desktop-proof", func(req) {
         return denied()
     }
     return respond(200,{"proof":hmac_sha256(desktop_key,"overwatch-desktop/v1/"+challenge)})
+})
+server := server.route("GET", "/api/v1/capabilities", func(req) {
+    if !authorized(req) {
+        return denied()
+    }
+    return respond(200,{"schema":"overwatch.capabilities/v1","api_version":1,"bind":"loopback","events":{"path":"/api/v1/events","schema":"overwatch.events/v1","format":"text/event-stream","delivery":"bounded-reconnect","max_page":64,"requests_per_source_per_5s":40,"sources":["local","synthetic","sensor","router"]}})
+})
+server := server.route("GET", "/api/v1/events", func(req) {
+    if !authorized(req) {
+        return denied()
+    }
+    source := source_for(req)
+    cursor := parse_feed_cursor(header(req,"last-event-id"))
+    if len(cursor)==0 || !contains(["local","synthetic","sensor","router"],source) || param(req,"until","")!="" {
+        return respond(400,{"error":"Invalid event source or cursor"})
+    }
+    retry := charge_feed(db,source)
+    if retry<0 {
+        return respond(503,{"error":"Event storage unavailable"})
+    }
+    if retry>0 {
+        return set_header(respond(429,{"error":"Event request budget exhausted"}),"Retry-After",to_string(retry))
+    }
+    frames := event_page(db,feed_session,source,cursor)
+    if failed(frames) {
+        return respond(503,{"error":"Event storage unavailable"})
+    }
+    return safe_response(set_header(http_response(200,frames),"Content-Type","text/event-stream; charset=utf-8"))
 })
 server := server.route("GET", "/api/v1/modules", func(req) {
     if !authorized(req) {

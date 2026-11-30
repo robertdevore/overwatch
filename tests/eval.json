@@ -39,6 +39,13 @@
       }
     },
     {
+      "name": "authenticated resumable local event feed",
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/event_feed.py"
+      }
+    },
+    {
       "name": "named Kujo CLI entry point",
       "check": "output_contains",
       "params": {

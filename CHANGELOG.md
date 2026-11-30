@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Authenticated, resumable live event feed with source-scoped cursors and bounded SSE pages.
+
 - Authenticated local Citadel exchange for findings, measurements, reports, evidence, events, selected assets, and system health.
 
 - Explicitly registered Bluetooth equipment with detection and signal history, advertisement connectability, and revocation.

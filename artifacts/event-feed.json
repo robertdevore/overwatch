@@ -1,0 +1,33 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "79039647598a873087af5c6cb7d2ceeea6b5a21c",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "kujo": "1.10.0",
+  "schema": 12,
+  "checks": {
+    "spec": "pass",
+    "authentication_and_source_isolation": "pass",
+    "cursor_replay_and_reset": "pass",
+    "transaction_visibility": "pass",
+    "bounded_journal_and_rate_limit": "pass",
+    "chromium_live_refresh": "pass"
+  },
+  "feed_suite_wall_seconds": 1.07,
+  "integration_wall_seconds": 21.91,
+  "synthetic_benchmark": {
+    "average_query_ms": 2.7962261800000032,
+    "history_queries": 100,
+    "ingestion_ms": 6806.343360000001,
+    "ingestion_rows_per_second": 587.6870719610595,
+    "rows": 4000,
+    "sqlite_bytes": 2965504,
+    "wall_seconds": 7.17
+  },
+  "eval": {
+    "run_id": "eval-ac771808-7d67-41a2-a047-ee1d0e1d771e",
+    "passed": 7,
+    "failed": 0,
+    "verdict": "pass"
+  },
+  "runledger": "2026-11-30-codex-overwatch-authenticated-local-event-feed-qualification-001"
+}

@@ -1,6 +1,6 @@
 /* Chromium DevTools smoke test. Requires Node 22+ and a Chromium executable. */
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { once } from "node:events";
 import { tmpdir } from "node:os";
@@ -66,6 +66,9 @@ try {
   await evaluate(`document.getElementById("key").value = ${JSON.stringify(key)}; document.getElementById("unlock").requestSubmit()`);
   await until(() => evaluate('!document.getElementById("workspace").hidden'));
   assert.equal(await evaluate('document.getElementById("source-status").textContent'), "Local measurements");
+  await until(() => evaluate('performance.getEntriesByType("resource").filter(entry => entry.name.includes("/api/v1/events")).length >= 2'));
+  execFileSync("./overwatch", ["register", "browser-feed", "Feed delivery fixture", "computer", "lab"], { stdio: "ignore" });
+  await until(() => evaluate('document.getElementById("assets").textContent.includes("Feed delivery fixture")'));
   await evaluate('document.querySelector("#bluetooth-tools summary").click()');
   await until(() => evaluate('document.getElementById("bluetooth-detail").textContent.includes("Fixture desk keyboard")'));
   assert.match(await evaluate('document.getElementById("bluetooth-detail").textContent'), /No retained readings/);

@@ -767,6 +767,17 @@ function chart() {
   canvas.setAttribute("aria-label", `${byId("series").value}. ${points.length} readings from ${time(first)} through ${time(last)}. Minimum ${low}, maximum ${high}. Exact measurements appear in the observation log.`);
 }
 
+const eventFeed = createEventFeed(refresh);
+
+function followLiveEvents() {
+  const context = query();
+  if (key && !document.hidden && !context.has("until")) {
+    eventFeed.follow(key, context.get("source"));
+  } else {
+    eventFeed.stop();
+  }
+}
+
 async function refresh() {
   if (!key) return;
   if (requestActive) {
@@ -853,6 +864,7 @@ async function refresh() {
     if (initialView || previous !== series.value) loadBaseline();
     showError();
     initialView = false;
+    followLiveEvents();
   } catch (error) {
     if (generation === requestGeneration) {
       showError(error.message);
@@ -876,6 +888,7 @@ byId("unlock").addEventListener("submit", event => {
 });
 byId("lock").addEventListener("click", () => {
   key = "";
+  eventFeed.stop();
   generation++;
   rows = [];
   wifiPanel.clear();
@@ -923,6 +936,7 @@ byId("lock").addEventListener("click", () => {
 });
 function redraw() {
   generation++;
+  followLiveEvents();
   wifiPanel.clear();
   bluetoothPanel.clear();
   baselineRequest++;
@@ -938,4 +952,6 @@ byId("until").addEventListener("change", () => { loadRegistryTopology(); loadRou
 byId("series").addEventListener("change", () => { chart(); loadBaseline(); });
 byId("return-live").addEventListener("click", () => { byId("until").value = ""; byId("since").value = ""; redraw(); loadRegistryTopology(); loadRouterSnapshots(); });
 new ResizeObserver(chart).observe(document.querySelector(".plot"));
-setInterval(() => { if (!document.hidden) refresh(); }, 5000);
+document.addEventListener("visibilitychange", followLiveEvents);
+// Recheck health deadlines and retain a fallback when event delivery is unavailable.
+setInterval(() => { if (!document.hidden && !query().has("until")) refresh(); }, 30000);
