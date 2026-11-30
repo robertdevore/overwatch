@@ -185,7 +185,7 @@ while stop_file=="" || !file_exists(stop_file) {
     # Wake periodically to continue local scheduling and respect shutdown.
     retry_at := to_int(now())+delay
     while now()<retry_at && (stop_file=="" || !file_exists(stop_file)) {
-        sleep(2)
+        sleep(2000)
         collect(db)
     }
 }

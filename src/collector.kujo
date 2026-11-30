@@ -91,5 +91,5 @@ while stop_file == "" || !file_exists(stop_file) {
     if has_key(step,"error") {
         print("Local workflow scheduler failed")
     }
-    sleep(2)
+    sleep(2000)
 }
