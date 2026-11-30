@@ -1,0 +1,104 @@
+from src.store import connection, migrate, failed
+from src.service import register_asset
+from src.observations import store_measurement
+from src.correlation import configure_dependency, configure_correlation, dependencies
+from src.hypotheses import inspect_hypotheses, revise_hypothesis
+from src.alerts import alert_list
+
+db := connection()
+assert(!failed(db) && migrate(db),"initialize correlation fixture")
+for asset in ["gateway","branch-a","branch-b","branch-c","remote"] {
+    scope := "lab"
+    if asset=="remote" {
+        scope = "other"
+    }
+    assert(register_asset(db,asset,asset,"router",scope)=="registered","register fixture topology")
+}
+for branch in ["branch-a","branch-b","branch-c"] {
+    assert(configure_dependency(db,branch,"gateway","add")=="updated","register direct dependency")
+}
+assert(configure_dependency(db,"gateway","branch-b","add")=="dependency-unchanged","reject a dependency cycle")
+assert(configure_dependency(db,"remote","gateway","add")=="dependency-unchanged","reject a cross-scope dependency")
+assert(len(dependencies(db))==3,"only authorized relationships were recorded")
+assert(configure_correlation(db,"router",20)=="updated","attach a bounded correlation window")
+assert(configure_correlation(db,"router",5)=="invalid","reject invalid window")
+
+func sample(db,subject,metric,value,ts,source,sensor) {
+    unit := "ms"
+    if metric=="gateway_loss" {
+        unit = "percent"
+    }
+    row := {"module":"network","subject":subject,"metric":metric,"unit":unit,"ts":ts,"value":value,"quality":"good"}
+    assert(!failed(db_begin_immediate(db)),"lock fixture storage")
+    assert(store_measurement(db,row,source,sensor)=="stored","store authorized fixture reading")
+    assert(!failed(db_execute(db,"UPDATE observations SET ingested=? WHERE source=? AND sensor=? AND subject=? AND metric=? AND ts=?",[ts,source,sensor,subject,metric,ts])),"model the historical arrival clock")
+    assert(!failed(db_commit(db)),"commit fixture storage")
+}
+
+func finding(db,subject,ts) {
+    return db_query(db,"SELECT f.id,f.evidence,o.digest FROM findings f JOIN observations o ON o.seq=f.id WHERE o.subject=? AND o.ts=?",[subject,ts])[0]
+}
+
+clock := to_int(now())
+start := clock-3600
+for index in range(0,5) {
+    sample(db,"gateway","gateway_loss",4,start+index,"router","uplink")
+    sample(db,"branch-a","gateway_latency",10,start+index,"router","branch-left")
+    sample(db,"branch-b","gateway_latency",10,start+index,"router","branch-right")
+    sample(db,"branch-c","gateway_latency",10,start+index,"router","branch-middle")
+    sample(db,"gateway","latency",10,start+index,"synthetic","local")
+}
+sample(db,"gateway","latency",160,start+98,"synthetic","local")
+sample(db,"gateway","gateway_loss",18,start+100,"router","uplink")
+sample(db,"branch-a","gateway_latency",100,start+110,"router","branch-left")
+sample(db,"branch-b","gateway_latency",100,start+115,"router","branch-right")
+left := finding(db,"branch-a",start+110)
+right := finding(db,"branch-b",start+115)
+right_links := parse_json(right["evidence"])["correlation"]["links"]
+assert(len(right_links)==2 && right_links[0]["relationship"]=="direct-dependency" && right_links[1]["relationship"]=="shared-upstream","rank explicitly authorized relationships and exclude cross-source sample")
+assert(right_links[0]["lag_seconds"]==15 && right_links[0]["common_degradation"],"weight chronological compatible degradation")
+groups := alert_list(db,"router")
+assert(len(groups)==1 && groups[0]["subject"]=="gateway" && groups[0]["count"]==3,"group dependent symptoms onto the active upstream alert")
+
+sample(db,"branch-c","gateway_latency",116,start+140,"router","branch-middle")
+late := finding(db,"branch-c",start+140)
+assert(len(parse_json(late["evidence"])["correlation"]["links"])==0,"respect the configured window")
+
+
+sample(db,"gateway","gateway_loss",18,start+200,"router","uplink")
+sample(db,"branch-a","gateway_latency",105,start+210,"router","branch-left")
+repeated := finding(db,"branch-a",start+210)
+resolved := parse_json(repeated["evidence"])["correlation"]
+assert(resolved["links"][0]["recurring_pair"],"detect a previous matched sequence outside the current window")
+sample(db,"gateway","gateway_loss",0,start+211,"router","uplink")
+sample(db,"branch-c","gateway_latency",118,start+215,"router","branch-middle")
+middle := finding(db,"branch-c",start+215)
+contested := inspect_hypotheses(db,middle["id"],"router",clock)
+assert(has_key(contested,"hypotheses")==1,"contested snapshot: "+to_json(contested))
+assert(len(contested["hypotheses"])==2 && contested["hypotheses"][0]["current"]["confidence"]=="contested","display competing hypotheses with counterevidence")
+assert(type(contested["correlation"]["upstream_alert_finding"])=="null","counterevidence prevents alert grouping")
+assert(len(alert_list(db,"router"))>=2,"keep contested dependent symptoms visible")
+assert(configure_correlation(db,"router",900)=="updated","change policy for future conclusions")
+assert(inspect_hypotheses(db,middle["id"],"router",clock)["correlation"]["window_seconds"]==20,"replay uses the recorded window")
+
+input := {"name":"shared-change","revision":0,"statement":"Packet loss persisted at the registered gateway.","supporting":[middle["digest"]],"contradicting":[contested["correlation"]["contradictions"][0]["digest"]],"missing":"Independent monitoring from the modem.","validation":"Compare the same interval with the authorized uplink log.","resolution":"inconclusive"}
+assert(revise_hypothesis(db,middle["id"],"synthetic",input)=="missing","block cross-source changes")
+foreign := finding(db,"gateway",start+98)
+input["supporting"] = [foreign["digest"]]
+assert(revise_hypothesis(db,middle["id"],"router",input)=="evidence-unavailable","block cross-source evidence")
+input["supporting"] = [middle["digest"]]
+assert(revise_hypothesis(db,middle["id"],"router",input)=="updated","record competing evidence in a revision")
+assert(revise_hypothesis(db,middle["id"],"router",input)=="hypothesis-conflict","preserve concurrent revision")
+finished := inspect_hypotheses(db,middle["id"],"router",to_int(now()))
+assert(has_key(finished,"hypotheses")==1,"finished snapshot: "+to_json(finished))
+assert(len(finished["hypotheses"][0]["revisions"])==2 && finished["hypotheses"][0]["current"]["resolution"]=="inconclusive","preserve immutable revision history")
+replayed := inspect_hypotheses(db,middle["id"],"router",clock-1800)
+assert(has_key(replayed,"hypotheses")==1,"replayed snapshot: "+to_json(replayed))
+assert(len(replayed["hypotheses"][0]["revisions"])==1,"hide the later analyst revision during playback")
+assert(!failed(db_execute(db,"DELETE FROM observations WHERE digest=?",[input["contradicting"][0]])),"expire contradictory evidence")
+aged := inspect_hypotheses(db,middle["id"],"router",to_int(now()))
+assert(has_key(aged,"hypotheses")==1,"aged snapshot: "+to_json(aged))
+assert(!aged["hypotheses"][0]["current"]["contradicting"][0]["available"],"show when retention removed linked evidence")
+assert(configure_dependency(db,"branch-a","gateway","remove")=="updated","revoke relationship")
+assert(len(inspect_hypotheses(db,left["id"],"router",to_int(now()))["correlation"]["links"])==1,"historical correlation survives topology changes")
+print("Overwatch dependency correlation and hypothesis checks passed")

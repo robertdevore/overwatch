@@ -9,6 +9,7 @@ acceptance_criteria:
   - "Collectors default to disabled and cannot retain a row after a concurrent disable."
   - "Malformed or unauthorized control requests leave database state unchanged."
   - "Baseline approval, freezing and reset are per series and preserve reproduction against the policy in force."
+  - "Correlation uses bounded same-source observations and authorized dependencies. Hypothesis revisions preserve competing and contradictory evidence."
   - "Deterministic replay generates the expected findings and rejects invalid inputs."
   - "Backup restore works in a fresh private directory and rejects contradictory stored evidence."
   - "Reports preserve source and period boundaries and reproduce retained finding evidence."

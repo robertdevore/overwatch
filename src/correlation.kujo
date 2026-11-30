@@ -1,0 +1,118 @@
+from src.store import failed
+
+export func valid_source(source) {
+    return contains(["local","synthetic","sensor","router"],source)
+}
+
+export func correlation_policies(db) {
+    return db_query(db,"SELECT s.source,COALESCE(p.window_seconds,120) AS window_seconds FROM (SELECT 'local' AS source UNION ALL SELECT 'synthetic' UNION ALL SELECT 'sensor' UNION ALL SELECT 'router') s LEFT JOIN correlation_policy p ON p.source=s.source",[])
+}
+
+export func configure_correlation(db,source,seconds) {
+    if !valid_source(source) || type(seconds)!="int" || seconds<15 || seconds>900 {
+        return "invalid"
+    }
+    status := db_execute(db,"INSERT INTO correlation_policy(source,window_seconds) VALUES(?,?) ON CONFLICT(source) DO UPDATE SET window_seconds=excluded.window_seconds",[source,seconds])
+    if failed(status) {
+        return "storage-error"
+    }
+    return "updated"
+}
+
+export func dependencies(db) {
+    return db_query(db,"SELECT d.dependent,d.upstream,d.created,a.scope FROM asset_dependencies d JOIN assets a ON a.id=d.dependent ORDER BY d.dependent,d.upstream LIMIT 250",[])
+}
+
+export func configure_dependency(db,dependent,upstream,action) {
+    if type(dependent)!="string" || type(upstream)!="string" || !regex_match(dependent,"^[A-Za-z0-9_.-]{1,64}$") || !regex_match(upstream,"^[A-Za-z0-9_.-]{1,64}$") || dependent==upstream || !contains(["add","remove"],action) {
+        return "invalid"
+    }
+    # Reachability is used only when editing the registry. Correlation uses direct edges.
+    sql := "WITH RECURSIVE ancestors(id) AS (SELECT ? UNION SELECT d.upstream FROM asset_dependencies d JOIN ancestors a ON d.dependent=a.id) INSERT INTO asset_dependencies(dependent,upstream,created) SELECT a.id,b.id,unixepoch() FROM assets a JOIN assets b ON b.scope=a.scope WHERE a.id=? AND b.id=? AND NOT EXISTS(SELECT 1 FROM ancestors WHERE id=a.id) AND (SELECT count(*) FROM asset_dependencies WHERE dependent=a.id)<8 AND (SELECT count(*) FROM asset_dependencies WHERE upstream=b.id)<32 ON CONFLICT DO NOTHING RETURNING dependent"
+    args := [upstream,dependent,upstream]
+    if action=="remove" {
+        sql = "DELETE FROM asset_dependencies WHERE dependent=? AND upstream=? RETURNING dependent"
+        args = [dependent,upstream]
+    }
+    result := db_query(db,sql,args)
+    if failed(result) {
+        return "storage-error"
+    }
+    if len(result)==0 {
+        return "dependency-unchanged"
+    }
+    return "updated"
+}
+
+func adverse(metric,delta) {
+    if contains(["gateway_loss","gateway_latency","latency"],metric) {
+        return delta>0
+    }
+    return contains(["interfaces_up","signal","link_rate"],metric) && delta<0
+}
+
+func recurring_pair(db,record,peer,seconds) {
+    sql := "WITH older AS (SELECT o.ts FROM observations o JOIN findings f ON f.id=o.seq WHERE o.source=? AND o.subject=? AND o.sensor=? AND o.module=? AND o.metric=? AND o.ts BETWEEN ? AND ? ORDER BY o.ts DESC,o.seq DESC LIMIT 8) SELECT EXISTS(SELECT 1 FROM older a JOIN observations p ON p.source=? AND p.subject=? AND p.sensor=? AND p.module=? AND p.metric=? AND p.ts BETWEEN a.ts-? AND a.ts JOIN findings f ON f.id=p.seq) AS repeated"
+    samples := db_query(db,sql,[record["source"],record["subject"],record["sensor"],record["module"],record["metric"],record["ts"]-604800,record["ts"]-seconds-1,record["source"],peer["subject"],peer["sensor"],peer["module"],peer["metric"],seconds])
+    if failed(samples) {
+        return samples
+    }
+    return samples[0]["repeated"]==1
+}
+
+# Candidate subjects are limited to the same subject, direct parents, and peers
+# with an explicitly registered shared parent. The recorded snapshot is immutable.
+const neighborhood = "WITH neighborhood(subject,kind,upstream,weight) AS (SELECT subject,CASE WHEN EXISTS(SELECT 1 FROM assets WHERE id=subject) THEN 'authorized-asset' ELSE 'same-subject' END,NULL,2 FROM (SELECT ? AS subject) UNION ALL SELECT upstream,'direct-dependency',upstream,4 FROM asset_dependencies WHERE dependent=? UNION ALL SELECT b.dependent,'shared-upstream',a.upstream,3 FROM asset_dependencies a JOIN asset_dependencies b ON b.upstream=a.upstream WHERE a.dependent=? AND b.dependent!=a.dependent), candidates AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY subject ORDER BY weight DESC,upstream) AS preference FROM neighborhood) "
+
+export func correlate(db,record,seq,delta) {
+    policy := db_query(db,"SELECT COALESCE((SELECT window_seconds FROM correlation_policy WHERE source=?),120) AS seconds",[record["source"]])
+    if failed(policy) {
+        return policy
+    }
+    seconds := policy[0]["seconds"]
+    subject := record["subject"]
+    args := [subject,subject,subject,record["source"],record["ts"]-seconds,record["ts"],seq]
+    sql := neighborhood + "SELECT o.seq AS finding_id,o.digest,o.module,o.sensor,o.subject,o.metric,o.ts, json_extract(f.evidence,'$.delta') AS delta,n.kind,n.upstream,n.weight FROM candidates n JOIN observations o ON o.subject=n.subject JOIN findings f ON f.id=o.seq WHERE n.preference=1 AND o.source=? AND o.ts BETWEEN ? AND ? AND o.seq<? AND (n.kind NOT IN ('same-subject','authorized-asset') OR (o.module!=? AND (o.sensor=? OR n.kind='authorized-asset'))) ORDER BY n.weight DESC,o.ts DESC,o.seq DESC LIMIT 8"
+    peers := db_query(db,sql,append(append(args,record["module"]),record["sensor"]))
+    if failed(peers) {
+        return peers
+    }
+    links := []
+    leader := null
+    for peer in peers {
+        lag := record["ts"]-peer["ts"]
+        repeat := recurring_pair(db,record,peer,seconds)
+        if failed(repeat) {
+            return repeat
+        }
+        common := adverse(record["metric"],delta) && adverse(peer["metric"],peer["delta"])
+        points := peer["weight"]
+        if lag*2<=seconds {
+            points = points+1
+        }
+        if repeat {
+            points = points+1
+        }
+        if common {
+            points = points+1
+        }
+        link := {"finding_id":peer["finding_id"],"digest":peer["digest"],"module":peer["module"],"sensor":peer["sensor"],"subject":peer["subject"],"metric":peer["metric"],"ts":peer["ts"],"lag_seconds":lag,"relationship":peer["kind"],"upstream":peer["upstream"],"recurring_pair":repeat,"common_degradation":common,"weight":points}
+        links = append(links,link)
+        if type(leader)=="null" && common && peer["kind"]=="direct-dependency" && contains(["gateway_loss","gateway_latency","latency"],peer["metric"]) && contains(["network","wifi"],record["module"]) {
+            leader = peer["finding_id"]
+        }
+    }
+    contradictions := []
+    if type(leader)!="null" {
+        # A directly observed zero-loss reading is counterevidence for ongoing
+        # packet loss in that sample window. It cannot exclude brief outages.
+        contradictions = db_query(db,"SELECT o.digest,o.subject,o.ts,'upstream-zero-loss' AS reason FROM observations o JOIN asset_dependencies d ON d.upstream=o.subject JOIN observations p ON p.seq=? WHERE d.dependent=? AND d.upstream=p.subject AND o.source=p.source AND o.sensor=p.sensor AND o.metric='gateway_loss' AND o.quality='good' AND o.value=0 AND o.ts BETWEEN p.ts AND ? AND o.seq<? ORDER BY o.ts DESC,o.seq DESC LIMIT 4",[leader,subject,record["ts"],seq])
+        if failed(contradictions) {
+            return contradictions
+        }
+        if len(contradictions)>0 {
+            leader = null
+        }
+    }
+    return {"version":1,"window_seconds":seconds,"links":links,"contradictions":contradictions,"upstream_alert_finding":leader}
+}

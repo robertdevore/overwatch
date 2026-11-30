@@ -1,6 +1,7 @@
 from src.store import failed
 from src.alerts import observe_finding
 from src.baselines import baseline_for_evaluation, baseline_samples
+from src.correlation import correlate
 
 export func deviation(record, rows) {
     total := 0.0
@@ -54,14 +55,18 @@ export func evaluate(db, record, seq, ingested) {
     for row in rows {
         refs = append(refs,row["digest"])
     }
-    prior := db_query(db, "SELECT o.digest,o.module,o.ts FROM findings f JOIN observations o ON f.id=o.seq WHERE o.source=? AND o.sensor=? AND o.subject=? AND o.module!=? AND o.ts BETWEEN ? AND ? ORDER BY o.ts DESC LIMIT 8", [record["source"], record["sensor"], record["subject"], record["module"], record["ts"] - 120, record["ts"]])
-    if failed(prior) {
+    correlation := correlate(db,record,seq,score["delta"])
+    if failed(correlation) {
         return false
     }
-    details := {"version": 1, "sample_count": score["sample_count"], "mean": score["mean"], "sd": score["sd"], "delta": score["delta"], "threshold": score["threshold"], "analysis_version": "rolling-sample-deviation-v1", "baseline_version": 1, "evaluated_at": to_int(now()), "baseline_digests": refs, "related_deviations": prior, "alternative_explanations": ["Normal operating changes", "Collection or equipment changes"], "verify": "Check the source health and compare with an independent measurement"}
+    prior := []
+    for link in correlation["links"] {
+        prior = append(prior,{"digest":link["digest"],"module":link["module"],"ts":link["ts"]})
+    }
+    details := {"version": 1, "sample_count": score["sample_count"], "mean": score["mean"], "sd": score["sd"], "delta": score["delta"], "threshold": score["threshold"], "analysis_version": "rolling-sample-deviation-v1", "baseline_version": 1, "evaluated_at": to_int(now()), "baseline_digests": refs, "related_deviations": prior, "correlation":correlation, "alternative_explanations": ["Normal operating changes", "Collection or equipment changes"], "verify": "Check the source health and compare with an independent measurement"}
     if policy["id"] > 0 {
         details["baseline_policy_id"] = policy["id"]
     }
     saved := db_execute(db, "INSERT INTO findings(id,title,severity,confidence,method,evidence) VALUES(?,?,'advisory','limited','rolling-sample-deviation-v1',?)", [seq, record["metric"] + " departed from its baseline", to_json(details)])
-    return !failed(saved) && observe_finding(db, record, seq)
+    return !failed(saved) && observe_finding(db, record, seq, correlation["upstream_alert_finding"])
 }

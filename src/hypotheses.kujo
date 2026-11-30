@@ -1,0 +1,233 @@
+from src.store import failed
+
+func finding_at(db,id,source,until) {
+    return db_query(db,"SELECT f.evidence,o.digest,o.source,o.ts,o.ingested FROM findings f JOIN observations o ON o.seq=f.id WHERE f.id=? AND (?='' OR o.source=?) AND o.ts<=? AND (o.source='synthetic' OR CAST(o.ingested AS INTEGER)<=?)",[id,source,source,until,until])
+}
+
+func proposals(target) {
+    evidence := parse_json(target["evidence"])
+    if type(evidence)!="dict" || has_key(evidence,"correlation")==0 || len(evidence["correlation"]["links"])==0 {
+        return []
+    }
+    correlation := evidence["correlation"]
+    link := correlation["links"][0]
+    for candidate in correlation["links"] {
+        if candidate["common_degradation"] && (!link["common_degradation"] || candidate["weight"]>link["weight"]) {
+            link = candidate
+        }
+    }
+    stamp := target["ts"]
+    if target["source"]!="synthetic" {
+        stamp = max(stamp,to_int(target["ingested"]))
+    }
+    common := "A shared environmental change may account for the observed timing."
+    validation := "Compare both series against independent in-scope measurements over the same interval."
+    if link["relationship"]=="direct-dependency" || link["relationship"]=="shared-upstream" {
+        common = "A change at the registered upstream asset may account for the observed degradation."
+        validation = "Compare upstream health and downstream symptoms in chronological order."
+    }
+    contrary := []
+    for item in correlation["contradictions"] {
+        if item["digest"]!=link["digest"] {
+            contrary = append(contrary,item["digest"])
+        }
+    }
+    return [
+        {"id":0,"name":"shared-change","origin":"detector","recorded_at":stamp,"statement":common,"supporting":[target["digest"],link["digest"]],"contradicting":contrary,"missing":"Independent evidence that identifies a shared cause.","validation":validation,"resolution":"open"},
+        {"id":0,"name":"independent-change","origin":"detector","recorded_at":stamp,"statement":"The timing may reflect independent changes or a measurement artifact.","supporting":[],"contradicting":[],"missing":"Expected workload, collection health and independent measurements for each affected series.","validation":"Check collector health and compare against another authorized measurement of each symptom.","resolution":"open"}
+    ]
+}
+
+func evidence_refs(db,digests,source,until) {
+    refs := []
+    channels := []
+    for digest in digests {
+        rows := db_query(db,"SELECT module,sensor,subject FROM observations WHERE digest=? AND source=? AND ts<=? AND (source='synthetic' OR CAST(ingested AS INTEGER)<=?)",[digest,source,until,until])
+        if failed(rows) {
+            return rows
+        }
+        refs = append(refs,{"digest":digest,"available":len(rows)==1})
+        if len(rows)==1 {
+            channel := to_json([rows[0]["module"],rows[0]["sensor"],rows[0]["subject"]])
+            if !contains(channels,channel) {
+                channels = append(channels,channel)
+            }
+        }
+    }
+    return {"refs":refs,"streams":len(channels)}
+}
+
+func describe_revision(db,row,source,until) {
+    support := evidence_refs(db,row["supporting"],source,until)
+    contrary := evidence_refs(db,row["contradicting"],source,until)
+    if failed(support) {
+        return support
+    }
+    if failed(contrary) {
+        return contrary
+    }
+    row["supporting"] = support["refs"]
+    row["contradicting"] = contrary["refs"]
+    row["confidence"] = "insufficient"
+    if support["streams"]>0 {
+        row["confidence"] = "limited"
+        if contrary["streams"]>0 {
+            row["confidence"] = "contested"
+        } else if support["streams"]>=2 {
+            row["confidence"] = "multiple-streams"
+        }
+    }
+    return row
+}
+
+func hypothesis_snapshot(db,id,source,until) {
+    found := finding_at(db,id,source,until)
+    if failed(found) || len(found)!=1 {
+        if failed(found) {
+            return {"error":"storage-error"}
+        }
+        return {"error":"missing"}
+    }
+    target := found[0]
+    initial := proposals(target)
+    changes := db_query(db,"SELECT id,name,recorded_at,statement,supporting,contradicting,missing,validation,resolution,'analyst' AS origin FROM hypothesis_revisions WHERE finding_id=? AND recorded_at<=? ORDER BY id",[id,until])
+    if failed(changes) {
+        return {"error":"storage-error"}
+    }
+    for revision in changes {
+        revision["supporting"] = parse_json(revision["supporting"])
+        revision["contradicting"] = parse_json(revision["contradicting"])
+        initial = append(initial,revision)
+    }
+    names := []
+    for row in initial {
+        if !contains(names,row["name"]) {
+            names = append(names,row["name"])
+        }
+    }
+    threads := []
+    for name in names {
+        history := []
+        for revision in initial {
+            if revision["name"]==name {
+                row := describe_revision(db,revision,target["source"],until)
+                if failed(row) {
+                    return {"error":"storage-error"}
+                }
+                history = append(history,row)
+            }
+        }
+        threads = append(threads,{"name":name,"created_at":history[0]["recorded_at"],"current":history[len(history)-1],"revisions":history})
+    }
+    evidence := parse_json(target["evidence"])
+    correlation := null
+    if has_key(evidence,"correlation") {
+        correlation = evidence["correlation"]
+    }
+    return {"finding_id":id,"hypotheses":threads,"correlation":correlation}
+}
+
+export func inspect_hypotheses(db,id,source,until) {
+    if failed(db_begin(db)) {
+        return {"error":"storage-error"}
+    }
+    result := hypothesis_snapshot(db,id,source,until)
+    if has_key(result,"error") {
+        db_rollback(db)
+        return result
+    }
+    if failed(db_commit(db)) {
+        db_rollback(db)
+        return {"error":"storage-error"}
+    }
+    return result
+}
+
+func valid_revision(data) {
+    if type(data)!="dict" {
+        return false
+    }
+    for key in ["name","revision","statement","supporting","contradicting","missing","validation","resolution"] {
+        if has_key(data,key)==0 {
+            return false
+        }
+    }
+    if type(data["name"])!="string" || !regex_match(data["name"],"^[A-Za-z0-9_-]{1,32}$") || type(data["revision"])!="int" || data["revision"]<0 || !contains(["open","supported","rejected","inconclusive"],data["resolution"]) {
+        return false
+    }
+    for key in ["statement","missing","validation"] {
+        if type(data[key])!="string" || len(trim(data[key]))==0 || len(data[key])>180 {
+            return false
+        }
+    }
+    seen := []
+    for key in ["supporting","contradicting"] {
+        if type(data[key])!="array" || len(data[key])>4 {
+            return false
+        }
+        for digest in data[key] {
+            if type(digest)!="string" || !regex_match(digest,"^[a-f0-9]{64}$") || contains(seen,digest) {
+                return false
+            }
+            seen = append(seen,digest)
+        }
+    }
+    return (data["resolution"]!="supported" || len(data["supporting"])>0) && (data["resolution"]!="rejected" || len(data["contradicting"])>0)
+}
+
+func append_revision(db,id,source,data) {
+    clock := to_int(now())
+    found := finding_at(db,id,source,clock)
+    if failed(found) {
+        return "storage-error"
+    }
+    if len(found)!=1 {
+        return "missing"
+    }
+    versions := db_query(db,"SELECT COALESCE(MAX(CASE WHEN name=? THEN id END),0) AS current,COALESCE(MAX(recorded_at),0) AS latest,COUNT(*) AS count,COUNT(DISTINCT name) AS names FROM hypothesis_revisions WHERE finding_id=?",[data["name"],id])
+    if failed(versions) {
+        return "storage-error"
+    }
+    previous := versions[0]
+    if previous["current"]!=data["revision"] {
+        return "hypothesis-conflict"
+    }
+    if previous["count"]>=48 || (previous["current"]==0 && previous["names"]>=8) {
+        return "hypothesis-limit"
+    }
+    for key in ["supporting","contradicting"] {
+        refs := evidence_refs(db,data[key],found[0]["source"],clock)
+        if failed(refs) {
+            return "storage-error"
+        }
+        for ref in refs["refs"] {
+            if !ref["available"] {
+                return "evidence-unavailable"
+            }
+        }
+    }
+    saved := db_execute(db,"INSERT INTO hypothesis_revisions(finding_id,name,recorded_at,statement,supporting,contradicting,missing,validation,resolution) VALUES(?,?,?,?,?,?,?,?,?)",[id,data["name"],max(clock,previous["latest"]),trim(data["statement"]),to_json(data["supporting"]),to_json(data["contradicting"]),trim(data["missing"]),trim(data["validation"]),data["resolution"]])
+    if failed(saved) {
+        return "storage-error"
+    }
+    return "updated"
+}
+
+export func revise_hypothesis(db,id,source,data) {
+    if type(id)!="int" || id<1 || !valid_revision(data) {
+        return "invalid"
+    }
+    if failed(db_begin_immediate(db)) {
+        return "storage-error"
+    }
+    result := append_revision(db,id,source,data)
+    if result!="updated" {
+        db_rollback(db)
+        return result
+    }
+    if failed(db_commit(db)) {
+        db_rollback(db)
+        return "storage-error"
+    }
+    return "updated"
+}

@@ -15,6 +15,8 @@ from src.alerts import alert_list, alert_policies, configure_alerts, update_aler
 from src.baselines import baseline_series, baseline_comparison, change_baseline
 from src.observations import verify_record
 from src.exchange import summary_bundle, inspect_bundle
+from src.correlation import valid_source, dependencies, configure_dependency, correlation_policies, configure_correlation
+from src.hypotheses import inspect_hypotheses, revise_hypothesis
 
 func abort(message) {
     print(to_json({"error": message}))
@@ -60,6 +62,8 @@ if command == "help" {
     print("baseline SOURCE MODULE SENSOR SUBJECT METRIC [AT_UNIX_SECONDS]")
     print("baseline-approve SOURCE MODULE SENSOR SUBJECT METRIC EXPECTED_VERSION HOURS MIN_SAMPLES all|hour|weekday")
     print("baseline-freeze|baseline-reset SOURCE MODULE SENSOR SUBJECT METRIC EXPECTED_VERSION")
+    print("dependencies | dependency DEPENDENT UPSTREAM add|remove | correlation-policy [SOURCE SECONDS]")
+    print("hypotheses SOURCE FINDING_ID [UNTIL] | hypothesis-revise SOURCE FINDING_ID JSON_FILE")
     print("timeline local|synthetic|sensor|router [SINCE UNTIL] | auth-init | radio | doctor | version")
     exit(0)
 }
@@ -91,7 +95,7 @@ if failed(db) || !migrate(db) {
 }
 
 if command == "init" {
-    output({"status":"ready","schema":8})
+    output({"status":"ready","schema":9})
 } else if command == "status" || command == "doctor" {
     output({"version":"0.1.0","modules":module_list(db),"database":db_query(db,"PRAGMA quick_check",[]),"radio":"synthetic only","external_services":"disabled"})
 } else if command == "demo" && len(argv) == 1 {
@@ -212,6 +216,34 @@ if command == "init" {
         calendar = argv[9]
     }
     mutation(change_baseline(db,series,action,to_int(argv[6]),hours,minimum,calendar),"updated")
+} else if command == "dependencies" && len(argv)==1 {
+    output(dependencies(db))
+} else if command == "dependency" && len(argv)==4 {
+    mutation(configure_dependency(db,argv[1],argv[2],argv[3]),"updated")
+} else if command == "correlation-policy" && len(argv)==1 {
+    output(correlation_policies(db))
+} else if command == "correlation-policy" && len(argv)==3 {
+    mutation(configure_correlation(db,argv[1],to_int(argv[2])),"updated")
+} else if command == "hypotheses" && contains([3,4],len(argv)) && valid_source(argv[1]) {
+    id := to_int(argv[2])
+    until := to_int(now())
+    if len(argv)==4 {
+        until = to_int(argv[3])
+    }
+    if failed(id) || failed(until) || id<1 || until<0 || until>to_int(now()) {
+        abort("Invalid finding or cutoff")
+    }
+    result := inspect_hypotheses(db,id,argv[1],until)
+    if has_key(result,"error") {
+        abort(result["error"])
+    }
+    output(result)
+} else if command == "hypothesis-revise" && len(argv)==4 && valid_source(argv[1]) {
+    data := read_file(argv[3])
+    if failed(data) || len(data)>2048 {
+        abort("Invalid hypothesis revision")
+    }
+    mutation(revise_hypothesis(db,to_int(argv[2]),argv[1],parse_json(data)),"updated")
 } else if command == "timeline" && contains([2,4],len(argv)) && contains(["local","synthetic","sensor","router"],argv[1]) {
     since := 0
     until := to_int(now())

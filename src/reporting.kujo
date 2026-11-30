@@ -70,6 +70,23 @@ func finding_summary(db, spec, source, since, until) {
             return {"error":"finding-replay-failed"}
         }
         item := {"id":row["id"],"title":row["title"],"severity":row["severity"],"confidence":row["confidence"],"state":row["state"],"method":row["method"],"module":row["module"],"ts":row["ts"],"evidence_digest":row["digest"],"reproduction":replay["status"]}
+        evidence := parse_json(row["evidence"])
+        if has_key(evidence,"correlation") {
+            correlation := evidence["correlation"]
+            item["related_findings"] = len(correlation["links"])
+            item["correlation_window_seconds"] = correlation["window_seconds"]
+            item["correlation_counterevidence"] = len(correlation["contradictions"])
+            related_refs := []
+            for link in correlation["links"] {
+                related_refs = append(related_refs,link["digest"])
+            }
+            contrary_refs := []
+            for opposing in correlation["contradictions"] {
+                contrary_refs = append(contrary_refs,opposing["digest"])
+            }
+            item["correlated_observation_digests"] = related_refs
+            item["counterevidence_digests"] = contrary_refs
+        }
         if replay["status"] == "reproduced" {
             checked = checked + 1
             item["baseline_digests"] = replay["baseline_digests"]

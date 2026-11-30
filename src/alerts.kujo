@@ -1,12 +1,21 @@
 from src.store import failed
 
-export func observe_finding(db, record, id) {
+export func observe_finding(db, record, id, upstream) {
     policy := db_query(db, "SELECT * FROM alert_policy WHERE module=?", [record["module"]])
     if failed(policy) || len(policy) != 1 {
         return false
     }
     if policy[0]["enabled"] == 0 {
         return true
+    }
+    if type(upstream)!="null" {
+        parent := db_query(db,"UPDATE alerts SET count=count+1,last_ts=MAX(last_ts,?) WHERE source=? AND state!='resolved' AND finding_id=? RETURNING id",[record["ts"],record["source"],upstream])
+        if failed(parent) {
+            return false
+        }
+        if len(parent)>0 {
+            return true
+        }
     }
     series := sha256(to_json([record["source"],record["module"],record["sensor"],record["subject"],record["metric"]]))
     active := db_query(db, "UPDATE alerts SET count=count+1,finding_id=CASE WHEN last_ts<=? THEN ? ELSE finding_id END,last_ts=MAX(last_ts,?) WHERE series=? AND state!='resolved' RETURNING id", [record["ts"],id,record["ts"],series])
