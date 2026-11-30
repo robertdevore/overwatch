@@ -23,21 +23,21 @@ export func connection() {
 
 export func migrate(db) {
     version := db_query(db, "PRAGMA user_version", [])
-    if failed(version) || version[0]["user_version"] > 16 {
+    if failed(version) || version[0]["user_version"] > 17 {
         return false
     }
-    if version[0]["user_version"] == 16 {
+    if version[0]["user_version"] == 17 {
         return true
     }
     if failed(db_begin_immediate(db)) {
         return false
     }
     current := db_query(db, "PRAGMA user_version", [])
-    if failed(current) || current[0]["user_version"] > 16 {
+    if failed(current) || current[0]["user_version"] > 17 {
         db_rollback(db)
         return false
     }
-    if current[0]["user_version"] == 16 {
+    if current[0]["user_version"] == 17 {
         return !failed(db_commit(db))
     }
     statements := [
@@ -248,19 +248,23 @@ export func migrate(db) {
             statements = append(statements,sql)
         }
     }
-    for sql in [
-        "CREATE TABLE wifi_ap_bindings (id INTEGER PRIMARY KEY AUTOINCREMENT, asset TEXT NOT NULL REFERENCES assets(id), bssid TEXT NOT NULL, created_at INTEGER NOT NULL DEFAULT(unixepoch()), revoked_at INTEGER)",
-        "CREATE UNIQUE INDEX wifi_ap_active_id ON wifi_ap_bindings(asset) WHERE revoked_at IS NULL",
-        "CREATE UNIQUE INDEX wifi_ap_active_address ON wifi_ap_bindings(bssid) WHERE revoked_at IS NULL",
-        "CREATE INDEX wifi_ap_asset_history ON wifi_ap_bindings(asset,created_at,id)",
-        "CREATE TABLE wifi_ap_polls (signal_seq INTEGER PRIMARY KEY REFERENCES observations(seq) ON DELETE CASCADE, binding INTEGER NOT NULL REFERENCES wifi_ap_bindings(id), ts INTEGER NOT NULL, digests TEXT NOT NULL, network_name TEXT, interface TEXT)",
-        "CREATE INDEX wifi_ap_polls_by_binding ON wifi_ap_polls(binding,ts DESC,signal_seq DESC)",
-        "CREATE TABLE wifi_ap_status (id INTEGER PRIMARY KEY CHECK(id=1), recorded_at INTEGER NOT NULL, status TEXT NOT NULL)",
-        "CREATE TRIGGER wifi_ap_asset_revoked AFTER UPDATE OF authorization,category ON assets WHEN new.authorization='revoked' OR new.category!='access-point' BEGIN UPDATE wifi_ap_bindings SET revoked_at=unixepoch() WHERE asset=new.id AND revoked_at IS NULL; END",
-        "PRAGMA user_version=16"
-    ] {
-        statements = append(statements,sql)
+    if current[0]["user_version"] < 16 {
+        for sql in [
+            "CREATE TABLE wifi_ap_bindings (id INTEGER PRIMARY KEY AUTOINCREMENT, asset TEXT NOT NULL REFERENCES assets(id), bssid TEXT NOT NULL, created_at INTEGER NOT NULL DEFAULT(unixepoch()), revoked_at INTEGER)",
+            "CREATE UNIQUE INDEX wifi_ap_active_id ON wifi_ap_bindings(asset) WHERE revoked_at IS NULL",
+            "CREATE UNIQUE INDEX wifi_ap_active_address ON wifi_ap_bindings(bssid) WHERE revoked_at IS NULL",
+            "CREATE INDEX wifi_ap_asset_history ON wifi_ap_bindings(asset,created_at,id)",
+            "CREATE TABLE wifi_ap_polls (signal_seq INTEGER PRIMARY KEY REFERENCES observations(seq) ON DELETE CASCADE, binding INTEGER NOT NULL REFERENCES wifi_ap_bindings(id), ts INTEGER NOT NULL, digests TEXT NOT NULL, network_name TEXT, interface TEXT)",
+            "CREATE INDEX wifi_ap_polls_by_binding ON wifi_ap_polls(binding,ts DESC,signal_seq DESC)",
+            "CREATE TABLE wifi_ap_status (id INTEGER PRIMARY KEY CHECK(id=1), recorded_at INTEGER NOT NULL, status TEXT NOT NULL)",
+            "CREATE TRIGGER wifi_ap_asset_revoked AFTER UPDATE OF authorization,category ON assets WHEN new.authorization='revoked' OR new.category!='access-point' BEGIN UPDATE wifi_ap_bindings SET revoked_at=unixepoch() WHERE asset=new.id AND revoked_at IS NULL; END",
+            "PRAGMA user_version=16"
+        ] {
+            statements = append(statements,sql)
+        }
     }
+    statements = append(statements,"CREATE TABLE dashboard_preferences (id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL CHECK(revision>=1), preferences TEXT NOT NULL)")
+    statements = append(statements,"PRAGMA user_version=17")
     for sql in statements {
         if failed(db_execute(db, sql, [])) {
             db_rollback(db)

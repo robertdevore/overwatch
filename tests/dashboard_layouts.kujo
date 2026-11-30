@@ -1,0 +1,27 @@
+from src.store import connection,migrate,failed
+from src.dashboard_layouts import dashboard_layouts,save_dashboard_layouts
+
+db := connection()
+assert(!failed(db) && migrate(db),"initialize dashboard preferences")
+assert(dashboard_layouts(db)["revision"]==0,"older database defaults to the built-in layout")
+ids := ["history-panel","module-panel","radio-replay","findings-panel","asset-panel","archive-tools","report-tools","bluetooth-tools","wifi-tools","baseline-tools","topology-tools","router-tools","sensor-panel","timeline-panel","alert-panel","alert-history","observation-panel"]
+panels := []
+for id in ids {
+    panels = append(panels,{"id":id,"visible":id!="timeline-panel","wide":id=="history-panel","expanded":id!="alert-history"})
+}
+settings := {"density":"compact","motion":"reduced","panels":panels,"saved":[{"name":"Radio desk","panels":reverse(panels)}]}
+saved := save_dashboard_layouts(db,{"revision":0,"preferences":settings})
+assert(saved["revision"]==1 && saved["preferences"]["panels"][13]["visible"]==false,"save hidden panel and order")
+assert(dashboard_layouts(db)["preferences"]["saved"][0]["panels"][0]["id"]=="observation-panel","persist named layout")
+assert(save_dashboard_layouts(db,{"revision":0,"preferences":settings})["error"]=="layout-conflict","reject stale initial save")
+invalid := settings
+invalid["panels"] = append(slice(panels,0,16),panels[0])
+assert(save_dashboard_layouts(db,{"revision":1,"preferences":invalid})["error"]=="invalid","reject repeated panel ID")
+invalid = settings
+invalid["saved"] = [{"name":"same","panels":panels},{"name":"Same","panels":panels}]
+assert(save_dashboard_layouts(db,{"revision":1,"preferences":invalid})["error"]=="invalid","fold case on saved names")
+settings["density"] = "comfortable"
+assert(save_dashboard_layouts(db,{"revision":1,"preferences":settings})["revision"]==2,"update the saved revision")
+assert(save_dashboard_layouts(db,{"revision":1,"preferences":settings})["error"]=="layout-conflict","reject a stale editor")
+assert(dashboard_layouts(db)["preferences"]["density"]=="comfortable","preserve the latest state")
+print("Overwatch dashboard layout checks passed")

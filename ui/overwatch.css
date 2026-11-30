@@ -128,3 +128,30 @@ button.topology-node { display: block; width: 100%; text-align: left; background
 }
 
 .wifi-signal-history { width: 100%; height: auto; display: block }
+
+.workspace-navigation { display: flex; gap: .6rem; align-items: end; flex-wrap: wrap; margin-bottom: 1rem }
+.workspace-navigation label { margin: 0 }
+#dashboard-navigation-status { flex-basis: 100%; padding: 0 }
+#dashboard-panels { align-items: start }
+#dashboard-panels > .panel { margin: 0; scroll-margin-block-start: 1rem }
+#dashboard-panels > .layout-wide { grid-column: 1 / -1 }
+#dashboard-panels > .layout-hidden, #dashboard-panels > .layout-collapsed > :not(header) { display: none }
+#dashboard-layout-settings { width: min(880px, 94vw); max-height: 87vh }
+#dashboard-layout-editor > .inline { margin-block: .65rem; align-items: end }
+#dashboard-layout-editor fieldset { border: 1px solid var(--line); padding: .6rem; margin: .8rem 0 }
+#layout-save { float: none }
+#layout-panels { display: grid; gap: .4rem }
+.layout-panel-option { display: grid; grid-template-columns: minmax(9rem, 1fr) repeat(3, max-content) repeat(2, minmax(1.8rem, max-content)); align-items: center; gap: .6rem; border-bottom: 1px solid var(--line); padding: .35rem }
+.layout-panel-option label { display: inline-flex; align-items: center; gap: .2rem; margin: 0 }
+.layout-panel-option button { padding: .15rem .35rem }
+:root[data-density="compact"] .panels { gap: 8px }
+:root[data-density="compact"] .panel header, :root[data-density="compact"] .row { padding: 6px 10px }
+:root[data-density="compact"] .note, :root[data-density="compact"] td, :root[data-density="compact"] th { padding: 5px 8px }
+:root[data-motion="reduced"] *, :root[data-motion="reduced"] *::before, :root[data-motion="reduced"] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important }
+}
+@media (max-width: 600px) {
+  .layout-panel-option { grid-template-columns: repeat(3, minmax(0, auto)) 1.8rem 1.8rem; gap: .25rem }
+  .layout-panel-option strong { grid-column: 1 / -1 }
+}

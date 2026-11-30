@@ -6,11 +6,13 @@ The normalized observation includes `version`, `sensor`, `module`, `subject`, `m
 
 ## Loopback HTTP v1
 
-Requests must target `127.0.0.1:<port>`. Static UI files require the expected Host. Data routes also require `X-Overwatch-Key`. Requests with an Origin must have the exact loopback origin. POST requests use `application/json` and are preauthorized before spooling into private temporary storage. Asset revisions allow 8 KiB and the hypothesis route allows 2 KiB. Other routes allow up to 1 KiB.
+Requests must target `127.0.0.1:<port>`. Static UI files require the expected Host. Data routes also require `X-Overwatch-Key`. Requests with an Origin must have the exact loopback origin. POST requests use `application/json` and are preauthorized before spooling into private temporary storage. Dashboard layout updates allow 16 KiB. Asset revisions allow 8 KiB and the hypothesis route allows 2 KiB. Other routes allow up to 1 KiB.
 
 | Method | Path | Details |
 |---|---|---|
 | GET | `/api/v1/capabilities` | Versioned local API and event feed capabilities |
+| GET | `/api/v1/dashboard-layouts` | Current workstation layout revision and preferences. A new workspace has revision 0. |
+| POST | `/api/v1/dashboard-layouts` | Save `revision` and `preferences` for the [command center](dashboard-layouts.md). Stale revisions return HTTP 409. |
 | GET | `/api/v1/events` | Authenticated [resumable event feed](events.md). Use `source` and the `Last-Event-ID` header. |
 | GET | `/api/v1/modules` | Collection flags, interval and health |
 | GET | `/api/v1/alerts` | Most recent 250 alert groups for the requested source with priority rank and delivery status |

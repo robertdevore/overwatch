@@ -31,6 +31,7 @@ acceptance_criteria:
   - "The authorized registry preserves profile corrections and observation provenance. Revoked identities cannot acquire new links or dependencies, and detail fields stay out of summary exports."
   - "Opt-in Wi-Fi access point attribution matches an authorized binding and shares observation retention. Unauthorized and unavailable identifiers never populate access point history."
   - "Wi-Fi quality scoring publishes its evidence coverage and abstains without three pairs. Channel advice uses only comparable observed channels on active owned bindings, and association history preserves the playback cutoff."
+  - "Authenticated command center settings preserve named layouts and panel display preferences across sessions. Stale layout edits preserve the newer revision."
   - "Release notes identify all unverified hardware and platform capabilities."
 eval_requirements:
   - description: "Run the core and API suite"

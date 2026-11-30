@@ -1,3 +1,4 @@
+from src.dashboard_layouts import dashboard_layouts, save_dashboard_layouts
 from src.registry import asset_list, asset_detail, revise_asset, change_asset_evidence
 from src.store import connection, migrate, failed
 from src.observations import verify_record, valid_identifier
@@ -166,6 +167,27 @@ server := server.route("GET", "/bluetooth.js", func(req) { return static_file(re
 server := server.route("GET", "/wifi.js", func(req) { return static_file(req, "ui/wifi.js", "text/javascript; charset=utf-8") })
 server := server.route("GET", "/topology.js", func(req) { return static_file(req, "ui/topology.js", "text/javascript; charset=utf-8") })
 server := server.route("GET", "/spectrum.js", func(req) { return static_file(req, "ui/spectrum.js", "text/javascript; charset=utf-8") })
+server := server.route("GET", "/dashboard-layout.js", func(req) { return static_file(req, "ui/dashboard-layout.js", "text/javascript; charset=utf-8") })
+server := server.route("GET", "/api/v1/dashboard-layouts", func(req) {
+    if !authorized(req) {
+        return denied()
+    }
+    result := dashboard_layouts(db)
+    if has_key(result,"error") {
+        return write_result(result["error"])
+    }
+    return respond(200,result)
+})
+server := server.route_upload("POST", "/api/v1/dashboard-layouts", spool, 16384, authorize_write, func(req) {
+    result := save_dashboard_layouts(db,decode_body(req,16384))
+    if has_key(result,"error") {
+        if result["error"]=="layout-conflict" {
+            return respond(409,{"error":"Layout changed in another window. Reopen settings to load the latest revision."})
+        }
+        return write_result(result["error"])
+    }
+    return respond(200,result)
+})
 server := server.route("GET", "/api/v1/radio/replay", func(req) {
     if !authorized(req) {
         return denied()

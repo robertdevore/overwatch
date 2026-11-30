@@ -1,0 +1,88 @@
+from src.store import failed
+
+const panel_ids = ["history-panel","module-panel","radio-replay","findings-panel","asset-panel",
+    "archive-tools","report-tools","bluetooth-tools","wifi-tools","baseline-tools","topology-tools",
+    "router-tools","sensor-panel","timeline-panel","alert-panel","alert-history","observation-panel"]
+
+func valid_panels(panels) {
+    if type(panels)!="array" || len(panels)!=len(panel_ids) {
+        return false
+    }
+    seen := []
+    for panel in panels {
+        if type(panel)!="dict" || len(panel)!=4 || has_key(panel,"id")==0 || !contains(panel_ids,panel["id"]) || contains(seen,panel["id"]) {
+            return false
+        }
+        for flag in ["visible","wide","expanded"] {
+            if has_key(panel,flag)==0 || type(panel[flag])!="bool" {
+                return false
+            }
+        }
+        seen = append(seen,panel["id"])
+    }
+    return true
+}
+
+func valid_preferences(preferences) {
+    if type(preferences)!="dict" || len(preferences)!=4 {
+        return false
+    }
+    for field in ["panels","density","motion","saved"] {
+        if has_key(preferences,field)==0 {
+            return false
+        }
+    }
+    if !valid_panels(preferences["panels"]) || !contains(["comfortable","compact"],preferences["density"]) ||
+        !contains(["system","reduced"],preferences["motion"]) || type(preferences["saved"])!="array" || len(preferences["saved"])>8 {
+        return false
+    }
+    names := []
+    for layout in preferences["saved"] {
+        if type(layout)!="dict" || len(layout)!=2 || has_key(layout,"panels")==0 || has_key(layout,"name")==0 ||
+            type(layout["name"])!="string" || len(trim(layout["name"]))==0 || len(layout["name"])>40 ||
+            layout["name"]!=trim(layout["name"]) || regex_match(layout["name"],"[[:cntrl:]]") ||
+            contains(names,lower(layout["name"])) || !valid_panels(layout["panels"]) {
+            return false
+        }
+        names = append(names,lower(layout["name"]))
+    }
+    return true
+}
+
+export func dashboard_layouts(db) {
+    rows := db_query(db,"SELECT revision,preferences FROM dashboard_preferences WHERE id=1",[])
+    if failed(rows) {
+        return {"error":"storage-error"}
+    }
+    if len(rows)==0 {
+        return {"revision":0,"preferences":null}
+    }
+    preferences := parse_json(rows[0]["preferences"])
+    if !valid_preferences(preferences) {
+        return {"error":"storage-error"}
+    }
+    return {"revision":rows[0]["revision"],"preferences":preferences}
+}
+
+export func save_dashboard_layouts(db,request) {
+    if type(request)!="dict" || len(request)!=2 || has_key(request,"revision")==0 || has_key(request,"preferences")==0 ||
+        type(request["revision"])!="int" || request["revision"]<0 || !valid_preferences(request["preferences"]) {
+        return {"error":"invalid"}
+    }
+    revision := request["revision"]
+    preferences := to_json(request["preferences"])
+    sql := "INSERT INTO dashboard_preferences(id,revision,preferences) VALUES(1,1,?) ON CONFLICT DO NOTHING RETURNING revision"
+    params := [preferences]
+    if revision>0 {
+        sql = "UPDATE dashboard_preferences SET revision=revision+1,preferences=? WHERE id=1 AND revision=? RETURNING revision"
+        params = append(params,revision)
+    }
+    rows := db_query(db,sql,params)
+    if failed(rows) {
+        return {"error":"storage-error"}
+    }
+    if len(rows)==0 {
+        return {"error":"layout-conflict"}
+    }
+    return {"revision":rows[0]["revision"],"preferences":request["preferences"]}
+}

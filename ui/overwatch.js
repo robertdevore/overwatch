@@ -962,6 +962,40 @@ function chart() {
 
 const eventFeed = createEventFeed(refresh);
 
+const dashboardLayout = createDashboardLayout({ api, isUnlocked: () => Boolean(key), onChange: refresh });
+
+byId("dashboard-navigation").addEventListener("submit", event => {
+  event.preventDefault();
+  const destination = byId("dashboard-destination").value;
+  dashboardLayout.jump(destination);
+  const source = byId("source");
+  const module = byId("module");
+  const before = [source.value, module.value];
+  if (destination === "radio-replay") {
+    source.value = "synthetic";
+    module.value = "radio";
+  } else if (destination === "bluetooth-tools") {
+    source.value = "local";
+    module.value = "bluetooth";
+  } else if (destination === "wifi-tools") {
+    if (source.value === "router") source.value = "local";
+    module.value = "wifi";
+  } else if (destination === "topology-tools") {
+    source.value = "local";
+    module.value = "network";
+  } else if (destination === "asset-panel") {
+    source.value = "local";
+  } else if (destination === "sensor-panel") {
+    source.value = "sensor";
+  }
+  if (before[0] !== source.value || before[1] !== module.value || requestActive) {
+    if (before[0] !== source.value || before[1] !== module.value) redraw();
+    else refreshRequested = true;
+  } else {
+    dashboardLayout.completeJump();
+  }
+});
+
 function followLiveEvents() {
   const context = query();
   if (key && !document.hidden && !context.has("until")) {
@@ -1064,6 +1098,7 @@ async function refresh() {
     if (initialView || previous !== series.value) loadBaseline();
     showError();
     initialView = false;
+    dashboardLayout.completeJump();
     followLiveEvents();
   } catch (error) {
     if (generation === requestGeneration) {
@@ -1084,10 +1119,12 @@ byId("unlock").addEventListener("submit", event => {
   key = byId("key").value.trim();
   byId("key").value = "";
   initialView = true;
+  dashboardLayout.load();
   refresh();
 });
 byId("lock").addEventListener("click", () => {
   key = "";
+  dashboardLayout.reset();
   eventFeed.stop();
   generation++;
   rows = [];
@@ -1153,7 +1190,7 @@ for (const id of ["source", "module", "since", "until"]) byId(id).addEventListen
 byId("until").addEventListener("change", () => { loadRegistryTopology(); loadRouterSnapshots(); });
 byId("series").addEventListener("change", () => { chart(); loadBaseline(); });
 byId("return-live").addEventListener("click", () => { byId("until").value = ""; byId("since").value = ""; redraw(); loadRegistryTopology(); loadRouterSnapshots(); });
-new ResizeObserver(chart).observe(document.querySelector(".plot"));
+new ResizeObserver(chart).observe(byId("chart").parentElement);
 document.addEventListener("visibilitychange", followLiveEvents);
 // Recheck health deadlines and retain a fallback when event delivery is unavailable.
 setInterval(() => { if (!document.hidden && !query().has("until")) refresh(); }, 30000);
