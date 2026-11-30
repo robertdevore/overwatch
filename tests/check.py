@@ -46,6 +46,7 @@ def expect(base, path, status, key=None, data=None, headers=None):
 
 
 def drop_wifi_identity_schema(database):
+    database.execute("DROP TABLE operational_log")
     database.execute("DROP TABLE resource_samples")
     database.execute("DROP TABLE dashboard_preferences")
     database.executescript(
@@ -114,40 +115,52 @@ def main():
         with sqlite3.connect(legacy_alert_db) as db:
             drop_alert_schema(db)
             db.execute("PRAGMA user_version=12")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 18
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 19
         migrated_alerts = json.loads(run(legacy_alert_env, APP, "alert-history", "synthetic"))
         assert len(migrated_alerts) == 3 and all(row["event"] == "checkpoint" for row in migrated_alerts)
         with sqlite3.connect(legacy_alert_db) as db:
             drop_availability_schema(db)
             db.execute("PRAGMA user_version=13")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 18
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 19
         assert json.loads(run(legacy_alert_env, APP, "alert-history", "synthetic")) == migrated_alerts
         run(legacy_alert_env, APP, "register", "legacy-device", "Original label", "peripheral", "lab")
         with sqlite3.connect(legacy_alert_db) as db:
             drop_registry_schema(db)
             db.execute("PRAGMA user_version=14")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 18
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 19
         legacy_asset = json.loads(run(legacy_alert_env, APP, "asset", "legacy-device"))
         assert legacy_asset["history"][0]["reason"] == "legacy registration"
         assert legacy_asset["created"] == legacy_asset["recorded_at"] and legacy_asset["label"] == "Original label"
         with sqlite3.connect(legacy_alert_db) as db:
             drop_wifi_identity_schema(db)
             db.execute("PRAGMA user_version=15")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 18
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 19
         assert json.loads(run(legacy_alert_env, APP, "asset", "legacy-device")) == legacy_asset
 
         with sqlite3.connect(legacy_alert_db) as db:
+            db.execute("DROP TABLE operational_log")
             db.execute("DROP TABLE resource_samples")
             db.execute("DROP TABLE dashboard_preferences")
             db.execute("PRAGMA user_version=16")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 18
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 19
         assert json.loads(run(legacy_alert_env, APP, "asset", "legacy-device")) == legacy_asset
 
         with sqlite3.connect(legacy_alert_db) as db:
+            db.execute("DROP TABLE operational_log")
             db.execute("DROP TABLE resource_samples")
             db.execute("PRAGMA user_version=17")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 18
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 19
         assert json.loads(run(legacy_alert_env, APP, "diagnostics"))["resources"]["status"] == "unavailable"
+
+        with sqlite3.connect(legacy_alert_db) as db:
+            db.execute("DROP TABLE operational_log")
+            db.execute("PRAGMA user_version=18")
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 19
+        assert json.loads(run(legacy_alert_env, APP, "diagnostic-events"))["events"] == []
+
+        log_env = dict(env, OVERWATCH_STATE=str(root / "logs"), OVERWATCH_LOG_LEVEL="warn")
+        run(log_env, APP, "init")
+        assert "Overwatch structured operational log checks passed" in run(log_env, "kujo", "run", "tests/operational_log.kujo")
 
         diagnostics_env = dict(env, OVERWATCH_STATE=str(root / "diagnostics"))
         run(diagnostics_env, APP, "init")
@@ -355,7 +368,7 @@ def main():
             database.executescript("DROP TABLE bluetooth_equipment; DROP TRIGGER topology_dependency_added; DROP TRIGGER topology_dependency_removed; DROP TABLE asset_dependency_events; DROP TABLE topology_history; DROP TABLE hypothesis_revisions; DROP TABLE correlation_policy; DROP TABLE asset_dependencies; DROP INDEX observation_correlation; DROP TABLE baseline_members; DROP TABLE baseline_versions; PRAGMA user_version=7;")
         v7_upgrade = dict(env, OVERWATCH_STATE=str(root / "v7-upgrade"))
         assert json.loads(run(v7_upgrade, APP, "restore", str(schema_seven))) == {"verified": 36}
-        assert json.loads(run(v7_upgrade, APP, "init"))["schema"] == 18
+        assert json.loads(run(v7_upgrade, APP, "init"))["schema"] == 19
         series = ["synthetic", "wifi", "local", "lab-gateway", "signal"]
         run(v7_upgrade, APP, "baseline-approve", *series, "0", "168", "6", "all")
         baseline = json.loads(run(v7_upgrade, APP, "baseline", *series, "1780000481"))
@@ -409,6 +422,10 @@ def main():
                     raise RuntimeError("dashboard did not start")
                 expect(base, "/api/v1/modules", 401)
                 expect(base, "/api/v1/reports", 401)
+                expect(base, "/api/v1/diagnostic-events", 401)
+                expect(base, "/api/v1/diagnostic-events?source=synthetic", 400, key)
+                expect(base, "/api/v1/diagnostic-events?level=trace", 400, key)
+                expect(base, "/api/v1/diagnostic-events?level=warn", 200, key)
                 expect(base, "/api/v1/diagnostics", 401)
                 expect(base, "/api/v1/diagnostics?source=synthetic", 400, key)
                 expect(base, "/api/v1/diagnostics?until=1", 400, key)
@@ -601,6 +618,7 @@ def main():
                     assert len(east["samples"]) == 6 and east["quality"]["paired_samples"] == 6
                     assert east["channel_review"]["status"] == "validation-candidate"
                     assert expect(base, "/api/v1/wifi?asset=wifi-west", 200, key)["channel_review"]["status"] == "owned-binding-required"
+                    run(dict(env, OVERWATCH_LOG_LEVEL="info"), APP, "supervisor-event", "OW-COLLECTOR-RETRY")
                     print(run(env, "node", "tests/browser.mjs", base, str(key_file)).strip())
             finally:
                 server.terminate()

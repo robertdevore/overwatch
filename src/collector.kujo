@@ -1,5 +1,6 @@
 from src.store import connection, migrate, failed, retain
 from src.resource_collector import collect_resources
+from src.operational_log import record_operational_event, emit_startup_error
 from src.observations import ingest_poll
 from src.bluetooth import bluetooth_poll
 from src.wifi_collect import wifi_poll
@@ -8,12 +9,12 @@ from src.jobs import run_due_job, prune_backups
 
 db := connection()
 if failed(db) || !migrate(db) {
-    print("Storage initialization failed")
+    emit_startup_error()
     exit(1)
 }
 
 func poll(db) {
-    rows := db_query(db, "SELECT id FROM modules WHERE enabled=1 AND (last_attempt IS NULL OR last_attempt+interval_s<=?) ORDER BY id", [now()])
+    rows := db_query(db, "SELECT id,health FROM modules WHERE enabled=1 AND (last_attempt IS NULL OR last_attempt+interval_s<=?) ORDER BY id", [now()])
     if failed(rows) {
         return false
     }
@@ -47,9 +48,18 @@ func poll(db) {
                 }
             }
         }
-        updated := db_execute(db, "UPDATE modules SET health=? WHERE id=? AND enabled=1 AND last_attempt=?", [health,id,claim[0]["last_attempt"]])
+        updated := db_query(db, "UPDATE modules SET health=? WHERE id=? AND enabled=1 AND last_attempt=? RETURNING id", [health,id,claim[0]["last_attempt"]])
         if failed(updated) {
             return false
+        }
+        if len(updated)>0 && health!=row["health"] {
+            code := "OW-ADAPTER-TRANSITION"
+            if health=="ready" {
+                code = "OW-ADAPTER-READY"
+            } else if contains(["ready","awaiting-collector"],row["health"]) {
+                code = "OW-ADAPTER-DEGRADED"
+            }
+            record_operational_event(db,code,id)
         }
     }
     return scan_sensor_contact(db,to_int(now()))
@@ -64,32 +74,51 @@ if len(args()) > 0 && args()[0] == "once" {
 next_retention := 0
 next_resources := 0
 previous_resources := {}
-days := env_int("OVERWATCH_RETENTION_DAYS", 30)
+retention := trim(env("OVERWATCH_RETENTION_DAYS"))
+days := 30
+if retention!="" {
+    if !regex_match(retention,"^[0-9]{1,3}$") {
+        record_operational_event(db,"OW-RETENTION-CONFIG","")
+        exit(1)
+    }
+    days = to_int(retention)
+}
 if failed(days) || days < 1 || days > 365 {
-    print("Retention must be 1 to 365 days")
+    record_operational_event(db,"OW-RETENTION-CONFIG","")
     exit(1)
 }
 stop_file := env("OVERWATCH_STOP_FILE")
+next_poll_log := 0
+next_scheduler_log := 0
+record_operational_event(db,"OW-COLLECTOR-STARTED","")
 while stop_file == "" || !file_exists(stop_file) {
-    if !poll(db) {
-        print("Collector poll failed")
+    if !poll(db) && now()>=next_poll_log {
+        record_operational_event(db,"OW-COLLECTOR-POLL","")
+        next_poll_log = now()+60
     }
     if now()>=next_resources {
         previous_resources = collect_resources(db,previous_resources)
+        if len(previous_resources)==0 {
+            record_operational_event(db,"OW-RESOURCES","")
+        }
         next_resources = now()+60
     }
     if now() >= next_retention {
         if !retain(db, days) {
-            print("Retention maintenance failed")
+            record_operational_event(db,"OW-RETENTION","")
         }
         if !prune_backups() {
-            print("Managed backup retention failed")
+            record_operational_event(db,"OW-BACKUP-PRUNE","")
         }
         next_retention = now() + 3600
     }
     step := run_due_job(db)
-    if has_key(step,"error") {
-        print("Local workflow scheduler failed")
+    if has_key(step,"error") && now()>=next_scheduler_log {
+        record_operational_event(db,"OW-WORKFLOW-SCHEDULER","")
+        next_scheduler_log = now()+60
+    } else if has_key(step,"status") && contains(["failed","interrupted"],step["status"]) {
+        record_operational_event(db,"OW-WORKFLOW-FAILURE","")
     }
     sleep(2000)
 }
+record_operational_event(db,"OW-COLLECTOR-STOPPED","")

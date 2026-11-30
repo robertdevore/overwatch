@@ -26,3 +26,18 @@ The supervised collector samples workstation resources approximately once per mi
 CPU percentages need two samples. The collector reports CPU time for its process. Host CPU also reflects activity from the dashboard, adapter subprocesses, and other software. Process restarts or invalid counter intervals suppress the affected deltas. The database page count covers the logical database. The native volume counters cover the state filesystem. See Apple's [process resource usage fields](https://developer.apple.com/documentation/kernel/rusage_info_v2) and [Mach host counters](https://github.com/apple-oss-distributions/xnu/blob/main/osfmk/mach/host_info.h).
 
 The workstation summary shows current sensor contact and the most recent reported queue depths of connected sensors. Workflow counts include active runs within their deadline and failures or interruptions in the last day. The browser tracks event-feed states independently of the data API. Use `doctor` for SQLite's explicit integrity check. The diagnostics report includes the latest retained resource sample and its timestamp. It reflects the state at report generation.
+
+## Health history and recovery
+
+Expand **Workstation health history** to view stable event codes and recovery guidance. Choose the minimum severity to display. The CLI and authenticated API expose the same history.
+
+```sh
+./overwatch diagnostic-events warn
+OVERWATCH_LOG_LEVEL=debug ./overwatch start
+```
+
+Set `OVERWATCH_LOG_LEVEL` to `debug`, `info`, `warn`, or `error` before starting Overwatch. The default is `info`. This level controls recording. The display filter selects among events that were recorded. Each entry uses a fixed event code, component and severity. Collector events may include the module category. Record counts coalesce repeats by code and module within a wall-clock minute. Console output uses the JSON schema `overwatch.operational-log/v1`. The workstation database retains up to 1,024 event groups and the API reports up to 100 from the previous seven days. The diagnostics report includes the latest warnings and errors with their recovery guidance.
+
+The supervisor restarts collection after eligible fatal signals, up to twice per invocation. It waits two seconds for the first restart and four for the second. The dashboard stays on its original listener during collector recovery. Each restart uses the same private database, and the existing workflow lease handles interrupted work. Exhausted retries end the supervisor and shut down the dashboard. Collector configuration failures and dashboard failures end the supervised run. A sensor agent pauses on blocked enrollment, scope or trust and preserves queued observations.
+
+The operational log records stable categories and timestamps. Command arguments, credentials, remote addresses, identifiers from observations, and raw adapter error text are omitted. A standalone sensor uses redacted console events and its existing outbox. When workstation storage is unavailable, startup and supervisor failures still include a fixed identifier in console output.

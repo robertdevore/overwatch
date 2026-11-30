@@ -78,6 +78,12 @@
             <p id="diagnostics-api" role="status"></p>
             <p id="diagnostics-events"></p>
             <div id="diagnostics-content"></div>
+            <details id="diagnostic-history">
+              <summary>Workstation health history</summary>
+              <label>Minimum severity <select id="diagnostic-level"><option value="info">Info</option><option value="warn">Warning</option><option value="error">Error</option><option value="debug">Debug</option></select></label>
+              <p id="diagnostic-log-status" role="status"></p>
+              <ul id="diagnostic-log"></ul>
+            </details>
           </div>
         </details>
       </section>

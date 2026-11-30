@@ -23,21 +23,21 @@ export func connection() {
 
 export func migrate(db) {
     version := db_query(db, "PRAGMA user_version", [])
-    if failed(version) || version[0]["user_version"] > 18 {
+    if failed(version) || version[0]["user_version"] > 19 {
         return false
     }
-    if version[0]["user_version"] == 18 {
+    if version[0]["user_version"] == 19 {
         return true
     }
     if failed(db_begin_immediate(db)) {
         return false
     }
     current := db_query(db, "PRAGMA user_version", [])
-    if failed(current) || current[0]["user_version"] > 18 {
+    if failed(current) || current[0]["user_version"] > 19 {
         db_rollback(db)
         return false
     }
-    if current[0]["user_version"] == 18 {
+    if current[0]["user_version"] == 19 {
         return !failed(db_commit(db))
     }
     statements := [
@@ -267,8 +267,18 @@ export func migrate(db) {
         statements = append(statements,"CREATE TABLE dashboard_preferences (id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL CHECK(revision>=1), preferences TEXT NOT NULL)")
         statements = append(statements,"PRAGMA user_version=17")
     }
-    statements = append(statements,"CREATE TABLE resource_samples (recorded_at INTEGER PRIMARY KEY, measurement TEXT NOT NULL)")
-    statements = append(statements,"PRAGMA user_version=18")
+    if current[0]["user_version"] < 18 {
+        statements = append(statements,"CREATE TABLE resource_samples (recorded_at INTEGER PRIMARY KEY, measurement TEXT NOT NULL)")
+        statements = append(statements,"PRAGMA user_version=18")
+    }
+    for sql in [
+        "CREATE TABLE operational_log (id INTEGER PRIMARY KEY AUTOINCREMENT,bucket INTEGER NOT NULL,code TEXT NOT NULL,module TEXT NOT NULL,level INTEGER NOT NULL CHECK(level BETWEEN 0 AND 3),first_at INTEGER NOT NULL,last_at INTEGER NOT NULL,occurrences INTEGER NOT NULL CHECK(occurrences>=1),UNIQUE(bucket,code,module))",
+        "CREATE INDEX operational_log_recent ON operational_log(last_at DESC,id DESC)",
+        "CREATE TRIGGER operational_log_cap AFTER INSERT ON operational_log BEGIN DELETE FROM operational_log WHERE id<=(SELECT id FROM operational_log ORDER BY id DESC LIMIT 1 OFFSET 1024); END",
+        "PRAGMA user_version=19"
+    ] {
+        statements = append(statements,sql)
+    }
     for sql in statements {
         if failed(db_execute(db, sql, [])) {
             db_rollback(db)
@@ -306,7 +316,7 @@ func retain_once(db, days) {
     }
     cutoff := now() - days * 86400
     limit := db_query(db,"SELECT COALESCE(MAX(seq),0)-? AS bound FROM observations",[max_rows])
-    if failed(limit) || !retain_rollup(db,3600,hourly,cutoff,limit[0]["bound"]) || !retain_rollup(db,86400,daily,cutoff,limit[0]["bound"]) || failed(db_execute(db, "DELETE FROM observations WHERE ingested < ? OR seq <= ?", [cutoff,limit[0]["bound"]])) || failed(db_execute(db, "DELETE FROM audit WHERE ts < ? OR id <= (SELECT MAX(id)-10000 FROM audit)", [cutoff])) || failed(db_execute(db,"DELETE FROM job_runs WHERE finished<?",[cutoff])) || failed(db_execute(db,"DELETE FROM router_snapshots WHERE ts<?",[cutoff])) || failed(db_execute(db,"DELETE FROM event_log WHERE id<=(SELECT MAX(id) FROM event_log WHERE recorded_at<?)",[cutoff])) || failed(db_execute(db,"DELETE FROM alert_history WHERE recorded_at<?",[cutoff])) || failed(db_execute(db,"DELETE FROM alert_windows WHERE finishes<?",[cutoff])) {
+    if failed(limit) || !retain_rollup(db,3600,hourly,cutoff,limit[0]["bound"]) || !retain_rollup(db,86400,daily,cutoff,limit[0]["bound"]) || failed(db_execute(db, "DELETE FROM observations WHERE ingested < ? OR seq <= ?", [cutoff,limit[0]["bound"]])) || failed(db_execute(db, "DELETE FROM audit WHERE ts < ? OR id <= (SELECT MAX(id)-10000 FROM audit)", [cutoff])) || failed(db_execute(db,"DELETE FROM job_runs WHERE finished<?",[cutoff])) || failed(db_execute(db,"DELETE FROM router_snapshots WHERE ts<?",[cutoff])) || failed(db_execute(db,"DELETE FROM event_log WHERE id<=(SELECT MAX(id) FROM event_log WHERE recorded_at<?)",[cutoff])) || failed(db_execute(db,"DELETE FROM alert_history WHERE recorded_at<?",[cutoff])) || failed(db_execute(db,"DELETE FROM alert_windows WHERE finishes<?",[cutoff])) || failed(db_execute(db,"DELETE FROM operational_log WHERE last_at<?",[to_int(now())-604800])) {
         db_rollback(db)
         return false
     }

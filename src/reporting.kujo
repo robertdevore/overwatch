@@ -1,3 +1,4 @@
+from src.operational_log import operational_events
 from src.diagnostics import storage_diagnostics, resource_diagnostics
 from src.registry import asset_list
 from src.metric_fields import numeric_metric_sql, categorical_metric
@@ -156,13 +157,19 @@ func report_snapshot(db, spec, source, since, until) {
     if mode == "diagnostics" && source == "local" {
         engineering = db_query(db,"SELECT id,enabled,interval_s,last_attempt,health FROM modules ORDER BY id",[])
         storage := storage_diagnostics(db)
-        resources := resource_diagnostics(db,to_int(now()),1)
-        if failed(storage) || failed(engineering) || failed(resources) {
+        clock := to_int(now())
+        resources := resource_diagnostics(db,clock,1)
+        log := operational_events(db,"warn",clock)
+        if failed(storage) || failed(engineering) || failed(resources) || has_key(log,"error") {
             return {"error":"diagnostics-query-failed"}
         }
         engineering = append(engineering,storage[0])
         if len(resources)>0 {
             engineering = append(engineering,{"id":"workstation-resources","recorded_at":resources[0]["recorded_at"],"metrics":resources[0]["metrics"]})
+        }
+        issues := log["events"]
+        if len(issues)>0 {
+            engineering = append(engineering,{"id":"recent-operational-errors","events":slice(issues,0,to_int(min(10,len(issues))))})
         }
         limitations = append(limitations,"Diagnostics show collection state at generation time.")
     }

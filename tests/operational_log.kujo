@@ -1,0 +1,25 @@
+from src.store import connection,migrate,failed
+from src.operational_log import record_operational_event,operational_events
+
+db := connection()
+assert(!failed(db) && migrate(db),"initialize operational log")
+assert(record_operational_event(db,"OW-ADAPTER-READY","network"),"skip info at warn threshold")
+assert(record_operational_event(db,"OW-ADAPTER-TRANSITION","network"),"skip debug at warn threshold")
+assert(!record_operational_event(db,"unknown-code","network"),"reject arbitrary code")
+assert(!record_operational_event(db,"OW-ADAPTER-DEGRADED","private arbitrary field"),"reject opaque context")
+assert(record_operational_event(db,"OW-ADAPTER-DEGRADED","network"),"write warning")
+assert(record_operational_event(db,"OW-COLLECTOR-POLL",""),"write error")
+assert(record_operational_event(db,"OW-COLLECTOR-POLL",""),"coalesce repeated occurrences")
+stamp := to_int(now())
+assert(!failed(db_execute(db,"INSERT INTO operational_log(bucket,code,module,level,first_at,last_at,occurrences) VALUES(1,'OW-RETENTION','',3,1,1,1)",[])),"seed an event older than history")
+visible := operational_events(db,"warn",stamp)
+total := 0
+for event in visible["events"] {
+    total = total+event["occurrences"]
+    assert(event["code"]!="OW-RETENTION" && len(event["recovery"])>0,"bound history and serve fixed recovery guidance")
+}
+assert(total==3 && len(operational_events(db,"error",stamp)["events"])>=1,"filter and preserve occurrence counts")
+assert(operational_events(db,"trace",stamp)["error"]=="invalid","reject unsupported level")
+assert(!failed(db_execute(db,"WITH RECURSIVE fixtures(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM fixtures WHERE n<1030) INSERT INTO operational_log(bucket,code,module,level,first_at,last_at,occurrences) SELECT 200000000+n,'OW-ADAPTER-DEGRADED','wifi',2,n,n,1 FROM fixtures",[])),"exercise retention cap")
+assert(db_query(db,"SELECT count(*) AS total FROM operational_log",[])[0]["total"]==1024,"bound persistent log entries")
+print("Overwatch structured operational log checks passed")

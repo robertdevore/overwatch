@@ -164,3 +164,8 @@ button.topology-node { display: block; width: 100%; text-align: left; background
 @media (min-width: 900px) {
   .summary { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)) }
 }
+
+#diagnostic-history { margin-block: .8rem .2rem }
+#diagnostic-history > summary { cursor: pointer }
+#diagnostic-log { padding-inline-start: 1.25rem }
+#diagnostic-log li { overflow-wrap: anywhere; margin-block: .55rem }

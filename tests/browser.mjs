@@ -69,6 +69,10 @@ try {
   await until(() => evaluate('!document.getElementById("observation-rate-tile").hidden && document.getElementById("observation-rate").textContent !== "Unavailable"'));
   await evaluate('document.querySelector("#operational-diagnostics summary").click()');
   await until(() => evaluate('document.getElementById("diagnostics-content").textContent.includes("Collector resident memory") && document.getElementById("diagnostics-events").textContent.includes("receiving updates")'));
+  await evaluate('document.querySelector("#diagnostic-history summary").click()');
+  await until(() => evaluate('document.getElementById("diagnostic-log").textContent.includes("OW-COLLECTOR-RETRY")'));
+  await evaluate('const level = document.getElementById("diagnostic-level"); level.value = "error"; level.dispatchEvent(new Event("change"))');
+  await until(() => evaluate('!document.getElementById("diagnostic-log").textContent.includes("OW-COLLECTOR-RETRY")'));
   await evaluate('document.querySelector("#operational-diagnostics summary").click()');
   await until(() => evaluate('performance.getEntriesByType("resource").filter(entry => entry.name.includes("/api/v1/events")).length >= 2'));
   execFileSync("./overwatch", ["register", "browser-feed", "Feed delivery fixture", "computer", "lab"], { stdio: "ignore" });

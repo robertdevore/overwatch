@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Structured redacted health history, severity filtering, recovery guidance, and bounded collector restart after fatal signals.
+
 - Live ingress rates, local CPU and memory diagnostics, database and volume budgets, and event-feed status in the command center.
 
 - Six command center presets, keyboard panel reordering, wide and collapsed panels, named layouts, display density, and reduced motion.

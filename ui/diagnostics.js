@@ -11,6 +11,12 @@ function createDiagnosticsPanel(api) {
   let updatedAt = 0;
   let generation = 0;
   let inFlight = false;
+  const logPanel = document.getElementById("diagnostic-history");
+  const logLevel = document.getElementById("diagnostic-level");
+  const logStatus = document.getElementById("diagnostic-log-status");
+  const logItems = document.getElementById("diagnostic-log");
+  let logGeneration = 0;
+  let logUpdatedAt = 0;
 
   function reset() {
     generation++;
@@ -22,6 +28,11 @@ function createDiagnosticsPanel(api) {
     status.textContent = "";
     stream.textContent = "";
     content.replaceChildren();
+    logGeneration++;
+    logUpdatedAt = 0;
+    logPanel.open = false;
+    logItems.replaceChildren();
+    logStatus.textContent = "";
   }
 
   function connection(state) {
@@ -116,7 +127,10 @@ function createDiagnosticsPanel(api) {
     updatedAt = Date.now();
     try {
       const data = await api("diagnostics?" + scope);
-      if (ticket === generation) draw(data);
+      if (ticket === generation) {
+        draw(data);
+        refreshLog();
+      }
     } catch {
       if (ticket !== generation) return;
       rate.textContent = "Unavailable";
@@ -127,5 +141,29 @@ function createDiagnosticsPanel(api) {
     }
   }
 
+  async function refreshLog(force = false) {
+    if (!currentScope || !panel.open || !logPanel.open || (!force && Date.now() - logUpdatedAt < 10000)) return;
+    const ticket = ++logGeneration;
+    logUpdatedAt = Date.now();
+    try {
+      const data = await api("diagnostic-events?" + new URLSearchParams({ level: logLevel.value }));
+      if (ticket !== logGeneration) return;
+      logStatus.textContent = data.events.length ? "" : "No events at this severity.";
+      logItems.replaceChildren(...data.events.map(row => {
+        const item = element("li");
+        item.append(element("strong", `${row.code} · ${row.message}`),
+          element("p", `${time(row.last_at)} · ${[row.level, row.module].filter(Boolean).join(" · ")}${row.occurrences > 1 ? ` · ${row.occurrences} occurrences` : ""}`),
+          element("p", row.recovery));
+        return item;
+      }));
+    } catch {
+      if (ticket !== logGeneration) return;
+      logStatus.textContent = "Health history unavailable";
+      logItems.replaceChildren();
+    }
+  }
+
+  logPanel.addEventListener("toggle", () => { if (logPanel.open) refreshLog(true); });
+  logLevel.addEventListener("change", () => refreshLog(true));
   return { load, reset, connection };
 }

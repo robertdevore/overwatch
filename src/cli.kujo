@@ -1,3 +1,4 @@
+from src.operational_log import operational_events, record_operational_event, valid_supervisor_event
 from src.diagnostics import diagnostics_source, operational_diagnostics
 from src.registry import asset_list, asset_detail, revise_asset, change_asset_evidence
 from src.store import connection, migrate, failed, retain
@@ -89,7 +90,7 @@ if command == "help" {
     print("topology registry [SCOPE [UNTIL]] | topology router ID [SNAPSHOT_ID [UNTIL]]")
     print("dependencies | dependency DEPENDENT UPSTREAM add|remove | correlation-policy [SOURCE SECONDS]")
     print("hypotheses SOURCE FINDING_ID [UNTIL] | hypothesis-revise SOURCE FINDING_ID JSON_FILE")
-    print("diagnostics [local|sensor|router]")
+    print("diagnostics [local|sensor|router] | diagnostic-events [debug|info|warn|error]")
     print("timeline local|synthetic|sensor|router [SINCE UNTIL] | auth-init | radio | radio-replay | doctor | version")
     exit(0)
 }
@@ -139,7 +140,21 @@ if failed(db) || !migrate(db) {
 }
 
 if command == "init" {
-    output({"status":"ready","schema":18})
+    output({"status":"ready","schema":19})
+} else if command=="supervisor-event" && len(argv)==2 && valid_supervisor_event(argv[1]) {
+    if !record_operational_event(db,argv[1],"") {
+        exit(1)
+    }
+} else if command=="diagnostic-events" && len(argv)<=2 {
+    level := "info"
+    if len(argv)==2 {
+        level = argv[1]
+    }
+    result := operational_events(db,level,to_int(now()))
+    if has_key(result,"error") {
+        abort(result["error"])
+    }
+    output(result)
 } else if command=="diagnostics" && len(argv)<=2 {
     source := "local"
     if len(argv)==2 {

@@ -1,0 +1,89 @@
+from src.store import failed
+
+const levels = {"debug":0,"info":1,"warn":2,"error":3}
+const events = {
+    "OW-STORAGE-STARTUP":["collector","error","Collection storage did not initialize","Check the private state directory and run doctor."],
+    "OW-RETENTION-CONFIG":["collector","error","Retention setting is outside the supported range","Set OVERWATCH_RETENTION_DAYS to an integer from 1 to 365."],
+    "OW-COLLECTOR-STARTED":["collector","info","Collection service started","Review module status if expected readings do not arrive."],
+    "OW-COLLECTOR-STOPPED":["collector","info","Collection service shut down","Start collection when ready to resume measurements."],
+    "OW-COLLECTOR-RETRY":["supervisor","warn","Collection service ended on a signal; restart scheduled","Check recent module and storage health if the service exits again."],
+    "OW-COLLECTOR-EXHAUSTED":["supervisor","error","Collection restart limit reached","Run doctor and confirm storage health before restarting the workstation."],
+    "OW-COLLECTOR-EXIT":["supervisor","error","Collection service ended","Check retention settings, storage and the adapter before restarting."],
+    "OW-DASHBOARD-EXIT":["supervisor","error","Dashboard service ended","Check the configured loopback port and workstation state."],
+    "OW-SENSOR-EXIT":["supervisor","error","Sensor agent ended","Check receiver trust, enrollment, and local queue status before restarting."],
+    "OW-ADAPTER-DEGRADED":["collector","warn","Module poll did not produce a usable result","Check adapter availability, operating-system permissions, and module health."],
+    "OW-ADAPTER-READY":["collector","info","Module poll returned to ready","Inspect recent observations for resumed collection."],
+    "OW-ADAPTER-TRANSITION":["collector","debug","Module entered a different non-ready state","Inspect module health for the current status."],
+    "OW-COLLECTOR-POLL":["collector","error","Collector could not complete a poll cycle","Check storage health and available disk space."],
+    "OW-RETENTION":["collector","error","Observation retention could not finish","Check storage integrity and available state volume space."],
+    "OW-BACKUP-PRUNE":["collector","warn","Managed backup retention could not finish","Check ownership and available space in the managed backup directory."],
+    "OW-WORKFLOW-SCHEDULER":["collector","error","Local workflow scheduler could not complete its cycle","Check SQLite health and the scheduled workflow history."],
+    "OW-WORKFLOW-FAILURE":["collector","warn","A local workflow failed or was interrupted","Read the scheduled workflow run history for its recorded outcome."],
+    "OW-RESOURCES":["collector","debug","Workstation resource sample unavailable","Check the native adapter and recent resource history."],
+}
+
+export func valid_log_level(level) {
+    return type(level)=="string" && has_key(levels,level)==1
+}
+
+export func valid_supervisor_event(code) {
+    return contains(["OW-COLLECTOR-RETRY","OW-COLLECTOR-EXHAUSTED","OW-COLLECTOR-EXIT","OW-DASHBOARD-EXIT","OW-SENSOR-EXIT"],code)
+}
+
+export func emit_startup_error() {
+    emit_event("OW-STORAGE-STARTUP","",to_int(now()))
+}
+
+func emit_event(code,module,stamp) {
+    entry := events[code]
+    print(to_json({"schema":"overwatch.operational-log/v1","level":entry[1],"code":code,"at":stamp,"component":entry[0],"module":module}))
+}
+
+export func record_operational_event(db,code,module) {
+    if has_key(events,code)==0 || !contains(["","wifi","bluetooth","network","radio"],module) {
+        return false
+    }
+    entry := events[code]
+    configured := env("OVERWATCH_LOG_LEVEL")
+    if !valid_log_level(configured) {
+        configured = "info"
+    }
+    if levels[entry[1]]<levels[configured] {
+        return true
+    }
+    stamp := to_int(now())
+    bucket := to_int(stamp/60)
+    sql := "INSERT INTO operational_log(bucket,code,module,level,first_at,last_at,occurrences) VALUES(?,?,?,?,?,?,1) ON CONFLICT(bucket,code,module) DO UPDATE SET last_at=MAX(last_at,excluded.last_at),occurrences=occurrences+1 RETURNING id,occurrences"
+    saved := db_query(db,sql,[bucket,code,module,levels[entry[1]],stamp,stamp])
+    if failed(saved) {
+        print(to_json({"schema":"overwatch.operational-log/v1","level":"error","code":"OW-LOG-STORAGE","at":stamp,"component":entry[0]}))
+        return false
+    }
+    if saved[0]["occurrences"]==1 {
+        emit_event(code,module,stamp)
+    }
+    return true
+}
+
+export func operational_events(db,minimum,stamp) {
+    if !valid_log_level(minimum) {
+        return {"error":"invalid"}
+    }
+    sql := "SELECT id,code,module,first_at,last_at,occurrences FROM operational_log WHERE level>=? AND last_at>=? AND first_at<=? ORDER BY last_at DESC,id DESC LIMIT 100"
+    rows := db_query(db,sql,[levels[minimum],stamp-604800,stamp])
+    if failed(rows) {
+        return {"error":"storage-error"}
+    }
+    output := []
+    for row in rows {
+        if has_key(events,row["code"]) {
+            entry := events[row["code"]]
+            row["component"] = entry[0]
+            row["level"] = entry[1]
+            row["message"] = entry[2]
+            row["recovery"] = entry[3]
+            output = append(output,row)
+        }
+    }
+    return {"schema":"overwatch.operational-log/v1","as_of":stamp,"events":output}
+}

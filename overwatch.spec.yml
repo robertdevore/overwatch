@@ -33,6 +33,7 @@ acceptance_criteria:
   - "Wi-Fi quality scoring publishes its evidence coverage and abstains without three pairs. Channel advice uses only comparable observed channels on active owned bindings, and association history preserves the playback cutoff."
   - "Authenticated command center settings preserve named layouts and panel display preferences across sessions. Stale layout edits preserve the newer revision."
   - "Live observation ingress is scoped by source and module. Workstation diagnostics use bounded, timestamped measurements and distinguish missing or stale samples from live counters."
+  - "Operational diagnostics record bounded redacted event codes with recovery guidance. The supervisor restarts eligible collector crashes twice and preserves dashboard service during recovery."
   - "Release notes identify all unverified hardware and platform capabilities."
 eval_requirements:
   - description: "Run the core and API suite"

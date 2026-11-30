@@ -72,7 +72,7 @@ if [ "${1:-}" = restore ]; then
         fi
         database_check=$(sqlite3 -readonly "$restored" 'PRAGMA quick_check; PRAGMA user_version;') || return 1
         case "$database_check" in
-          "$(printf 'ok\n1')"|"$(printf 'ok\n2')"|"$(printf 'ok\n3')"|"$(printf 'ok\n4')"|"$(printf 'ok\n5')"|"$(printf 'ok\n6')"|"$(printf 'ok\n7')"|"$(printf 'ok\n8')"|"$(printf 'ok\n9')"|"$(printf 'ok\n10')"|"$(printf 'ok\n11')"|"$(printf 'ok\n12')"|"$(printf 'ok\n13')"|"$(printf 'ok\n14')"|"$(printf 'ok\n15')"|"$(printf 'ok\n16')"|"$(printf 'ok\n17')"|"$(printf 'ok\n18')") ;;
+          "$(printf 'ok\n1')"|"$(printf 'ok\n2')"|"$(printf 'ok\n3')"|"$(printf 'ok\n4')"|"$(printf 'ok\n5')"|"$(printf 'ok\n6')"|"$(printf 'ok\n7')"|"$(printf 'ok\n8')"|"$(printf 'ok\n9')"|"$(printf 'ok\n10')"|"$(printf 'ok\n11')"|"$(printf 'ok\n12')"|"$(printf 'ok\n13')"|"$(printf 'ok\n14')"|"$(printf 'ok\n15')"|"$(printf 'ok\n16')"|"$(printf 'ok\n17')"|"$(printf 'ok\n18')"|"$(printf 'ok\n19')") ;;
           *) echo "Backup is corrupt or has an incompatible schema" >&2; return 1 ;;
         esac
         kujo run --untrusted --allow-clock --allow-env-read --allow-database --allow-fs-read --allow-process-exec src/cli.kujo -- verify
@@ -109,23 +109,34 @@ run_sensor_agent() {
         --allow-database --allow-process-exec --allow-fs-read --allow-net-client src/sensor_agent.kujo -- "$@"
 }
 
+supervisor_event() {
+    if [ "$1" != OW-SENSOR-EXIT ] && message=$("$project/overwatch" supervisor-event "$1" 2>/dev/null); then
+        if [ -n "$message" ]; then
+            printf '%s\n' "$message" >&2
+        fi
+    else
+        printf '{"schema":"overwatch.operational-log/v1","level":"error","code":"%s","component":"supervisor"}\n' "$1" >&2
+    fi
+}
+
 supervise() {
     mode=$1
     shift
     control=$(mktemp -d "$OVERWATCH_STATE/.collector.XXXXXXXX")
     OVERWATCH_STOP_FILE="$control/stop"
     export OVERWATCH_STOP_FILE
-    if [ "$mode" = sensor ]; then
-        run_sensor_agent "$@" &
-    else
-        run_collector &
-    fi
-    collector_pid=$!
+    collector_pid=""
     dashboard_pid=""
-    if [ "$mode" = start ]; then
-        "$project/overwatch" dashboard &
-        dashboard_pid=$!
-    fi
+    attempts=0
+
+    start_child() {
+        if [ "$mode" = sensor ]; then
+            run_sensor_agent "$@" &
+        else
+            run_collector &
+        fi
+        collector_pid=$!
+    }
 
     stop() {
         trap '' INT TERM HUP
@@ -133,13 +144,15 @@ supervise() {
         if [ -n "$dashboard_pid" ]; then
             kill -TERM "$dashboard_pid" 2>/dev/null || :
         fi
-        remaining=10
-        while kill -0 "$collector_pid" 2>/dev/null && [ "$remaining" -gt 0 ]; do
-            sleep 1
-            remaining=$((remaining - 1))
-        done
-        kill -KILL "$collector_pid" 2>/dev/null || :
-        wait "$collector_pid" 2>/dev/null || :
+        if [ -n "$collector_pid" ]; then
+            remaining=10
+            while kill -0 "$collector_pid" 2>/dev/null && [ "$remaining" -gt 0 ]; do
+                sleep 1
+                remaining=$((remaining - 1))
+            done
+            kill -KILL "$collector_pid" 2>/dev/null || :
+            wait "$collector_pid" 2>/dev/null || :
+        fi
         if [ -n "$dashboard_pid" ]; then
             wait "$dashboard_pid" 2>/dev/null || :
         fi
@@ -148,13 +161,53 @@ supervise() {
     }
     trap stop EXIT
     trap 'exit 0' INT TERM HUP
-    while kill -0 "$collector_pid" 2>/dev/null; do
+    start_child "$@"
+    if [ "$mode" = start ]; then
+        "$project/overwatch" dashboard &
+        dashboard_pid=$!
+    fi
+
+    while :; do
         if [ -n "$dashboard_pid" ] && ! kill -0 "$dashboard_pid" 2>/dev/null; then
-            break
+            wait "$dashboard_pid" 2>/dev/null || :
+            dashboard_pid=""
+            supervisor_event OW-DASHBOARD-EXIT
+            exit 1
         fi
-        sleep 1
+        if kill -0 "$collector_pid" 2>/dev/null; then
+            sleep 1
+            continue
+        fi
+        child_status=0
+        wait "$collector_pid" 2>/dev/null || child_status=$?
+        collector_pid=""
+        if [ "$mode" = sensor ]; then
+            supervisor_event OW-SENSOR-EXIT
+            exit 1
+        fi
+        case "$child_status" in
+            134|135|137|139)
+                if [ "$attempts" -ge 2 ]; then
+                    supervisor_event OW-COLLECTOR-EXHAUSTED
+                    exit 1
+                fi
+                attempts=$((attempts + 1))
+                supervisor_event OW-COLLECTOR-RETRY
+                sleep "$((attempts * 2))"
+                if [ -n "$dashboard_pid" ] && ! kill -0 "$dashboard_pid" 2>/dev/null; then
+                    wait "$dashboard_pid" 2>/dev/null || :
+                    dashboard_pid=""
+                    supervisor_event OW-DASHBOARD-EXIT
+                    exit 1
+                fi
+                start_child "$@"
+                ;;
+            *)
+                supervisor_event OW-COLLECTOR-EXIT
+                exit 1
+                ;;
+        esac
     done
-    exit 1
 }
 
 case "${1:-}" in

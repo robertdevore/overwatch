@@ -170,12 +170,20 @@ last_status := ""
 while stop_file=="" || !file_exists(stop_file) {
     collect(db)
     status := transmit(db)
-    if status!=last_status && !contains(["delivered","idle"],status) {
-        print("Sensor delivery status "+status)
+    blocked := contains(["denied","scope-denied","sequence-conflict","observation-denied","invalid","untrusted-receiver"],status)
+    level := env("OVERWATCH_LOG_LEVEL")
+    if status!=last_status && !contains(["delivered","idle"],status) && (blocked || level!="error") {
+        code := "OW-SENSOR-DELIVERY"
+        severity := "warn"
+        if blocked {
+            code = "OW-SENSOR-PAUSED"
+            severity = "error"
+        }
+        print(to_json({"schema":"overwatch.operational-log/v1","component":"sensor-agent","level":severity,"at":to_int(now()),"code":code,"status":status}))
     }
     last_status = status
-    if contains(["denied","scope-denied","sequence-conflict","observation-denied","invalid","untrusted-receiver"],status) {
-        abort("Sensor paused. The queued observations remain in private state.")
+    if blocked {
+        exit(1)
     }
     if contains(["delivered","idle"],status) {
         delay = 2
