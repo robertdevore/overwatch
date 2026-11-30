@@ -1,0 +1,86 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "a27bbcfea0035ee933ae77b488f61c1eb90f8003",
+  "resource_instrumented_before_timer_fix": "d9ca973f1130670490f68a66dc958a536c7dd586",
+  "timer_fix_commit": "22f0a5186275c617bb694524d541747cb8599dff",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "kujo": "1.10.0",
+  "schema": 18,
+  "checks": {
+    "kujo_static_native_adapter_and_spec": "pass",
+    "authenticated_scoped_ingress_and_resource_evidence": "pass",
+    "resource_delta_restart_stale_and_missing_fields": "pass",
+    "schema_17_upgrade_and_backup_compatibility": "pass",
+    "chromium_diagnostics_observation_rates_and_event_feed": "pass",
+    "native_idle_and_active_short_soak": "pass",
+    "native_periodic_enrolled_sensor_and_supervised_stop": "pass",
+    "intel_desktop_install_and_signed_archive": "pass"
+  },
+  "collector_timing_before": {
+    "idle": {
+      "interval_seconds": 59.693782524,
+      "collector_cpu_percent_of_core": 21.15708592251178,
+      "collector_resident_bytes": 14802944,
+      "host_cpu_percent": 14.296699148573266,
+      "duration_seconds": 71.0,
+      "resource_samples": 2,
+      "accepted_last_minute": 0,
+      "authenticated_health_checks": 34,
+      "native_network_observations": 0
+    },
+    "active": {
+      "interval_seconds": 59.853741601,
+      "collector_cpu_percent_of_core": 23.84861470842704,
+      "collector_resident_bytes": 15470592,
+      "host_cpu_percent": 27.376250750101175,
+      "duration_seconds": 71.2,
+      "resource_samples": 2,
+      "accepted_last_minute": 4,
+      "authenticated_health_checks": 34,
+      "native_network_observations": 5
+    }
+  },
+  "collector_timing_after": {
+    "idle": {
+      "interval_seconds": 60.225324289,
+      "collector_cpu_percent_of_core": 0.05957665554082111,
+      "collector_resident_bytes": 15667200,
+      "host_cpu_percent": 22.879359095193212,
+      "duration_seconds": 71.1,
+      "resource_samples": 2,
+      "accepted_last_minute": 0,
+      "authenticated_health_checks": 34,
+      "native_network_observations": 0
+    },
+    "active": {
+      "interval_seconds": 60.384940375,
+      "collector_cpu_percent_of_core": 0.100653809745523,
+      "collector_resident_bytes": 16424960,
+      "host_cpu_percent": 29.924975293347995,
+      "duration_seconds": 71.1,
+      "resource_samples": 2,
+      "accepted_last_minute": 4,
+      "authenticated_health_checks": 34,
+      "native_network_observations": 5
+    }
+  },
+  "periodic_sensor": {
+    "delivered_observations": 2,
+    "first_interval_seconds": 17,
+    "supervised_stop": "verified"
+  },
+  "chromium_integration_wall_seconds": 48.919,
+  "desktop_install_suite_wall_seconds": 21.89,
+  "local_archive": {
+    "name": "Overwatch-macOS-x86_64-diagnostics.tar.gz",
+    "bytes": 20676915,
+    "sha256": "cf11693d27dac75d0efca21c3afefbfa8cae60c106c34ffb9ac983753d903ec4"
+  },
+  "eval": {
+    "run_id": "eval-6d6c581b-49f3-486b-9d29-98cd7eee9796",
+    "passed": 8,
+    "failed": 0,
+    "verdict": "pass"
+  },
+  "runledger": "2026-11-30-codex-overwatch-operational-diagnostics-qualification-001"
+}

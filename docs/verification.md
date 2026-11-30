@@ -177,3 +177,18 @@ Three native 5 GHz workstation polls scored 100/100 with all three signal and no
 Schema 17 tests verified authenticated preferences, six built-in presets, layout validation and stale-write rejection. Chromium moved a panel by keyboard, changed its width and expansion, saved compact density and reduced motion, and restored the settings on reload. Navigation revealed a hidden panel for the visit, and the mobile viewport showed no horizontal overflow. All eight Eval checks passed.
 
 The Intel installation and WebKit suite took 19.52 seconds. The extracted archive matched the signed bundle in 64 files. Its bundled dashboard read the same named layout after restarting on a new loopback port and after recovering the database from backup. See the [dashboard layout qualification receipt](../artifacts/dashboard-layouts.json).
+
+## Operational diagnostics checkpoint
+
+Schema 18 checks covered source-scoped ingress rates, resource counter deltas, missing and stale measurements, and migration from schema 17. Chromium displayed the diagnostics and active event-feed status, and removed the live rate during synthetic replay. All eight Eval checks passed. A supervised native sensor delivered its first two readings 17 seconds apart and shut down cleanly.
+
+The first short soaks measured the collector's two-millisecond polling delay. Kujo's sleep function takes milliseconds. The collector and sensor-agent polling delays now use 2,000 milliseconds.
+
+| Workload | Collector CPU before | Collector CPU after | Native observations after |
+| --- | ---: | ---: | ---: |
+| Idle collection | 21.16% of one core | 0.06% of one core | 0 |
+| Network collection at 15-second intervals | 23.85% of one core | 0.10% of one core | 5 |
+
+Each soak lasted about 71 seconds, including shutdown. The reported CPU percentages use one interval of about 60 seconds per run. The active runs both accepted four retained rows in the last minute. The figures apply to the collector process on the development Mac. Longer runs, more modules, and other platforms require separate measurements.
+
+The Intel installation and WebKit suite took 21.89 seconds. The extracted archive matched the signed bundle in 67 files. Its bundled native probe and diagnostics CLI passed. See the [operational diagnostics receipt](../artifacts/operational-diagnostics.json).
