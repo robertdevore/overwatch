@@ -47,7 +47,7 @@ See the redacted [verification receipt](../artifacts/verification.json) and [mea
 |---|---|---|
 | Core, storage and CLI | Local and synthetic suites pass | Extended retention, corruption, multi-day soak, resource and upgrade coverage |
 | Wireless collection | Associated link metrics and Bluetooth callback count measured | Environmental scans, AP history keyed by authorized identity, per-device availability and RF receiver |
-| Network | Live interface health and bounded scoped cache inventory | Managed router accounts, stronger reachability, device availability and topology |
+| Network | Live interface health, scoped cache, read-only router snapshots and topology inspection | Live managed router qualification, stronger reachability and device availability |
 | Intelligence | Approved baselines, dependency-aware evidence, grouped alerts and competing hypotheses | Real-world detector and dependency correlation calibration |
 | Command center | Chrome functional flow passes | Full accessibility, application bundle and additional distribution targets |
 | Advanced modules | Explicit local summary exchange works | Distributed authenticated sensors, automation registry, optional provider policy, additional reports and formats |
@@ -101,3 +101,9 @@ Chromium exercised approval and historical read-only comparison. The integration
 Schema 9 fixtures exercised explicit same-scope dependencies, cycle rejection, the configured lookback, chronological pairs, compatible degradation, upstream alert grouping, and a zero-loss sample that preserved a downstream alert as a separate issue. A change to the policy or dependency left prior correlations intact. Tests also verified evidence scope, stale revision rejection, missing retained observations, historical revisions, and a schema 8 upgrade.
 
 The authenticated Chromium flow opened linked evidence and created an analyst hypothesis that was hidden before its creation time in playback. The integration suite took 15.55 seconds. The [correlation and hypotheses receipt](../artifacts/event-correlation.json) records the result. Live dependency and detector calibration remain unverified.
+
+## Network topology checkpoint
+
+Schema 10 migration captured the existing registry as the first dependency checkpoint. Tests verified same-scope graph projection, dependency removal and historical playback, registered equipment and enrolled-sensor presentation, and rejection of router snapshots with invalid integrity or out-of-scope addresses. The HTTPS fixture exercised projection from the actual adapter output.
+
+Chromium drew the connectors, activated a gateway from the keyboard, opened its confirmed dependency, and selected a prior router snapshot before inspecting an inferred link. The integration suite took 26.92 seconds. A current Intel macOS build passed installation and embedded WebKit smoke tests in 35.36 seconds. See the [topology qualification receipt](../artifacts/network-topology.json).

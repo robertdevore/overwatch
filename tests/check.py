@@ -1,6 +1,7 @@
 """Exercise the normal CLI and loopback HTTP entry points with private temporary state."""
 import concurrent.futures
 import csv
+import hashlib
 import io
 import json
 import os
@@ -53,6 +54,23 @@ def main():
         output = run(dict(env, OVERWATCH_STATE=str(root / "core")), "kujo", "run", "tests/core.kujo")
         assert "Overwatch core checks passed" in output, output
 
+        history_env = dict(env, OVERWATCH_STATE=str(root / "topology"))
+        run(history_env, APP, "register", "head", "Head", "router", "lab")
+        run(history_env, APP, "register", "leaf", "Leaf", "access-point", "lab")
+        run(history_env, APP, "dependency", "leaf", "head", "add")
+        history_database = str(Path(history_env["OVERWATCH_STATE"]) / "overwatch.sqlite")
+        clock = int(time.time())
+        with sqlite3.connect(history_database) as db:
+            db.execute("UPDATE assets SET created=?", (clock - 120,))
+            db.execute("UPDATE topology_history SET started=?", (clock - 120,))
+            db.execute("UPDATE asset_dependency_events SET recorded_at=?", (clock - 60,))
+        run(history_env, APP, "dependency", "leaf", "head", "remove")
+        historical = json.loads(run(history_env, APP, "topology", "registry", "lab", str(clock - 30)))
+        assert len(historical["edges"]) == 1
+        assert json.loads(run(history_env, APP, "topology", "registry", "lab"))["edges"] == []
+        before_coverage = json.loads(run(history_env, APP, "topology", "registry", "lab", str(clock - 240)))
+        assert before_coverage["nodes"] == [] and before_coverage["dependency_history_from"] == clock - 120
+
         baseline_env = dict(env, OVERWATCH_STATE=str(root / "baseline"))
         run(baseline_env, APP, "init")
         baseline_check = run(baseline_env, "kujo", "run", "tests/baselines.kujo")
@@ -70,6 +88,23 @@ def main():
         remote_key.write_text(secrets.token_hex(32))
         remote_key.chmod(0o600)
         run(env, APP, "sensor-enroll", "fixture-sensor", "Fixture sensor", "authorized-lab", "network", remote_key)
+        run(env, APP, "register", "fixture-uplink", "Fixture gateway", "router", "authorized-lab")
+        run(env, APP, "register", "fixture-ap", "Fixture access point", "access-point", "authorized-lab")
+        run(env, APP, "dependency", "fixture-ap", "fixture-uplink", "add")
+        registry = json.loads(run(env, APP, "topology", "registry", "authorized-lab"))
+        assert len(registry["nodes"]) == 3 and registry["edges"][0]["certainty"] == "confirmed"
+        edge_from = registry["edges"][0]["recorded_at"]
+        # Model two retained router snapshots. The separate HTTPS suite qualifies intake.
+        run(env, APP, "router-add", "floor-test", "opnsense", "127.0.0.1", "443", "192.168.43.0/24")
+        newest = int(time.time()) - 60
+        old = newest - 60
+        with sqlite3.connect(state / "overwatch.sqlite") as database:
+            for stamp, delay in [(old, 11), (newest, 23)]:
+                payload = json.dumps({"router":"floor-test", "ts":stamp, "scope":"192.168.43.0/24",
+                                      "gateways":[{"name":"fixture_wan","state":"online","latency_ms":delay,"loss_percent":0}],
+                                      "neighbors":[{"address":"192.168.43.2","interface":"igb1"}]})
+                database.execute("INSERT INTO router_snapshots(router,ts,payload,digest) VALUES(?,?,?,?)",
+                                 ("floor-test", stamp, payload, hashlib.sha256(payload.encode()).hexdigest()))
         key_file = state / "dashboard-key"
         assert state.stat().st_mode & 0o777 == 0o700
         assert key_file.stat().st_mode & 0o777 == 0o600
@@ -155,10 +190,18 @@ def main():
         bad_state = dict(env, OVERWATCH_STATE=str(root / "bad-workflow-state"))
         run(bad_state, APP, "restore", str(bad_workflow), ok=False)
         assert not Path(bad_state["OVERWATCH_STATE"]).exists()
+        schema_nine = root / "schema-nine.sqlite"
+        shutil.copyfile(backup, schema_nine)
+        with sqlite3.connect(schema_nine) as database:
+            database.executescript("DROP TRIGGER topology_dependency_added; DROP TRIGGER topology_dependency_removed; DROP TABLE asset_dependency_events; DROP TABLE topology_history; PRAGMA user_version=9;")
+        v9_upgrade = dict(env, OVERWATCH_STATE=str(root / "v9-upgrade"))
+        assert json.loads(run(v9_upgrade, APP, "restore", str(schema_nine))) == {"verified": 36}
+        upgraded_graph = json.loads(run(v9_upgrade, APP, "topology", "registry", "authorized-lab"))
+        assert upgraded_graph["edges"][0]["recorded_at"] == upgraded_graph["dependency_history_from"]
         schema_eight = root / "schema-eight.sqlite"
         shutil.copyfile(backup, schema_eight)
         with sqlite3.connect(schema_eight) as database:
-            database.executescript("DROP TABLE hypothesis_revisions; DROP TABLE correlation_policy; DROP TABLE asset_dependencies; DROP INDEX observation_correlation; PRAGMA user_version=8;")
+            database.executescript("DROP TRIGGER topology_dependency_added; DROP TRIGGER topology_dependency_removed; DROP TABLE asset_dependency_events; DROP TABLE topology_history; DROP TABLE hypothesis_revisions; DROP TABLE correlation_policy; DROP TABLE asset_dependencies; DROP INDEX observation_correlation; PRAGMA user_version=8;")
             row = database.execute("SELECT evidence FROM findings WHERE id=29").fetchone()
             evidence = json.loads(row[0])
             evidence.pop("correlation")
@@ -170,10 +213,10 @@ def main():
         schema_seven = root / "schema-seven.sqlite"
         shutil.copyfile(backup, schema_seven)
         with sqlite3.connect(schema_seven) as database:
-            database.executescript("DROP TABLE hypothesis_revisions; DROP TABLE correlation_policy; DROP TABLE asset_dependencies; DROP INDEX observation_correlation; DROP TABLE baseline_members; DROP TABLE baseline_versions; PRAGMA user_version=7;")
+            database.executescript("DROP TRIGGER topology_dependency_added; DROP TRIGGER topology_dependency_removed; DROP TABLE asset_dependency_events; DROP TABLE topology_history; DROP TABLE hypothesis_revisions; DROP TABLE correlation_policy; DROP TABLE asset_dependencies; DROP INDEX observation_correlation; DROP TABLE baseline_members; DROP TABLE baseline_versions; PRAGMA user_version=7;")
         v7_upgrade = dict(env, OVERWATCH_STATE=str(root / "v7-upgrade"))
         assert json.loads(run(v7_upgrade, APP, "restore", str(schema_seven))) == {"verified": 36}
-        assert json.loads(run(v7_upgrade, APP, "init"))["schema"] == 9
+        assert json.loads(run(v7_upgrade, APP, "init"))["schema"] == 10
         series = ["synthetic", "wifi", "local", "lab-gateway", "signal"]
         run(v7_upgrade, APP, "baseline-approve", *series, "0", "168", "6", "all")
         baseline = json.loads(run(v7_upgrade, APP, "baseline", *series, "1780000481"))
@@ -182,7 +225,7 @@ def main():
         schema_three = root / "schema-three.sqlite"
         shutil.copyfile(backup, schema_three)
         with sqlite3.connect(schema_three) as database:
-            database.executescript("DROP TABLE hypothesis_revisions; DROP TABLE correlation_policy; DROP TABLE asset_dependencies; DROP INDEX observation_correlation; DROP TABLE baseline_members; DROP TABLE baseline_versions; DROP TABLE router_snapshots; DROP TABLE router_profiles; DROP TABLE observation_rollups; DROP TABLE sensors; DROP TABLE job_runs; DROP TABLE jobs; PRAGMA user_version=3;")
+            database.executescript("DROP TRIGGER topology_dependency_added; DROP TRIGGER topology_dependency_removed; DROP TABLE asset_dependency_events; DROP TABLE topology_history; DROP TABLE hypothesis_revisions; DROP TABLE correlation_policy; DROP TABLE asset_dependencies; DROP INDEX observation_correlation; DROP TABLE baseline_members; DROP TABLE baseline_versions; DROP TABLE router_snapshots; DROP TABLE router_profiles; DROP TABLE observation_rollups; DROP TABLE sensors; DROP TABLE job_runs; DROP TABLE jobs; PRAGMA user_version=3;")
             finding_id = database.execute("SELECT min(id) FROM findings").fetchone()[0]
             database.execute("INSERT INTO finding_reviews(finding_id,recorded_at,action,value) VALUES(?,?,?,?)",
                              (finding_id, int(time.time()), "state", "dismissed"))
@@ -193,7 +236,7 @@ def main():
         previous = root / "previous.sqlite"
         shutil.copyfile(backup, previous)
         with sqlite3.connect(previous) as database:
-            database.executescript("DROP TABLE hypothesis_revisions; DROP TABLE correlation_policy; DROP TABLE asset_dependencies; DROP INDEX observation_correlation; DROP TABLE baseline_members; DROP TABLE baseline_versions; DROP TABLE router_snapshots; DROP TABLE router_profiles; DROP TABLE observation_rollups; DROP TABLE sensors; DROP TABLE job_runs; DROP TABLE jobs; DROP TABLE finding_reviews; DROP TABLE alerts; DROP TABLE alert_policy; PRAGMA user_version=1;")
+            database.executescript("DROP TRIGGER topology_dependency_added; DROP TRIGGER topology_dependency_removed; DROP TABLE asset_dependency_events; DROP TABLE topology_history; DROP TABLE hypothesis_revisions; DROP TABLE correlation_policy; DROP TABLE asset_dependencies; DROP INDEX observation_correlation; DROP TABLE baseline_members; DROP TABLE baseline_versions; DROP TABLE router_snapshots; DROP TABLE router_profiles; DROP TABLE observation_rollups; DROP TABLE sensors; DROP TABLE job_runs; DROP TABLE jobs; DROP TABLE finding_reviews; DROP TABLE alerts; DROP TABLE alert_policy; PRAGMA user_version=1;")
             database.create_function("unixepoch", 0, lambda: int(time.time()))
             database.execute("UPDATE findings SET state='acknowledged' WHERE id=(SELECT min(id) FROM findings)")
         upgraded = dict(env, OVERWATCH_STATE=str(root / "upgraded"))
@@ -243,8 +286,21 @@ def main():
                 assert any(row["detail"] == "baseline-approve:signal"
                            for row in expect(base, "/api/v1/timeline?source=synthetic&module=wifi", 200, key))
                 expect(base, "/api/v1/routers", 401)
-                assert expect(base, "/api/v1/routers", 200, key) == []
+                assert [row["id"] for row in expect(base, "/api/v1/routers", 200, key)] == ["floor-test"]
                 assert expect(base, "/api/v1/router-history?id=unregistered", 200, key) == []
+                expect(base, "/api/v1/topology", 401)
+                expect(base, "/api/v1/topology?scope=wrong%2Fscope", 400, key)
+                assert expect(base, "/api/v1/topology?scope=unregistered", 200, key)["nodes"] == []
+                graph = expect(base, "/api/v1/topology?scope=authorized-lab", 200, key)
+                assert len(graph["edges"]) == 1 and graph["edges"][0]["recorded_at"] == edge_from
+                assert {row["health"] for row in graph["nodes"]} == {"awaiting-contact", "unverified"}
+                router_graph = "/api/v1/topology?view=router&router=floor-test"
+                assert expect(base, router_graph, 200, key)["snapshot_at"] == newest
+                replay = expect(base, router_graph + f"&until={old}", 200, key)
+                assert replay["snapshot_at"] == old
+                assert {row["certainty"] for row in replay["edges"]} == {"reported", "inferred"}
+                expect(base, router_graph + f"&snapshot=2&until={old}", 404, key)
+                expect(base, "/api/v1/topology?view=router&router=unregistered", 404, key)
                 expect(base, "/api/v1/desktop-proof?challenge=" + "a" * 64, 401)
                 expect(base, "/api/v1/rollups", 401)
                 assert expect(base, "/api/v1/rollups?source=synthetic&tier=hourly", 200, key) == []

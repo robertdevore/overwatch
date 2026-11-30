@@ -6,6 +6,7 @@
 <title>Overwatch</title>
 <link rel="stylesheet" href="/overwatch.css">
 <script defer src="/spectrum.js"></script>
+<script defer src="/topology.js"></script>
 <script defer src="/overwatch.js"></script>
 </head>
 <body>
@@ -109,11 +110,22 @@
         <button type="button" id="baseline-refresh" class="secondary">Refresh baseline</button>
       </div>
     </details>
-    <details class="panel alerts-panel" id="router-tools">
+    <details class="panel alerts-panel topology-panel" id="topology-tools">
+      <summary>Network topology</summary>
+      <div class="note">
+        <form id="topology-scope-form" class="inline">
+          <label>Authorized scope <input id="topology-scope" maxlength="64" pattern="[A-Za-z0-9_.\-]{1,64}" placeholder="All registered scopes"></label>
+          <button type="submit" class="secondary">Show topology</button>
+        </form>
+        <div id="registry-topology"></div>
+      </div>
+    </details>
+    <details class="panel alerts-panel topology-panel" id="router-tools">
       <summary>Router snapshots</summary>
       <div class="note">
         <label>Router <select id="router-profile"></select></label>
         <label>Snapshot <select id="router-snapshot"></select></label>
+        <button type="button" class="secondary" id="router-refresh">Refresh snapshots</button>
         <p id="router-status" role="status"></p>
         <div id="router-snapshot-view"></div>
       </div>

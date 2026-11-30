@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Interactive network topology with historical dependencies, sensor contact status, and scoped router snapshot inspection.
+
 - Weighted dependency and timing correlations, shared upstream alert grouping, and revisable competing hypotheses in finding review.
 
 - Versioned environmental baselines with explicit approval, UTC grouping, sample freezing, reset, comparison and finding reproduction.

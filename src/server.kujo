@@ -11,6 +11,7 @@ from src.report_formats import report_format, render_report
 from src.routers import list_routers, router_history
 from src.baselines import baseline_series, baseline_comparison, change_baseline
 from src.hypotheses import inspect_hypotheses, revise_hypothesis
+from src.topology import registry_topology, router_topology
 from src.jobs import jobs, job_history, job_result
 
 port := env_int("OVERWATCH_PORT", 8754)
@@ -148,6 +149,7 @@ func body(req) {
 server := server.route("GET", "/", func(req) { return static_file(req, "ui/index.html", "text/html; charset=utf-8") })
 server := server.route("GET", "/overwatch.css", func(req) { return static_file(req, "ui/overwatch.css", "text/css; charset=utf-8") })
 server := server.route("GET", "/overwatch.js", func(req) { return static_file(req, "ui/overwatch.js", "text/javascript; charset=utf-8") })
+server := server.route("GET", "/topology.js", func(req) { return static_file(req, "ui/topology.js", "text/javascript; charset=utf-8") })
 server := server.route("GET", "/spectrum.js", func(req) { return static_file(req, "ui/spectrum.js", "text/javascript; charset=utf-8") })
 server := server.route("GET", "/api/v1/radio/replay", func(req) {
     if !authorized(req) {
@@ -207,6 +209,41 @@ server := server.route_upload("POST", "/api/v1/baseline", spool, 1024, authorize
         return respond(409,{"error":"Baseline version changed. Refresh before approving."})
     }
     return write_result(status)
+})
+server := server.route("GET", "/api/v1/topology", func(req) {
+    if !authorized(req) {
+        return denied()
+    }
+    clock := to_int(now())
+    until := to_int(param(req,"until",to_string(clock)))
+    view := param(req,"view","registry")
+    if failed(until) || until<0 || until>clock {
+        return respond(400,{"error":"Invalid topology cutoff"})
+    }
+    result := {}
+    if view=="registry" {
+        scope := param(req,"scope","")
+        if scope!="" && !valid_identifier(scope) {
+            return respond(400,{"error":"Invalid topology scope"})
+        }
+        result = registry_topology(db,scope,until)
+    } else if view=="router" {
+        id := param(req,"router","")
+        snapshot := to_int(param(req,"snapshot","0"))
+        if !valid_identifier(id) || len(id)>32 || failed(snapshot) || snapshot<0 {
+            return respond(400,{"error":"Invalid router or snapshot"})
+        }
+        result = router_topology(db,id,snapshot,until)
+    } else {
+        return respond(400,{"error":"Invalid topology view"})
+    }
+    if has_key(result,"error") {
+        if result["error"]=="snapshot-integrity" {
+            return respond(409,{"error":"Router snapshot integrity check failed"})
+        }
+        return write_result(result["error"])
+    }
+    return respond(200,result)
 })
 server := server.route("GET", "/api/v1/routers", func(req) {
     if !authorized(req) {

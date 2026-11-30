@@ -1,0 +1,26 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "406a5f14b41d5dfc583f6a38cc24cd0bf6cee0ab",
+  "kujo": "1.10.0",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "schema": 10,
+  "checks": {
+    "spec": "pass",
+    "scope_and_dependency_history": "pass",
+    "schema_9_existing_dependencies_migration": "pass",
+    "verified_router_snapshot_and_neighbor_scope": "pass",
+    "loopback_api_and_chromium_node_and_edge_inspection": "pass",
+    "intel_macos_install_and_webkit_smoke": "pass",
+    "live_router_hardware": "unqualified"
+  },
+  "integration_wall_seconds": 26.92,
+  "router_https_fixture_wall_seconds": 6.14,
+  "desktop_install_suite_wall_seconds": 35.36,
+  "eval": {
+    "run_id": "eval-68fcad6d-5aad-4372-a1d8-356e346abf4e",
+    "passed": 5,
+    "failed": 0,
+    "verdict": "pass"
+  },
+  "runledger": "2026-11-30-codex-overwatch-interactive-network-topology-qualification-001"
+}

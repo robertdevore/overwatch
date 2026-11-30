@@ -77,65 +77,106 @@ function list(node, items, render, empty) {
   node.replaceChildren(...(items.length ? items.map(render) : [element("p", empty, "note")]));
 }
 
+const registryTopology = createTopologyView(byId("registry-topology"));
+const routerTopology = createTopologyView(byId("router-snapshot-view"));
+let registryRequest = 0;
 let routerRequest = 0;
-let routerSnapshots = [];
+let routerRenderRequest = 0;
 
-function renderRouterSnapshot() {
-  const view = byId("router-snapshot-view");
-  view.replaceChildren();
-  const chosen = routerSnapshots.find(item => String(item.id) === byId("router-snapshot").value);
-  if (!chosen?.snapshot || !chosen.verified) return;
-  const { gateways, neighbors } = chosen.snapshot;
-  const topology = element("ul");
-  topology.append(element("li", `${chosen.snapshot.router} · managed router`));
-  const branches = element("ul");
-  for (const gateway of gateways) {
-    const latency = gateway.latency_ms == null ? "unavailable" : gateway.latency_ms + " ms";
-    const loss = gateway.loss_percent == null ? "unavailable" : gateway.loss_percent + "%";
-    branches.append(element("li", `${gateway.name} · router-reported ${gateway.state} · latency ${latency} · loss ${loss}`));
+function topologyQuery(view) {
+  const params = new URLSearchParams({ view });
+  const cutoff = query().get("until");
+  if (cutoff) params.set("until", cutoff);
+  return params;
+}
+
+async function loadRegistryTopology() {
+  const request = ++registryRequest;
+  registryTopology.clear();
+  if (!key || !byId("topology-tools").open) return;
+  const params = topologyQuery("registry");
+  const scope = byId("topology-scope").value.trim();
+  if (scope) params.set("scope", scope);
+  const status = element("p", "Loading topology…");
+  status.setAttribute("role", "status");
+  byId("registry-topology").append(status);
+  try {
+    const data = await api("topology?" + params);
+    if (key && request === registryRequest) registryTopology.draw(data);
+  } catch (error) {
+    if (key && request === registryRequest) status.textContent = error.message;
   }
-  for (const neighbor of neighbors) {
-    branches.append(element("li", `${neighbor.address} · ${neighbor.interface} · inferred from router cache`));
+}
+
+byId("topology-tools").addEventListener("toggle", loadRegistryTopology);
+byId("topology-scope-form").addEventListener("submit", event => {
+  event.preventDefault();
+  loadRegistryTopology();
+});
+
+async function renderRouterSnapshot() {
+  const request = ++routerRenderRequest;
+  routerTopology.clear();
+  const selected = byId("router-snapshot");
+  if (!key || !byId("router-tools").open || !selected.value) return;
+  const params = topologyQuery("router");
+  params.set("router", byId("router-profile").value);
+  params.set("snapshot", selected.value);
+  const status = byId("router-status");
+  status.textContent = "Loading snapshot…";
+  try {
+    const data = await api("topology?" + params);
+    if (key && request === routerRenderRequest) {
+      routerTopology.draw(data);
+      status.textContent = "";
+    }
+  } catch (error) {
+    if (key && request === routerRenderRequest) status.textContent = error.message;
   }
-  const branch = element("li", "Reported relationships");
-  branch.append(branches);
-  topology.append(branch);
-  view.append(element("p", `Authorized scope ${chosen.snapshot.scope} · ${time(chosen.ts)}`), topology);
 }
 
 async function loadRouterSnapshots() {
   const request = ++routerRequest;
+  routerRenderRequest++;
+  routerTopology.clear();
   if (!key || !byId("router-tools").open) return;
   const select = byId("router-profile");
+  const snapshots = byId("router-snapshot");
   const selected = select.value;
+  const previousSnapshot = snapshots.value;
+  const cutoff = query().get("until");
+  snapshots.replaceChildren();
   const status = byId("router-status");
+  status.textContent = "Loading snapshots…";
   try {
     const profiles = await api("routers");
     if (!key || routerRequest !== request) return;
     select.replaceChildren(...profiles.map(profile => {
-      const option = element("option", `${profile.id} · ${profile.status}`);
+      const option = element("option", cutoff ? profile.id : `${profile.id} · ${profile.status}`);
       option.value = profile.id;
       return option;
     }));
     if (profiles.some(profile => profile.id === selected)) select.value = selected;
-    const snapshots = select.value ? await api("router-history?id=" + encodeURIComponent(select.value)) : [];
+    const history = select.value ? await api("router-history?id=" + encodeURIComponent(select.value)) : [];
     if (!key || routerRequest !== request) return;
-    routerSnapshots = snapshots;
-    byId("router-snapshot").replaceChildren(...routerSnapshots.map(row => {
+    const visible = cutoff ? history.filter(row => row.ts <= Number(cutoff)) : history;
+    snapshots.replaceChildren(...visible.map(row => {
       const option = element("option", time(row.ts) + (row.verified ? "" : " · integrity check failed"));
       option.value = row.id;
       return option;
     }));
-    renderRouterSnapshot();
-    status.textContent = profiles.length ? (routerSnapshots.length ? "" : "No retained snapshots.") : "No configured routers.";
+    if (visible.some(row => String(row.id) === previousSnapshot)) snapshots.value = previousSnapshot;
+    status.textContent = profiles.length ? "No retained snapshots in this view." : "No configured routers.";
+    if (snapshots.value) renderRouterSnapshot();
   } catch (error) {
     if (key && routerRequest === request) status.textContent = error.message;
   }
 }
 
-byId("router-tools").addEventListener("toggle",loadRouterSnapshots);
-byId("router-profile").addEventListener("change",loadRouterSnapshots);
-byId("router-snapshot").addEventListener("change",renderRouterSnapshot);
+byId("router-tools").addEventListener("toggle", loadRouterSnapshots);
+byId("router-profile").addEventListener("change", loadRouterSnapshots);
+byId("router-refresh").addEventListener("click", loadRouterSnapshots);
+byId("router-snapshot").addEventListener("change", renderRouterSnapshot);
 
 let archiveRequest = 0;
 
@@ -834,9 +875,14 @@ byId("lock").addEventListener("click", () => {
   byId("baseline-status").textContent = "";
   byId("baseline-form").hidden = true;
   archiveRequest++;
+  registryRequest++;
   routerRequest++;
+  routerRenderRequest++;
+  registryTopology.clear();
+  routerTopology.clear();
+  byId("topology-tools").open = false;
+  byId("topology-scope-form").reset();
   byId("router-tools").open = false;
-  routerSnapshots = [];
   for (const id of ["router-profile","router-snapshot","router-snapshot-view","router-status"]) byId(id).replaceChildren();
   byId("archive-rows").replaceChildren();
   byId("archive-status").textContent = "";
@@ -868,7 +914,8 @@ function redraw() {
   refresh();
 }
 for (const id of ["source", "module", "since", "until"]) byId(id).addEventListener("change", redraw);
+byId("until").addEventListener("change", () => { loadRegistryTopology(); loadRouterSnapshots(); });
 byId("series").addEventListener("change", () => { chart(); loadBaseline(); });
-byId("return-live").addEventListener("click", () => { byId("until").value = ""; byId("since").value = ""; redraw(); });
+byId("return-live").addEventListener("click", () => { byId("until").value = ""; byId("since").value = ""; redraw(); loadRegistryTopology(); loadRouterSnapshots(); });
 new ResizeObserver(chart).observe(document.querySelector(".plot"));
 setInterval(() => { if (!document.hidden) refresh(); }, 5000);
