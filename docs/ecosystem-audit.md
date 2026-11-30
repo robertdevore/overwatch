@@ -26,3 +26,5 @@ Baseline: Kujo source 9cd7128e, installed executable 1.10.0. Host MacBookPro16,1
 | PackWrite / RAG | b846753 / befd4cb | Candidate report and evidence-search extensions. App reports use local authoritative records. |
 
 Reusable upstream candidates include bounded authenticated event feeds and OS-neutral native capability receipts. No upstream changes required for the initial slice.
+
+The local network configuration read extends the native adapter with the macOS SystemConfiguration framework. The macOS SDK exports `SCDynamicStoreCopyMultiple` and the global IPv4, IPv6, and DNS keys. The adapter uses that supported framework for a read-only snapshot and `getifaddrs` for interface addresses and masks. Kujo retains the bounded process envelope, validation, authorization, and HTTP response.
