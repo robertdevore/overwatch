@@ -1,0 +1,100 @@
+/* Chromium DevTools smoke test. Requires Node 22+ and a Chromium executable. */
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { once } from "node:events";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+
+const [base, keyFile] = process.argv.slice(2);
+const directory = await mkdtemp(join(tmpdir(), "overwatch-browser-"));
+const browser = spawn(process.env.OVERWATCH_BROWSER, [
+  "--headless", "--remote-debugging-port=0", "--disable-gpu",
+  "--disable-background-networking", "--no-first-run", "--no-default-browser-check",
+  "--disable-component-update", "--user-data-dir=" + directory, "about:blank",
+], { stdio: "ignore" });
+let connection;
+
+async function until(check) {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const value = await check();
+    if (value) return value;
+    await delay(50);
+  }
+  throw new Error("Browser condition did not become true");
+}
+
+try {
+  const port = await until(async () => {
+    try {
+      return (await readFile(join(directory, "DevToolsActivePort"), "utf8")).split("\n")[0];
+    } catch { return null; }
+  });
+  const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+  connection = new WebSocket(targets.find(target => target.type === "page").webSocketDebuggerUrl);
+  await once(connection, "open");
+  let cursor = 0;
+  const pending = new Map();
+  const faults = [];
+  connection.addEventListener("message", event => {
+    const message = JSON.parse(event.data);
+    if (message.method === "Runtime.exceptionThrown") faults.push(message.params.exceptionDetails.text);
+    if (message.id && pending.has(message.id)) {
+      pending.get(message.id)(message);
+      pending.delete(message.id);
+    }
+  });
+  async function call(method, params = {}) {
+    const id = ++cursor;
+    const response = await new Promise(resolve => {
+      pending.set(id, resolve);
+      connection.send(JSON.stringify({ id, method, params }));
+    });
+    if (response.error) throw new Error(response.error.message);
+    return response.result;
+  }
+  async function evaluate(expression) {
+    const result = await call("Runtime.evaluate", { expression, returnByValue: true });
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.text);
+    return result.result.value;
+  }
+  await call("Runtime.enable");
+  await call("Page.navigate", { url: base });
+  await until(() => evaluate('!!document.getElementById("unlock") && document.readyState === "complete"'));
+  const key = (await readFile(keyFile, "utf8")).trim();
+  await evaluate(`document.getElementById("key").value = ${JSON.stringify(key)}; document.getElementById("unlock").requestSubmit()`);
+  await until(() => evaluate('!document.getElementById("workspace").hidden'));
+  assert.equal(await evaluate('document.getElementById("source-status").textContent'), "Local measurements");
+  await evaluate('const mode = document.getElementById("source"); mode.value = "synthetic"; mode.dispatchEvent(new Event("change"));');
+  await until(() => evaluate('document.getElementById("observation-count").textContent === "36"'));
+  assert.equal(await evaluate('document.getElementById("source-status").textContent'), "Synthetic replay");
+  assert.match(await evaluate('document.getElementById("chart").getAttribute("aria-label")'), /9 readings/);
+  await evaluate('document.querySelector("#observations button").click()');
+  await until(() => evaluate('document.getElementById("evidence").open'));
+  assert.equal(await evaluate('JSON.parse(document.getElementById("evidence-body").textContent).verified'), true);
+  await evaluate('document.getElementById("evidence").close()');
+  await evaluate('const moduleFilter = document.getElementById("module"); moduleFilter.value = "radio"; moduleFilter.dispatchEvent(new Event("change"));');
+  await until(() => evaluate('!document.getElementById("radio-replay").hidden'));
+  assert.match(await evaluate('document.getElementById("spectrum").getAttribute("aria-label")'), /Synthetic spectrum/);
+  assert.match(await evaluate('document.getElementById("waterfall").getAttribute("aria-label")'), /18 sequential frames/);
+  await evaluate('const radioBand = document.getElementById("radio-band"); radioBand.value = "high"; radioBand.dispatchEvent(new Event("change"));');
+  assert.match(await evaluate('document.getElementById("radio-summary").textContent'), /100.4–102.7 MHz/);
+  await call("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await until(() => evaluate("screen.width === 390"));
+  const overflow = await evaluate('Array.from(document.querySelectorAll("main, .summary, .summary > div, .filters, .filters > div, .panels, .panel, .panel header select, .intro, .row")).filter(node => node.getBoundingClientRect().right > 390).map(node => [node.tagName, node.className, node.id, node.getBoundingClientRect().right])');
+  assert.deepEqual(overflow, []);
+  assert.equal(await evaluate('document.documentElement.scrollWidth <= 390'), true);
+  await evaluate('document.getElementById("lock").click()');
+  assert.equal(await evaluate('document.getElementById("workspace").hidden'), true);
+  assert.equal(await evaluate('document.getElementById("evidence-body").textContent'), "");
+  assert.deepEqual(faults, []);
+  console.log("Chromium dashboard flow passed");
+} finally {
+  connection?.close();
+  if (browser.pid && browser.exitCode === null) {
+    browser.kill();
+    await once(browser, "exit");
+  }
+  await rm(directory, { recursive: true, force: true });
+}

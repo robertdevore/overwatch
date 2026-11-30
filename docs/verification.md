@@ -1,0 +1,55 @@
+# Workstation verification
+
+Qualification ran on a 2019 Intel MacBook Pro, model MacBookPro16,1, with 16 GiB RAM, macOS 26.6.2 and Kujo 1.10.0. The native adapter built with the local SDK and warnings treated as errors.
+
+## Run the checks
+
+```sh
+for source in src/*.kujo tests/*.kujo; do kujo check "$source" || exit; done
+python3 tests/check.py
+OVERWATCH_BROWSER='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' python3 tests/check.py
+python3 tests/native.py
+python3 tests/soak.py
+./scripts/benchmark
+```
+
+The native test expects working local Wi-Fi, a Bluetooth-enabled workstation and appropriate OS permission. The test prints only metric names and adapter health. The optional browser check uses Chromium DevTools with a temporary profile and requires Node 22 or newer. It exercises the authenticated UI, source isolation, chart, waveform bands, evidence inspection, mobile layout and locking. The interface also exposes ordinary keyboard-accessible controls and an observation table with exact samples. A complete accessibility and screen-reader review remains open.
+
+For ecosystem verification with sibling checkouts:
+
+```sh
+../spec/scripts/spec validate overwatch.spec.yml
+kujo run --isolated-imports ../eval/main.kujo -- run tests/eval.json --output-dir .build/eval --json
+```
+
+The Eval result reports a gate verdict, executed check count and pass/fail outcome. The synthetic tests exercise valid and invalid records, scope policy, insufficient measurements, changing values, evidence integrity, related deviations, alert grouping, retention, controlled writes, snapshot restore and schema upgrade. They do not measure performance under hostile input or real-world detector accuracy.
+
+## Measured performance
+
+The benchmark stored 4,000 synthetic observations in a new database, including transactional validation and rolling analysis. It then executed 100 bounded queries for the latest 250 observations.
+
+| Metric | Observed |
+|---|---:|
+| Ingestion wall time | 6.275 s |
+| Ingestion throughput | 637.45 observations/s |
+| Mean bounded history query | 3.161 ms |
+| Whole benchmark wall time | 6.65 s |
+| Maximum process RSS | 17,752,064 bytes |
+| SQLite file after process exit | 2,129,920 bytes |
+
+A separate 67.0-second supervised run completed 32 authenticated health requests, retained five native network samples, and shut down the loopback listener and collector. The first shutdown attempt exposed Kujo subprocess signal behavior. The supervisor now signals collector shutdown via a private stop file and uses a bounded fallback. This is a short smoke soak. Lifetime storage growth, idle power, multi-module concurrency under load and multi-day stability require longer tests.
+
+See the redacted [verification receipt](../artifacts/verification.json) and [measured source composition](../artifacts/source-composition.json).
+
+## Release gate
+
+| Area | Preview result | Outstanding production evidence |
+|---|---|---|
+| Core, storage and CLI | Local and synthetic suites pass | Extended retention, corruption, multi-day soak, resource and upgrade coverage |
+| Wireless collection | Associated link metrics and Bluetooth callback count measured | Environmental scans, AP history keyed by authorized identity, per-device availability and RF receiver |
+| Network | Live interface health and bounded scoped cache inventory | Managed router accounts, stronger reachability, device availability and topology |
+| Intelligence | Rolling deviations, cross-module time evidence and grouped alerts | Baseline lifecycle, richer hypothesis and correlation models, real-world detector calibration |
+| Command center | Chrome functional flow passes | Full accessibility, application bundle and additional distribution targets |
+| Advanced modules | Explicit local summary exchange works | Distributed authenticated sensors, automation registry, optional provider policy, additional reports and formats |
+
+The current code is suitable for private workstation evaluation. The release candidate criteria in the original implementation directive remain open.

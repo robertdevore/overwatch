@@ -1,0 +1,16 @@
+# Overwatch security and privacy
+
+The workstation is a single-user trust boundary. Run it as an ordinary OS user. Give the state directory mode 700 and secure its parent. Protect the system user account, dashboard key and backups. Reports, observations and SQLite logs remain local unless an operator explicitly exports them.
+
+| Threat | Implemented control | Residual exposure |
+|---|---|---|
+| Unauthorized local or browser access | Exact loopback bind, Host and Origin checks, HMAC-based dashboard key check, no CORS, deny-by-default content policy, and private state | Other processes with the same OS identity can access state. A shared OS account defeats that boundary. |
+| Remote network requests | Loopback listen only and restricted Kujo native capabilities | OS port forwarding or reverse proxy would change the threat boundary. |
+| Malformed input and exhaustion | Fixed native commands, typed allowlists, deadlines, bounded subprocess output, capped history pages, request timeout and small authorized write bodies | Local clients can still compete for reads, CPU or disk. SQLite growth and WAL should be monitored. |
+| Unauthorized scope changes | Monitoring starts disabled, CLI and API module controls validate input, and network inventory requires an explicit private prefix | The user must confirm authority over the prefix before invoking inventory. |
+| Sensitive observation disclosure | Bluetooth counts only, associated Wi-Fi radio metrics, filtered ephemeral neighbor listing and redacted explicit exchange | An authorized capture can still reveal aggregate activity. |
+| Database damage | Immediate transactions, SQLite integrity checks on restore, evidence digests and indexed-value verification | Digests are unkeyed. Protect externally authenticated backups separately. |
+| Sensor spoofing or outbound AI | Remote listeners, AI actions and automatic outbound connections are unavailable | Adding those capabilities requires a new threat model and explicit credentials and policy. |
+| Supply chain | Runtime version check and narrowly scoped Apple frameworks. Build with the local SDK. | Authenticate the Kujo executable and source checkout through your organization before use. |
+
+Repeatable sanity checks live in `tests/check.py`. Report suspected issues privately to the repository owner. Include the affected version and minimal synthetic evidence. Omit dashboard keys, actual environmental observations and private backups.

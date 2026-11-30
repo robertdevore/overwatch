@@ -1,0 +1,62 @@
+# Operation
+
+## Dependencies and state
+
+Use Kujo 1.10.0, a POSIX shell, OpenSSL for the dashboard key, SQLite CLI for restore, and Apple Command Line Tools for native collection. The launcher checks the runtime and private state permissions. Build the adapter after a checkout or adapter upgrade. The same launcher serves the desktop-oriented command center and supports headless operation. Desktop app bundles, signing, notarization and Kennel distribution have yet to be qualified.
+
+| Setting | Default | Contract |
+|---|---|---|
+| `OVERWATCH_STATE` | `.state` in the checkout | Separate owner-only directory with mode 700. Relative paths resolve from the invoking directory. Put persistent state outside the checkout before upgrading. |
+| `OVERWATCH_PORT` | `8754` | TCP port 1024–65535. Listener always uses IPv4 loopback. |
+| `OVERWATCH_RETENTION_DAYS` | `30` | Age since ingestion, 1–365 days. The collector applies it on start and about hourly. |
+
+Use separate state directories for real operations and demos when practical. Replay measurements also carry a distinct source in a shared database. A module starts collecting on its next due cycle once enabled. Once disabled, no new runs are initiated and in-flight adapter results are rejected at ingest. A running adapter has a seven-second time limit. Module failure and missing observations appear as separate health states.
+
+An alert groups repeated baseline deviations of the same series. The default five-minute cooldown begins at resolution. The module policy changes future alert emission while leaving measurements and findings available. Schema version 2 adds alert policy and grouping. It starts grouping new findings and leaves existing findings in history.
+
+The collector takes an SQLite claim for each scheduled sample, calls the fixed adapter command, validates the bounded output, then updates health. Repeat attempts follow the configured interval. A killed collector can leave a module marked collecting until the next due attempt.
+
+## CLI
+
+| Command | Behavior |
+|---|---|
+| `init`, `version`, `help` | Initialize and migrate the database, print version, or show usage |
+| `auth-init` | Create a private dashboard key once and report its path |
+| `start` | Run dashboard and collector in the foreground with coordinated shutdown |
+| `dashboard`, `collect [once]` | Run one service or a single due collection pass |
+| `status`, `doctor` | Show module and database status |
+| `module ID enable\|disable SECONDS` | Configure a writable module and interval of 15–3,600 seconds |
+| `radio` | Inspect known RTL USB candidates without opening a receiver |
+| `inventory AUTHORIZED_PRIVATE_IPV4_CIDR` | Read OS-cached neighbors in the supplied RFC 1918 prefix, with prefix lengths 16–32. No discovery packets are sent and results are not stored. |
+| `assets`, `register ID LABEL CATEGORY SCOPE` | List or record operator-authorized equipment |
+| `observations [MODULE]` | Show the first 250 retained local readings |
+| `demo` | Load deterministic synthetic replay into the selected state database |
+| `report`, `synthetic-report` | Generate JSON aggregates and evidence-linked findings |
+| `alerts SOURCE`, `alert ID STATE` | List in-app alert groups and acknowledge or resolve them |
+| `alert-policy [MODULE enable\|disable COOLDOWN_SECONDS]` | List alert policy or update one module policy |
+| `finding ID open\|acknowledged\|resolved` | Update a finding's review state |
+| `evidence DIGEST`, `verify` | Inspect one record or validate the normalized payloads and indexed values |
+| `retain DAYS` | Apply the specified 1–365 day retention policy immediately |
+| `backup PATH`, `restore PATH` | Write a fresh snapshot or restore into a fresh private state directory |
+| `exchange SOURCE`, `exchange-verify PATH` | Create a redacted summary envelope or inspect its integrity and schema |
+
+Successful data commands emit JSON. Failed validation, rejected mutations and storage errors return nonzero. Asset categories are computer, router, access-point, sensor, peripheral, receiver and other. An assigned asset ID or scope label records the operator's declaration. The inventory command has its own explicit network boundary and does not match assets to cached entries.
+
+## Backup, upgrade and restore
+
+```sh
+mkdir -m 700 "$HOME/overwatch-backups"
+./overwatch backup "$HOME/overwatch-backups/workstation.sqlite"
+OVERWATCH_STATE="$HOME/overwatch-restored" ./overwatch restore "$HOME/overwatch-backups/workstation.sqlite"
+OVERWATCH_STATE="$HOME/overwatch-restored" ./overwatch auth-init
+```
+
+Backups include authorized history and the asset registry. Restrict folder access and use an encrypted volume when needed. The snapshot excludes the dashboard key. Use backups produced by your own installation. Restore validates SQLite and checks normalized record digests before accepting the new directory. The original installation remains intact. For an upgrade, stop the services, take a backup, update the checkout, rebuild the native adapter and initialize against the existing state directory. To uninstall, stop the services and remove the checkout. Keep or remove the state and backups under your retention policy.
+
+## Troubleshooting
+
+- **Adapter unavailable**. Build the native helper on macOS and verify `./overwatch radio` can launch it.
+- **Wi-Fi signal unavailable**. Ensure the Mac is associated and Wi-Fi is enabled. The adapter skips values the interface does not expose.
+- **Bluetooth unavailable**. Check Bluetooth power and System Settings permission for the adapter or launching terminal. Collection can remain disabled.
+- **HTTP 401**. Use the exact IPv4 loopback URL and the key from the corresponding state directory.
+- **Storage unavailable**. Check disk space and directory permissions. Run `doctor` and `verify`. Restore into a fresh directory from a known backup if needed.

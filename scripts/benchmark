@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+umask 077
+cd "$(dirname "$0")/.."
+OVERWATCH_STATE=$(mktemp -d "${TMPDIR:-/tmp}/overwatch-benchmark.XXXXXXXX")
+KUJO_MODULE_PATH=$(pwd -P)
+export OVERWATCH_STATE KUJO_MODULE_PATH
+trap 'rm -rf "$OVERWATCH_STATE"' EXIT HUP INT TERM
+/usr/bin/time -lp kujo run tests/benchmark.kujo
+wc -c < "$OVERWATCH_STATE/overwatch.sqlite"

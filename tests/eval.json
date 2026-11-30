@@ -1,0 +1,17 @@
+{
+  "name": "overwatch-deterministic-qualification",
+  "description": "Kujo analytics, observation security, local API and storage acceptance checks",
+  "version": "1.0.0",
+  "tests": [
+    {
+      "name": "end-to-end isolated workstation checks",
+      "check": "command_succeeds",
+      "params": {"command": "python3 tests/check.py"}
+    },
+    {
+      "name": "named Kujo CLI entry point",
+      "check": "output_contains",
+      "params": {"command": "./overwatch version", "expected": "0.1.0"}
+    }
+  ]
+}

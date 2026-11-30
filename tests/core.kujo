@@ -1,0 +1,65 @@
+from src.store import connection, migrate, failed, retain
+from src.observations import ingest, verify_record, valid_identifier
+from src.inventory import scope_for, scoped_neighbors
+from src.service import configure_module, register_asset, update_finding, history, findings
+from src.demo import demo
+from src.exchange import summary_bundle, inspect_bundle
+from src.alerts import alert_list, configure_alerts, update_alert
+
+db := connection()
+assert(!failed(db) && migrate(db), "open test database")
+assert(len(scope_for("8.8.8.8/24")) == 0, "reject public scope")
+assert(len(scope_for("172.16.0.0/15")) == 0, "bound scope size")
+assert(len(scope_for("192.168.300.0/24")) == 0, "reject invalid octets")
+assert(!valid_identifier("wrong / id"), "reject invalid identifiers")
+neighbors := scoped_neighbors(scope_for("192.168.42.0/24"), "?.bad\n? (192.168.42.1) at 1:a:f:8:2:e on en0 ifscope\n? (192.168.43.1) at 1:a:f:8:2:e on en0 ifscope\n? (192.168.42.3) at (incomplete) on en0 ifscope")
+assert(len(neighbors) == 1 && neighbors[0]["address"] == "192.168.42.1", "only complete in-scope neighbors")
+
+assert(configure_module(db, "radio", 1, 15) == "unsupported", "unqualified hardware stays disabled")
+assert(configure_module(db, "wifi", 1, 2) == "invalid", "bound interval")
+assert(register_asset(db, "equipment-1", "Lab switch", "router", "approved-lab") == "registered", "record authorized asset")
+assert(register_asset(db, "equipment-1", "Duplicate", "router", "approved-lab") == "duplicate", "preserve registry identity")
+row := {"module":"wifi","subject":"unregistered","ts":to_int(now()),"metric":"signal","unit":"dBm","value":-45,"quality":"good"}
+assert(ingest(db, row, "local") == "unauthorized", "local scope gate")
+row["subject"] = "workstation"
+assert(ingest(db, row, "local") == "disabled", "disabled collection")
+assert(configure_module(db, "wifi", 1, 15) == "updated", "enable collection")
+assert(ingest(db, row, "local") == "stored", "admit valid local signal")
+assert(ingest(db, row, "local") == "duplicate", "deduplicate")
+row["value"] = 20
+assert(ingest(db, row, "local") == "invalid", "reject malformed RSSI")
+assert(len(history(db,"synthetic","",0,now())) == 0, "source isolation")
+assert(demo(db) && demo(db), "deterministic replay")
+assert(len(history(db,"synthetic","",0,now())) == 36, "replay is idempotent")
+assert(len(history(db,"synthetic","wifi",0,1780000060)) == 2, "filter timeline")
+deviations := findings(db,"synthetic",0,now())
+assert(len(deviations) == 6, "expected deviations")
+alerts := alert_list(db,"synthetic")
+assert(len(alerts) == 3 && alerts[0]["count"] == 2, "group repeated deviations by series")
+assert(update_alert(db,alerts[0]["id"],"acknowledged") == "updated", "acknowledge alert")
+assert(update_alert(db,alerts[0]["id"],"resolved") == "updated", "resolve alert")
+assert(update_alert(db,alerts[0]["id"],"resolved") == "missing", "resolved alert is immutable")
+assert(configure_alerts(db,"wifi",0,300) == "updated", "module alert policy")
+assert(ingest(db,{"module":"wifi","subject":"lab-gateway","ts":1780000540,"metric":"signal","unit":"dBm","value":-84,"quality":"good"},"synthetic") == "stored", "alert suppression keeps measurements")
+assert(len(alert_list(db,"synthetic")) == 3, "suppressed alert stays closed")
+assert(deviations[0]["module"] == "wifi", "first anomaly matches fixture")
+assert(len(parse_json(deviations[1]["evidence"])["related_deviations"]) == 1, "cross-module timing evidence")
+assert(len(findings(db,"synthetic",0,1780000300)) == 0, "insufficient and normal cases produce no finding")
+assert(update_finding(db,deviations[0]["id"],"acknowledged") == "updated", "acknowledge")
+assert(update_finding(db,deviations[0]["id"],"resolved") == "updated", "resolve")
+assert(update_finding(db,999999,"resolved") == "missing", "missing finding")
+
+evidence := db_query(db, "SELECT * FROM observations ORDER BY seq LIMIT 1", [])[0]
+assert(verify_record(evidence), "correct serialized evidence and indexes")
+evidence["value"] = -92.0
+assert(!verify_record(evidence), "index tampering detected")
+bundle := summary_bundle(db, "synthetic")
+assert(inspect_bundle(to_json(bundle))["verified"], "versioned exchange round trip")
+bundle["payload_json"] = "{}"
+assert(has_key(inspect_bundle(to_json(bundle)), "error"), "detect altered bundle")
+assert(!failed(db_execute(db,"UPDATE observations SET ingested=1 WHERE source='synthetic'",[])), "age fixture")
+assert(retain(db,30), "retention")
+assert(len(findings(db,"synthetic",0,now())) == 0 && len(history(db,"synthetic","",0,now())) == 0, "cascade expired evidence")
+assert(len(alert_list(db,"synthetic")) == 0, "cascade expired alerts")
+assert(len(history(db,"local","",0,now())) == 1, "retain current authorized reading")
+print("Overwatch core checks passed")

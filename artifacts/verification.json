@@ -1,0 +1,65 @@
+{
+  "date": "2026-11-30",
+  "kujo": "1.10.0",
+  "host": {
+    "model": "MacBookPro16,1",
+    "os": "macOS 26.6.2 (25G83)",
+    "architecture": "x86_64",
+    "memory_bytes": 17179869184
+  },
+  "checks": {
+    "spec": "pass",
+    "kujo_compile": "pass",
+    "core_and_api": "pass",
+    "chromium": "pass",
+    "eval": {
+      "run_id": "eval-45d0889c-98a3-4bda-aa5b-2a923f5b58a4",
+      "passed": 2,
+      "failed": 0,
+      "verdict": "pass"
+    }
+  },
+  "native": {
+    "live_metrics": {
+      "wifi": [
+        "channel",
+        "link_rate",
+        "noise",
+        "signal"
+      ],
+      "bluetooth": [
+        "advertisements"
+      ],
+      "network": [
+        "interfaces_up"
+      ]
+    },
+    "health": {
+      "bluetooth": "ready",
+      "network": "ready",
+      "radio": "idle",
+      "wifi": "ready"
+    },
+    "radio": {
+      "live_sampling": false,
+      "rtl_candidates": 0,
+      "status": "no-known-rtl-usb-id"
+    }
+  },
+  "short_soak": {
+    "duration_seconds": 67.0,
+    "authenticated_health_checks": 32,
+    "native_network_observations": 5,
+    "supervisor_shutdown": "verified"
+  },
+  "benchmark": {
+    "average_query_ms": 3.161431510000002,
+    "history_queries": 100,
+    "ingestion_ms": 6274.998693,
+    "ingestion_rows_per_second": 637.4503319757106,
+    "rows": 4000,
+    "database_bytes": 2129920,
+    "wall_seconds": 6.65,
+    "maximum_rss_bytes": 17752064
+  }
+}

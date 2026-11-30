@@ -1,0 +1,19 @@
+from src.store import connection, migrate, failed
+from src.observations import ingest
+from src.service import latest_history
+
+db := connection()
+assert(!failed(db) && migrate(db), "open benchmark database")
+count := 4000
+start := performance_now()
+for index in range(0,count) {
+    row := {"module":"wifi","subject":"benchmark","ts":1780000000 + index,"metric":"signal","unit":"dBm","value":-50 + index % 5,"quality":"good"}
+    assert(ingest(db,row,"synthetic") == "stored","store unique benchmark observation")
+}
+elapsed := performance_now() - start
+start := performance_now()
+for attempt in range(0,100) {
+    assert(len(latest_history(db,"synthetic","wifi",now())) == 250,"bounded query")
+}
+query_elapsed := performance_now() - start
+print(to_json({"rows":count,"ingestion_ms":elapsed,"ingestion_rows_per_second":1000.0 * count / elapsed,"history_queries":100,"average_query_ms":query_elapsed / 100.0}))

@@ -1,0 +1,9 @@
+# Kujo implementation report
+
+Kujo owns initialization, SQLite schema, authorized observation validation, scheduling, retention, statistical analysis, alert transitions, evidence verification, inventory filtering, application API, reported summaries and the CLI. Apple Objective-C code is limited to supported OS APIs for associated Wi-Fi, Bluetooth callbacks, interface flags and USB identification. POSIX shell creates private state, launches services and coordinates shutdown. HTML, CSS and browser JavaScript handle the interface and charts. Verification code uses Kujo for analytical checks and Python and JavaScript for subprocess and browser supervision.
+
+Reused primitives include SQLite prepared operations and immediate transactions, bounded argv execution, JSON, HTTP routing and upload preflight, time functions, and Kujo SHA-256 and HMAC. Spec, Eval and RunLedger are verification tools and are not runtime dependencies. No separate reusable package was published. The source audit records the inspected revisions and integration boundaries.
+
+The service supervisor uses explicit cooperative cancellation because Kujo 1.10.0's process helper installs signal handling for subprocess cancellation. The loopback API accepts both ordinary and upload preflight header shapes. Useful upstream improvements include coordinated service shutdown and one header contract for ordinary and upload-preflight requests. Those issues were recorded separately against the Kujo runtime.
+
+The [composition artifact](../artifacts/source-composition.json) counts physical lines in checked-in production and verification sources, including blank lines and comments. Data fixtures, metadata, documentation and generated outputs are omitted from source-code counts.
