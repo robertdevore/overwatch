@@ -1,0 +1,43 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "a9f9b829a99756cfb189e460cef15804340acc88",
+  "implementation_commit": "893017ba2d87425cd513805c4c8385f33ca601ed",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "kujo": "1.10.0",
+  "schema": 16,
+  "checks": {
+    "kujo_static_and_spec": "pass",
+    "score_bounds_coverage_and_insufficient_evidence": "pass",
+    "channel_candidate_scope_width_and_ownership": "pass",
+    "workstation_transitions_and_historical_cutoffs": "pass",
+    "authenticated_chromium_quality_and_channel_review": "pass",
+    "live_associated_workstation_score": "pass",
+    "intel_desktop_install_archive_and_bundled_cli": "pass",
+    "live_owned_access_point_channel_candidate": "unqualified",
+    "airtime_utilization": "unmeasured"
+  },
+  "live_workstation": {
+    "method": "wifi-link-quality-v1",
+    "sample_count": 3,
+    "paired_samples": 3,
+    "score": 100,
+    "airtime_utilization_percent": null,
+    "retained_band_codes": [
+      5.0
+    ]
+  },
+  "chromium_integration_wall_seconds": 24.807,
+  "desktop_install_suite_wall_seconds": 11.52,
+  "local_archive": {
+    "name": "Overwatch-macOS-x86_64-wifi-quality.tar.gz",
+    "bytes": 20665085,
+    "sha256": "e54974c0a3d3bc35fb7e7c702de655c5bb8b47ae09de3496dc4db0b80d6c5aa2"
+  },
+  "eval": {
+    "run_id": "eval-fecc5790-b0c6-4130-ad44-f584817f5ef3",
+    "passed": 8,
+    "failed": 0,
+    "verdict": "pass"
+  },
+  "runledger": "2026-11-30-codex-overwatch-wi-fi-link-quality-qualification-001"
+}
