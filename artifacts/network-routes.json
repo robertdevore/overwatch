@@ -1,0 +1,42 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "9a17113af521352b9ba080264a5619fa77921a2b",
+  "implementation_commit": "5434aa8a1f5023ceb20bb2e0d1ac03e8b40b3e13",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "kujo": "1.10.0",
+  "schema": 29,
+  "checks": {
+    "authenticated_current_local_view": "pass",
+    "typed_native_rows_limits_and_no_persistence": "pass",
+    "eight_default_routes_matched_netstat": "pass",
+    "chromium_and_embedded_webkit_routing_table": "pass",
+    "signed_archive_matches_installed_bundle": "pass"
+  },
+  "native": {
+    "routes": 63,
+    "families": {
+      "IPv4": 15,
+      "IPv6": 48
+    },
+    "default_routes_matched_netstat": 8,
+    "opened_database": false,
+    "truncated": false
+  },
+  "chromium_integration_wall_seconds": 93.743,
+  "isolated_api_fixture_wall_seconds": 21.301,
+  "desktop_install_wall_seconds": 30.39,
+  "local_archive": {
+    "name": "Overwatch-macOS-x86_64-network-routes.tar.gz",
+    "bytes": 20861588,
+    "sha256": "1cdc5ea6ce3701e67a6c87697280e88d8f03836158a5505b9c21ec060f61d603",
+    "verified_files": 80
+  },
+  "eval": {
+    "run_id": "eval-7de6a40d-13c6-4c95-91e7-52ee7f065bf2",
+    "passed": 11,
+    "failed": 0,
+    "verdict": "pass",
+    "temporary_storage": "256 MiB RAM-backed volume"
+  },
+  "native_reference": "https://github.com/apple-oss-distributions/network_cmds/blob/main/netstat.tproj/route.c"
+}

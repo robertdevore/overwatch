@@ -343,3 +343,11 @@ The host volume temporarily filled during archive creation, and the running coll
 Schema 29 migrated existing installations with collection of configuration history off. The supervised fixture verified all five change categories, no events for reordered interface addresses or truncated results, reseeding after opt-out, source isolation, and the absence of raw values in audit rows. Backup and restore preserved the opted-in setting. Twenty native adapter calls on Intel took a median 30.13 ms and a maximum 33.09 ms, including process startup and output capture.
 
 The first suite exposed a browser fixture timestamp incompatibility. The next run exposed a focused module control disappearing on save, and two fixture deadlines. The final run used a bound fixture timestamp, kept controls visible during saves, and passed all 11 Eval checks. Chromium verified changing the setting and reading the timeline in 162.34 seconds. The Intel desktop install and WebKit checks passed in 39.61 seconds. The extracted signed archive matched all 80 entries. See the [network configuration change history receipt](../artifacts/network-configuration-history.json).
+
+## Local routing table checkpoint
+
+The Intel adapter returned 63 routes, including 15 IPv4 and 48 IPv6 entries. An independent `netstat -rn` comparison matched all eight default routes by address family, IP next hop, interface, and interface scope. The CLI read did not initialize a database.
+
+The bounded fixture verified use of the authenticated current view, separate IPv4 and IPv6 handling, omitted gateway values, invalid prefixes, mismatched next-hop families, typed scope markers, truncation reporting, and rejection of oversized native responses. The read left the observation store, audit history, and event feed empty.
+
+All 11 Eval checks passed, including Chromium integration in 93.74 seconds. Intel installation and embedded WebKit rendered the routing table in 30.39 seconds. The extracted signed archive matched all 80 files. See the [local routing table receipt](../artifacts/network-routes.json).
