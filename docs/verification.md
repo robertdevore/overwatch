@@ -192,3 +192,9 @@ The first short soaks measured the collector's two-millisecond polling delay. Ku
 Each soak lasted about 71 seconds, including shutdown. The reported CPU percentages use one interval of about 60 seconds per run. The active runs both accepted four retained rows in the last minute. The figures apply to the collector process on the development Mac. Longer runs, more modules, and other platforms require separate measurements.
 
 The Intel installation and WebKit suite took 21.89 seconds. The extracted archive matched the signed bundle in 67 files. Its bundled native probe and diagnostics CLI passed. See the [operational diagnostics receipt](../artifacts/operational-diagnostics.json).
+
+## Supervised recovery and health history checkpoint
+
+Schema 19 checks verified bounded retention, minute-level coalescing, severity filters, authenticated log access, and fixed recovery guidance. Chromium opened health history and changed its severity filter. The recovery fixture terminated only its own collector processes. The supervisor restarted the collector twice while keeping the same dashboard listener, then shut down both services after the next crash. An invalid retention setting recorded a configuration error and ended the supervised run.
+
+All nine Eval checks passed, including the 12.512-second recovery test. The Intel installation and WebKit suite took 18.40 seconds. The extracted archive passed signature verification, matched the signed bundle in 68 files, and returned redacted structured events through its bundled CLI. See the [supervised recovery receipt](../artifacts/operational-recovery.json).

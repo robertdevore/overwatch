@@ -1,0 +1,32 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "ca73682af5aef61d2fe1ba1de03a359cac826ddb",
+  "implementation_commit": "b3152a5b3c6dd359a4d6d61e685ac749b28b05fe",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "kujo": "1.10.0",
+  "schema": 19,
+  "checks": {
+    "kujo_static_and_spec": "pass",
+    "bounded_log_retention_coalescing_and_severity_filter": "pass",
+    "redacted_workstation_event_api_and_chromium": "pass",
+    "schema_18_upgrade_and_backup_compatibility": "pass",
+    "two_collector_restarts_with_original_dashboard": "pass",
+    "retry_exhaustion_and_invalid_configuration_shutdown": "pass",
+    "intel_desktop_install_archive_and_bundled_log": "pass"
+  },
+  "chromium_integration_wall_seconds": 46.236,
+  "recovery_integration_wall_seconds": 12.512,
+  "desktop_install_suite_wall_seconds": 18.4,
+  "local_archive": {
+    "name": "Overwatch-macOS-x86_64-operational-recovery.tar.gz",
+    "bytes": 20682367,
+    "sha256": "19d2325a7277dfda974c3aafd6682594ab753320be38628b0275984702155cae"
+  },
+  "eval": {
+    "run_id": "eval-5672620f-0654-48a4-9422-cdff84574460",
+    "passed": 9,
+    "failed": 0,
+    "verdict": "pass"
+  },
+  "runledger": "2026-11-30-codex-overwatch-supervised-recovery-and-health-log-qualification-001"
+}
