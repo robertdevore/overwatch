@@ -318,3 +318,11 @@ An isolated native Intel poll in aggregate-only mode retained eight associated W
 Schema 27 upgrades preserved scoped collection for existing router profiles. The authenticated HTTPS fixture verified that a new gateway-only profile sends one gateway request and leaves neighbor history empty. Opting in sends the scoped neighbor request. Changing policy during an ARP response discarded the in-flight snapshot and its observations. The setting preserved the poll rate limit and survived backup and restore. Older snapshots remained navigable with the collection policy they used.
 
 All ten Eval checks passed. Chromium saved and reloaded the router policy and inspected older snapshots in 99.24 seconds. Intel installation and embedded WebKit passed in 22.48 seconds. The extracted signed archive matched 77 files. The router collector ran against the loopback HTTPS fixture. See the [router neighbor policy receipt](../artifacts/router-neighbor-policy.json).
+
+## Passive network throughput checkpoint
+
+Schema 28 adds a singleton counter cursor and preserves existing measurement history. Fixtures exercised 64-bit arithmetic, first-sample handling, counter decreases, boot changes, interface replacement and membership changes, selection changes, long gaps, an older adapter response, and clearing the cursor when both rate metrics are excluded.
+
+Two isolated native polls produced 0.324 Mbps receive and 0.244 Mbps transmit averaged over 16.40 seconds across ten active interfaces. A selected interface yielded 0.296 Mbps receive and 0.207 Mbps transmit over 16.14 seconds. These were passive samples of regular host traffic. Each series verified all four stored records.
+
+The initial evaluation stopped when the volume filled. A subsequent run reported SQLite I/O errors. After reclaiming space, all ten Eval checks passed, including Chromium integration in 76.75 seconds. Intel installation and WebKit passed in 18.73 seconds. The extracted signed archive matched all 78 files. See the [network throughput receipt](../artifacts/network-throughput.json).

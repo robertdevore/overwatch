@@ -1,0 +1,65 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "4b2cd8f224b5ad7f9c8536865d11257bb9efed06",
+  "implementation_commit": "850e3764616850bb31b09bc98f859d8a9fd4f524",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "kujo": "1.10.0",
+  "schema": 28,
+  "checks": {
+    "schema_27_upgrade_preserves_history": "pass",
+    "64_bit_counter_arithmetic_and_rate_units": "pass",
+    "counter_reset_boot_change_interface_change_and_gap": "pass",
+    "named_series_and_superseded_claim_rejection": "pass",
+    "observation_policy_and_cursor_removal": "pass",
+    "native_automatic_and_selected_polls": "pass",
+    "chromium_dashboard_and_intel_webkit": "pass"
+  },
+  "native_passive_poll": {
+    "automatic": {
+      "rate_records": 2,
+      "active_interfaces": 10,
+      "interval_ms": 16400,
+      "rates_mbps": {
+        "receive_throughput": 0.3236839024390244,
+        "transmit_throughput": 0.24426146341463414
+      }
+    },
+    "selected": {
+      "rate_records": 2,
+      "active_interfaces": 1,
+      "interval_ms": 16138,
+      "rates_mbps": {
+        "receive_throughput": 0.2959434874209939,
+        "transmit_throughput": 0.20710967901846575
+      }
+    }
+  },
+  "chromium_integration_wall_seconds": 76.752,
+  "desktop_install_wall_seconds": 18.73,
+  "local_archive": {
+    "name": "Overwatch-macOS-x86_64-network-throughput.tar.gz",
+    "bytes": 20850922,
+    "sha256": "36cd01bba5e181813330b0512f24d09504356ff7f4822e2ad6070ecc8c944470",
+    "verified_files": 78
+  },
+  "eval": {
+    "run_id": "eval-7c30b77a-5697-43af-98c3-3f1cfd8321ef",
+    "passed": 10,
+    "failed": 0,
+    "verdict": "pass"
+  },
+  "earlier_eval_attempts": [
+    {
+      "result": "aborted",
+      "cause": "volume exhausted"
+    },
+    {
+      "run_id": "eval-b2951a15-94c5-4477-8791-5043efb56a88",
+      "verdict": "fail",
+      "issues": [
+        "SQLite disk I/O error during restore",
+        "SQLite unable to open database during sensor setup"
+      ]
+    }
+  ]
+}
