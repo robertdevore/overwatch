@@ -48,7 +48,7 @@ See the redacted [verification receipt](../artifacts/verification.json) and [mea
 | Core, storage and CLI | Local and synthetic suites pass | Extended retention, corruption, multi-day soak, resource and upgrade coverage |
 | Wireless collection | Associated link metrics and Bluetooth callback count measured | Environmental scans, AP history keyed by authorized identity, per-device availability and RF receiver |
 | Network | Live interface health and bounded scoped cache inventory | Managed router accounts, stronger reachability, device availability and topology |
-| Intelligence | Approved baseline lifecycle, rolling deviations, cross-module time evidence and grouped alerts | Richer hypothesis and correlation models, real-world detector calibration |
+| Intelligence | Approved baselines, dependency-aware evidence, grouped alerts and competing hypotheses | Real-world detector and dependency correlation calibration |
 | Command center | Chrome functional flow passes | Full accessibility, application bundle and additional distribution targets |
 | Advanced modules | Explicit local summary exchange works | Distributed authenticated sensors, automation registry, optional provider policy, additional reports and formats |
 
@@ -95,3 +95,9 @@ The router suite took 2.96 seconds. The [router integration receipt](../artifact
 Schema 8 checks exercised operator approval, stale-version rejection, UTC time grouping, source and sensor isolation, fixed frozen membership, reset, and maturity recovery. When frozen inputs expired, the detector reported insufficient data and finding reproduction reported unavailable evidence. Reproduction rejected a substituted policy version. A schema 7 backup upgraded with its legacy findings still reproducible.
 
 Chromium exercised approval and historical read-only comparison. The integration suite took 16.53 seconds. The 4,000-row synthetic benchmark measured 679.16 ingested rows per second and 2.669 ms per bounded history query. These measurements do not calibrate the detector in a live environment. See the [baseline qualification receipt](../artifacts/environmental-baselines.json).
+
+## Dependency correlation and hypotheses checkpoint
+
+Schema 9 fixtures exercised explicit same-scope dependencies, cycle rejection, the configured lookback, chronological pairs, compatible degradation, upstream alert grouping, and a zero-loss sample that preserved a downstream alert as a separate issue. A change to the policy or dependency left prior correlations intact. Tests also verified evidence scope, stale revision rejection, missing retained observations, historical revisions, and a schema 8 upgrade.
+
+The authenticated Chromium flow opened linked evidence and created an analyst hypothesis that was hidden before its creation time in playback. The integration suite took 16.26 seconds. The [correlation and hypotheses receipt](../artifacts/event-correlation.json) records the result. Live dependency and detector calibration remain unverified.

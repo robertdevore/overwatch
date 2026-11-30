@@ -58,6 +58,12 @@ def main():
         baseline_check = run(baseline_env, "kujo", "run", "tests/baselines.kujo")
         assert "Overwatch approved baseline lifecycle checks passed" in baseline_check
 
+        correlation_env = dict(env, OVERWATCH_STATE=str(root / "correlation"))
+        run(correlation_env, APP, "init")
+        checked = run(correlation_env, "kujo", "run", "tests/correlation.kujo")
+        assert "Overwatch dependency correlation and hypothesis checks passed" in checked
+        assert len(json.loads(run(correlation_env, APP, "dependencies"))) == 2
+
         run(env, APP, "init")
         run(env, APP, "auth-init")
         remote_key = root / "fixture-sensor-key"
@@ -80,6 +86,7 @@ def main():
             assert report["generator"] == "deterministic"
         report = json.loads(run(env, APP, "brief", "daily", "synthetic", "1780000300", "1780000700"))
         assert report["comparisons"]
+        assert any(row["correlated_observation_digests"] for row in report["findings"])
         assert all(row["reproduction"] == "reproduced" and row["baseline_digests"] for row in report["findings"])
         baseline_report = json.loads(run(env, APP, "brief", "baseline", "synthetic", "1780000000", "1780000700"))
         assert len(baseline_report["baseline_policies"]) == 4
@@ -148,13 +155,25 @@ def main():
         bad_state = dict(env, OVERWATCH_STATE=str(root / "bad-workflow-state"))
         run(bad_state, APP, "restore", str(bad_workflow), ok=False)
         assert not Path(bad_state["OVERWATCH_STATE"]).exists()
+        schema_eight = root / "schema-eight.sqlite"
+        shutil.copyfile(backup, schema_eight)
+        with sqlite3.connect(schema_eight) as database:
+            database.executescript("DROP TABLE hypothesis_revisions; DROP TABLE correlation_policy; DROP TABLE asset_dependencies; DROP INDEX observation_correlation; PRAGMA user_version=8;")
+            row = database.execute("SELECT evidence FROM findings WHERE id=29").fetchone()
+            evidence = json.loads(row[0])
+            evidence.pop("correlation")
+            database.execute("UPDATE findings SET evidence=? WHERE id=29", (json.dumps(evidence),))
+        v8_upgrade = dict(env, OVERWATCH_STATE=str(root / "v8-upgrade"))
+        assert json.loads(run(v8_upgrade, APP, "restore", str(schema_eight))) == {"verified": 36}
+        legacy = json.loads(run(v8_upgrade, APP, "hypotheses", "synthetic", "29"))
+        assert legacy["correlation"] is None and legacy["hypotheses"] == []
         schema_seven = root / "schema-seven.sqlite"
         shutil.copyfile(backup, schema_seven)
         with sqlite3.connect(schema_seven) as database:
-            database.executescript("DROP TABLE baseline_members; DROP TABLE baseline_versions; PRAGMA user_version=7;")
+            database.executescript("DROP TABLE hypothesis_revisions; DROP TABLE correlation_policy; DROP TABLE asset_dependencies; DROP INDEX observation_correlation; DROP TABLE baseline_members; DROP TABLE baseline_versions; PRAGMA user_version=7;")
         v7_upgrade = dict(env, OVERWATCH_STATE=str(root / "v7-upgrade"))
         assert json.loads(run(v7_upgrade, APP, "restore", str(schema_seven))) == {"verified": 36}
-        assert json.loads(run(v7_upgrade, APP, "init"))["schema"] == 8
+        assert json.loads(run(v7_upgrade, APP, "init"))["schema"] == 9
         series = ["synthetic", "wifi", "local", "lab-gateway", "signal"]
         run(v7_upgrade, APP, "baseline-approve", *series, "0", "168", "6", "all")
         baseline = json.loads(run(v7_upgrade, APP, "baseline", *series, "1780000481"))
@@ -163,7 +182,7 @@ def main():
         schema_three = root / "schema-three.sqlite"
         shutil.copyfile(backup, schema_three)
         with sqlite3.connect(schema_three) as database:
-            database.executescript("DROP TABLE baseline_members; DROP TABLE baseline_versions; DROP TABLE router_snapshots; DROP TABLE router_profiles; DROP TABLE observation_rollups; DROP TABLE sensors; DROP TABLE job_runs; DROP TABLE jobs; PRAGMA user_version=3;")
+            database.executescript("DROP TABLE hypothesis_revisions; DROP TABLE correlation_policy; DROP TABLE asset_dependencies; DROP INDEX observation_correlation; DROP TABLE baseline_members; DROP TABLE baseline_versions; DROP TABLE router_snapshots; DROP TABLE router_profiles; DROP TABLE observation_rollups; DROP TABLE sensors; DROP TABLE job_runs; DROP TABLE jobs; PRAGMA user_version=3;")
             finding_id = database.execute("SELECT min(id) FROM findings").fetchone()[0]
             database.execute("INSERT INTO finding_reviews(finding_id,recorded_at,action,value) VALUES(?,?,?,?)",
                              (finding_id, int(time.time()), "state", "dismissed"))
@@ -174,7 +193,7 @@ def main():
         previous = root / "previous.sqlite"
         shutil.copyfile(backup, previous)
         with sqlite3.connect(previous) as database:
-            database.executescript("DROP TABLE baseline_members; DROP TABLE baseline_versions; DROP TABLE router_snapshots; DROP TABLE router_profiles; DROP TABLE observation_rollups; DROP TABLE sensors; DROP TABLE job_runs; DROP TABLE jobs; DROP TABLE finding_reviews; DROP TABLE alerts; DROP TABLE alert_policy; PRAGMA user_version=1;")
+            database.executescript("DROP TABLE hypothesis_revisions; DROP TABLE correlation_policy; DROP TABLE asset_dependencies; DROP INDEX observation_correlation; DROP TABLE baseline_members; DROP TABLE baseline_versions; DROP TABLE router_snapshots; DROP TABLE router_profiles; DROP TABLE observation_rollups; DROP TABLE sensors; DROP TABLE job_runs; DROP TABLE jobs; DROP TABLE finding_reviews; DROP TABLE alerts; DROP TABLE alert_policy; PRAGMA user_version=1;")
             database.create_function("unixepoch", 0, lambda: int(time.time()))
             database.execute("UPDATE findings SET state='acknowledged' WHERE id=(SELECT min(id) FROM findings)")
         upgraded = dict(env, OVERWATCH_STATE=str(root / "upgraded"))
@@ -266,6 +285,22 @@ def main():
                 expect(base, f"/api/v1/finding-replay?id={selected}", 404, key)
                 assert expect(base, f"/api/v1/finding-replay?{scoped}", 200, key)["status"] == "reproduced"
                 assert expect(base, f"/api/v1/finding-reviews?{scoped}&until=1780000300", 200, key) == []
+                related_id = next(row["id"] for row in findings if json.loads(row["evidence"])["correlation"]["links"])
+                hypothesis_path = f"/api/v1/hypotheses?source=synthetic&id={related_id}"
+                expect(base, hypothesis_path, 401)
+                expect(base, f"/api/v1/hypotheses?source=local&id={related_id}", 404, key)
+                hypotheses = expect(base, hypothesis_path, 200, key)
+                assert len(hypotheses["hypotheses"]) == 2 and hypotheses["correlation"]["links"]
+                proposal = hypotheses["hypotheses"][0]["current"]
+                change = {field: proposal[field] for field in ("name", "statement", "missing", "validation", "resolution")}
+                change.update(revision=0, supporting=[ref["digest"] for ref in proposal["supporting"]], contradicting=[])
+                edit = json.dumps(change).encode()
+                expect(base, hypothesis_path, 401, data=edit)
+                expect(base, hypothesis_path + "&until=1780000700", 400, key, edit)
+                expect(base, hypothesis_path, 200, key, edit)
+                expect(base, hypothesis_path, 409, key, edit)
+                assert len(expect(base, hypothesis_path, 200, key)["hypotheses"][0]["revisions"]) == 2
+                assert len(expect(base, hypothesis_path + "&until=1780000700", 200, key)["hypotheses"][0]["revisions"]) == 1
                 review = {"id": selected, "action": "state", "value": "false-positive"}
                 expect(base, "/api/v1/finding-reviews", 404, key, json.dumps(review).encode())
                 expect(base, f"/api/v1/finding-reviews?{scoped}&until=1780004000", 400, key, json.dumps(review).encode())

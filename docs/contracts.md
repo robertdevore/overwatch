@@ -6,7 +6,7 @@ The normalized observation includes `version`, `sensor`, `module`, `subject`, `m
 
 ## Loopback HTTP v1
 
-Requests must target `127.0.0.1:<port>`. Static UI files require the expected Host. Data routes also require `X-Overwatch-Key`. Requests with an Origin must have the exact loopback origin. POST requests use `application/json` and are preauthorized before spooling up to 1 KiB into private temporary storage.
+Requests must target `127.0.0.1:<port>`. Static UI files require the expected Host. Data routes also require `X-Overwatch-Key`. Requests with an Origin must have the exact loopback origin. POST requests use `application/json` and are preauthorized before spooling into private temporary storage. The hypothesis route allows 2 KiB. Other routes allow up to 1 KiB.
 
 | Method | Path | Details |
 |---|---|---|
@@ -20,6 +20,8 @@ Requests must target `127.0.0.1:<port>`. Static UI files require the expected Ho
 | GET | `/api/v1/finding-reviews` | `source`, finding `id`, `until`, and `after` review sequence |
 | GET | `/api/v1/baseline` | Series fields `source`, `module`, `sensor`, `subject`, `metric`. Optional `at` selects the observation clock and `until` the policy and ingestion cutoff. Returns maturity, current and previous policies, and up to 64 versions. |
 | POST | `/api/v1/baseline` | Same series query fields. JSON action `approve`, `freeze` or `reset` and current `version`. Approval also requires integers `hours`, `minimum` and string `calendar`. Stale versions return HTTP 409. |
+| GET | `/api/v1/hypotheses` | `source`, finding `id`, and optional `until`. Returns the recorded correlation, competing explanations, and their revision history at the cutoff. |
+| POST | `/api/v1/hypotheses` | `source` and finding `id` with a [hypothesis revision body](correlation.md). Current view only. Stale revisions return HTTP 409. |
 | GET | `/api/v1/finding-replay` | `source`, finding `id`, and optional `until`. Recompute the detector against the retained record and baseline. |
 | GET | `/api/v1/evidence` | `digest`, `source`, and optional `until` |
 | POST | `/api/v1/modules` | Body with `id`, integer `enabled` (0 or 1) and integer `interval_s` |

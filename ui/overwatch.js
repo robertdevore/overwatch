@@ -59,9 +59,10 @@ function time(seconds) {
   return new Date(seconds * 1000).toLocaleString();
 }
 
-async function viewEvidence(digest) {
+async function viewEvidence(digest, includeEarlier = false) {
   try {
     const params = query();
+    if (includeEarlier) params.delete("since");
     params.set("digest", digest);
     const record = await api("evidence?" + params);
     if (!key) return;
@@ -383,11 +384,125 @@ function reviewFields() {
   value.value = "";
 }
 
+let editableHypothesis;
+
+function clearHypotheses() {
+  editableHypothesis = undefined;
+  byId("finding-hypotheses").open = false;
+  for (const id of ["hypothesis-list", "correlation-links", "hypothesis-status"]) byId(id).replaceChildren();
+  byId("new-hypothesis").hidden = true;
+  byId("hypothesis-form").reset();
+  byId("hypothesis-form").hidden = true;
+}
+
+function editHypothesis(revision) {
+  editableHypothesis = revision?.id ?? 0;
+  const form = byId("hypothesis-form");
+  form.reset();
+  byId("hypothesis-name").readOnly = !!revision;
+  if (revision) {
+    for (const key of ["name", "statement", "missing", "validation", "resolution"]) {
+      byId("hypothesis-" + key).value = revision[key];
+    }
+    for (const key of ["supporting", "contradicting"]) {
+      byId("hypothesis-" + key).value = revision[key].filter(ref => ref.available).map(ref => ref.digest).join("\n");
+    }
+  }
+  form.hidden = false;
+  byId(revision ? "hypothesis-statement" : "hypothesis-name").focus();
+}
+
+function describeHypothesis(revision) {
+  const panel = element("div");
+  panel.append(element("p", revision.statement));
+  panel.append(element("p", `${revision.origin} · ${revision.resolution} · ${revision.confidence} · ${time(revision.recorded_at)}`));
+  for (const [label, key] of [["Supporting evidence", "supporting"], ["Contradictory evidence", "contradicting"]]) {
+    const evidence = element("div", "", "inline");
+    evidence.append(element("span", label));
+    for (const reference of revision[key]) {
+      evidence.append(reference.available ?
+        button(`Inspect ${reference.digest.slice(0, 8)}`, () => viewEvidence(reference.digest, true)) : element("span", `${reference.digest.slice(0, 8)} unavailable`));
+    }
+    if (!revision[key].length) evidence.append(element("span", "None"));
+    panel.append(evidence);
+  }
+  panel.append(element("p", `Missing information — ${revision.missing}`),
+    element("p", `Validation — ${revision.validation}`));
+  return panel;
+}
+
+async function reviewHypotheses(context) {
+  const result = await api("hypotheses?" + context.params);
+  if (activeReview !== context) return;
+  const historical = context.params.has("until");
+  const correlation = result.correlation;
+  byId("hypothesis-status").textContent = correlation ?
+    `Related events within ${correlation.window_seconds}s. Shared timing can support several explanations.` : "No recorded correlation for this finding.";
+  list(byId("correlation-links"), correlation?.links ?? [], link => {
+    const item = element("li", `${link.subject} · ${link.metric} · ${link.relationship} · ${link.lag_seconds}s earlier · weight ${link.weight}`);
+    item.append(" ", button("Inspect observation", () => viewEvidence(link.digest, true)));
+    return item;
+  }, "No linked findings.");
+  list(byId("hypothesis-list"), result.hypotheses, hypothesis => {
+    const block = element("section", "", "row");
+    const contents = element("div");
+    contents.append(element("h3", hypothesis.name), describeHypothesis(hypothesis.current));
+    if (hypothesis.revisions.length > 1) {
+      const history = element("details");
+      history.append(element("summary", "Earlier revisions"), ...hypothesis.revisions.slice(0, -1).map(describeHypothesis));
+      contents.append(history);
+    }
+    block.append(contents);
+    if (!historical) block.append(button("Revise", () => editHypothesis(hypothesis.current)));
+    return block;
+  }, "No hypotheses for this finding.");
+  byId("new-hypothesis").hidden = historical;
+}
+
+byId("finding-hypotheses").addEventListener("toggle", async () => {
+  const context = activeReview;
+  if (!context || !byId("finding-hypotheses").open) return;
+  try {
+    await reviewHypotheses(context);
+  } catch (error) {
+    if (activeReview === context) byId("hypothesis-status").textContent = error.message;
+  }
+});
+
+byId("new-hypothesis").addEventListener("click", () => editHypothesis());
+byId("hypothesis-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const context = activeReview;
+  if (!context || context.params.has("until") || editableHypothesis === undefined) return;
+  const data = { revision: editableHypothesis };
+  for (const key of ["name", "statement", "missing", "validation", "resolution"]) {
+    data[key] = byId("hypothesis-" + key).value.trim();
+  }
+  for (const key of ["supporting", "contradicting"]) {
+    data[key] = byId("hypothesis-" + key).value.trim().split(/\s+/).filter(Boolean);
+  }
+  const submit = event.submitter;
+  if (submit) submit.disabled = true;
+  try {
+    await api("hypotheses?" + context.params, data);
+    if (activeReview !== context) return;
+    editableHypothesis = undefined;
+    byId("hypothesis-form").hidden = true;
+    await reviewHypotheses(context);
+    byId("hypothesis-status").textContent = "Hypothesis revision saved.";
+  } catch (error) {
+    if (activeReview === context) byId("hypothesis-status").textContent = error.message;
+  } finally {
+    if (submit) submit.disabled = false;
+  }
+});
+
 async function openReview(finding) {
   const params = query();
   params.set("id", String(finding.id));
   const context = { id: finding.id, params };
   activeReview = context;
+  clearHypotheses();
   byId("review-title").textContent = finding.title;
   byId("review-status").textContent = `Disposition: ${finding.state}`;
   byId("review-entries").replaceChildren();
@@ -733,6 +848,7 @@ byId("lock").addEventListener("click", () => {
   byId("evidence").close();
   byId("review").close();
   activeReview = undefined;
+  clearHypotheses();
   byId("review-entries").replaceChildren();
   byId("replay-output").replaceChildren();
   byId("evidence-body").replaceChildren();

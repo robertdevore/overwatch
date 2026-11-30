@@ -98,8 +98,12 @@ try {
   await until(() => evaluate('document.getElementById("evidence").open'));
   assert.equal(await evaluate('JSON.parse(document.getElementById("evidence-body").textContent).verified'), true);
   await evaluate('document.getElementById("evidence").close()');
-  await evaluate('Array.from(document.querySelectorAll("#findings button")).find(button => button.textContent === "Review").click()');
+  await evaluate('Array.from(document.querySelectorAll("#findings .row")).find(row => row.textContent.includes("signal departed from its baseline")).querySelector("button:last-child").click()');
   await until(() => evaluate('document.getElementById("review").open'));
+  await evaluate('document.querySelector("#finding-hypotheses summary").click()');
+  await until(() => evaluate('document.getElementById("correlation-links").textContent.includes("weight") && !document.getElementById("new-hypothesis").hidden'));
+  await evaluate('document.getElementById("new-hypothesis").click(); document.getElementById("hypothesis-name").value = "test-context"; document.getElementById("hypothesis-statement").value = "A separate workload change could explain the timing."; document.getElementById("hypothesis-missing").value = "The fixture workload history."; document.getElementById("hypothesis-validation").value = "Compare the authorized workload log."; document.getElementById("hypothesis-form").requestSubmit()');
+  await until(() => evaluate('document.getElementById("hypothesis-list").textContent.includes("A separate workload change")'));
   await evaluate('document.getElementById("replay-finding").click()');
   await until(() => evaluate('document.getElementById("replay-output").textContent.includes("reproduced")'));
   await evaluate('const action = document.getElementById("review-action"); action.value = "note"; action.dispatchEvent(new Event("change")); document.getElementById("review-value").value = "Synthetic analyst note"; document.getElementById("add-review").requestSubmit();');
@@ -110,9 +114,13 @@ try {
   await until(() => evaluate('document.getElementById("baseline-comparison").textContent.includes("Default rolling policy")'));
   assert.equal(await evaluate('document.getElementById("baseline-form").hidden'), true);
   await evaluate('document.querySelector("#baseline-tools summary").click()');
-  await evaluate('Array.from(document.querySelectorAll("#findings button")).find(button => button.textContent === "Review").click()');
+  await evaluate('Array.from(document.querySelectorAll("#findings .row")).find(row => row.textContent.includes("signal departed from its baseline")).querySelector("button:last-child").click()');
   await until(() => evaluate('document.getElementById("review-entries").textContent.includes("No review activity")'));
   assert.equal(await evaluate('document.getElementById("add-review").hidden'), true);
+  await evaluate('document.querySelector("#finding-hypotheses summary").click()');
+  await until(() => evaluate('document.getElementById("hypothesis-list").textContent.includes("shared-change")'));
+  assert.equal(await evaluate('document.getElementById("new-hypothesis").hidden'), true);
+  assert.equal(await evaluate('document.getElementById("hypothesis-list").textContent.includes("test-context")'), false);
   await evaluate('document.getElementById("review").close(); document.getElementById("return-live").click()');
   await evaluate('const moduleFilter = document.getElementById("module"); moduleFilter.value = "radio"; moduleFilter.dispatchEvent(new Event("change"));');
   await until(() => evaluate('!document.getElementById("radio-replay").hidden'));

@@ -10,6 +10,7 @@ from src.reporting import report_catalog, generate_report
 from src.report_formats import report_format, render_report
 from src.routers import list_routers, router_history
 from src.baselines import baseline_series, baseline_comparison, change_baseline
+from src.hypotheses import inspect_hypotheses, revise_hypothesis
 from src.jobs import jobs, job_history, job_result
 
 port := env_int("OVERWATCH_PORT", 8754)
@@ -128,9 +129,9 @@ func authorize_write(req) {
     return true
 }
 
-func body(req) {
+func decode_body(req,limit) {
     content := read_file(req["body_artifact"]["path"])
-    if failed(content) || len(content) > 1024 {
+    if failed(content) || len(content) > limit {
         return {}
     }
     decoded := parse_json(content)
@@ -138,6 +139,10 @@ func body(req) {
         return {}
     }
     return decoded
+}
+
+func body(req) {
+    return decode_body(req,1024)
 }
 
 server := server.route("GET", "/", func(req) { return static_file(req, "ui/index.html", "text/html; charset=utf-8") })
@@ -305,6 +310,32 @@ server := server.route("GET", "/api/v1/finding-reviews", func(req) {
         return respond(400, {"error":"Invalid finding review query"})
     }
     return deliver(review_entries(db,id,source_for(req),filter["until"],filter["after"]))
+})
+server := server.route("GET", "/api/v1/hypotheses", func(req) {
+    if !authorized(req) {
+        return denied()
+    }
+    id := to_int(param(req,"id","0"))
+    filter := query_filters(req)
+    if failed(id) || id<1 || len(filter)==0 {
+        return respond(400,{"error":"Invalid hypothesis query"})
+    }
+    result := inspect_hypotheses(db,id,source_for(req),filter["until"])
+    if has_key(result,"error") {
+        return write_result(result["error"])
+    }
+    return respond(200,result)
+})
+server := server.route_upload("POST", "/api/v1/hypotheses", spool, 2048, authorize_write, func(req) {
+    id := to_int(param(req,"id","0"))
+    if failed(id) || id<1 || len(query_filters(req))==0 || param(req,"until","")!="" {
+        return respond(400,{"error":"Hypothesis changes require a current finding"})
+    }
+    result := revise_hypothesis(db,id,source_for(req),decode_body(req,2048))
+    if result=="hypothesis-conflict" {
+        return respond(409,{"error":"Hypothesis revision changed. Refresh the finding."})
+    }
+    return write_result(result)
 })
 server := server.route("GET", "/api/v1/finding-replay", func(req) {
     if !authorized(req) {

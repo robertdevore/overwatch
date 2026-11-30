@@ -1,0 +1,25 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "40da777273815c5e7b92b7d4e12e57e32c5439ca",
+  "kujo": "1.10.0",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "schema": 9,
+  "checks": {
+    "spec": "pass",
+    "same_source_dependency_and_cycle_validation": "pass",
+    "configured_window_recurrence_and_evidence_weights": "pass",
+    "dependency_alert_grouping_and_counterevidence": "pass",
+    "hypothesis_scope_revision_and_retention": "pass",
+    "schema_8_migration": "pass",
+    "local_api_and_chromium": "pass",
+    "live_dependency_and_detector_calibration": "unqualified"
+  },
+  "integration_wall_seconds": 16.26,
+  "eval": {
+    "run_id": "eval-8f039ea9-43fa-4eee-8543-9db51b666867",
+    "passed": 5,
+    "failed": 0,
+    "verdict": "pass"
+  },
+  "runledger": "2026-11-30-codex-overwatch-correlation-and-hypothesis-qualification-001"
+}

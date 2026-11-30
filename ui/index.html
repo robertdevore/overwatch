@@ -134,6 +134,23 @@
   <ul id="review-entries"></ul>
   <button class="secondary" id="replay-finding" type="button">Reproduce analysis</button>
   <pre id="replay-output" hidden></pre>
+  <details id="finding-hypotheses">
+    <summary>Correlated findings and hypotheses</summary>
+    <p id="hypothesis-status" role="status"></p>
+    <ul id="correlation-links"></ul>
+    <div id="hypothesis-list"></div>
+    <button type="button" id="new-hypothesis" class="secondary" hidden>New hypothesis</button>
+    <form id="hypothesis-form" hidden>
+      <label>Name <input id="hypothesis-name" required pattern="[A-Za-z0-9_-]{1,32}" maxlength="32"></label>
+      <label>Explanation <textarea id="hypothesis-statement" required maxlength="180" rows="2"></textarea></label>
+      <label>Supporting observation digests <textarea id="hypothesis-supporting" rows="2" maxlength="259"></textarea></label>
+      <label>Contradictory observation digests <textarea id="hypothesis-contradicting" rows="2" maxlength="259"></textarea></label>
+      <label>Missing information <textarea id="hypothesis-missing" required maxlength="180" rows="2"></textarea></label>
+      <label>Suggested validation <textarea id="hypothesis-validation" required maxlength="180" rows="2"></textarea></label>
+      <label>Resolution <select id="hypothesis-resolution"><option value="open">Open</option><option value="supported">Supported</option><option value="rejected">Rejected</option><option value="inconclusive">Inconclusive</option></select></label>
+      <button type="submit">Save hypothesis revision</button>
+    </form>
+  </details>
   <form id="add-review">
     <label for="review-action">Action</label>
     <select id="review-action"><option value="state">Change disposition</option><option value="note">Add analyst note</option><option value="link">Link observation</option></select>
