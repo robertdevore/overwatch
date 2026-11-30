@@ -1,0 +1,43 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "f947b59a2136d0ef8d2c297da6815589034842f9",
+  "implementation_commit": "d438593ff3596bd3c886ab7310e932c06d9b5245",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "kujo": "1.10.0",
+  "schema": 26,
+  "checks": {
+    "schema_25_upgrade_and_existing_history": "pass",
+    "authenticated_scoped_controls_and_policy_audit": "pass",
+    "adapter_allowlist_suppression_during_pause": "pass",
+    "in_flight_identity_suppression_and_aggregate_retention": "pass",
+    "bluetooth_availability_pause_and_authorized_resumption": "pass",
+    "backup_restore_preserves_policy": "pass",
+    "chromium_controls_and_intel_webkit": "pass"
+  },
+  "native_aggregate_only_poll": {
+    "wifi": {
+      "health": "ready",
+      "sample_count": 8,
+      "distinct_metrics": 8
+    },
+    "bluetooth": {
+      "health": "ready",
+      "sample_count": 1,
+      "distinct_metrics": 1
+    }
+  },
+  "chromium_integration_wall_seconds": 76.056,
+  "desktop_install_wall_seconds": 20.13,
+  "local_archive": {
+    "name": "Overwatch-macOS-x86_64-wireless-identity.tar.gz",
+    "bytes": 20847290,
+    "sha256": "9310c87e3a49948cf39fac43f3f6052cee71a6e9abcb38d9ea6a0df7171f5dd1",
+    "verified_files": 77
+  },
+  "eval": {
+    "run_id": "eval-c634ef71-4ed2-4226-8c5a-bf50e6ef31d0",
+    "passed": 10,
+    "failed": 0,
+    "verdict": "pass"
+  }
+}
