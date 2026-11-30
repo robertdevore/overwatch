@@ -1,0 +1,40 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "a6d30ae0e734ac377574ea6a9b297b198e07a7cc",
+  "implementation_commit": "0a6a303bc2e379262e7c0ea8f334ec13baf18dca",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "kujo": "1.10.0",
+  "schema": 23,
+  "checks": {
+    "schema_22_defaults_and_retained_observations": "pass",
+    "selected_wifi_metrics_and_bluetooth_availability_pause": "pass",
+    "authenticated_sensor_filter_acknowledgment_and_retry": "pass",
+    "https_router_normalized_metrics_filter": "pass",
+    "native_network_filter_and_sensor_agent": "pass",
+    "authenticated_policy_timeline_restore_and_desktop": "pass"
+  },
+  "chromium_integration_wall_seconds": 46.883,
+  "desktop_install_wall_seconds": 15.35,
+  "native_network_polls": {
+    "none": {
+      "retained_observations": 0,
+      "module_health": "ready"
+    },
+    "interfaces_up": {
+      "retained_observations": 1,
+      "module_health": "ready"
+    }
+  },
+  "local_archive": {
+    "name": "Overwatch-macOS-x86_64-module-observations.tar.gz",
+    "bytes": 20697656,
+    "sha256": "eee4c72324b47c3f68c1c905cc92af78d3f57688708018ef9df5ba3589394fa8",
+    "verified_files": 75
+  },
+  "eval": {
+    "run_id": "eval-45a9e01b-3289-43c3-afad-63b05532b4b6",
+    "passed": 9,
+    "failed": 0,
+    "verdict": "pass"
+  }
+}

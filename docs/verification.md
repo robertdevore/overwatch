@@ -284,3 +284,9 @@ Schema 22 upgrades preserved intelligence settings and retained observations, an
 Two isolated native network polls each retained one observation. With the workstation threshold set to error, only the run with a network override of info emitted and stored the ready event. Its console JSON contained the fixed event schema, level, code, time, component and module fields.
 
 All nine Eval checks passed. Intel installation and embedded WebKit rendered the new module selector in 15.12 seconds. The extracted signed archive matched 74 files. See the [module log threshold receipt](../artifacts/module-log.json).
+
+## Module observation policy checkpoint
+
+Schema 23 upgrades retain earlier observations and default each module to all installed types. Fixtures covered selective Wi-Fi persistence, Bluetooth monitor pause and resumption, and router measurement filtering with separate authorized snapshots. The TLS sensor fixture acknowledged filtered measurements with a zero stored count and recognized a retry. The native sensor agent also passed.
+
+Two isolated network polls both reached ready state. The empty policy retained zero observations and the interface-count policy retained one. Authenticated controls, audit history, backup and restore, and Chromium checks passed. Intel installation and embedded WebKit displayed the controls in 15.35 seconds. All nine Eval checks passed. The extracted signed archive matched 75 files. See the [observation policy receipt](../artifacts/module-observations.json).
