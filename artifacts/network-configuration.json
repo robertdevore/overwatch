@@ -45,5 +45,25 @@
     "passed": 11,
     "failed": 0,
     "verdict": "pass"
+  },
+  "adapter_spool_recovery": {
+    "implementation_commit": "840399f2f53173872b4d877396dc39bbcd717f92",
+    "reproduction": "a non-directory TMPDIR makes the Kujo runtime throw during native adapter spool creation",
+    "checks": {
+      "collector_and_dashboard_remained_running": "pass",
+      "resource_and_registered_bluetooth_diagnostics": "pass"
+    },
+    "first_eval": {
+      "run_id": "eval-b36f21b8-46cd-44eb-938d-e2b5c03d9aa8",
+      "verdict": "fail",
+      "issue": "SQLite disk I/O error in migration fixture"
+    },
+    "confirmed_eval": {
+      "run_id": "eval-f66c9792-0d5f-4a51-856f-e2014506e97c",
+      "passed": 11,
+      "failed": 0,
+      "verdict": "pass",
+      "temporary_storage": "192 MiB RAM-backed private volume"
+    }
   }
 }
