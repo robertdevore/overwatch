@@ -268,3 +268,11 @@ The schema 19 upgrade preserved 36 fixture observations and initialized all four
 On the Intel host, a separate synthetic probe retained 1,000 of 4,000 Wi-Fi readings and archived the other 3,000 in the daily tier. The first CLI pass took 285.991 ms and a repeat took 260.265 ms. These are wall times including CLI startup for this fixture.
 
 All nine Eval checks passed. Intel installation and embedded WebKit exercised the settings form in 22.65 seconds. The extracted signed archive matched 74 files. See the [module retention receipt](../artifacts/module-retention.json).
+
+## Module intelligence checkpoint
+
+Schema 21 upgrades default every module to full analysis. Fixtures checked independent baseline findings, peer exclusion from new correlations, configured threshold and availability rules, and historical replay after changing mode. Backup and restore preserved both the new mode and module retention settings. Chromium exercised the authenticated module controls. All nine Eval checks passed.
+
+Two fresh 4,000-reading synthetic runs per mode measured 554.00–641.31 readings/s in full mode and 990.95–1018.36 in rules mode. The runs used a single near-constant Wi-Fi series. The probe measures this ingest fixture's workload, including writes and the configured analysis, without exercising a sustained stream of detected events.
+
+Intel installation and embedded WebKit exercised the module controls in 16.62 seconds. The extracted signed archive matched 74 files. See the [module intelligence receipt](../artifacts/module-intelligence.json).

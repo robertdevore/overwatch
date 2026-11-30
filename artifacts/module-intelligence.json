@@ -1,0 +1,72 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "d8fc6029008e409ec11c17a9292e1a9d93cd955f",
+  "implementation_commit": "07ce7e307093328090263efef7072f47ae8a464f",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "kujo": "1.10.0",
+  "schema": 21,
+  "checks": {
+    "schema_20_upgrade_preserves_retention_and_findings": "pass",
+    "mode_behavior_and_correlation_peer_participation": "pass",
+    "explicit_threshold_and_availability_rules_in_rules_mode": "pass",
+    "historical_reproduction_after_mode_change": "pass",
+    "authenticated_current_policy_timeline_and_restore": "pass",
+    "chromium_controls_and_intel_webkit": "pass"
+  },
+  "chromium_integration_wall_seconds": 41.924,
+  "desktop_install_wall_seconds": 16.62,
+  "synthetic_ingest_probe": {
+    "order": [
+      "full",
+      "rules",
+      "rules",
+      "full"
+    ],
+    "cases_by_mode": {
+      "full": [
+        {
+          "average_query_ms": 2.047471400000004,
+          "history_queries": 100,
+          "ingestion_ms": 6237.266207,
+          "ingestion_rows_per_second": 641.3066024840905,
+          "rows": 4000
+        },
+        {
+          "average_query_ms": 1.9359564200000023,
+          "history_queries": 100,
+          "ingestion_ms": 7220.256837,
+          "ingestion_rows_per_second": 553.9969131710266,
+          "rows": 4000
+        }
+      ],
+      "rules": [
+        {
+          "average_query_ms": 2.232605329999992,
+          "history_queries": 100,
+          "ingestion_ms": 4036.516966,
+          "ingestion_rows_per_second": 990.9533475747565,
+          "rows": 4000
+        },
+        {
+          "average_query_ms": 1.895971489999997,
+          "history_queries": 100,
+          "ingestion_ms": 3927.870336,
+          "ingestion_rows_per_second": 1018.3635552678285,
+          "rows": 4000
+        }
+      ]
+    }
+  },
+  "local_archive": {
+    "name": "Overwatch-macOS-x86_64-module-intelligence.tar.gz",
+    "bytes": 20696415,
+    "sha256": "dc5c87717840953cff23ce6f8392d437a5783bedaf88aca3986b4ea3bed7f762",
+    "verified_files": 74
+  },
+  "eval": {
+    "run_id": "eval-a6ea00dd-f13f-42ee-bc0f-143e801d31bf",
+    "passed": 9,
+    "failed": 0,
+    "verdict": "pass"
+  }
+}
