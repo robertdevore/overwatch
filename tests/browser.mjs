@@ -66,6 +66,11 @@ try {
   await evaluate(`document.getElementById("key").value = ${JSON.stringify(key)}; document.getElementById("unlock").requestSubmit()`);
   await until(() => evaluate('!document.getElementById("workspace").hidden'));
   assert.equal(await evaluate('document.getElementById("source-status").textContent'), "Local measurements");
+  await evaluate('document.querySelector("#bluetooth-tools summary").click()');
+  await until(() => evaluate('document.getElementById("bluetooth-detail").textContent.includes("Fixture desk keyboard")'));
+  assert.match(await evaluate('document.getElementById("bluetooth-detail").textContent'), /No retained readings/);
+  assert.match(await evaluate('document.getElementById("bluetooth-status").textContent'), /Collection disabled/);
+  await evaluate('document.querySelector("#bluetooth-tools summary").click()');
   await evaluate('document.querySelector("#router-tools summary").click()');
   await until(() => evaluate('document.querySelectorAll("#router-snapshot-view .topology-node").length === 4'));
   await evaluate('Array.from(document.querySelectorAll("#router-snapshot-view .topology-node")).find(node => node.textContent.includes("fixture_wan")).click()');

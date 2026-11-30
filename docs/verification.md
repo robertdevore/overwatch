@@ -113,3 +113,9 @@ Chromium drew the connectors, activated a gateway from the keyboard, opened its 
 The Intel macOS workstation provided all eight bounded adapter metrics on a 5 GHz association. The local collector persisted the poll at one timestamp, and the read API derived same-poll SNR. Fixtures checked invalid-batch rollback, legacy readings without band metadata, frequency mapping, configuration change evidence, historical comparison and source isolation. The sensor and summary exchange contracts still accept their original data.
 
 Chromium exercised the diagnostic panel, filter and accessible signal indicator using legacy replay. The integration suite took 16.73 seconds and the live adapter suite took 6.38 seconds. See the [Wi-Fi qualification receipt](../artifacts/wifi-diagnostics.json). Live 2.4 and 6 GHz measurements, access point attribution and airtime measurements remain unqualified.
+
+## Registered Bluetooth equipment checkpoint
+
+Schema 11 migration preserved the existing workstation observations. Fixtures exercised a validated match, RSSI and advertised connectability, non-detection, rejection of unknown equipment, in-flight revocation, and redaction from the API, timeline and summary exchange. Chromium exercised the authenticated registry view and adapter health. The integration suite took 14.90 seconds.
+
+The Intel macOS adapter measured aggregate advertisement activity and a non-detection for a supplied fixture UUID in 6.43 seconds. A live positive match and paired-device diagnostics remain unqualified. See the [Bluetooth qualification receipt](../artifacts/bluetooth-equipment.json).

@@ -8,6 +8,7 @@
 <script defer src="/spectrum.js"></script>
 <script defer src="/topology.js"></script>
 <script defer src="/wifi.js"></script>
+<script defer src="/bluetooth.js"></script>
 <script defer src="/overwatch.js"></script>
 </head>
 <body>
@@ -93,6 +94,15 @@
         <h3>Scheduled workflows</h3>
         <button class="secondary" id="reload-jobs" type="button">Refresh workflows</button>
         <ul id="job-list"></ul>
+      </div>
+    </details>
+    <details class="panel alerts-panel bluetooth-panel" id="bluetooth-tools" hidden>
+      <summary>Bluetooth equipment</summary>
+      <div class="note">
+        <p id="bluetooth-status" role="status"></p>
+        <label>Registered equipment <select id="bluetooth-equipment"></select></label>
+        <button class="secondary" type="button" id="bluetooth-refresh">Refresh equipment</button>
+        <div id="bluetooth-detail"></div>
       </div>
     </details>
     <details class="panel alerts-panel wifi-panel" id="wifi-tools">

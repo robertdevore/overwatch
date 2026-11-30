@@ -77,6 +77,12 @@ function list(node, items, render, empty) {
   node.replaceChildren(...(items.length ? items.map(render) : [element("p", empty, "note")]));
 }
 
+const bluetoothPanel = createBluetoothPanel();
+let bluetoothHealth;
+byId("bluetooth-tools").addEventListener("toggle", () => bluetoothPanel.load(query(), bluetoothHealth));
+byId("bluetooth-equipment").addEventListener("change", () => bluetoothPanel.load(query(), bluetoothHealth));
+byId("bluetooth-refresh").addEventListener("click", () => bluetoothPanel.load(query(), bluetoothHealth, rows, true));
+
 const wifiPanel = createWifiPanel();
 byId("wifi-tools").addEventListener("toggle", () => wifiPanel.load(rows, query()));
 byId("wifi-link").addEventListener("change", () => wifiPanel.load(rows, query()));
@@ -641,7 +647,7 @@ async function loadBaseline() {
   const state = byId("baseline-status");
   const readings = rows.filter(row => seriesKey(row) === byId("series").value);
   const row = readings[0];
-  if (!row || ["channel", "channel_band", "channel_width", "phy_mode", "security_mode"].includes(row.metric)) {
+  if (!row || ["channel", "channel_band", "channel_width", "phy_mode", "security_mode", "ble_seen", "ble_connectable"].includes(row.metric)) {
     state.textContent = "Select a numeric measurement series with retained readings.";
     return;
   }
@@ -783,6 +789,8 @@ async function refresh() {
     ]);
     if (generation !== requestGeneration) return;
     rows = readings;
+    bluetoothHealth = modules.find(module => module.id === "bluetooth");
+    bluetoothPanel.load(params, bluetoothHealth, readings);
     wifiPanel.load(rows, params);
     const historical = params.has("until");
     for (const id of ["alert-summary","alert-panel","module-panel","asset-panel"]) byId(id).hidden = historical;
@@ -872,6 +880,8 @@ byId("lock").addEventListener("click", () => {
   rows = [];
   wifiPanel.clear();
   byId("wifi-tools").open = false;
+  bluetoothPanel.clear();
+  byId("bluetooth-tools").open = false;
   clearReport();
   byId("job-list").replaceChildren();
   byId("report-tools").open = false;
@@ -914,6 +924,7 @@ byId("lock").addEventListener("click", () => {
 function redraw() {
   generation++;
   wifiPanel.clear();
+  bluetoothPanel.clear();
   baselineRequest++;
   baselineContext = undefined;
   byId("baseline-form").hidden = true;

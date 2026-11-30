@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Explicitly registered Bluetooth equipment with detection and signal history, advertisement connectability, and revocation.
+
 - Associated Wi-Fi band, width, PHY and security context with per-band channel counts, signal comparison and evidence-linked configuration changes.
 
 - Interactive network topology with historical dependencies, sensor contact status, and scoped router snapshot inspection.

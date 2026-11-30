@@ -1,0 +1,30 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "78cd6d7d75ae5563de6e24c6ad0ce0ecbc0aa158",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "kujo": "1.10.0",
+  "schema": 11,
+  "checks": {
+    "spec": "pass",
+    "schema_10_restore": "pass",
+    "scoped_fixture_match_rssi_and_connectability": "pass",
+    "non_detection_revocation_and_local_only_measurements": "pass",
+    "registry_timeline_and_export_privacy": "pass",
+    "loopback_and_chromium_registry": "pass",
+    "native_aggregate_and_registered_non_match": "pass",
+    "live_positive_match_and_pairing": "unqualified"
+  },
+  "native_bluetooth_metrics": [
+    "advertisements",
+    "ble_seen"
+  ],
+  "integration_wall_seconds": 14.9,
+  "native_suite_wall_seconds": 6.43,
+  "eval": {
+    "run_id": "eval-f7f013b3-bd1a-4028-b797-5a572c8e167e",
+    "passed": 5,
+    "failed": 0,
+    "verdict": "pass"
+  },
+  "runledger": "2026-11-30-codex-overwatch-registered-bluetooth-equipment-qualification-001"
+}

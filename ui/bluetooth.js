@@ -1,0 +1,117 @@
+"use strict";
+
+const bluetoothStatus = new Map([
+  ["ready", "Adapter ready"],
+  ["bluetooth-unavailable-or-permission-required", "Bluetooth unavailable or permission required"],
+  ["adapter-unavailable", "Bluetooth adapter unavailable"],
+  ["stale", "Collection overdue"],
+]);
+
+function createBluetoothPanel() {
+  const panel = byId("bluetooth-tools");
+  const select = byId("bluetooth-equipment");
+  const status = byId("bluetooth-status");
+  const detail = byId("bluetooth-detail");
+  let generation = 0;
+  let lastQuery = "";
+  let latestObservation;
+
+  function clear() {
+    generation++;
+    lastQuery = "";
+    latestObservation = undefined;
+    status.textContent = "";
+    detail.replaceChildren();
+    select.replaceChildren();
+  }
+
+  function render(equipment, history) {
+    const head = element("h3", equipment.label);
+    const last = equipment.last_detected == null ? "No retained detection" : `Last detected ${time(equipment.last_detected)}`;
+    const note = equipment.revoked_at ? ` · registration revoked ${time(equipment.revoked_at)}` : "";
+    detail.replaceChildren(head, element("p", `${equipment.category} · ${last}${note}`));
+
+    const signals = history.observations.filter(row => row.metric === "ble_rssi");
+    const assist = button("Compare recent signal", () => {
+      const [latest, previous] = signals;
+      const change = latest.value - previous.value;
+      const text = change === 0 ? "No change" : `${Math.abs(change)} dB ${change > 0 ? "stronger" : "weaker"}`;
+      guidance.textContent = `${text} between ${time(previous.ts)} and ${time(latest.ts)}. Signal varies with position, orientation and conditions.`;
+    });
+    const guidance = element("p");
+    guidance.setAttribute("role", "status");
+    if (signals.length >= 2) detail.append(assist, guidance);
+    if (signals.length) {
+      const graph = element("ul", "", "wifi-bars");
+      graph.setAttribute("aria-label", "Recent Bluetooth signal samples");
+      for (const reading of [...signals.slice(0, 12)].reverse()) {
+        const row = element("li");
+        const meter = document.createElement("meter");
+        meter.min = -127;
+        meter.max = 0;
+        meter.value = reading.value;
+        meter.setAttribute("aria-label", `Signal at ${time(reading.ts)}`);
+        row.append(element("span", time(reading.ts)), meter, element("span", `${reading.value} dBm`));
+        graph.append(row);
+      }
+      detail.append(graph);
+    }
+
+    const labels = {
+      ble_seen: value => value ? "Advertisement detected" : "No matching advertisement during scan",
+      ble_rssi: value => `Signal ${value} dBm`,
+      ble_connectable: value => value ? "Advertised as connectable" : "Advertised as nonconnectable",
+    };
+    const events = element("ul");
+    for (const row of history.observations.slice(0, 60)) {
+      if (!labels[row.metric]) continue;
+      const item = element("li", `${time(row.ts)} · ${labels[row.metric](row.value)} `);
+      item.append(button("Inspect", () => viewEvidence(row.digest, true)));
+      events.append(item);
+    }
+    detail.append(events.children.length ? events : element("p", "No retained readings in this view."));
+  }
+
+  async function load(filters, health, readings, force = false) {
+    if (readings) latestObservation = readings.findLast(row => row.module === "bluetooth")?.seq;
+    panel.hidden = filters.get("source") !== "local";
+    if (panel.hidden || !panel.open) {
+      clear();
+      return;
+    }
+
+    const request = new URLSearchParams();
+    for (const field of ["since", "until"]) {
+      if (filters.has(field)) request.set(field, filters.get(field));
+    }
+    const live = request.has("until") ? "Historical readings" :
+      health?.enabled ? bluetoothStatus.get(health.health) ?? health.health : "Collection disabled";
+    status.textContent = live;
+    const fingerprint = request.toString() + "|" + select.value + "|" + (latestObservation ?? "");
+    if (!force && lastQuery === fingerprint) return;
+    const ticket = ++generation;
+    lastQuery = fingerprint;
+    try {
+      const equipment = await api("bluetooth-equipment?" + request);
+      if (ticket !== generation) return;
+      const selected = equipment.find(device => device.id === select.value) ?? equipment[0];
+      select.replaceChildren(...equipment.map(device => {
+        const option = element("option", device.label);
+        option.value = device.id;
+        return option;
+      }));
+      if (!selected) {
+        detail.replaceChildren(element("p", "No registered Bluetooth equipment in this view."));
+        return;
+      }
+      select.value = selected.id;
+      lastQuery = request.toString() + "|" + select.value + "|" + (latestObservation ?? "");
+      request.set("id", selected.id);
+      const history = await api("bluetooth-equipment?" + request);
+      if (ticket === generation) render(selected, history);
+    } catch (error) {
+      if (ticket === generation) status.textContent = error.message;
+    }
+  }
+  return { load, clear };
+}

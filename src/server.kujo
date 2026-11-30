@@ -13,6 +13,7 @@ from src.baselines import baseline_series, baseline_comparison, change_baseline
 from src.hypotheses import inspect_hypotheses, revise_hypothesis
 from src.topology import registry_topology, router_topology
 from src.wifi import wifi_overview
+from src.bluetooth import valid_equipment_id, equipment_list, equipment_history
 from src.jobs import jobs, job_history, job_result
 
 port := env_int("OVERWATCH_PORT", 8754)
@@ -150,6 +151,7 @@ func body(req) {
 server := server.route("GET", "/", func(req) { return static_file(req, "ui/index.html", "text/html; charset=utf-8") })
 server := server.route("GET", "/overwatch.css", func(req) { return static_file(req, "ui/overwatch.css", "text/css; charset=utf-8") })
 server := server.route("GET", "/overwatch.js", func(req) { return static_file(req, "ui/overwatch.js", "text/javascript; charset=utf-8") })
+server := server.route("GET", "/bluetooth.js", func(req) { return static_file(req, "ui/bluetooth.js", "text/javascript; charset=utf-8") })
 server := server.route("GET", "/wifi.js", func(req) { return static_file(req, "ui/wifi.js", "text/javascript; charset=utf-8") })
 server := server.route("GET", "/topology.js", func(req) { return static_file(req, "ui/topology.js", "text/javascript; charset=utf-8") })
 server := server.route("GET", "/spectrum.js", func(req) { return static_file(req, "ui/spectrum.js", "text/javascript; charset=utf-8") })
@@ -211,6 +213,26 @@ server := server.route_upload("POST", "/api/v1/baseline", spool, 1024, authorize
         return respond(409,{"error":"Baseline version changed. Refresh before approving."})
     }
     return write_result(status)
+})
+server := server.route("GET", "/api/v1/bluetooth-equipment", func(req) {
+    if !authorized(req) {
+        return denied()
+    }
+    clock := to_int(now())
+    until := to_int(param(req,"until",to_string(clock)))
+    since := to_int(param(req,"since","0"))
+    id := param(req,"id","")
+    if source_for(req)!="local" || failed(until) || failed(since) || since<0 || until<since || until>clock || (id!="" && !valid_equipment_id(id)) {
+        return respond(400,{"error":"Invalid Bluetooth equipment query"})
+    }
+    if id=="" {
+        return deliver(equipment_list(db,until))
+    }
+    result := equipment_history(db,id,since,until)
+    if has_key(result,"error") {
+        return write_result(result["error"])
+    }
+    return respond(200,result)
 })
 server := server.route("GET", "/api/v1/wifi", func(req) {
     if !authorized(req) {

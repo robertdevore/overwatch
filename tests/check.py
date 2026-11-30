@@ -76,6 +76,11 @@ def main():
         checked_wifi = run(wifi_env, "kujo", "run", "tests/wifi.kujo")
         assert "Overwatch associated Wi-Fi diagnostics checks passed" in checked_wifi
 
+        bluetooth_env = dict(env, OVERWATCH_STATE=str(root / "bluetooth"))
+        run(bluetooth_env, APP, "init")
+        checked_bluetooth = run(bluetooth_env, "kujo", "run", "tests/bluetooth.kujo")
+        assert "Overwatch Bluetooth equipment lifecycle checks passed" in checked_bluetooth
+
         baseline_env = dict(env, OVERWATCH_STATE=str(root / "baseline"))
         run(baseline_env, APP, "init")
         baseline_check = run(baseline_env, "kujo", "run", "tests/baselines.kujo")
@@ -110,6 +115,9 @@ def main():
                                       "neighbors":[{"address":"192.168.43.2","interface":"igb1"}]})
                 database.execute("INSERT INTO router_snapshots(router,ts,payload,digest) VALUES(?,?,?,?)",
                                  ("floor-test", stamp, payload, hashlib.sha256(payload.encode()).hexdigest()))
+        registered_uuid = "00000000-0000-4000-8000-000000000035"
+        run(env, APP, "bluetooth-register", "desk", "Fixture desk keyboard", "keyboard", registered_uuid)
+        assert registered_uuid not in run(env, APP, "bluetooth-equipment")
         key_file = state / "dashboard-key"
         assert state.stat().st_mode & 0o777 == 0o700
         assert key_file.stat().st_mode & 0o777 == 0o600
@@ -195,10 +203,17 @@ def main():
         bad_state = dict(env, OVERWATCH_STATE=str(root / "bad-workflow-state"))
         run(bad_state, APP, "restore", str(bad_workflow), ok=False)
         assert not Path(bad_state["OVERWATCH_STATE"]).exists()
+        schema_ten = root / "schema-ten.sqlite"
+        shutil.copyfile(backup, schema_ten)
+        with sqlite3.connect(schema_ten) as database:
+            database.executescript("DROP TABLE bluetooth_equipment; PRAGMA user_version=10;")
+        v10_upgrade = dict(env, OVERWATCH_STATE=str(root / "v10-upgrade"))
+        assert json.loads(run(v10_upgrade, APP, "restore", str(schema_ten))) == {"verified": 36}
+        assert json.loads(run(v10_upgrade, APP, "bluetooth-equipment")) == []
         schema_nine = root / "schema-nine.sqlite"
         shutil.copyfile(backup, schema_nine)
         with sqlite3.connect(schema_nine) as database:
-            database.executescript("DROP TRIGGER topology_dependency_added; DROP TRIGGER topology_dependency_removed; DROP TABLE asset_dependency_events; DROP TABLE topology_history; PRAGMA user_version=9;")
+            database.executescript("DROP TABLE bluetooth_equipment; DROP TRIGGER topology_dependency_added; DROP TRIGGER topology_dependency_removed; DROP TABLE asset_dependency_events; DROP TABLE topology_history; PRAGMA user_version=9;")
         v9_upgrade = dict(env, OVERWATCH_STATE=str(root / "v9-upgrade"))
         assert json.loads(run(v9_upgrade, APP, "restore", str(schema_nine))) == {"verified": 36}
         upgraded_graph = json.loads(run(v9_upgrade, APP, "topology", "registry", "authorized-lab"))
@@ -206,7 +221,7 @@ def main():
         schema_eight = root / "schema-eight.sqlite"
         shutil.copyfile(backup, schema_eight)
         with sqlite3.connect(schema_eight) as database:
-            database.executescript("DROP TRIGGER topology_dependency_added; DROP TRIGGER topology_dependency_removed; DROP TABLE asset_dependency_events; DROP TABLE topology_history; DROP TABLE hypothesis_revisions; DROP TABLE correlation_policy; DROP TABLE asset_dependencies; DROP INDEX observation_correlation; PRAGMA user_version=8;")
+            database.executescript("DROP TABLE bluetooth_equipment; DROP TRIGGER topology_dependency_added; DROP TRIGGER topology_dependency_removed; DROP TABLE asset_dependency_events; DROP TABLE topology_history; DROP TABLE hypothesis_revisions; DROP TABLE correlation_policy; DROP TABLE asset_dependencies; DROP INDEX observation_correlation; PRAGMA user_version=8;")
             row = database.execute("SELECT evidence FROM findings WHERE id=29").fetchone()
             evidence = json.loads(row[0])
             evidence.pop("correlation")
@@ -218,10 +233,10 @@ def main():
         schema_seven = root / "schema-seven.sqlite"
         shutil.copyfile(backup, schema_seven)
         with sqlite3.connect(schema_seven) as database:
-            database.executescript("DROP TRIGGER topology_dependency_added; DROP TRIGGER topology_dependency_removed; DROP TABLE asset_dependency_events; DROP TABLE topology_history; DROP TABLE hypothesis_revisions; DROP TABLE correlation_policy; DROP TABLE asset_dependencies; DROP INDEX observation_correlation; DROP TABLE baseline_members; DROP TABLE baseline_versions; PRAGMA user_version=7;")
+            database.executescript("DROP TABLE bluetooth_equipment; DROP TRIGGER topology_dependency_added; DROP TRIGGER topology_dependency_removed; DROP TABLE asset_dependency_events; DROP TABLE topology_history; DROP TABLE hypothesis_revisions; DROP TABLE correlation_policy; DROP TABLE asset_dependencies; DROP INDEX observation_correlation; DROP TABLE baseline_members; DROP TABLE baseline_versions; PRAGMA user_version=7;")
         v7_upgrade = dict(env, OVERWATCH_STATE=str(root / "v7-upgrade"))
         assert json.loads(run(v7_upgrade, APP, "restore", str(schema_seven))) == {"verified": 36}
-        assert json.loads(run(v7_upgrade, APP, "init"))["schema"] == 10
+        assert json.loads(run(v7_upgrade, APP, "init"))["schema"] == 11
         series = ["synthetic", "wifi", "local", "lab-gateway", "signal"]
         run(v7_upgrade, APP, "baseline-approve", *series, "0", "168", "6", "all")
         baseline = json.loads(run(v7_upgrade, APP, "baseline", *series, "1780000481"))
@@ -230,7 +245,7 @@ def main():
         schema_three = root / "schema-three.sqlite"
         shutil.copyfile(backup, schema_three)
         with sqlite3.connect(schema_three) as database:
-            database.executescript("DROP TRIGGER topology_dependency_added; DROP TRIGGER topology_dependency_removed; DROP TABLE asset_dependency_events; DROP TABLE topology_history; DROP TABLE hypothesis_revisions; DROP TABLE correlation_policy; DROP TABLE asset_dependencies; DROP INDEX observation_correlation; DROP TABLE baseline_members; DROP TABLE baseline_versions; DROP TABLE router_snapshots; DROP TABLE router_profiles; DROP TABLE observation_rollups; DROP TABLE sensors; DROP TABLE job_runs; DROP TABLE jobs; PRAGMA user_version=3;")
+            database.executescript("DROP TABLE bluetooth_equipment; DROP TRIGGER topology_dependency_added; DROP TRIGGER topology_dependency_removed; DROP TABLE asset_dependency_events; DROP TABLE topology_history; DROP TABLE hypothesis_revisions; DROP TABLE correlation_policy; DROP TABLE asset_dependencies; DROP INDEX observation_correlation; DROP TABLE baseline_members; DROP TABLE baseline_versions; DROP TABLE router_snapshots; DROP TABLE router_profiles; DROP TABLE observation_rollups; DROP TABLE sensors; DROP TABLE job_runs; DROP TABLE jobs; PRAGMA user_version=3;")
             finding_id = database.execute("SELECT min(id) FROM findings").fetchone()[0]
             database.execute("INSERT INTO finding_reviews(finding_id,recorded_at,action,value) VALUES(?,?,?,?)",
                              (finding_id, int(time.time()), "state", "dismissed"))
@@ -241,7 +256,7 @@ def main():
         previous = root / "previous.sqlite"
         shutil.copyfile(backup, previous)
         with sqlite3.connect(previous) as database:
-            database.executescript("DROP TRIGGER topology_dependency_added; DROP TRIGGER topology_dependency_removed; DROP TABLE asset_dependency_events; DROP TABLE topology_history; DROP TABLE hypothesis_revisions; DROP TABLE correlation_policy; DROP TABLE asset_dependencies; DROP INDEX observation_correlation; DROP TABLE baseline_members; DROP TABLE baseline_versions; DROP TABLE router_snapshots; DROP TABLE router_profiles; DROP TABLE observation_rollups; DROP TABLE sensors; DROP TABLE job_runs; DROP TABLE jobs; DROP TABLE finding_reviews; DROP TABLE alerts; DROP TABLE alert_policy; PRAGMA user_version=1;")
+            database.executescript("DROP TABLE bluetooth_equipment; DROP TRIGGER topology_dependency_added; DROP TRIGGER topology_dependency_removed; DROP TABLE asset_dependency_events; DROP TABLE topology_history; DROP TABLE hypothesis_revisions; DROP TABLE correlation_policy; DROP TABLE asset_dependencies; DROP INDEX observation_correlation; DROP TABLE baseline_members; DROP TABLE baseline_versions; DROP TABLE router_snapshots; DROP TABLE router_profiles; DROP TABLE observation_rollups; DROP TABLE sensors; DROP TABLE job_runs; DROP TABLE jobs; DROP TABLE finding_reviews; DROP TABLE alerts; DROP TABLE alert_policy; PRAGMA user_version=1;")
             database.create_function("unixepoch", 0, lambda: int(time.time()))
             database.execute("UPDATE findings SET state='acknowledged' WHERE id=(SELECT min(id) FROM findings)")
         upgraded = dict(env, OVERWATCH_STATE=str(root / "upgraded"))
@@ -293,6 +308,15 @@ def main():
                 expect(base, "/api/v1/routers", 401)
                 assert [row["id"] for row in expect(base, "/api/v1/routers", 200, key)] == ["floor-test"]
                 assert expect(base, "/api/v1/router-history?id=unregistered", 200, key) == []
+                expect(base, "/api/v1/bluetooth-equipment", 401)
+                expect(base, "/api/v1/bluetooth-equipment?source=synthetic", 400, key)
+                expect(base, "/api/v1/bluetooth-equipment?id=missing", 404, key)
+                expect(base, "/api/v1/bluetooth-equipment?id=invalid%2Fid", 400, key)
+                devices = expect(base, "/api/v1/bluetooth-equipment", 200, key)
+                assert [device["id"] for device in devices] == ["desk"]
+                assert registered_uuid not in json.dumps(devices) and "peripheral" not in devices[0]
+                assert expect(base, "/api/v1/bluetooth-equipment?until=1780000700", 200, key) == []
+                assert expect(base, "/api/v1/bluetooth-equipment?id=desk", 200, key)["observations"] == []
                 expect(base, "/api/v1/wifi", 401)
                 expect(base, "/api/v1/wifi?band=4", 400, key)
                 expect(base, "/api/v1/wifi?source=router", 400, key)

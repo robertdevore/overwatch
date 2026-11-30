@@ -4,7 +4,8 @@
 |---|---|---|
 | Intel macOS 26.6.2 | Verified on MacBookPro16,1 | Kujo core, SQLite, loopback dashboard, Apple native adapter and CLI |
 | Associated Wi-Fi | Verified on development Mac | CoreWLAN RSSI and optional current noise, channel, band, width, rate, active PHY and security mode. The Intel test measured a 5 GHz link. 2.4 and 6 GHz mapping passed fixtures. Access point identities and airtime utilization are outside this adapter. |
-| Aggregate Bluetooth | Verified on development Mac | Four-second CoreBluetooth observation window. The value is the number of framework discovery callbacks under default duplicate suppression. No device identifiers, contents, or movement history are retained. |
+| Aggregate Bluetooth | Verified on development Mac | Four-second CoreBluetooth observation window. The value is the number of framework discovery callbacks under default duplicate suppression. Unregistered callbacks contribute only to the aggregate count. |
+| Registered Bluetooth equipment | Native non-match and positive fixtures verified | Uses an explicitly supplied CoreBluetooth identifier. Live positive device matching, pairing and connection behavior need qualification. |
 | Host network | Verified on development Mac | Count of non-loopback IPv4/IPv6 interfaces reported up and running. Includes virtual interfaces. Does not imply external internet reachability. |
 | Scoped neighbor cache | Verified against fixtures and local macOS command | IPv4 private prefixes only. Stale entries and missing devices are possible. No traffic generation. |
 | RTL-SDR identification | IOKit probe executed | Two known Realtek USB identifier pairs are checked. Zero matching devices observed. A match is a candidate, pending driver and measurement validation. |

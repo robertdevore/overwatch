@@ -1,0 +1,21 @@
+# Registered Bluetooth equipment
+
+Overwatch measures aggregate Bluetooth advertisement callbacks when its Bluetooth module is enabled. It can also retain per-equipment readings for explicitly registered CoreBluetooth identifiers. Registration uses the UUID known to CoreBluetooth for equipment you own or administer. The registry stores that exact identifier under a user-chosen label and category.
+
+```sh
+./overwatch bluetooth-register desk-keyboard "Desk keyboard" keyboard PERIPHERAL_UUID
+./overwatch module bluetooth enable 60
+./overwatch bluetooth-equipment
+./overwatch bluetooth-history desk-keyboard
+./overwatch bluetooth-revoke desk-keyboard
+```
+
+The identifier must come from an authorized provisioning or diagnostic workflow on this Mac. Overwatch never enumerates nearby identifiers for enrollment. It matches only the exact CoreBluetooth identifier and leaves an unmatched mapping unchanged when identifiers rotate. See Apple's [CBPeripheral identifier documentation](https://developer.apple.com/documentation/corebluetooth/cbperipheral).
+
+The dashboard's **Bluetooth equipment** panel shows adapter health, authorized equipment, retained discoveries, last detected time, signal samples, and connectability advertised in a discovery response. If a scan finishes without a match, Overwatch records non-detection for that window. This can occur when a device sleeps, stops advertising, or is out of range. An unavailable adapter reports a health condition instead of recording non-detections. Connectability describes the advertisement, while actual pairing and connection require separate evidence.
+
+Use **Compare recent signal** to compare the last two retained RSSI measurements. Orientation and surroundings affect RSSI. It provides no distance estimate. Each observation links to its retained evidence. The main measurement history also graphs the aggregate advertisement count for the workstation. The playback cutoff limits the registry and observation history to data available at that time.
+
+The adapter uses a four-second CoreBluetooth advertisement window with default duplicate suppression. Unregistered callbacks contribute only to the aggregate count. Overwatch retains no advertisement contents, device names from the air, raw manufacturer data or nearby UUID lists. The allowlist stays in private local state, including private database backups, and is passed to the adapter over standard input. The authenticated dashboard API and Citadel exports omit platform UUIDs. Revocation stops new per-equipment writes, including matches from a scan already in flight. Prior readings follow normal retention.
+
+The Intel macOS adapter was qualified for aggregate collection and a registered UUID with no match. Positive matches, RSSI, connectability, revocation, and retention-facing views were checked with deterministic fixtures. Live positive equipment matching and paired-device diagnostics remain unqualified.
