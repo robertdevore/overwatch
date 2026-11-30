@@ -15,3 +15,21 @@ SNR is signal minus noise from the same poll when both agree with that ordering.
 The last 24 hours is the default window, anchored to the selected cutoff for live sources and to the last visible fixture reading for synthetic replay. An explicit window can span up to 31 days. Up to 200 good associated-link reads per window are used, with a preceding window of the same duration for comparison. The filter applies to retained samples, including bands that share a channel number. Legacy channel observations may have an unknown band. A configuration change compares consecutive good samples with a value on both sides. The timestamps bracket the observation of the change. They do not establish its exact time or which access point changed.
 
 Current collection keeps no SSID, BSSID, surrounding networks, credentials or traffic. The existing remote sensor protocol and Citadel summary exchange retain their previous fields. The dashboard shows historical signal without access point identity. Access point attribution, comparative site surveys and real-world 2.4 and 6 GHz qualification remain open.
+
+## Authorized access point history
+
+Register an access point in the asset registry. Write the BSSID from the owner's records to a private local file, then opt in to matching that address. The adapter reads the currently associated interface without performing a discovery scan. It retains a network name and interface name only after matching an approved binding. CoreWLAN may leave the association identifier or network name unavailable. The live aggregate metrics continue independently. [CoreWLAN BSSID](https://developer.apple.com/documentation/corewlan/cwinterface/bssid()) · [CoreWLAN SSID](https://developer.apple.com/documentation/corewlan/cwinterface/ssid())
+
+```sh
+./overwatch register lab-east "Lab East" access-point authorized-lab
+./overwatch wifi-ap-bind lab-east /private/path/lab-east-bssid.txt
+./overwatch wifi-aps
+./overwatch wifi-ap lab-east
+./overwatch wifi-ap-unbind lab-east
+```
+
+The binding is an exact, explicitly registered address. The native adapter checks that the association identifier agrees before and after sampling. The collector rechecks authorization when committing the poll. Revoking the binding or its registry asset ends attribution. Matched polls reference the original observation digests. Raw retention expires the access point metadata with the signal sample.
+
+In **Wi-Fi link diagnostics**, select an authorized access point to inspect its signal history, reported network name, channel and security changes, and the original measurements. Select a second access point to compare the same period and band. A shared reported name keeps both identities separate. Network names and interfaces for unauthorized associations are omitted. The asset listing, regular Wi-Fi summaries and Citadel exports omit bound addresses and private access point metadata.
+
+A gap in the history means the workstation recorded no eligible association during that interval. It can also reflect a missing identifier, stopped collection or a connection elsewhere. Access point availability away from this workstation and airtime utilization require separate measurements.

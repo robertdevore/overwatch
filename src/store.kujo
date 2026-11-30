@@ -23,21 +23,21 @@ export func connection() {
 
 export func migrate(db) {
     version := db_query(db, "PRAGMA user_version", [])
-    if failed(version) || version[0]["user_version"] > 15 {
+    if failed(version) || version[0]["user_version"] > 16 {
         return false
     }
-    if version[0]["user_version"] == 15 {
+    if version[0]["user_version"] == 16 {
         return true
     }
     if failed(db_begin_immediate(db)) {
         return false
     }
     current := db_query(db, "PRAGMA user_version", [])
-    if failed(current) || current[0]["user_version"] > 15 {
+    if failed(current) || current[0]["user_version"] > 16 {
         db_rollback(db)
         return false
     }
-    if current[0]["user_version"] == 15 {
+    if current[0]["user_version"] == 16 {
         return !failed(db_commit(db))
     }
     statements := [
@@ -230,19 +230,34 @@ export func migrate(db) {
             statements = append(statements,sql)
         }
     }
+    if current[0]["user_version"] < 15 {
+        for sql in [
+            "ALTER TABLE assets ADD COLUMN authorization TEXT NOT NULL DEFAULT 'authorized' CHECK(authorization IN('authorized','owned','revoked'))",
+            "CREATE TABLE asset_revisions (id INTEGER PRIMARY KEY AUTOINCREMENT, asset TEXT NOT NULL REFERENCES assets(id), recorded_at INTEGER NOT NULL, label TEXT NOT NULL, category TEXT NOT NULL, authorization TEXT NOT NULL, identity_confidence TEXT NOT NULL, profile TEXT NOT NULL, reason TEXT NOT NULL)",
+            "CREATE INDEX asset_revisions_by_time ON asset_revisions(asset,recorded_at DESC,id DESC)",
+            "INSERT INTO asset_revisions(asset,recorded_at,label,category,authorization,identity_confidence,profile,reason) SELECT id,CAST(created AS INTEGER),label,category,authorization,'declared','{}','legacy registration' FROM assets",
+            "CREATE TRIGGER registry_initial_revision AFTER INSERT ON assets BEGIN INSERT INTO asset_revisions(asset,recorded_at,label,category,authorization,identity_confidence,profile,reason) VALUES(new.id,CAST(new.created AS INTEGER),new.label,new.category,new.authorization,'declared','{}','registration'); END",
+            "CREATE TABLE asset_evidence (id INTEGER PRIMARY KEY AUTOINCREMENT, asset TEXT NOT NULL REFERENCES assets(id), digest TEXT NOT NULL, source TEXT NOT NULL, module TEXT NOT NULL, sensor TEXT NOT NULL, subject TEXT NOT NULL, observed_at INTEGER NOT NULL, linked_at INTEGER NOT NULL, unlinked_at INTEGER, reason TEXT NOT NULL, unlink_reason TEXT)",
+            "CREATE UNIQUE INDEX asset_active_digest ON asset_evidence(digest) WHERE unlinked_at IS NULL",
+            "CREATE INDEX asset_evidence_history ON asset_evidence(asset,linked_at,observed_at DESC,id DESC)",
+            "CREATE TRIGGER registry_revision_audit AFTER INSERT ON asset_revisions WHEN EXISTS(SELECT 1 FROM asset_revisions WHERE asset=new.asset AND id<new.id) BEGIN INSERT INTO audit(ts,action,subject) VALUES(new.recorded_at,'asset-revised',new.asset); END",
+            "CREATE TRIGGER registry_evidence_linked AFTER INSERT ON asset_evidence BEGIN INSERT INTO audit(ts,action,subject) VALUES(new.linked_at,'asset-evidence-linked',new.asset); END",
+            "CREATE TRIGGER registry_evidence_unlinked AFTER UPDATE OF unlinked_at ON asset_evidence WHEN old.unlinked_at IS NULL AND new.unlinked_at IS NOT NULL BEGIN INSERT INTO audit(ts,action,subject) VALUES(new.unlinked_at,'asset-evidence-unlinked',new.asset); END",
+            "PRAGMA user_version=15"
+        ] {
+            statements = append(statements,sql)
+        }
+    }
     for sql in [
-        "ALTER TABLE assets ADD COLUMN authorization TEXT NOT NULL DEFAULT 'authorized' CHECK(authorization IN('authorized','owned','revoked'))",
-        "CREATE TABLE asset_revisions (id INTEGER PRIMARY KEY AUTOINCREMENT, asset TEXT NOT NULL REFERENCES assets(id), recorded_at INTEGER NOT NULL, label TEXT NOT NULL, category TEXT NOT NULL, authorization TEXT NOT NULL, identity_confidence TEXT NOT NULL, profile TEXT NOT NULL, reason TEXT NOT NULL)",
-        "CREATE INDEX asset_revisions_by_time ON asset_revisions(asset,recorded_at DESC,id DESC)",
-        "INSERT INTO asset_revisions(asset,recorded_at,label,category,authorization,identity_confidence,profile,reason) SELECT id,CAST(created AS INTEGER),label,category,authorization,'declared','{}','legacy registration' FROM assets",
-        "CREATE TRIGGER registry_initial_revision AFTER INSERT ON assets BEGIN INSERT INTO asset_revisions(asset,recorded_at,label,category,authorization,identity_confidence,profile,reason) VALUES(new.id,CAST(new.created AS INTEGER),new.label,new.category,new.authorization,'declared','{}','registration'); END",
-        "CREATE TABLE asset_evidence (id INTEGER PRIMARY KEY AUTOINCREMENT, asset TEXT NOT NULL REFERENCES assets(id), digest TEXT NOT NULL, source TEXT NOT NULL, module TEXT NOT NULL, sensor TEXT NOT NULL, subject TEXT NOT NULL, observed_at INTEGER NOT NULL, linked_at INTEGER NOT NULL, unlinked_at INTEGER, reason TEXT NOT NULL, unlink_reason TEXT)",
-        "CREATE UNIQUE INDEX asset_active_digest ON asset_evidence(digest) WHERE unlinked_at IS NULL",
-        "CREATE INDEX asset_evidence_history ON asset_evidence(asset,linked_at,observed_at DESC,id DESC)",
-        "CREATE TRIGGER registry_revision_audit AFTER INSERT ON asset_revisions WHEN EXISTS(SELECT 1 FROM asset_revisions WHERE asset=new.asset AND id<new.id) BEGIN INSERT INTO audit(ts,action,subject) VALUES(new.recorded_at,'asset-revised',new.asset); END",
-        "CREATE TRIGGER registry_evidence_linked AFTER INSERT ON asset_evidence BEGIN INSERT INTO audit(ts,action,subject) VALUES(new.linked_at,'asset-evidence-linked',new.asset); END",
-        "CREATE TRIGGER registry_evidence_unlinked AFTER UPDATE OF unlinked_at ON asset_evidence WHEN old.unlinked_at IS NULL AND new.unlinked_at IS NOT NULL BEGIN INSERT INTO audit(ts,action,subject) VALUES(new.unlinked_at,'asset-evidence-unlinked',new.asset); END",
-        "PRAGMA user_version=15"
+        "CREATE TABLE wifi_ap_bindings (id INTEGER PRIMARY KEY AUTOINCREMENT, asset TEXT NOT NULL REFERENCES assets(id), bssid TEXT NOT NULL, created_at INTEGER NOT NULL DEFAULT(unixepoch()), revoked_at INTEGER)",
+        "CREATE UNIQUE INDEX wifi_ap_active_id ON wifi_ap_bindings(asset) WHERE revoked_at IS NULL",
+        "CREATE UNIQUE INDEX wifi_ap_active_address ON wifi_ap_bindings(bssid) WHERE revoked_at IS NULL",
+        "CREATE INDEX wifi_ap_asset_history ON wifi_ap_bindings(asset,created_at,id)",
+        "CREATE TABLE wifi_ap_polls (signal_seq INTEGER PRIMARY KEY REFERENCES observations(seq) ON DELETE CASCADE, binding INTEGER NOT NULL REFERENCES wifi_ap_bindings(id), ts INTEGER NOT NULL, digests TEXT NOT NULL, network_name TEXT, interface TEXT)",
+        "CREATE INDEX wifi_ap_polls_by_binding ON wifi_ap_polls(binding,ts DESC,signal_seq DESC)",
+        "CREATE TABLE wifi_ap_status (id INTEGER PRIMARY KEY CHECK(id=1), recorded_at INTEGER NOT NULL, status TEXT NOT NULL)",
+        "CREATE TRIGGER wifi_ap_asset_revoked AFTER UPDATE OF authorization,category ON assets WHEN new.authorization='revoked' OR new.category!='access-point' BEGIN UPDATE wifi_ap_bindings SET revoked_at=unixepoch() WHERE asset=new.id AND revoked_at IS NULL; END",
+        "PRAGMA user_version=16"
     ] {
         statements = append(statements,sql)
     }

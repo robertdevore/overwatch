@@ -16,7 +16,8 @@ from src.hypotheses import inspect_hypotheses, revise_hypothesis
 from src.topology import registry_topology, router_topology
 from src.event_feed import setup_feed, charge_feed, parse_feed_cursor, event_page
 from src.radio_replay import load_radio_replay
-from src.wifi import wifi_overview
+from src.wifi import wifi_overview, wifi_ap_overview
+from src.wifi_identity import list_wifi_aps, wifi_ap_status
 from src.bluetooth import valid_equipment_id, equipment_list, equipment_history
 from src.jobs import jobs, job_history, job_result
 
@@ -276,6 +277,25 @@ server := server.route("GET", "/api/v1/bluetooth-equipment", func(req) {
     }
     return respond(200,result)
 })
+server := server.route("GET", "/api/v1/wifi-access-points", func(req) {
+    if !authorized(req) {
+        return denied()
+    }
+    clock := to_int(now())
+    until := to_int(param(req,"until",to_string(clock)))
+    if source_for(req)!="local" || failed(until) || until<0 || until>clock {
+        return respond(400,{"error":"Invalid access point query"})
+    }
+    access_points := list_wifi_aps(db,until)
+    capture := {}
+    if has_key(req["query"],"until")==0 {
+        capture = wifi_ap_status(db)
+    }
+    if failed(access_points) || failed(capture) {
+        return write_result("storage-error")
+    }
+    return respond(200,{"access_points":access_points,"capture":capture})
+})
 server := server.route("GET", "/api/v1/wifi", func(req) {
     if !authorized(req) {
         return denied()
@@ -289,7 +309,16 @@ server := server.route("GET", "/api/v1/wifi", func(req) {
     if failed(since) || failed(until) || failed(band) || until>clock || !valid_identifier(sensor) || !valid_identifier(subject) {
         return respond(400,{"error":"Invalid Wi-Fi query"})
     }
-    result := wifi_overview(db,source_for(req),sensor,subject,since,until,band)
+    asset := param(req,"asset","")
+    if asset!="" && source_for(req)!="local" {
+        return respond(400,{"error":"Access point history is local"})
+    }
+    result := {}
+    if asset!="" {
+        result = wifi_ap_overview(db,asset,since,until,band)
+    } else {
+        result = wifi_overview(db,source_for(req),sensor,subject,since,until,band)
+    }
     if has_key(result,"error") {
         return write_result(result["error"])
     }

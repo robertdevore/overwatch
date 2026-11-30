@@ -1,5 +1,6 @@
 from src.store import failed
 from src.analysis import evaluate
+from src.wifi_identity import valid_wifi_identity, save_wifi_identity
 
 export func valid_identifier(value) {
     if type(value) != "string" || len(value) < 1 || len(value) > 64 {
@@ -151,6 +152,17 @@ export func ingest(db, row, source) {
 # The collector validates each poll before taking the write lock. An overlapping
 # disable is checked by the existing store primitive inside the same transaction.
 export func ingest_poll(db,module,rows) {
+    return save_poll(db,module,rows,null)
+}
+
+export func ingest_wifi_poll(db,rows,identity) {
+    if type(identity)!="null" && !valid_wifi_identity(identity) {
+        return "invalid-adapter-reading"
+    }
+    return save_poll(db,"wifi",rows,identity)
+}
+
+func save_poll(db,module,rows,identity) {
     limit := 1
     if module=="wifi" {
         limit = 8
@@ -177,12 +189,24 @@ export func ingest_poll(db,module,rows) {
     if failed(db_begin_immediate(db)) {
         return "storage-error"
     }
+    digests := {}
+    fresh_signal := false
     for row in rows {
         accepted := store_measurement(db,row,"local","local")
         if !contains(["stored","duplicate"],accepted) {
             db_rollback(db)
             return accepted
         }
+        if type(identity)!="null" && row["quality"]=="good" && accepted=="stored" {
+            digests[row["metric"]] = sha256(to_json(normalized(row,"local","local")))
+            if row["metric"]=="signal" {
+                fresh_signal = true
+            }
+        }
+    }
+    if fresh_signal && !save_wifi_identity(db,identity,stamp,digests) {
+        db_rollback(db)
+        return "storage-error"
     }
     if failed(db_commit(db)) {
         db_rollback(db)

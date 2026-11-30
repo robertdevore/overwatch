@@ -1,0 +1,38 @@
+from src.store import failed
+from src.observations import ingest_wifi_poll
+from src.wifi_identity import wifi_ap_allowlist, valid_wifi_identity
+
+export func wifi_poll(db) {
+    allowed := wifi_ap_allowlist(db)
+    if failed(allowed) {
+        return "storage-error"
+    }
+    mode := "wifi"
+    options := {"timeout_ms":7000,"max_output_bytes":4096,"inherit_env":false}
+    if len(allowed)>0 {
+        mode = "wifi-registered"
+        options["stdin"] = to_json(allowed)
+    }
+    result := spawn_process(["./.build/workstation",mode],options)
+    if failed(result) || !result.success || result.stdout_truncated {
+        return "adapter-unavailable"
+    }
+    envelope := parse_json(result.stdout)
+    if type(envelope)!="dict" || has_key(envelope,"status")==0 || has_key(envelope,"rows")==0 {
+        return "invalid-adapter-reading"
+    }
+    if contains(["wifi-unavailable","associated-signal-unavailable"],envelope["status"]) {
+        return envelope["status"]
+    }
+    if envelope["status"]!="ready" {
+        return "invalid-adapter-reading"
+    }
+    identity := null
+    if len(allowed)>0 {
+        if has_key(envelope,"identity")==0 || !valid_wifi_identity(envelope["identity"]) {
+            return "invalid-adapter-reading"
+        }
+        identity = envelope["identity"]
+    }
+    return ingest_wifi_poll(db,envelope["rows"],identity)
+}

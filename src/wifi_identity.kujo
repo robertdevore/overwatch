@@ -1,0 +1,93 @@
+from src.store import failed
+
+export func bind_wifi_ap(db,asset,bssid) {
+    if type(asset)!="string" || !regex_match(asset,"^[A-Za-z0-9_.-]{1,64}$") || type(bssid)!="string" || !regex_match(bssid,"^[0-9A-Fa-f][02468AaCcEe](:[0-9a-fA-F]{2}){5}$") || bssid=="00:00:00:00:00:00" {
+        return "invalid"
+    }
+    saved := db_query(db,"INSERT INTO wifi_ap_bindings(asset,bssid) SELECT id,? FROM assets WHERE id=? AND category='access-point' AND authorization!='revoked' AND (SELECT count(*) FROM wifi_ap_bindings WHERE revoked_at IS NULL)<32 AND (SELECT count(*) FROM wifi_ap_bindings)<256 ON CONFLICT DO NOTHING RETURNING id",[lower(bssid),asset])
+    if failed(saved) {
+        return "storage-error"
+    }
+    if len(saved)==0 {
+        return "unavailable-or-already-bound"
+    }
+    return "updated"
+}
+
+export func unbind_wifi_ap(db,asset) {
+    saved := db_query(db,"UPDATE wifi_ap_bindings SET revoked_at=unixepoch() WHERE asset=? AND revoked_at IS NULL RETURNING id",[asset])
+    if failed(saved) {
+        return "storage-error"
+    }
+    if len(saved)==0 {
+        return "missing"
+    }
+    return "updated"
+}
+
+export func wifi_ap_allowlist(db) {
+    return db_query(db,"SELECT b.id,b.bssid FROM wifi_ap_bindings b JOIN assets a ON a.id=b.asset WHERE b.revoked_at IS NULL AND a.authorization!='revoked' AND a.category='access-point' ORDER BY b.id LIMIT 32",[])
+}
+
+export func valid_wifi_identity(identity) {
+    if type(identity)!="dict" || has_key(identity,"status")==0 {
+        return false
+    }
+    if contains(["identifier-unavailable","unregistered"],identity["status"]) {
+        return len(identity)==1
+    }
+    if identity["status"]!="matched" || has_key(identity,"binding")==0 || type(identity["binding"])!="int" || identity["binding"]<1 {
+        return false
+    }
+    for field in keys(identity) {
+        if !contains(["status","binding","interface","network_name"],field) {
+            return false
+        }
+    }
+    if has_key(identity,"interface") && (type(identity["interface"])!="string" || !regex_match(identity["interface"],"^[A-Za-z0-9_.-]{1,16}$")) {
+        return false
+    }
+    if has_key(identity,"network_name") && (type(identity["network_name"])!="string" || len(identity["network_name"])<1 || len(identity["network_name"])>32 || regex_match(identity["network_name"],"[[:cntrl:]]")) {
+        return false
+    }
+    return true
+}
+
+# Called in the same write transaction as the original signal and metadata.
+# A consumed binding ID cannot be reused if it was revoked during collection.
+export func save_wifi_identity(db,identity,stamp,digests) {
+    action := identity["status"]
+    if action=="matched" && has_key(digests,"signal") {
+        name := null
+        interface := null
+        if has_key(identity,"network_name") {
+            name = identity["network_name"]
+        }
+        if has_key(identity,"interface") {
+            interface = identity["interface"]
+        }
+        rows := db_query(db,"INSERT INTO wifi_ap_polls(signal_seq,binding,ts,digests,network_name,interface) SELECT o.seq,b.id,o.ts,?,?,? FROM observations o JOIN wifi_ap_bindings b ON b.id=? JOIN assets a ON a.id=b.asset WHERE o.digest=? AND o.source='local' AND o.module='wifi' AND o.sensor='local' AND o.subject='workstation' AND o.metric='signal' AND o.quality='good' AND b.created_at<=o.ts AND b.revoked_at IS NULL AND a.authorization!='revoked' AND a.category='access-point' ON CONFLICT DO NOTHING RETURNING signal_seq",
+            [to_json(digests),name,interface,identity["binding"],digests["signal"]])
+        if failed(rows) {
+            return false
+        }
+        if len(rows)==0 {
+            action = "unregistered"
+        }
+    }
+    return !failed(db_execute(db,"INSERT INTO wifi_ap_status(id,recorded_at,status) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET recorded_at=excluded.recorded_at,status=excluded.status WHERE excluded.recorded_at>=wifi_ap_status.recorded_at",[stamp,action]))
+}
+
+export func wifi_ap_status(db) {
+    sql := "SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM wifi_ap_bindings WHERE revoked_at IS NULL) THEN 'no-active-bindings' WHEN m.enabled=0 THEN 'disabled' WHEN s.recorded_at IS NULL THEN 'awaiting-poll' WHEN s.recorded_at+MAX(m.interval_s*2,30)<? OR m.health!='ready' THEN 'stale' ELSE s.status END AS status,s.recorded_at FROM modules m LEFT JOIN wifi_ap_status s ON s.id=1 WHERE m.id='wifi'"
+    rows := db_query(db,sql,[to_int(now())])
+    if failed(rows) {
+        return rows
+    }
+    return rows[0]
+}
+
+export func list_wifi_aps(db,until) {
+    sql := "WITH bindings AS (SELECT b.*,r.label,r.authorization FROM wifi_ap_bindings b JOIN asset_revisions r ON r.id=(SELECT id FROM asset_revisions WHERE asset=b.asset AND recorded_at<=? ORDER BY recorded_at DESC,id DESC LIMIT 1) WHERE b.created_at<=?), shown AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY asset ORDER BY id DESC) AS latest FROM bindings) SELECT a.asset AS id,a.label,a.authorization,a.created_at,CASE WHEN a.revoked_at<=? THEN a.revoked_at END AS revoked_at,(SELECT p.ts FROM wifi_ap_polls p JOIN bindings b ON b.id=p.binding JOIN observations o ON o.seq=p.signal_seq WHERE b.asset=a.asset AND p.ts<=? AND CAST(o.ingested AS INTEGER)<=? ORDER BY p.ts DESC,p.signal_seq DESC LIMIT 1) AS last_sample FROM shown a WHERE a.latest=1 ORDER BY a.label,a.asset"
+    return db_query(db,sql,[until,until,until,until,until])
+}

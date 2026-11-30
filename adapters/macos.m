@@ -67,11 +67,12 @@ static NSDictionary *network(void) {
     return @{@"status": @"ready", @"rows": @[reading(@"network", @"interfaces_up", @"count", active.count)]};
 }
 
-static NSDictionary *wifi(void) {
+static NSDictionary *wifi(NSDictionary<NSString *, NSNumber *> *allowed) {
     CWInterface *interface = CWWiFiClient.sharedWiFiClient.interface;
     if (!interface || !interface.powerOn) {
         return @{@"status": @"wifi-unavailable", @"rows": @[]};
     }
+    NSString *before = allowed.count ? interface.bssid.lowercaseString : nil;
     NSInteger rssi = interface.rssiValue;
     if (rssi >= 0 || rssi < -127) {
         return @{@"status": @"associated-signal-unavailable", @"rows": @[]};
@@ -112,7 +113,51 @@ static NSDictionary *wifi(void) {
     if (security >= kCWSecurityNone && security <= kCWSecurityOWETransition) {
         appendWifi(rows, @"security_mode", @"corewlan-security", security, stamp);
     }
-    return @{@"status": @"ready", @"rows": rows};
+    if (!allowed.count) return @{@"status": @"ready", @"rows": rows};
+    NSNumber *binding = before ? allowed[before] : nil;
+    NSString *name = nil;
+    NSString *device = nil;
+    if (binding) {
+        name = interface.ssid;
+        device = interface.interfaceName;
+    }
+    NSString *after = interface.bssid.lowercaseString;
+    if (!before || !after || ![before isEqualToString:after]) {
+        return @{@"status": @"ready", @"rows": rows, @"identity": @{@"status": @"identifier-unavailable"}};
+    }
+    if (!binding) {
+        return @{@"status": @"ready", @"rows": rows, @"identity": @{@"status": @"unregistered"}};
+    }
+    NSMutableDictionary *identity = [@{@"status": @"matched", @"binding": binding} mutableCopy];
+    if (name.length && [name lengthOfBytesUsingEncoding:NSUTF8StringEncoding] <= 32 &&
+        [name rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location == NSNotFound) {
+        identity[@"network_name"] = name;
+    }
+    NSRegularExpression *interfaceName = [NSRegularExpression regularExpressionWithPattern:@"^[A-Za-z0-9_.-]{1,16}$" options:0 error:nil];
+    if (device && [interfaceName numberOfMatchesInString:device options:0 range:NSMakeRange(0,device.length)] == 1) {
+        identity[@"interface"] = device;
+    }
+    return @{@"status": @"ready", @"rows": rows, @"identity": identity};
+}
+
+static NSDictionary<NSString *, NSNumber *> *wifiAllowlist(void) {
+    unsigned char bytes[4097];
+    size_t length = fread(bytes, 1, sizeof(bytes), stdin);
+    if (ferror(stdin) || length == 0 || length == sizeof(bytes)) return nil;
+    id decoded = [NSJSONSerialization JSONObjectWithData:[NSData dataWithBytes:bytes length:length] options:0 error:nil];
+    if (![decoded isKindOfClass:NSArray.class] || [decoded count] == 0 || [decoded count] > 32) return nil;
+    NSMutableDictionary *allowed = [NSMutableDictionary dictionary];
+    NSRegularExpression *bssid = [NSRegularExpression regularExpressionWithPattern:@"^[0-9a-f]{2}(:[0-9a-f]{2}){5}$" options:0 error:nil];
+    for (id row in decoded) {
+        if (![row isKindOfClass:NSDictionary.class] || [row count] != 2) return nil;
+        NSString *address = row[@"bssid"];
+        NSNumber *binding = row[@"id"];
+        if (![address isKindOfClass:NSString.class] || ![binding isKindOfClass:NSNumber.class] ||
+            [bssid numberOfMatchesInString:address options:0 range:NSMakeRange(0,address.length)] != 1 ||
+            binding.longLongValue < 1 || allowed[address]) return nil;
+        allowed[address] = binding;
+    }
+    return allowed;
 }
 
 static NSDictionary<NSUUID *, NSString *> *bluetoothAllowlist(void) {
@@ -186,7 +231,12 @@ int main(int argc, const char **argv) {
         if (argc != 2) return 64;
         NSString *module = @(argv[1]);
         NSDictionary *result = nil;
-        if ([module isEqualToString:@"wifi"]) result = wifi();
+        if ([module isEqualToString:@"wifi"]) result = wifi(nil);
+        if ([module isEqualToString:@"wifi-registered"]) {
+            NSDictionary *allowed = wifiAllowlist();
+            if (!allowed) return 65;
+            result = wifi(allowed);
+        }
         if ([module isEqualToString:@"bluetooth"]) result = bluetooth(nil);
         if ([module isEqualToString:@"bluetooth-registered"]) {
             NSDictionary *allowed = bluetoothAllowlist();

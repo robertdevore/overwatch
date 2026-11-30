@@ -25,12 +25,17 @@ export func primary_frequency(band,channel) {
     return null
 }
 
-func window_samples(db,source,sensor,subject,since,until,known) {
+func window_samples(db,source,sensor,subject,since,until,known,asset) {
     # Read up to 201 timestamps from the indexed signal series, then pivot the
     # last good reading per metric and timestamp. Older or incomplete batches
     # are kept as partial observations with missing fields.
-    sql := "WITH selected AS (SELECT DISTINCT ts FROM observations WHERE module='wifi' AND sensor=? AND subject=? AND metric='signal' AND source=? AND quality='good' AND ts BETWEEN ? AND ? AND (source='synthetic' OR ingested<?) ORDER BY ts DESC LIMIT 201), ranked AS (SELECT o.ts,o.metric,o.value,o.digest,ROW_NUMBER() OVER(PARTITION BY o.ts,o.metric ORDER BY o.seq DESC) AS precedence FROM selected s JOIN observations o ON o.ts=s.ts WHERE o.module='wifi' AND o.sensor=? AND o.subject=? AND o.source=? AND o.quality='good' AND (o.source='synthetic' OR o.ingested<?)) SELECT ts,json_group_object(metric,digest) AS evidence,MAX(CASE WHEN metric='signal' THEN digest END) AS signal_digest,MAX(CASE WHEN metric='signal' THEN value END) AS signal,MAX(CASE WHEN metric='noise' THEN value END) AS noise,MAX(CASE WHEN metric='link_rate' THEN value END) AS link_rate,MAX(CASE WHEN metric='channel' THEN value END) AS channel,MAX(CASE WHEN metric='channel_band' THEN value END) AS band,MAX(CASE WHEN metric='channel_width' THEN value END) AS width,MAX(CASE WHEN metric='phy_mode' THEN value END) AS phy,MAX(CASE WHEN metric='security_mode' THEN value END) AS security FROM ranked WHERE precedence=1 GROUP BY ts ORDER BY ts DESC"
-    return db_query(db,sql,[sensor,subject,source,since,until,known+1,sensor,subject,source,known+1])
+    sql := "WITH selected AS (SELECT DISTINCT ts FROM observations WHERE module='wifi' AND sensor=? AND subject=? AND metric='signal' AND source=? AND quality='good' AND ts BETWEEN ? AND ? AND (source='synthetic' OR ingested<?) ORDER BY ts DESC LIMIT 201), ranked AS (SELECT o.ts,o.metric,o.value,o.digest,ROW_NUMBER() OVER(PARTITION BY o.ts,o.metric ORDER BY o.seq DESC) AS precedence FROM selected s JOIN observations o ON o.ts=s.ts WHERE o.module='wifi' AND o.sensor=? AND o.subject=? AND o.source=? AND o.quality='good' AND (o.source='synthetic' OR o.ingested<?))"
+    projection := " SELECT ts,json_group_object(metric,digest) AS evidence,MAX(CASE WHEN metric='signal' THEN digest END) AS signal_digest,MAX(CASE WHEN metric='signal' THEN value END) AS signal,MAX(CASE WHEN metric='noise' THEN value END) AS noise,MAX(CASE WHEN metric='link_rate' THEN value END) AS link_rate,MAX(CASE WHEN metric='channel' THEN value END) AS channel,MAX(CASE WHEN metric='channel_band' THEN value END) AS band,MAX(CASE WHEN metric='channel_width' THEN value END) AS width,MAX(CASE WHEN metric='phy_mode' THEN value END) AS phy,MAX(CASE WHEN metric='security_mode' THEN value END) AS security"
+    if asset!="" {
+        sql = "WITH selected AS (SELECT p.* FROM wifi_ap_polls p JOIN wifi_ap_bindings b ON b.id=p.binding JOIN observations s ON s.seq=p.signal_seq WHERE b.asset=? AND p.ts BETWEEN ? AND ? AND s.ingested<? ORDER BY p.ts DESC,p.signal_seq DESC LIMIT 201), latest AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY ts ORDER BY signal_seq DESC) AS chosen FROM selected), ranked AS (SELECT p.ts,p.network_name,p.interface,o.metric,o.value,o.digest,1 AS precedence FROM latest p JOIN json_each(p.digests) d JOIN observations o ON o.digest=d.value AND o.metric=d.key AND o.ts=p.ts WHERE p.chosen=1 AND o.source='local' AND o.sensor='local' AND o.subject='workstation' AND o.module='wifi' AND o.quality='good' AND o.ingested<?)"
+        return db_query(db,sql+projection+",MAX(network_name) AS network_name,MAX(interface) AS interface FROM ranked GROUP BY ts ORDER BY ts DESC",[asset,since,until,known+1,known+1])
+    }
+    return db_query(db,sql+projection+" FROM ranked WHERE precedence=1 GROUP BY ts ORDER BY ts DESC",[sensor,subject,source,since,until,known+1,sensor,subject,source,known+1])
 }
 
 func summarize(samples,band) {
@@ -58,6 +63,12 @@ func summarize(samples,band) {
                     changes = append(changes,{"field":key,"before":prior[key],"after":row[key],"before_ts":prior["ts"],"after_ts":row["ts"],"before_band":prior["band"],"after_band":row["band"],"before_digest":prior["evidence"][fields[key]],"after_digest":row["evidence"][fields[key]]})
                 }
             }
+        }
+        if len(prior)>0 && has_key(row,"network_name") && type(row["network_name"])=="string" &&
+            type(prior["network_name"])=="string" && row["network_name"]!=prior["network_name"] {
+            changes = append(changes,{"field":"network_name","before":prior["network_name"],"after":row["network_name"],
+                "before_ts":prior["ts"],"after_ts":row["ts"],"before_band":prior["band"],"after_band":row["band"],
+                "before_digest":prior["signal_digest"],"after_digest":row["signal_digest"]})
         }
         prior = row
         rows = append(rows,row)
@@ -88,7 +99,7 @@ func select_latest(rows) {
     return slice(rows,0,200)
 }
 
-func wifi_snapshot(db,source,sensor,subject,since,until,band) {
+func wifi_snapshot(db,source,sensor,subject,since,until,band,asset) {
     if since<0 {
         anchor := until
         if source=="synthetic" {
@@ -104,8 +115,8 @@ func wifi_snapshot(db,source,sensor,subject,since,until,band) {
         since = to_int(max(0,anchor-86399))
     }
     duration := until-since+1
-    current := window_samples(db,source,sensor,subject,since,until,until)
-    previous := window_samples(db,source,sensor,subject,to_int(max(0,since-duration)),since-1,until)
+    current := window_samples(db,source,sensor,subject,since,until,until,asset)
+    previous := window_samples(db,source,sensor,subject,to_int(max(0,since-duration)),since-1,until,asset)
     if failed(current) || failed(previous) {
         return {"error":"storage-error"}
     }
@@ -127,13 +138,37 @@ func wifi_snapshot(db,source,sensor,subject,since,until,band) {
 }
 
 export func wifi_overview(db,source,sensor,subject,since,until,band) {
+    return wifi_view(db,source,sensor,subject,since,until,band,"")
+}
+
+export func wifi_ap_overview(db,asset,since,until,band) {
+    if type(asset)!="string" || !regex_match(asset,"^[A-Za-z0-9_.-]{1,64}$") {
+        return {"error":"invalid"}
+    }
+    return wifi_view(db,"local","local","workstation",since,until,band,asset)
+}
+
+func wifi_view(db,source,sensor,subject,since,until,band,asset) {
     if !contains(["local","sensor","synthetic"],source) || !contains([0,2,5,6],band) || since < -1 || until<0 || since>until || (since>=0 && until-since>=2678400) {
         return {"error":"invalid"}
     }
     if failed(db_begin(db)) {
         return {"error":"storage-error"}
     }
-    result := wifi_snapshot(db,source,sensor,subject,since,until,band)
+    if asset!="" {
+        known := db_query(db,"SELECT id FROM wifi_ap_bindings WHERE asset=? AND created_at<=? LIMIT 1",[asset,until])
+        if failed(known) || len(known)==0 {
+            db_rollback(db)
+            if failed(known) {
+                return {"error":"storage-error"}
+            }
+            return {"error":"missing"}
+        }
+    }
+    result := wifi_snapshot(db,source,sensor,subject,since,until,band,asset)
+    if asset!="" {
+        result["asset"] = asset
+    }
     if has_key(result,"error") {
         db_rollback(db)
         return result

@@ -1,6 +1,7 @@
 from src.store import connection, migrate, failed, retain
 from src.observations import ingest_poll
 from src.bluetooth import bluetooth_poll
+from src.wifi_collect import wifi_poll
 from src.availability_probe import scan_sensor_contact
 from src.jobs import run_due_job, prune_backups
 
@@ -30,14 +31,16 @@ func poll(db) {
             if health!="ready" && failed(db_execute(db,"UPDATE availability_rules SET pending='[]' WHERE kind='bluetooth' AND ends_after IS NULL AND pending!='[]' AND EXISTS(SELECT 1 FROM modules WHERE id='bluetooth' AND enabled=1 AND last_attempt=?)",[claim[0]["last_attempt"]])) {
                 return false
             }
-        } else if contains(["wifi", "network"], id) {
+        } else if id=="wifi" {
+            health = wifi_poll(db)
+        } else if id=="network" {
             result := spawn_process(["./.build/workstation", id], {"timeout_ms": 7000, "max_output_bytes": 4096, "inherit_env": false})
             if !failed(result) && result.success && !result.stdout_truncated {
                 envelope := parse_json(result.stdout)
                 if type(envelope)=="dict" && has_key(envelope,"rows") && has_key(envelope,"status") {
                     if envelope["status"]=="ready" {
                         health = ingest_poll(db,id,envelope["rows"])
-                    } else if contains(["interface-query-failed","wifi-unavailable","associated-signal-unavailable"],envelope["status"]) {
+                    } else if contains(["interface-query-failed"],envelope["status"]) {
                         health = envelope["status"]
                     }
                 }

@@ -72,7 +72,7 @@ if [ "${1:-}" = restore ]; then
         fi
         database_check=$(sqlite3 -readonly "$restored" 'PRAGMA quick_check; PRAGMA user_version;') || return 1
         case "$database_check" in
-          "$(printf 'ok\n1')"|"$(printf 'ok\n2')"|"$(printf 'ok\n3')"|"$(printf 'ok\n4')"|"$(printf 'ok\n5')"|"$(printf 'ok\n6')"|"$(printf 'ok\n7')"|"$(printf 'ok\n8')"|"$(printf 'ok\n9')"|"$(printf 'ok\n10')"|"$(printf 'ok\n11')"|"$(printf 'ok\n12')"|"$(printf 'ok\n13')"|"$(printf 'ok\n14')"|"$(printf 'ok\n15')") ;;
+          "$(printf 'ok\n1')"|"$(printf 'ok\n2')"|"$(printf 'ok\n3')"|"$(printf 'ok\n4')"|"$(printf 'ok\n5')"|"$(printf 'ok\n6')"|"$(printf 'ok\n7')"|"$(printf 'ok\n8')"|"$(printf 'ok\n9')"|"$(printf 'ok\n10')"|"$(printf 'ok\n11')"|"$(printf 'ok\n12')"|"$(printf 'ok\n13')"|"$(printf 'ok\n14')"|"$(printf 'ok\n15')"|"$(printf 'ok\n16')") ;;
           *) echo "Backup is corrupt or has an incompatible schema" >&2; return 1 ;;
         esac
         kujo run --untrusted --allow-clock --allow-env-read --allow-database --allow-fs-read --allow-process-exec src/cli.kujo -- verify

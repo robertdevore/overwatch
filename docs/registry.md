@@ -39,3 +39,5 @@ Linking an observation requires its digest and your evidence for the association
 Use `asset-evidence ID unlink DIGEST REASON` to correct an association. Revocation withdraws current links and retires active topology dependencies. Reauthorizing the asset requires explicit new links. Revision and link history remain available for playback. Raw retention can expire a linked observation while preserving its digest, sample time, and association history. The registry keeps up to 256 revisions and 512 observation links per asset.
 
 The asset list and equipment report use the registry summary. The authenticated detail view includes private identifiers, notes, full revisions and links. An explicit Citadel asset export shares the selected asset category and pseudonymous reference at the export cutoff. Browser editing is available in the current local registry.
+
+Use [authorized Wi-Fi access point bindings](wifi.md#authorized-access-point-history) to attribute current CoreWLAN link measurements to an access point registered here.

@@ -45,7 +45,14 @@ def expect(base, path, status, key=None, data=None, headers=None):
         return content
 
 
+def drop_wifi_identity_schema(database):
+    database.executescript(
+        "DROP TRIGGER wifi_ap_asset_revoked; DROP TABLE wifi_ap_polls; DROP TABLE wifi_ap_bindings; DROP TABLE wifi_ap_status;"
+    )
+
+
 def drop_registry_schema(database):
+    drop_wifi_identity_schema(database)
     database.executescript(
         "DROP TRIGGER registry_initial_revision; DROP TABLE asset_evidence; DROP TABLE asset_revisions; "
         "ALTER TABLE assets DROP COLUMN authorization;"
@@ -105,22 +112,27 @@ def main():
         with sqlite3.connect(legacy_alert_db) as db:
             drop_alert_schema(db)
             db.execute("PRAGMA user_version=12")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 15
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 16
         migrated_alerts = json.loads(run(legacy_alert_env, APP, "alert-history", "synthetic"))
         assert len(migrated_alerts) == 3 and all(row["event"] == "checkpoint" for row in migrated_alerts)
         with sqlite3.connect(legacy_alert_db) as db:
             drop_availability_schema(db)
             db.execute("PRAGMA user_version=13")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 15
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 16
         assert json.loads(run(legacy_alert_env, APP, "alert-history", "synthetic")) == migrated_alerts
         run(legacy_alert_env, APP, "register", "legacy-device", "Original label", "peripheral", "lab")
         with sqlite3.connect(legacy_alert_db) as db:
             drop_registry_schema(db)
             db.execute("PRAGMA user_version=14")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 15
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 16
         legacy_asset = json.loads(run(legacy_alert_env, APP, "asset", "legacy-device"))
         assert legacy_asset["history"][0]["reason"] == "legacy registration"
         assert legacy_asset["created"] == legacy_asset["recorded_at"] and legacy_asset["label"] == "Original label"
+        with sqlite3.connect(legacy_alert_db) as db:
+            drop_wifi_identity_schema(db)
+            db.execute("PRAGMA user_version=15")
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 16
+        assert json.loads(run(legacy_alert_env, APP, "asset", "legacy-device")) == legacy_asset
 
         history_env = dict(env, OVERWATCH_STATE=str(root / "topology"))
         run(history_env, APP, "register", "head", "Head", "router", "lab")
@@ -144,6 +156,10 @@ def main():
         run(wifi_env, APP, "init")
         checked_wifi = run(wifi_env, "kujo", "run", "tests/wifi.kujo")
         assert "Overwatch associated Wi-Fi diagnostics checks passed" in checked_wifi
+
+        wifi_ap_env = dict(env, OVERWATCH_STATE=str(root / "wifi-identity"))
+        run(wifi_ap_env, APP, "init")
+        assert "Overwatch access point history checks passed" in run(wifi_ap_env, "kujo", "run", "tests/wifi_ap.kujo")
 
         bluetooth_env = dict(env, OVERWATCH_STATE=str(root / "bluetooth"))
         run(bluetooth_env, APP, "init")
@@ -312,7 +328,7 @@ def main():
             database.executescript("DROP TABLE bluetooth_equipment; DROP TRIGGER topology_dependency_added; DROP TRIGGER topology_dependency_removed; DROP TABLE asset_dependency_events; DROP TABLE topology_history; DROP TABLE hypothesis_revisions; DROP TABLE correlation_policy; DROP TABLE asset_dependencies; DROP INDEX observation_correlation; DROP TABLE baseline_members; DROP TABLE baseline_versions; PRAGMA user_version=7;")
         v7_upgrade = dict(env, OVERWATCH_STATE=str(root / "v7-upgrade"))
         assert json.loads(run(v7_upgrade, APP, "restore", str(schema_seven))) == {"verified": 36}
-        assert json.loads(run(v7_upgrade, APP, "init"))["schema"] == 15
+        assert json.loads(run(v7_upgrade, APP, "init"))["schema"] == 16
         series = ["synthetic", "wifi", "local", "lab-gateway", "signal"]
         run(v7_upgrade, APP, "baseline-approve", *series, "0", "168", "6", "all")
         baseline = json.loads(run(v7_upgrade, APP, "baseline", *series, "1780000481"))
@@ -536,6 +552,14 @@ def main():
                     with sqlite3.connect(state / "overwatch.sqlite") as database:
                         database.execute("UPDATE sensors SET last_seen=? WHERE id='fixture-sensor'", (int(time.time())-120,))
                     run(env, APP, "collect", "once")
+                    run(env, "kujo", "run", "tests/wifi_ap.kujo", "--", "browser-fixture")
+                    expect(base, "/api/v1/wifi-access-points", 401)
+                    expect(base, "/api/v1/wifi-access-points?source=synthetic", 400, key)
+                    expect(base, "/api/v1/wifi?source=synthetic&asset=wifi-east", 400, key)
+                    points = expect(base, "/api/v1/wifi-access-points", 200, key)["access_points"]
+                    assert {point["id"] for point in points} == {"wifi-east", "wifi-west"}
+                    assert "02:00:00:" not in json.dumps(points)
+                    assert len(expect(base, "/api/v1/wifi?asset=wifi-east", 200, key)["samples"]) == 2
                     print(run(env, "node", "tests/browser.mjs", base, str(key_file)).strip())
             finally:
                 server.terminate()

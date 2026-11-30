@@ -3,7 +3,7 @@
 | Capability | Status | Evidence and limits |
 |---|---|---|
 | Intel macOS 26.6.2 | Verified on MacBookPro16,1 | Kujo core, SQLite, loopback dashboard, Apple native adapter and CLI |
-| Associated Wi-Fi | Verified on development Mac | CoreWLAN RSSI and optional current noise, channel, band, width, rate, active PHY and security mode. The Intel test measured a 5 GHz link. 2.4 and 6 GHz mapping passed fixtures. Access point identities and airtime utilization are outside this adapter. |
+| Associated Wi-Fi | Verified on development Mac | CoreWLAN RSSI and optional current noise, channel, band, width, rate, active PHY and security mode. The Intel test measured a 5 GHz link. 2.4 and 6 GHz mapping passed fixtures. Authorized access point history and privacy guards passed fixtures. The live Intel adapter returned eight general link metrics with the association identifier unavailable. Positive on-device matching and airtime utilization remain unqualified. |
 | Aggregate Bluetooth | Verified on development Mac | Four-second CoreBluetooth observation window. The value is the number of framework discovery callbacks under default duplicate suppression. Unregistered callbacks contribute only to the aggregate count. |
 | Registered Bluetooth equipment | Native non-match and positive fixtures verified | Uses an explicitly supplied CoreBluetooth identifier. Live positive device matching, pairing and connection behavior need qualification. |
 | Host network | Verified on development Mac | Count of non-loopback IPv4/IPv6 interfaces reported up and running. Includes virtual interfaces. Does not imply external internet reachability. |

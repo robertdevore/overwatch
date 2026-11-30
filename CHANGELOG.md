@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Opt-in access point identity for associated Wi-Fi history, evidence-linked changes, and comparison across authorized access points.
+
 - Authorized asset profiles, revision history, manual evidence links, revocation, and cutoff-aware dashboard and topology views.
 
 - In-app availability alerts for opt-in Bluetooth equipment, enrolled sensor contact and configured router gateways, with evidence-linked recovery.
