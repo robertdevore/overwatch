@@ -1,5 +1,6 @@
 from src.store import connection, migrate, failed
 from src.observations import verify_record
+from src.alerts import alert_list, update_alert
 from src.service import module_list, configure_module, update_finding, history, findings, latest_history, latest_findings
 
 port := env_int("OVERWATCH_PORT", 8754)
@@ -134,11 +135,31 @@ func body(req) {
 server := server.route("GET", "/", func(req) { return static_file(req, "ui/index.html", "text/html; charset=utf-8") })
 server := server.route("GET", "/overwatch.css", func(req) { return static_file(req, "ui/overwatch.css", "text/css; charset=utf-8") })
 server := server.route("GET", "/overwatch.js", func(req) { return static_file(req, "ui/overwatch.js", "text/javascript; charset=utf-8") })
+server := server.route("GET", "/spectrum.js", func(req) { return static_file(req, "ui/spectrum.js", "text/javascript; charset=utf-8") })
+server := server.route("GET", "/api/v1/radio/replay", func(req) {
+    if !authorized(req) {
+        return denied()
+    }
+    return deliver(parse_json(read_file("fixtures/spectrum.json")))
+})
 server := server.route("GET", "/api/v1/modules", func(req) {
     if !authorized(req) {
         return denied()
     }
     return deliver(module_list(db))
+})
+server := server.route("GET", "/api/v1/alerts", func(req) {
+    if !authorized(req) {
+        return denied()
+    }
+    return deliver(alert_list(db,source_for(req)))
+})
+server := server.route_upload("POST", "/api/v1/alerts", spool, 1024, authorize_write, func(req) {
+    data := body(req)
+    if !(has_key(data, "id") && has_key(data, "state")) {
+        return respond(400, {"error":"Expected id and state"})
+    }
+    return write_result(update_alert(db,data["id"],data["state"]))
 })
 server := server.route("GET", "/api/v1/assets", func(req) {
     if !authorized(req) {

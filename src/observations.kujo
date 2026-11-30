@@ -35,8 +35,14 @@ export func valid_record(row, source) {
     module := row["module"]
     metric := row["metric"]
     unit := row["unit"]
-    if metric == "signal" && module == "wifi" {
+    if contains(["signal","noise"],metric) && module == "wifi" {
         return unit == "dBm" && value >= -127 && value <= 0
+    }
+    if module == "wifi" && metric == "channel" {
+        return unit == "channel" && type(value) == "int" && value >= 1 && value <= 233
+    }
+    if module == "wifi" && metric == "link_rate" {
+        return unit == "Mbps" && value >= 0 && value <= 100000
     }
     if metric == "advertisements" && module == "bluetooth" {
         return unit == "count" && value >= 0 && type(value) == "int"

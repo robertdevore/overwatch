@@ -1,0 +1,59 @@
+from src.store import failed
+
+export func observe_finding(db, record, id) {
+    policy := db_query(db, "SELECT * FROM alert_policy WHERE module=?", [record["module"]])
+    if failed(policy) || len(policy) != 1 {
+        return false
+    }
+    if policy[0]["enabled"] == 0 {
+        return true
+    }
+    series := sha256(to_json([record["source"],record["module"],record["sensor"],record["subject"],record["metric"]]))
+    active := db_query(db, "UPDATE alerts SET count=count+1,finding_id=CASE WHEN last_ts<=? THEN ? ELSE finding_id END,last_ts=MAX(last_ts,?) WHERE series=? AND state!='resolved' RETURNING id", [record["ts"],id,record["ts"],series])
+    if failed(active) {
+        return false
+    }
+    if len(active) > 0 {
+        return true
+    }
+    recent := db_query(db, "SELECT resolved_at FROM alerts WHERE series=? AND state='resolved' ORDER BY resolved_at DESC LIMIT 1", [series])
+    if failed(recent) {
+        return false
+    }
+    if len(recent) > 0 && to_int(now()) - recent[0]["resolved_at"] < policy[0]["cooldown_s"] {
+        return true
+    }
+    return !failed(db_execute(db, "INSERT INTO alerts(series,source,module,sensor,subject,metric,finding_id,first_ts,last_ts) VALUES(?,?,?,?,?,?,?,?,?)", [series,record["source"],record["module"],record["sensor"],record["subject"],record["metric"],id,record["ts"],record["ts"]]))
+}
+
+export func alert_list(db, source) {
+    return db_query(db, "SELECT a.id,a.module,a.subject,a.metric,a.first_ts,a.last_ts,a.count,a.state,a.finding_id,o.digest FROM alerts a JOIN observations o ON o.seq=a.finding_id WHERE a.source=? ORDER BY a.last_ts DESC,a.id DESC LIMIT 250", [source])
+}
+
+export func alert_policies(db) {
+    return db_query(db, "SELECT * FROM alert_policy ORDER BY module", [])
+}
+
+export func configure_alerts(db, module, enabled, cooldown) {
+    if !contains(["wifi","bluetooth","network","radio"],module) || type(enabled) != "int" || !contains([0,1],enabled) || type(cooldown) != "int" || cooldown < 0 || cooldown > 86400 {
+        return "invalid"
+    }
+    if failed(db_execute(db, "UPDATE alert_policy SET enabled=?,cooldown_s=? WHERE module=?", [enabled,cooldown,module])) {
+        return "storage-error"
+    }
+    return "updated"
+}
+
+export func update_alert(db, id, state) {
+    if type(id) != "int" || id <= 0 || !contains(["acknowledged","resolved"],state) {
+        return "invalid"
+    }
+    result := db_query(db, "UPDATE alerts SET state=?,resolved_at=CASE WHEN ?='resolved' THEN ? ELSE NULL END WHERE id=? AND state!='resolved' RETURNING id", [state,state,to_int(now()),id])
+    if failed(result) {
+        return "storage-error"
+    }
+    if len(result) == 0 {
+        return "missing"
+    }
+    return "updated"
+}

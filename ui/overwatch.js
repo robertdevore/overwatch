@@ -8,6 +8,7 @@ let requestActive = false;
 let refreshRequested = false;
 let generation = 0;
 let initialView = true;
+let radioScenario;
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -130,6 +131,28 @@ function renderFinding(finding) {
   return node;
 }
 
+function renderAlert(alert) {
+  const node = element("div", "", "row");
+  const description = element("div");
+  description.append(element("strong", `${names[alert.module]} · ${alert.metric}`),
+    element("p", `${alert.subject} · ${alert.state} · ${alert.count} deviation${alert.count === 1 ? "" : "s"}`));
+  const actions = element("div", "", "inline");
+  actions.append(button("Observation", () => viewEvidence(alert.digest)));
+  if (alert.state !== "resolved") {
+    for (const state of ["acknowledged", "resolved"].filter(item => item !== alert.state)) {
+      actions.append(button(state === "resolved" ? "Resolve" : "Acknowledge", async () => {
+        try {
+          await api("alerts", { id: alert.id, state });
+          node.remove();
+          refresh();
+        } catch (error) { showError(error.message); }
+      }));
+    }
+  }
+  node.append(description, actions);
+  return node;
+}
+
 function seriesKey(row) {
   return `${names[row.module]} · ${row.subject} · ${row.metric} (${row.unit})`;
 }
@@ -201,23 +224,36 @@ async function refresh() {
   try {
     const params = query();
     const module = byId("module").value;
-    const [readings, findings, modules, assets] = await Promise.all([
+    const [readings, findings, modules, assets, alerts] = await Promise.all([
       api("observations?" + params + "&module=" + module),
       api("findings?" + params),
       api("modules"),
       api("assets"),
+      api("alerts?" + params),
     ]);
     if (generation !== requestGeneration) return;
     rows = readings;
     const filtered = findings.filter(finding => !module || finding.module === module);
     const source = params.get("source");
+    if (source === "synthetic" && module === "radio") {
+      const scenario = radioScenario || await api("radio/replay");
+      if (generation !== requestGeneration) return;
+      radioScenario = scenario;
+      radioReplay.show(scenario, Number(params.get("until") || Infinity));
+    } else {
+      radioReplay.hide();
+    }
     byId("workspace").hidden = false;
     byId("unlock").hidden = true;
     byId("lock").hidden = false;
     byId("connection").textContent = "Connected";
     byId("source-status").textContent = source === "synthetic" ? "Synthetic replay" : params.has("until") ? "Historical playback" : "Local measurements";
     byId("observation-count").textContent = readings.length;
-    byId("finding-count").textContent = filtered.filter(finding => finding.state === "open").length;
+    const alertsInView = alerts.filter(alert => !module || module === alert.module);
+    byId("alert-count").textContent = alertsInView.filter(alert => alert.state !== "resolved").length;
+    if (!byId("alerts").contains(document.activeElement) || initialView) {
+      list(byId("alerts"), alertsInView, renderAlert, "No alerts in this view.");
+    }
     byId("freshness").textContent = readings.length ? time(Math.max(...readings.map(row => row.ts))) : "No observations";
     if (!byId("modules").contains(document.activeElement) || initialView) {
       list(byId("modules"), modules, renderModule, "No modules");
@@ -269,13 +305,14 @@ byId("lock").addEventListener("click", () => {
   key = "";
   generation++;
   rows = [];
+  radioReplay.hide();
   byId("workspace").hidden = true;
   byId("unlock").hidden = false;
   byId("lock").hidden = true;
   byId("connection").textContent = "Locked";
   byId("evidence").close();
   byId("evidence-body").replaceChildren();
-  for (const id of ["assets", "observations", "findings", "series", "modules"]) byId(id).replaceChildren();
+  for (const id of ["assets", "observations", "findings", "series", "modules", "alerts"]) byId(id).replaceChildren();
   byId("chart").width = 0;
   showError();
   byId("key").focus();

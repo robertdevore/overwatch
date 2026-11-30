@@ -1,6 +1,7 @@
 #import <Foundation/Foundation.h>
 #import <CoreBluetooth/CoreBluetooth.h>
 #import <CoreWLAN/CoreWLAN.h>
+#import <IOKit/IOKitLib.h>
 #include <ifaddrs.h>
 #include <net/if.h>
 #include <sys/socket.h>
@@ -57,7 +58,20 @@ static NSDictionary *wifi(void) {
     if (rssi >= 0 || rssi < -127) {
         return @{@"status": @"associated-signal-unavailable", @"rows": @[]};
     }
-    return @{@"status": @"ready", @"rows": @[reading(@"wifi", @"signal", @"dBm", rssi)]};
+    NSMutableArray *rows = [NSMutableArray arrayWithObject:reading(@"wifi", @"signal", @"dBm", rssi)];
+    NSInteger noise = interface.noiseMeasurement;
+    if (noise >= -127 && noise < 0) {
+        [rows addObject:reading(@"wifi", @"noise", @"dBm", noise)];
+    }
+    CWChannel *channel = interface.wlanChannel;
+    if (channel.channelNumber > 0) {
+        [rows addObject:reading(@"wifi", @"channel", @"channel", channel.channelNumber)];
+    }
+    double rate = interface.transmitRate;
+    if (rate > 0 && rate <= 100000) {
+        [rows addObject:reading(@"wifi", @"link_rate", @"Mbps", lround(rate))];
+    }
+    return @{@"status": @"ready", @"rows": rows};
 }
 
 static NSDictionary *bluetooth(void) {
@@ -72,6 +86,28 @@ static NSDictionary *bluetooth(void) {
     return @{@"status": @"ready", @"rows": @[reading(@"bluetooth", @"advertisements", @"count", counter.count)]};
 }
 
+static NSDictionary *radio(void) {
+    io_iterator_t devices = IO_OBJECT_NULL;
+    kern_return_t result = IOServiceGetMatchingServices(kIOMainPortDefault,
+        IOServiceMatching("IOUSBHostDevice"), &devices);
+    if (result != KERN_SUCCESS) {
+        return @{@"status": @"usb-query-unavailable", @"rtl_candidates": @0, @"live_sampling": @NO};
+    }
+    NSUInteger candidates = 0;
+    io_service_t device;
+    while ((device = IOIteratorNext(devices)) != IO_OBJECT_NULL) {
+        NSNumber *vendor = CFBridgingRelease(IORegistryEntryCreateCFProperty(device, CFSTR("idVendor"), kCFAllocatorDefault, 0));
+        NSNumber *product = CFBridgingRelease(IORegistryEntryCreateCFProperty(device, CFSTR("idProduct"), kCFAllocatorDefault, 0));
+        if (vendor.unsignedIntValue == 0x0bda && (product.unsignedIntValue == 0x2832 || product.unsignedIntValue == 0x2838)) {
+            candidates++;
+        }
+        IOObjectRelease(device);
+    }
+    IOObjectRelease(devices);
+    return @{@"status": candidates > 0 ? @"possible-rtl-receiver" : @"no-known-rtl-usb-id",
+             @"rtl_candidates": @(candidates), @"live_sampling": @NO};
+}
+
 int main(int argc, const char **argv) {
     @autoreleasepool {
         if (argc != 2) return 64;
@@ -80,6 +116,7 @@ int main(int argc, const char **argv) {
         if ([module isEqualToString:@"wifi"]) result = wifi();
         if ([module isEqualToString:@"bluetooth"]) result = bluetooth();
         if ([module isEqualToString:@"network"]) result = network();
+        if ([module isEqualToString:@"radio"]) result = radio();
         if (!result) return 64;
         NSData *json = [NSJSONSerialization dataWithJSONObject:result options:0 error:nil];
         if (!json) return 1;

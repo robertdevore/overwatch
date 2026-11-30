@@ -19,10 +19,10 @@ export func connection() {
 
 export func migrate(db) {
     version := db_query(db, "PRAGMA user_version", [])
-    if failed(version) || version[0]["user_version"] > 1 {
+    if failed(version) || version[0]["user_version"] > 2 {
         return false
     }
-    if version[0]["user_version"] == 1 {
+    if version[0]["user_version"] == 2 {
         return true
     }
     if failed(db_begin_immediate(db)) {
@@ -40,7 +40,14 @@ export func migrate(db) {
         "CREATE TRIGGER IF NOT EXISTS asset_audit AFTER INSERT ON assets BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'asset-authorized',new.id); END",
         "CREATE TRIGGER IF NOT EXISTS finding_audit AFTER UPDATE OF state ON findings WHEN old.state != new.state BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'finding:' || new.state,new.id); END",
         "INSERT OR IGNORE INTO modules(id) VALUES ('wifi'),('bluetooth'),('network'),('radio')",
-        "PRAGMA user_version=1"
+        "CREATE TABLE IF NOT EXISTS alert_policy (module TEXT PRIMARY KEY REFERENCES modules(id), enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1)), cooldown_s INTEGER NOT NULL DEFAULT 300 CHECK(cooldown_s BETWEEN 0 AND 86400))",
+        "INSERT OR IGNORE INTO alert_policy(module) SELECT id FROM modules",
+        "CREATE TABLE IF NOT EXISTS alerts (id INTEGER PRIMARY KEY, series TEXT NOT NULL, source TEXT NOT NULL, module TEXT NOT NULL, sensor TEXT NOT NULL, subject TEXT NOT NULL, metric TEXT NOT NULL, finding_id INTEGER NOT NULL REFERENCES findings(id) ON DELETE CASCADE, first_ts INTEGER NOT NULL, last_ts INTEGER NOT NULL, count INTEGER NOT NULL DEFAULT 1, state TEXT NOT NULL DEFAULT 'open' CHECK(state IN ('open','acknowledged','resolved')), resolved_at INTEGER)",
+        "CREATE UNIQUE INDEX IF NOT EXISTS alert_open_series ON alerts(series) WHERE state!='resolved'",
+        "CREATE INDEX IF NOT EXISTS alert_recent_series ON alerts(series,resolved_at DESC)",
+        "CREATE TRIGGER IF NOT EXISTS alert_policy_audit AFTER UPDATE ON alert_policy WHEN old.enabled != new.enabled OR old.cooldown_s != new.cooldown_s BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'alert-policy:' || new.enabled || ':' || new.cooldown_s,new.module); END",
+        "CREATE TRIGGER IF NOT EXISTS alert_state_audit AFTER UPDATE OF state ON alerts WHEN old.state != new.state BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'alert:' || new.state,new.id); END",
+        "PRAGMA user_version=2"
     ]
     for sql in statements {
         if failed(db_execute(db, sql, [])) {
@@ -59,5 +66,17 @@ export func retain(db, days) {
     if type(days) != "int" || days < 1 || days > 365 {
         return false
     }
-    return !failed(db_execute(db, "DELETE FROM observations WHERE ingested < ? OR seq <= (SELECT MAX(seq)-100000 FROM observations)", [now() - days * 86400]))
+    if failed(db_begin_immediate(db)) {
+        return false
+    }
+    cutoff := now() - days * 86400
+    if failed(db_execute(db, "DELETE FROM observations WHERE ingested < ? OR seq <= (SELECT MAX(seq)-100000 FROM observations)", [cutoff])) || failed(db_execute(db, "DELETE FROM audit WHERE ts < ? OR id <= (SELECT MAX(id)-10000 FROM audit)", [cutoff])) {
+        db_rollback(db)
+        return false
+    }
+    if failed(db_commit(db)) {
+        db_rollback(db)
+        return false
+    }
+    return true
 }

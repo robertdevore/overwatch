@@ -62,3 +62,9 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere }
   .summary { grid-template-columns: repeat(2, 1fr) }
   .location { display: none }
 }
+#series { min-width: 0; max-width: 100%; flex: 1 1 160px }
+
+.alerts-panel { margin-bottom: 14px }
+#alerts { max-height: 300px; overflow: auto }
+
+#waterfall { height: 135px }

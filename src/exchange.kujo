@@ -41,7 +41,7 @@ export func inspect_bundle(text) {
             }
         }
         signature := to_string(row["module"]) + ":" + to_string(row["metric"]) + ":" + to_string(row["unit"])
-        if !contains(["wifi:signal:dBm","bluetooth:advertisements:count","network:interfaces_up:count","network:latency:ms","radio:power:dBFS"],signature) {
+        if !contains(["wifi:signal:dBm","wifi:noise:dBm","wifi:channel:channel","wifi:link_rate:Mbps","bluetooth:advertisements:count","network:interfaces_up:count","network:latency:ms","radio:power:dBFS"],signature) {
             return {"error":"Invalid measurement series"}
         }
         if type(row["samples"]) != "int" || row["samples"] < 1 || row["samples"] > 1000000 {

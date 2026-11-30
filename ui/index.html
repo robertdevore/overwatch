@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Overwatch</title>
 <link rel="stylesheet" href="/overwatch.css">
+<script defer src="/spectrum.js"></script>
 <script defer src="/overwatch.js"></script>
 </head>
 <body>
@@ -36,7 +37,7 @@
     <section class="summary" aria-label="Current view">
       <div><p>Source</p><strong id="source-status"></strong></div>
       <div><p>Observations shown</p><strong id="observation-count"></strong></div>
-      <div><p>Open findings shown</p><strong id="finding-count"></strong></div>
+      <div><p>Unresolved alerts shown</p><strong id="alert-count"></strong></div>
       <div><p>Latest measurement</p><strong id="freshness"></strong></div>
     </section>
     <div class="panels">
@@ -49,10 +50,24 @@
         <div id="modules"></div>
       </section>
     </div>
+    <section class="panel alerts-panel" id="radio-replay" hidden>
+      <header><h2>Synthetic spectrum replay</h2><button class="secondary" id="radio-play">Play</button></header>
+      <div class="plot">
+        <div class="inline">
+          <label for="radio-frame">Frame</label><input id="radio-frame" type="range" min="0" value="0">
+          <label for="radio-band">Band</label><select id="radio-band"><option value="all">Full band</option><option value="low">Lower half</option><option value="high">Upper half</option></select>
+        </div>
+        <p id="radio-summary" aria-live="off"></p>
+        <canvas id="spectrum" role="img"></canvas>
+        <canvas id="waterfall" role="img"></canvas>
+        <p>Waterfall intensity runs from −95 dBFS (dark) to −45 dBFS (bright). Newer frames appear at the top.</p>
+      </div>
+    </section>
     <div class="panels">
       <section class="panel"><header><h2>Findings and evidence</h2></header><div id="findings"></div></section>
       <section class="panel"><header><h2>Authorized equipment</h2></header><div id="assets"></div></section>
     </div>
+    <section class="panel alerts-panel"><header><h2>Current alerts</h2></header><div id="alerts"></div></section>
     <section class="panel">
       <header><h2>Observation log</h2></header>
       <div class="scroll"><table><thead><tr><th>Time</th><th>Module</th><th>Subject</th><th>Metric</th><th>Value</th><th>Quality</th><th>Evidence</th></tr></thead><tbody id="observations"></tbody></table></div>

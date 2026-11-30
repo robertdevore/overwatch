@@ -26,7 +26,7 @@ func poll(db) {
             result := spawn_process(["./.build/workstation", id], {"timeout_ms": 7000, "max_output_bytes": 4096, "inherit_env": false})
             if !failed(result) && result.success && !result.stdout_truncated {
                 envelope := parse_json(result.stdout)
-                if type(envelope) == "dict" && has_key(envelope, "rows") && has_key(envelope, "status") && type(envelope["rows"]) == "array" && len(envelope["rows"]) <= 1 {
+                if type(envelope) == "dict" && has_key(envelope, "rows") && has_key(envelope, "status") && type(envelope["rows"]) == "array" && len(envelope["rows"]) <= 4 {
                     if contains(["ready","interface-query-failed","wifi-unavailable","associated-signal-unavailable","bluetooth-unavailable-or-permission-required"], envelope["status"]) {
                         health = envelope["status"]
                     }
@@ -63,7 +63,8 @@ if failed(days) || days < 1 || days > 365 {
     print("Retention must be 1 to 365 days")
     exit(1)
 }
-while true {
+stop_file := env("OVERWATCH_STOP_FILE")
+while stop_file == "" || !file_exists(stop_file) {
     if !poll(db) {
         print("Collector poll failed")
     }
