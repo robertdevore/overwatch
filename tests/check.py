@@ -934,7 +934,7 @@ def main():
                     run(env, APP, "asset-evidence", "activity-host", "link", signals[-1]["digest"], "Activity view fixture")
                     run(dict(env, OVERWATCH_LOG_LEVEL="info"), APP, "supervisor-event", "OW-COLLECTOR-RETRY")
                     with sqlite3.connect(state / "overwatch.sqlite") as database:
-                        database.execute("INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'network-configuration-change:addresses,primary-dns','network')")
+                        database.execute("INSERT INTO audit(ts,action,subject) VALUES(?,'network-configuration-change:addresses,primary-dns','network')", (int(time.time()),))
                     print(run(env, "node", "tests/browser.mjs", base, str(key_file)).strip())
             finally:
                 server.terminate()
