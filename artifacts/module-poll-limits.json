@@ -1,0 +1,59 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "b645103b3c804b65ab63e6783ae60a9ae3665066",
+  "implementation_commit": "29e6dde25b2e8487d49f2b48d77738cc5efa9fd7",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "kujo": "1.10.0",
+  "schema": 24,
+  "checks": {
+    "schema_23_upgrade_defaults_and_retained_measurements": "pass",
+    "authenticated_bounded_poll_settings_timeline_and_restore": "pass",
+    "isolated_timeout_truncation_and_unaffected_module": "pass",
+    "native_wifi_output_limit_and_network_poll": "pass",
+    "chromium_controls_and_intel_webkit": "pass"
+  },
+  "chromium_integration_wall_seconds": 69.969,
+  "isolated_adapter_budget_test_wall_seconds": 3.184,
+  "desktop_install_wall_seconds": 19.11,
+  "native_network_poll": {
+    "module": "network",
+    "timeout_ms": 3000,
+    "output_bytes": 1024,
+    "observations": 1,
+    "health": "ready"
+  },
+  "native_wifi_poll": {
+    "qualified_live_output_limit": true,
+    "cases": {
+      "256": {
+        "timeout_ms": 3000,
+        "output_bytes": 256,
+        "observations": 0,
+        "health": "adapter-output-limit"
+      },
+      "4096": {
+        "timeout_ms": 3000,
+        "output_bytes": 4096,
+        "observations": 8,
+        "health": "ready"
+      }
+    }
+  },
+  "local_archive": {
+    "name": "Overwatch-macOS-x86_64-module-poll-limits.tar.gz",
+    "bytes": 20698260,
+    "sha256": "507fd5a56d122b14aa5e8e8b827432cdaa75218a96f892d3a566b7a79d5192c5",
+    "verified_files": 76
+  },
+  "eval": {
+    "run_id": "eval-5a08d0cc-e438-486b-a2ae-52f2eb08ab44",
+    "passed": 10,
+    "failed": 0,
+    "verdict": "pass"
+  },
+  "earlier_integration_timeout": {
+    "deadline_seconds": 60,
+    "standalone_wall_seconds": 76.41,
+    "new_deadline_seconds": 120
+  }
+}

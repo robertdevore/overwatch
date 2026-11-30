@@ -290,3 +290,11 @@ All nine Eval checks passed. Intel installation and embedded WebKit rendered the
 Schema 23 upgrades retain earlier observations and default each module to all installed types. Fixtures covered selective Wi-Fi persistence, Bluetooth monitor pause and resumption, and router measurement filtering with separate authorized snapshots. The TLS sensor fixture acknowledged filtered measurements with a zero stored count and recognized a retry. The native sensor agent also passed.
 
 Two isolated network polls both reached ready state. The empty policy retained zero observations and the interface-count policy retained one. Authenticated controls, audit history, backup and restore, and Chromium checks passed. Intel installation and embedded WebKit displayed the controls in 15.35 seconds. All nine Eval checks passed. The extracted signed archive matched 75 files. See the [observation policy receipt](../artifacts/module-observations.json).
+
+## Native adapter poll limit checkpoint
+
+Schema 24 upgrades preserve prior observations and inherit the built-in budgets. A temporary application copy used a slow Wi-Fi fixture, an oversized Bluetooth fixture and a healthy network fixture in the same collector cycle. It verified timeout and output-limit warnings, one retained network observation, and no writes from either failed adapter. Backup and restore preserved the overrides, and the authenticated dashboard saved and reset them.
+
+The real Intel Wi-Fi adapter produced an output-limit state and zero retained records at 256 bytes. It retained eight observations and reported ready at 4,096 bytes. The network adapter retained one observation under a 3,000 ms and 1,024-byte budget. Neither test recorded network identifiers in the receipt.
+
+The initial Eval integration reached its 60-second deadline. The same Chromium integration finished independently in 76.41 seconds. After extending its deadline to 120 seconds, it passed in 69.97 seconds with the same assertions. All ten Eval checks passed. Intel installation and embedded WebKit passed in 19.11 seconds. The extracted signed archive matched 76 files. See the [native adapter poll limit receipt](../artifacts/module-poll-limits.json).
