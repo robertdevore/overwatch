@@ -68,6 +68,23 @@
       <section class="panel"><header><h2>Findings and evidence</h2></header><div id="findings"></div></section>
       <section class="panel" id="asset-panel"><header><h2>Authorized equipment</h2></header><div id="assets"></div></section>
     </div>
+    <details class="panel alerts-panel" id="report-tools">
+      <summary>Reports and workflows</summary>
+      <div class="note">
+        <form id="generate-report" class="inline">
+          <label>Report type <select id="report-type" required></select></label>
+          <label>Export format <select id="report-format"><option value="json">JSON</option><option value="csv">CSV</option><option value="markdown">Markdown</option><option value="html">HTML</option><option value="bundle">Evidence bundle</option></select></label>
+          <button type="submit">Generate report</button>
+          <button class="secondary" type="button" id="export-report" disabled>Download</button>
+        </form>
+        <p>Reports use the selected data source and date range. Without dates, the report type supplies its standard window.</p>
+        <p id="report-status" role="status"></p>
+        <div id="report-preview" hidden></div>
+        <h3>Scheduled workflows</h3>
+        <button class="secondary" id="reload-jobs" type="button">Refresh workflows</button>
+        <ul id="job-list"></ul>
+      </div>
+    </details>
     <section class="panel alerts-panel"><header><h2>Intelligence timeline</h2></header><div id="timeline"></div></section>
     <section class="panel alerts-panel" id="alert-panel"><header><h2>Current alerts</h2></header><div id="alerts"></div></section>
     <section class="panel">

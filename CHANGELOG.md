@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Twelve deterministic report types with JSON, CSV, Markdown, HTML and evidence bundle exports.
+- Explicit local report and evidence verification schedules with bounded, digest-checked run history.
+
 - Historical playback projects dispositions at the selected cutoff and includes an intelligence and configuration timeline.
 - Analysts can annotate, link evidence, dismiss, mark false positives, acknowledge, resolve and reopen findings. Schema 3 preserves retained legacy dispositions.
 - Reproduce detector results from retained baseline readings through the dashboard, CLI or local API.

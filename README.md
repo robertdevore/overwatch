@@ -22,6 +22,7 @@ All collectors start disabled. To enable authorized workstation Wi-Fi, run `./ov
 
 ## Reference
 
+- [Reports and local workflows](docs/reporting.md)
 - [Operation, CLI, backup and recovery](docs/operations.md)
 - [Architecture, analytical method and evidence](docs/architecture.md)
 - [Local API and Citadel exchange contract](docs/contracts.md)

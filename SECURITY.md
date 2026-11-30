@@ -14,3 +14,5 @@ The workstation is a single-user trust boundary. Run it as an ordinary OS user. 
 | Supply chain | Runtime version check and narrowly scoped Apple frameworks. Build with the local SDK. | Authenticate the Kujo executable and source checkout through your organization before use. |
 
 Repeatable sanity checks live in `tests/check.py`. Report suspected issues privately to the repository owner. Include the affected version and minimal synthetic evidence. Omit dashboard keys, actual environmental observations and private backups.
+
+The local workflow runner accepts only registered report and integrity verification operations. Owner-only CLI configuration is required to change schedules. Stored reports can contain authorized asset labels and retained evidence references. They follow the same retention age as observations and have independent count and size limits. Bundle and stored-result digests check integrity without authenticating database provenance. Report serialization escapes untrusted text for HTML and spreadsheet use.

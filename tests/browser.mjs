@@ -70,6 +70,16 @@ try {
   await until(() => evaluate('document.getElementById("observation-count").textContent === "36"'));
   assert.equal(await evaluate('document.getElementById("source-status").textContent'), "Synthetic replay");
   assert.match(await evaluate('document.getElementById("chart").getAttribute("aria-label")'), /9 readings/);
+  await evaluate('document.querySelector("#report-tools summary").click()');
+  await until(() => evaluate('document.getElementById("report-type").options.length === 12'));
+  await evaluate('document.getElementById("generate-report").requestSubmit()');
+  await until(() => evaluate('document.getElementById("report-preview").textContent.includes("36 measurements")'));
+  assert.equal(await evaluate('document.getElementById("export-report").disabled'), false);
+  assert.match(await evaluate('document.getElementById("job-list").textContent'), /fixture-brief/);
+  await evaluate('Array.from(document.querySelectorAll("#job-list li")).find(row => row.textContent.includes("verify-workstation")).querySelector("button").click()');
+  await until(() => evaluate('document.getElementById("report-preview").textContent.includes("overwatch.verification/v1")'));
+  assert.equal(await evaluate('document.getElementById("export-report").disabled'), true);
+  await evaluate('document.querySelector("#report-tools summary").click()');
   await evaluate('document.querySelector("#observations button").click()');
   await until(() => evaluate('document.getElementById("evidence").open'));
   assert.equal(await evaluate('JSON.parse(document.getElementById("evidence-body").textContent).verified'), true);

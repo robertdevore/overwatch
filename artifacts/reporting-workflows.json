@@ -1,0 +1,29 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "0c66a37cfa0c3658ed777d0b1237e7f8f7b77806",
+  "kujo": "1.10.0",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "database_schema": 4,
+  "checks": {
+    "spec": "pass",
+    "integration_cli_api_and_chromium": "pass",
+    "report_types_tested": 12,
+    "presets_tested": [
+      "report",
+      "verify"
+    ],
+    "concurrent_single_claim": "pass",
+    "interrupted_claim_recovery": "pass",
+    "schema_three_migration": "pass",
+    "tampered_bundle_rejected": "pass",
+    "altered_snapshot_restore_rejected": "pass"
+  },
+  "integration_wall_seconds": 15.03,
+  "eval": {
+    "run_id": "eval-f00084a2-acbd-4a0b-91de-4f75c4f35e6f",
+    "passed": 2,
+    "failed": 0,
+    "verdict": "pass"
+  },
+  "runledger": "2026-11-30-codex-overwatch-reporting-and-local-workflow-qualification-001"
+}

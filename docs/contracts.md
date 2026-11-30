@@ -30,3 +30,16 @@ Cursor queries return at most 250 results in ascending sequence order. Advance t
 ## Citadel summary exchange v1
 
 `overwatch exchange local` or `overwatch exchange synthetic` explicitly creates a local envelope. It declares `overwatch.environment-summary/v1`, producer version, digest algorithm, digest and the exact UTF-8 `payload_json` string. The digest is SHA-256 of those payload bytes. Receiver validation checks the envelope, type, digest, whitelisted measurement series and aggregate consistency. The recipient can run `overwatch exchange-verify PATH` without importing any data. The schema has no identifiers, precise timestamps, notes, credentials, raw source data or findings. Sample counts and extrema still disclose aggregate operating conditions, so review exports before sharing. The included fixture is synthetic. No integration endpoint, automatic delivery or Citadel installation is required.
+
+## Reports and workflows
+
+Require the dashboard key on every route.
+
+| Method | Path | Details |
+|---|---|---|
+| GET | `/api/v1/report-types` | Report identifier, title, standard interval and coverage family |
+| GET | `/api/v1/reports` | `kind`, `source`, `since`, exclusive `until`, and optional `format` |
+| GET | `/api/v1/jobs` | Workflow definitions, execution scope and status. Supply `name` for recent run history. |
+| GET | `/api/v1/job-result` | Completed run `id` and optional `format`. Verification results use JSON only. |
+
+See [reports and local workflows](reporting.md) for report coverage, formats, schedule controls and result retention.

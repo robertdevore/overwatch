@@ -76,6 +76,139 @@ function list(node, items, render, empty) {
   node.replaceChildren(...(items.length ? items.map(render) : [element("p", empty, "note")]));
 }
 
+let reportTypes = [];
+let generatedReport;
+let catalogRequest;
+
+function clearReport() {
+  generatedReport = undefined;
+  byId("export-report").disabled = true;
+  byId("report-preview").hidden = true;
+  byId("report-preview").replaceChildren();
+  byId("report-status").textContent = "";
+}
+
+async function loadJobs() {
+  const requestGeneration = generation;
+  const jobs = await api("jobs");
+  if (generation !== requestGeneration || !key) return;
+  list(byId("job-list"), jobs, job => {
+    const node = element("li", `${job.name} · ${job.kind} · ${job.enabled ? "Next due " + time(job.next_due) : "Disabled"} · ${job.last_status ?? "No runs"}`);
+    if (job.last_status === "completed") {
+      node.append(" ", button("View result", async () => {
+        try {
+          const result = await api("job-result?id=" + job.last_run_id);
+          if (!key || generation !== requestGeneration) return;
+          const report = result.schema === "overwatch.report/v1";
+          showReport(result, report ? "job-result?id=" + job.last_run_id : undefined);
+        } catch (error) {
+          byId("report-status").textContent = error.message;
+        }
+      }));
+    }
+    return node;
+  }, "No scheduled workflows.");
+}
+
+function showReport(report, path) {
+  const preview = byId("report-preview");
+  preview.hidden = false;
+  if (report.schema === "overwatch.report/v1") {
+    const findings = element("ul");
+    for (const row of report.findings) {
+      const item = element("li", `${row.title} · ${row.reproduction}`);
+      item.append(element("p", row.evidence_digest));
+      findings.append(item);
+    }
+    preview.replaceChildren(element("h3", report.title), element("p", `${report.source} · ${time(report.period.since)} to ${time(report.period.until_exclusive)}`),
+      element("p", report.summary), findings, ...report.collection_limits.map(item => element("p", item)));
+  } else {
+    preview.replaceChildren(element("pre", JSON.stringify(report, null, 2)));
+  }
+  generatedReport = path;
+  byId("export-report").disabled = !path;
+  byId("report-status").textContent = "";
+}
+
+async function reportQuery(kind) {
+  const params = query();
+  params.delete("latest");
+  params.set("kind", kind.id);
+  let until = Number(params.get("until"));
+  if (params.has("until")) {
+    until += 1;
+  } else if (params.get("source") === "synthetic") {
+    const fixtureRows = await api("observations?source=synthetic&latest=1");
+    until = fixtureRows.length ? Math.max(...fixtureRows.map(row => row.ts)) + 1 : Math.floor(Date.now() / 1000);
+  } else {
+    until = Math.floor(Date.now() / 1000);
+  }
+  params.set("until", String(until));
+  if (!params.has("since")) params.set("since", String(Math.max(0, until - kind.seconds)));
+  return "reports?" + params;
+}
+
+byId("report-tools").addEventListener("toggle", async () => {
+  if (!byId("report-tools").open || !key) return;
+  const requested = generation;
+  try {
+    if (!reportTypes.length) {
+      catalogRequest ??= api("report-types");
+      const types = await catalogRequest;
+      if (!key || generation !== requested) return;
+      reportTypes = types;
+      byId("report-type").replaceChildren(...types.map(kind => {
+        const option = element("option", kind.title);
+        option.value = kind.id;
+        return option;
+      }));
+    }
+    await loadJobs();
+  } catch (error) {
+    if (generation === requested) byId("report-status").textContent = error.message;
+  } finally {
+    catalogRequest = undefined;
+  }
+});
+byId("reload-jobs").addEventListener("click", () => loadJobs().catch(error => {
+  byId("report-status").textContent = error.message;
+}));
+byId("generate-report").addEventListener("submit", async event => {
+  event.preventDefault();
+  const kind = reportTypes.find(type => type.id === byId("report-type").value);
+  if (!kind) return;
+  const requested = generation;
+  clearReport();
+  byId("report-status").textContent = "Generating report…";
+  try {
+    const path = await reportQuery(kind);
+    const report = await api(path);
+    if (generation === requested && key) showReport(report, path);
+  } catch (error) {
+    if (generation === requested) byId("report-status").textContent = error.message;
+  }
+});
+byId("export-report").addEventListener("click", async () => {
+  const selected = generatedReport;
+  if (!selected) return;
+  const format = byId("report-format").value;
+  const extension = {json:"json",csv:"csv",markdown:"md",html:"html",bundle:"json"};
+  try {
+    const response = await fetch("/api/v1/" + selected + "&format=" + format, { headers: { "X-Overwatch-Key":key }, signal:AbortSignal.timeout(8000) });
+    if (!response.ok) throw new Error(`Export failed (${response.status})`);
+    const contents = await response.blob();
+    if (generatedReport !== selected || !key) return;
+    const url = URL.createObjectURL(contents);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `overwatch-${format}.${extension[format]}`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (error) {
+    byId("report-status").textContent = error.message;
+  }
+});
+
 function renderModule(module) {
   const container = element("div", "", "row");
   const label = element("div");
@@ -399,6 +532,9 @@ byId("lock").addEventListener("click", () => {
   key = "";
   generation++;
   rows = [];
+  clearReport();
+  byId("job-list").replaceChildren();
+  byId("report-tools").open = false;
   radioReplay.hide();
   byId("workspace").hidden = true;
   byId("unlock").hidden = false;
@@ -417,6 +553,7 @@ byId("lock").addEventListener("click", () => {
 });
 function redraw() {
   generation++;
+  clearReport();
   initialView = true;
   refresh();
 }

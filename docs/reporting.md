@@ -1,0 +1,53 @@
+# Reports and local workflows
+
+## Generate a report
+
+Open **Reports and workflows** in the dashboard or run the CLI.
+
+```sh
+./overwatch brief-types
+./overwatch brief daily synthetic 1780000000 1780000700 markdown
+./overwatch brief evidence synthetic 1780000000 1780000700 bundle > evidence.json
+./overwatch brief-verify evidence.json
+```
+
+Use `local` for retained workstation data and `synthetic` for fixtures. CLI and API periods take Unix seconds with an inclusive start and exclusive end. The dashboard treats its selected playback cutoff as inclusive and adds one second when requesting a report. Without dates, the dashboard selects the standard report window ending at the current time or latest synthetic measurement. A manual download generates the requested format from the selected interval. A scheduled download exports the stored snapshot.
+
+| Report | Standard window | Coverage |
+|---|---:|---|
+| Daily Environmental Briefing | 1 day | Measurements and findings across modules |
+| Weekly Intelligence Summary | 7 days | Measurement patterns and findings |
+| Monthly Network Health Assessment | 30 days | Network measurements |
+| Wireless Environment Assessment | 1 day | Wi-Fi and Bluetooth measurements |
+| Registered Equipment Availability Report | 7 days | Authorized equipment registry and explicit availability gaps |
+| Radio Activity Assessment | 1 day | RF measurement summaries for the selected source |
+| Infrastructure Change Report | 7 days | Retained workstation configuration and equipment registration events |
+| Sensor Health Report | 1 day | Retained workstation adapter outcome transitions |
+| Significant Event Report | 7 days | Timeline excerpt and evidence-linked findings |
+| Baseline Comparison Report | 7 days | Current and preceding window summaries and detector comparisons |
+| Evidence Review | 7 days | Findings, verified reproduction inputs, observation digests and timeline excerpt |
+| System Diagnostics Report | 1 day | Current local collection and SQLite page status |
+
+Measurements are grouped by module, metric and unit. Each preceding window has the same duration where the requested dates permit it. Comparisons group the retained readings for each metric, so results may combine different subjects. A channel is categorical and has no mean. Finding reports reproduce a bounded subset of analytical conclusions, include relevant evidence digests and omit findings dismissed or marked false positive at the cutoff.
+
+Reports use deterministic data and templates. Synthetic reports omit workstation-only service state and asset records. A registry entry does not establish equipment availability. Receiver-backed radio measurements and remote sensor data remain unqualified. Empty sections are valid coverage gaps. Report generators do not use an AI provider.
+
+JSON preserves the full typed report. CSV is a section/record/field/value export and escapes spreadsheet formulas in text. Markdown and standalone HTML are rendered locally. Print the HTML from a browser to create a PDF. The evidence bundle contains the exact report JSON and its SHA-256 digest. Verifying a bundle checks the bytes and envelope schema. It supplies neither a signature nor copies of the underlying observations. A report can contain private infrastructure labels and evidence references. Review it before sharing.
+
+## Schedule a workflow
+
+```sh
+./overwatch schedule evening-brief report daily local 1440
+./overwatch schedule weekly-radio report radio synthetic 10080
+./overwatch schedule check-evidence verify 60
+./overwatch jobs
+./overwatch job-runs evening-brief
+./overwatch job-result 1 markdown
+./overwatch job-enable evening-brief off
+```
+
+Creating or reenabling a job makes it due for the next collector pass. Intervals range from 5 minutes to 30 days and run relative to the last claim. A stopped collector leaves work due. Restarting coalesces missed intervals into one run. The authenticated dashboard shows schedules and permits locally reading completed outputs. CLI `jobs-tick` runs one due job for installations where an external supervisor already controls execution.
+
+Local report jobs use the current clock. Synthetic report jobs use the latest retained fixture timestamp when available. The verification preset checks the most recent 1,024 retained local observation digests. Use `overwatch verify` for a full observation scan. Existing collector settings continue to control native acquisition and retention. Report jobs never start collection themselves.
+
+Jobs are limited to 24 configured names, eight retained runs per job and 64 KiB per stored result. A 60-second claim lease detects interrupted workers. Claims and due times are updated atomically across collectors. Result digests are checked when read. Results expire under the workstation retention policy. Schedule controls require access to the owner-only state directory via the CLI. Jobs have fixed local operations, with no executable templates, arbitrary shell commands, automatic external notification or disclosure. Automated backup destinations, distributed scheduling and additional workflow actions remain open.

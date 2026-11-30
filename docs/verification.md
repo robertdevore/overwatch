@@ -59,3 +59,9 @@ The current code is suitable for private workstation evaluation. The release can
 Schema 3 verification exercised legacy disposition migration, current and historical review transcripts, sequence-bounded history, same-source evidence links, detector reproduction, expired evidence, and detection of changed stored score inputs. The Chromium flow saved an analyst note, reproduced a finding, and confirmed that replay hides controls and reviews added after the cutoff. The native test again observed Wi-Fi, Bluetooth and host network metrics. No compatible RTL USB candidate was detected.
 
 The [historical intelligence receipt](../artifacts/historical-intelligence.json) records the repeated synthetic microbenchmark. This run observed 441.27 ingested rows/s and 5.499 ms averaged over 100 bounded history queries. The initial workstation and schema 3 benchmarks ran separately on the same host. These runs do not isolate the cause of their performance difference.
+
+## Reporting and workflow checkpoint
+
+Schema 4 tests exercised all 12 report types, report window boundaries, previous-window comparison, detector reproduction in report evidence, HTML and CSV escaping, and detection of tampered bundles. Two concurrent workers competed for one eligible job and produced a single completed run. A supervised collector marked an expired verification claim interrupted and completed the newly due job. Restore preserved schema 3 finding reviews and rejected an altered stored report.
+
+The reported 15.03-second wall time covers the complete local integration suite with the Chromium workflow. See the [reporting and workflows receipt](../artifacts/reporting-workflows.json).
