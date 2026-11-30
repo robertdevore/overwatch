@@ -1,0 +1,28 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "b514c81e4886d72827aec4b46b301d354754f11a",
+  "implementation_commit": "f0a72629c1934cdcae001740744c86cb68eab4c2",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "kujo": "1.10.0",
+  "checks": {
+    "authenticated_baseline_samples_match_reproduced_scores": "pass",
+    "expired_inputs_omit_reproduction_points": "pass",
+    "correlation_preserves_timing_roles_and_evidence_availability": "pass",
+    "chromium_render_playback_keyboard_inspection_and_lock": "pass",
+    "intel_desktop_install_and_embedded_webkit_finding_plots": "pass"
+  },
+  "chromium_integration_wall_seconds": 29.149,
+  "desktop_install_wall_seconds": 13.41,
+  "local_archive": {
+    "name": "Overwatch-macOS-x86_64-finding-visuals.tar.gz",
+    "bytes": 20695349,
+    "sha256": "f18e85430007c8bc019204eb73195988986cfdc22901713eb6a88d8a0e1c9610",
+    "verified_files": 73
+  },
+  "eval": {
+    "run_id": "eval-d6c2a2da-1984-4a14-8449-2411b232ffdf",
+    "passed": 9,
+    "failed": 0,
+    "verdict": "pass"
+  }
+}

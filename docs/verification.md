@@ -254,3 +254,9 @@ Chromium exercised numeric and categorical chart modes, quality and time filters
 A separate headless Chromium probe timed 25 redraws per mode on a 250-reading synthetic series. Synchronous handler P95 was 10.5 ms for time series, 8.6 ms for area, 11.4 ms for distribution and 34.1 ms for the heatmap. The probe timed the input handler, canvas drawing calls and DOM updates. Browser presentation time and paired scatter performance remain unmeasured.
 
 The Intel desktop installation and WebKit suite took 14.90 seconds and rendered the synthetic area chart. The extracted signed archive matched the tested bundle in 72 files. See the [measurement history receipt](../artifacts/history-charts.json).
+
+## Finding evidence plots checkpoint
+
+The replay test checked that the authenticated sample response carries the same digests, mean and target delta as the verified analysis. Expired baseline inputs left the reproduction status available and withheld plotting samples. Correlation fixtures checked the stored lookback, observations with both evidence roles, and availability after retention removes a linked observation.
+
+Chromium checked rendered baseline and correlation marks, playback labels, keyboard evidence inspection and clearing the plots on lock. The integration suite took 29.15 seconds. All nine Eval checks passed. Intel installation and embedded WebKit exercised both plots with synthetic replay in 13.41 seconds. The extracted signed archive matched 73 files. See the [finding evidence plots receipt](../artifacts/finding-visuals.json).
