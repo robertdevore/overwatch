@@ -2,7 +2,7 @@ from src.store import failed
 from src.observations import valid_identifier
 
 export func module_list(db) {
-    return db_query(db, "SELECT * FROM modules ORDER BY id", [])
+    return db_query(db, "SELECT id,enabled,interval_s,last_attempt,CASE WHEN enabled=1 AND last_attempt IS NOT NULL AND last_attempt+MAX(interval_s*2,30)<? THEN 'stale' ELSE health END AS health FROM modules ORDER BY id", [now()])
 }
 
 export func configure_module(db, id, enabled, interval) {
