@@ -1,0 +1,57 @@
+from src.store import failed
+from src.observations import verify_record
+from src.analysis import deviation
+
+export func replay_finding(db, id, source, until) {
+    rows := db_query(db, "SELECT o.*, f.method, f.evidence FROM findings f JOIN observations o ON o.seq=f.id WHERE f.id=? AND (?='' OR o.source=?) AND o.ts<=? AND (o.source='synthetic' OR CAST(o.ingested AS INTEGER)<=?)", [id,source,source,until,until])
+    if failed(rows) {
+        return {"status":"storage-error"}
+    }
+    if len(rows) != 1 {
+        return {"status":"missing"}
+    }
+    target := rows[0]
+    if target["method"] != "rolling-sample-deviation-v1" {
+        return {"status":"unsupported-method"}
+    }
+    evidence := parse_json(target["evidence"])
+    if !verify_record(target) || type(evidence) != "dict" || has_key(evidence,"baseline_digests")==0 || type(evidence["baseline_digests"]) != "array" || len(evidence["baseline_digests"]) < 5 || len(evidence["baseline_digests"]) > 32 {
+        return {"status":"evidence-mismatch"}
+    }
+    baseline := []
+    seen := []
+    for digest in evidence["baseline_digests"] {
+        if type(digest) != "string" || len(digest) != 64 || contains(seen,digest) {
+            return {"status":"evidence-mismatch"}
+        }
+        seen = append(seen,digest)
+        samples := db_query(db, "SELECT * FROM observations WHERE digest=?", [digest])
+        if failed(samples) {
+            return {"status":"storage-error"}
+        }
+        if len(samples) == 0 {
+            return {"status":"baseline-unavailable"}
+        }
+        sample := samples[0]
+        if !verify_record(sample) || sample["quality"] != "good" || sample["ts"] >= target["ts"] || sample["ts"] < target["ts"]-604800 || sample["seq"] >= id {
+            return {"status":"evidence-mismatch"}
+        }
+        for key in ["source","module","sensor","subject","metric","unit"] {
+            if sample[key] != target[key] {
+                return {"status":"evidence-mismatch"}
+            }
+        }
+        baseline = append(baseline,sample)
+    }
+    result := deviation(target,baseline)
+    matches := result["triggered"] && target["quality"] == "good"
+    for key in ["sample_count","mean","sd","delta","threshold"] {
+        if has_key(evidence,key)==0 || result[key] != evidence[key] {
+            matches = false
+        }
+    }
+    if !matches {
+        return {"status":"analysis-mismatch","finding_id":id,"recomputed":result}
+    }
+    return {"status":"reproduced","finding_id":id,"method":target["method"],"observation_digest":target["digest"],"baseline_digests":seen,"recomputed":result}
+}

@@ -28,7 +28,7 @@ if [ "${1:-}" = restore ]; then
     [ -f "$backup" ] || { echo "Backup file is missing" >&2; exit 1; }
     database_check=$(sqlite3 -readonly "$backup" 'PRAGMA quick_check; PRAGMA user_version;')
     case "$database_check" in
-      "$(printf 'ok\n1')"|"$(printf 'ok\n2')") ;;
+      "$(printf 'ok\n1')"|"$(printf 'ok\n2')"|"$(printf 'ok\n3')") ;;
       *) echo "Backup is corrupt or has an incompatible schema" >&2; exit 1 ;;
     esac
     mkdir -m 700 "$OVERWATCH_STATE" || { echo "Restore requires a new state directory" >&2; exit 1; }

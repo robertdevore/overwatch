@@ -19,14 +19,22 @@ export func connection() {
 
 export func migrate(db) {
     version := db_query(db, "PRAGMA user_version", [])
-    if failed(version) || version[0]["user_version"] > 2 {
+    if failed(version) || version[0]["user_version"] > 3 {
         return false
     }
-    if version[0]["user_version"] == 2 {
+    if version[0]["user_version"] == 3 {
         return true
     }
     if failed(db_begin_immediate(db)) {
         return false
+    }
+    current := db_query(db, "PRAGMA user_version", [])
+    if failed(current) || current[0]["user_version"] > 3 {
+        db_rollback(db)
+        return false
+    }
+    if current[0]["user_version"] == 3 {
+        return !failed(db_commit(db))
     }
     statements := [
         "CREATE TABLE IF NOT EXISTS modules (id TEXT PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 0 CHECK(enabled IN (0,1)), interval_s INTEGER NOT NULL DEFAULT 60 CHECK(interval_s BETWEEN 15 AND 3600), last_attempt INTEGER, health TEXT NOT NULL DEFAULT 'idle')",
@@ -47,7 +55,15 @@ export func migrate(db) {
         "CREATE INDEX IF NOT EXISTS alert_recent_series ON alerts(series,resolved_at DESC)",
         "CREATE TRIGGER IF NOT EXISTS alert_policy_audit AFTER UPDATE ON alert_policy WHEN old.enabled != new.enabled OR old.cooldown_s != new.cooldown_s BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'alert-policy:' || new.enabled || ':' || new.cooldown_s,new.module); END",
         "CREATE TRIGGER IF NOT EXISTS alert_state_audit AFTER UPDATE OF state ON alerts WHEN old.state != new.state BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'alert:' || new.state,new.id); END",
-        "PRAGMA user_version=2"
+        "CREATE TABLE IF NOT EXISTS finding_reviews (seq INTEGER PRIMARY KEY AUTOINCREMENT, finding_id INTEGER NOT NULL REFERENCES findings(id) ON DELETE CASCADE, recorded_at INTEGER NOT NULL, action TEXT NOT NULL CHECK(action IN ('state','note','link')), value TEXT NOT NULL)",
+        "CREATE INDEX IF NOT EXISTS finding_reviews_history ON finding_reviews(finding_id,recorded_at DESC,seq DESC)",
+        "CREATE INDEX IF NOT EXISTS finding_reviews_state ON finding_reviews(finding_id,recorded_at DESC,seq DESC) WHERE action='state'",
+        "INSERT INTO finding_reviews(finding_id,recorded_at,action,value) SELECT f.id,a.ts,'state',substr(a.action,9) FROM audit a JOIN findings f ON a.subject=CAST(f.id AS TEXT) WHERE a.action IN ('finding:open','finding:acknowledged','finding:resolved') ORDER BY a.id",
+        "INSERT INTO finding_reviews(finding_id,recorded_at,action,value) SELECT f.id,unixepoch(),'state',f.state FROM findings f WHERE f.state!=COALESCE((SELECT r.value FROM finding_reviews r WHERE r.finding_id=f.id AND r.action='state' ORDER BY r.recorded_at DESC,r.seq DESC LIMIT 1),'open')",
+        "CREATE INDEX IF NOT EXISTS audit_timeline ON audit(ts DESC,id DESC)",
+        "CREATE INDEX IF NOT EXISTS observation_source_time ON observations(source,ts DESC,seq DESC)",
+        "CREATE TRIGGER IF NOT EXISTS module_health_audit AFTER UPDATE OF health ON modules WHEN old.health != new.health AND new.enabled=1 BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'module-health:' || new.health,new.id); END",
+        "PRAGMA user_version=3"
     ]
     for sql in statements {
         if failed(db_execute(db, sql, [])) {

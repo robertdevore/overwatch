@@ -1,7 +1,10 @@
 from src.store import connection, migrate, failed
-from src.observations import verify_record
+from src.observations import verify_record, valid_identifier
 from src.alerts import alert_list, update_alert
-from src.service import module_list, configure_module, update_finding, history, findings, latest_history, latest_findings
+from src.service import module_list, configure_module, observation_page, finding_page, history_filter
+from src.reviews import add_review, review_entries
+from src.replay import replay_finding
+from src.timeline import timeline
 
 port := env_int("OVERWATCH_PORT", 8754)
 db := connection()
@@ -167,41 +170,94 @@ server := server.route("GET", "/api/v1/assets", func(req) {
     }
     return deliver(db_query(db, "SELECT * FROM assets ORDER BY id LIMIT 250", []))
 })
+func query_filters(req) {
+    after := to_int(param(req,"after","0"))
+    since := to_int(param(req,"since","0"))
+    until := to_int(param(req,"until",to_string(to_int(now()))))
+    module := param(req,"module","")
+    latest := param(req,"latest","")
+    if failed(after) || failed(since) || failed(until) || after < 0 || since < 0 || until < since || !contains(["","wifi","bluetooth","network","radio"],module) || !contains(["","0","1"],latest) {
+        return {}
+    }
+    filter := history_filter(module,after,until,latest=="1")
+    filter["since"] = since
+    for key in ["sensor","subject","metric","digest","severity","confidence"] {
+        val := param(req,key,"")
+        if val != "" && !valid_identifier(val) {
+            return {}
+        }
+        filter[key] = val
+    }
+    return filter
+}
+
 server := server.route("GET", "/api/v1/observations", func(req) {
     if !authorized(req) {
         return denied()
     }
-    after := to_int(param(req, "after", "0"))
-    until := to_int(param(req, "until", to_string(to_int(now()))))
-    module := param(req, "module", "")
-    if failed(after) || failed(until) || after < 0 || until < 0 || !contains(["","wifi","bluetooth","network","radio"], module) {
+    filter := query_filters(req)
+    if len(filter) == 0 {
         return respond(400, {"error":"Invalid history query"})
     }
-    if param(req, "latest", "") == "1" {
-        return deliver(latest_history(db, source_for(req), module, until))
-    }
-    return deliver(history(db, source_for(req), module, after, until))
+    return deliver(observation_page(db, source_for(req), filter))
 })
 server := server.route("GET", "/api/v1/findings", func(req) {
     if !authorized(req) {
         return denied()
     }
-    after := to_int(param(req, "after", "0"))
-    until := to_int(param(req, "until", to_string(to_int(now()))))
-    if failed(after) || failed(until) || after < 0 || until < 0 {
+    filter := query_filters(req)
+    if len(filter) == 0 {
         return respond(400, {"error":"Invalid findings query"})
     }
-    if param(req, "latest", "") == "1" {
-        return deliver(latest_findings(db, source_for(req), until))
+    return deliver(finding_page(db, source_for(req), filter))
+})
+server := server.route("GET", "/api/v1/timeline", func(req) {
+    if !authorized(req) {
+        return denied()
     }
-    return deliver(findings(db, source_for(req), after, until))
+    filter := query_filters(req)
+    if len(filter) == 0 {
+        return respond(400, {"error":"Invalid timeline query"})
+    }
+    return deliver(timeline(db,source_for(req),filter["module"],filter["since"],filter["until"]))
+})
+server := server.route("GET", "/api/v1/finding-reviews", func(req) {
+    if !authorized(req) {
+        return denied()
+    }
+    id := to_int(param(req,"id","0"))
+    filter := query_filters(req)
+    if failed(id) || id < 1 || len(filter) == 0 {
+        return respond(400, {"error":"Invalid finding review query"})
+    }
+    return deliver(review_entries(db,id,source_for(req),filter["until"],filter["after"]))
+})
+server := server.route("GET", "/api/v1/finding-replay", func(req) {
+    if !authorized(req) {
+        return denied()
+    }
+    id := to_int(param(req,"id","0"))
+    filter := query_filters(req)
+    if failed(id) || id < 1 || len(filter) == 0 {
+        return respond(400, {"error":"Invalid replay query"})
+    }
+    result := replay_finding(db,id,source_for(req),filter["until"])
+    if result["status"] == "missing" || result["status"] == "storage-error" {
+        return write_result(result["status"])
+    }
+    return respond(200,result)
 })
 server := server.route("GET", "/api/v1/evidence", func(req) {
     if !authorized(req) {
         return denied()
     }
     digest := param(req, "digest", "")
-    rows := db_query(db, "SELECT * FROM observations WHERE digest=? AND source=?", [digest, source_for(req)])
+    filter := query_filters(req)
+    if len(filter) == 0 {
+        return respond(400, {"error":"Invalid evidence query"})
+    }
+    until := filter["until"]
+    rows := db_query(db, "SELECT * FROM observations WHERE digest=? AND source=? AND ts<=? AND (source='synthetic' OR CAST(ingested AS INTEGER)<=?)", [digest,source_for(req),until,until])
     if failed(rows) {
         return respond(503, {"error":"Storage unavailable"})
     }
@@ -222,7 +278,17 @@ server := server.route_upload("POST", "/api/v1/findings", spool, 1024, authorize
     if !(has_key(data, "id") && has_key(data, "state")) {
         return respond(400, {"error":"Expected id and state"})
     }
-    return write_result(update_finding(db, data["id"], data["state"]))
+    return write_result(add_review(db,data["id"],"state",data["state"],""))
+})
+server := server.route_upload("POST", "/api/v1/finding-reviews", spool, 1024, authorize_write, func(req) {
+    data := body(req)
+    if !(has_key(data,"id") && has_key(data,"action") && has_key(data,"value")) {
+        return respond(400, {"error":"Expected id, action and value"})
+    }
+    if param(req,"until","") != "" {
+        return respond(400, {"error":"Review changes require a current view"})
+    }
+    return write_result(add_review(db,data["id"],data["action"],data["value"],source_for(req)))
 })
 print("Overwatch dashboard http://" + host)
 server.listen()

@@ -3,6 +3,8 @@ from src.observations import ingest, verify_record, valid_identifier
 from src.inventory import scope_for, scoped_neighbors
 from src.service import configure_module, register_asset, update_finding, history, findings
 from src.demo import demo
+from src.reviews import add_review, review_entries
+from src.replay import replay_finding
 from src.exchange import summary_bundle, inspect_bundle
 from src.alerts import alert_list, configure_alerts, update_alert
 
@@ -26,6 +28,12 @@ assert(ingest(db, row, "local") == "disabled", "disabled collection")
 assert(configure_module(db, "wifi", 1, 15) == "updated", "enable collection")
 assert(ingest(db, row, "local") == "stored", "admit valid local signal")
 assert(ingest(db, row, "local") == "duplicate", "deduplicate")
+future := row
+future["ts"] = to_int(now()) + 300
+assert(ingest(db,future,"local") == "invalid","bound active ingestion clock")
+assert(!failed(db_execute(db,"UPDATE observations SET ingested=? WHERE source='local'",[to_int(now())+10])),"simulate a late collection")
+assert(len(history(db,"local","",0,to_int(now()))) == 0,"playback excludes measurements ingested after cutoff")
+assert(!failed(db_execute(db,"UPDATE observations SET ingested=? WHERE source='local'",[to_int(now())])),"restore test ingestion clock")
 row["value"] = 20
 assert(ingest(db, row, "local") == "invalid", "reject malformed RSSI")
 assert(len(history(db,"synthetic","",0,now())) == 0, "source isolation")
@@ -48,6 +56,26 @@ assert(len(findings(db,"synthetic",0,1780000300)) == 0, "insufficient and normal
 assert(update_finding(db,deviations[0]["id"],"acknowledged") == "updated", "acknowledge")
 assert(update_finding(db,deviations[0]["id"],"resolved") == "updated", "resolve")
 assert(update_finding(db,999999,"resolved") == "missing", "missing finding")
+id := deviations[0]["id"]
+assert(add_review(db,id,"note","Independent check pending","synthetic") == "updated","record analyst note")
+assert(add_review(db,id,"link",deviations[1]["digest"],"synthetic") == "updated","same-source evidence")
+wrong := db_query(db, "SELECT digest FROM observations WHERE source='local'", [])[0]["digest"]
+assert(add_review(db,id,"link",wrong,"synthetic") == "missing","cannot link across sources")
+assert(add_review(db,id,"state","false-positive","synthetic") == "updated","mark false positive")
+assert(add_review(db,id,"state","open","synthetic") == "updated","reopen finding")
+assert(len(review_entries(db,id,"synthetic",now(),0)) == 6,"preserve review history")
+assert(len(review_entries(db,id,"synthetic",1780001000,0)) == 0,"historical reviews exclude future actions")
+assert(findings(db,"synthetic",0,1780001000)[0]["state"] == "open","project earlier disposition")
+replay := replay_finding(db,id,"synthetic",now())
+assert(replay["status"] == "reproduced","reproduce v1 detector from retained inputs")
+primary := db_query(db,"SELECT evidence FROM findings WHERE id=?",[id])[0]["evidence"]
+damaged := parse_json(primary)
+damaged["threshold"] = 200
+assert(!failed(db_execute(db,"UPDATE findings SET evidence=? WHERE id=?",[to_json(damaged),id])),"alter test evidence")
+assert(replay_finding(db,id,"synthetic",now())["status"] == "analysis-mismatch","detect changed analysis result")
+assert(!failed(db_execute(db,"UPDATE findings SET evidence=? WHERE id=?",[primary,id])),"restore test evidence")
+assert(!failed(db_execute(db,"DELETE FROM observations WHERE digest=?",[replay["baseline_digests"][0]])),"simulate expired baseline")
+assert(replay_finding(db,id,"synthetic",now())["status"] == "baseline-unavailable","distinguish expired evidence")
 
 evidence := db_query(db, "SELECT * FROM observations ORDER BY seq LIMIT 1", [])[0]
 assert(verify_record(evidence), "correct serialized evidence and indexes")

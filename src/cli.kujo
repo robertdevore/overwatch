@@ -1,6 +1,9 @@
 from src.store import connection, migrate, failed, retain
 from src.service import module_list, configure_module, register_asset, update_finding, history, findings
 from src.demo import demo
+from src.reviews import add_review, review_entries
+from src.replay import replay_finding
+from src.timeline import timeline
 from src.inventory import inventory
 from src.alerts import alert_list, alert_policies, configure_alerts, update_alert
 from src.observations import verify_record
@@ -34,10 +37,11 @@ if command == "help" {
     print("Overwatch 0.1.0")
     print("init | start | dashboard | collect [once] | demo | status | observations [module] | report | synthetic-report")
     print("module ID enable|disable INTERVAL_SECONDS | assets | register ID LABEL CATEGORY SCOPE")
-    print("finding ID open|acknowledged|resolved | evidence DIGEST | verify | retain DAYS | backup PATH | restore PATH")
+    print("finding ID open|acknowledged|resolved|dismissed|false-positive | evidence DIGEST | verify | retain DAYS | backup PATH | restore PATH")
+    print("finding-note ID TEXT | finding-link ID DIGEST | finding-reviews ID | finding-replay ID")
     print("inventory AUTHORIZED_PRIVATE_IPV4_CIDR | exchange local|synthetic | exchange-verify PATH")
     print("alerts local|synthetic | alert-policy [MODULE enable|disable COOLDOWN_SECONDS] | alert ID acknowledged|resolved")
-    print("auth-init | radio | doctor | version")
+    print("timeline local|synthetic [SINCE UNTIL] | auth-init | radio | doctor | version")
     exit(0)
 }
 if command == "version" {
@@ -51,7 +55,7 @@ if failed(db) || !migrate(db) {
 }
 
 if command == "init" {
-    output({"status":"ready","schema":2})
+    output({"status":"ready","schema":3})
 } else if command == "status" || command == "doctor" {
     output({"version":"0.1.0","modules":module_list(db),"database":db_query(db,"PRAGMA quick_check",[]),"radio":"synthetic only","external_services":"disabled"})
 } else if command == "demo" && len(argv) == 1 {
@@ -96,6 +100,29 @@ if command == "init" {
     mutation(register_asset(db, argv[1], argv[2], argv[3], argv[4]), "registered")
 } else if command == "finding" && len(argv) == 3 {
     mutation(update_finding(db, to_int(argv[1]), argv[2]), "updated")
+} else if command == "finding-note" && len(argv) == 3 {
+    mutation(add_review(db,to_int(argv[1]),"note",argv[2],""),"updated")
+} else if command == "finding-link" && len(argv) == 3 {
+    mutation(add_review(db,to_int(argv[1]),"link",argv[2],""),"updated")
+} else if command == "finding-reviews" && len(argv) == 2 && !failed(to_int(argv[1])) && to_int(argv[1]) > 0 {
+    output(review_entries(db,to_int(argv[1]),"",to_int(now()),0))
+} else if command == "finding-replay" && len(argv) == 2 && !failed(to_int(argv[1])) && to_int(argv[1]) > 0 {
+    result := replay_finding(db,to_int(argv[1]),"",to_int(now()))
+    output(result)
+    if result["status"] != "reproduced" {
+        exit(1)
+    }
+} else if command == "timeline" && contains([2,4],len(argv)) && contains(["local","synthetic"],argv[1]) {
+    since := 0
+    until := to_int(now())
+    if len(argv) == 4 {
+        since = to_int(argv[2])
+        until = to_int(argv[3])
+    }
+    if failed(since) || failed(until) || since < 0 || since > until {
+        abort("Invalid timeline range")
+    }
+    output(timeline(db,argv[1],"",since,until))
 } else if command == "observations" && len(argv) <= 2 {
     filter := ""
     if len(argv) == 2 {

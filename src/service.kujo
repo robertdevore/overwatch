@@ -1,5 +1,6 @@
 from src.store import failed
 from src.observations import valid_identifier
+from src.reviews import add_review
 
 export func module_list(db) {
     return db_query(db, "SELECT id,enabled,interval_s,last_attempt,CASE WHEN enabled=1 AND last_attempt IS NOT NULL AND last_attempt+MAX(interval_s*2,30)<? THEN 'stale' ELSE health END AS health FROM modules ORDER BY id", [now()])
@@ -34,31 +35,44 @@ export func register_asset(db, id, label, category, scope) {
 }
 
 export func update_finding(db, id, state) {
-    if type(id) != "int" || id <= 0 || (!contains(["open", "acknowledged", "resolved"], state)) {
-        return "invalid"
+    return add_review(db,id,"state",state,"")
+}
+
+export func observation_page(db, source, filter) {
+    sql := "SELECT seq,digest,module,sensor,subject,metric,ts,ingested,value,unit,source,quality FROM observations WHERE source=? AND (?='' OR module=?) AND (?='' OR sensor=?) AND (?='' OR subject=?) AND (?='' OR metric=?) AND (?='' OR digest=?) AND ts BETWEEN ? AND ? AND (source='synthetic' OR CAST(ingested AS INTEGER)<=?) AND seq>?"
+    order := " ORDER BY seq LIMIT 250"
+    if filter["latest"] {
+        order = " ORDER BY seq DESC LIMIT 250"
+        sql = "SELECT * FROM (" + sql + order + ") ORDER BY seq"
+        order = ""
     }
-    result := db_query(db, "UPDATE findings SET state=? WHERE id=? RETURNING id", [state, id])
-    if failed(result) {
-        return "storage-error"
+    return db_query(db, sql + order, [source,filter["module"],filter["module"],filter["sensor"],filter["sensor"],filter["subject"],filter["subject"],filter["metric"],filter["metric"],filter["digest"],filter["digest"],filter["since"],filter["until"],filter["until"],filter["after"]])
+}
+
+export func finding_page(db, source, filter) {
+    projection := "COALESCE((SELECT r.value FROM finding_reviews r WHERE r.finding_id=f.id AND r.action='state' AND r.recorded_at<=? ORDER BY r.recorded_at DESC,r.seq DESC LIMIT 1),'open') AS state,EXISTS(SELECT 1 FROM finding_reviews future WHERE future.finding_id=f.id AND future.recorded_at>?) AS later_review"
+    sql := "SELECT f.id,f.title,f.severity,f.confidence,f.method,f.evidence," + projection + ",o.digest,o.module,o.sensor,o.subject,o.metric,o.ts,o.ingested,o.source FROM findings f JOIN observations o ON o.seq=f.id WHERE o.source=? AND (?='' OR o.module=?) AND (?='' OR o.sensor=?) AND (?='' OR o.subject=?) AND (?='' OR f.severity=?) AND (?='' OR f.confidence=?) AND o.ts BETWEEN ? AND ? AND (o.source='synthetic' OR CAST(o.ingested AS INTEGER)<=?) AND f.id>?"
+    order := " ORDER BY f.id LIMIT 250"
+    if filter["latest"] {
+        order = " ORDER BY f.id DESC LIMIT 250"
+        sql = "SELECT * FROM (" + sql + order + ") ORDER BY id"
+        order = ""
     }
-    if len(result) == 0 {
-        return "missing"
-    }
-    return "updated"
+    return db_query(db, sql + order, [filter["until"],filter["until"],source,filter["module"],filter["module"],filter["sensor"],filter["sensor"],filter["subject"],filter["subject"],filter["severity"],filter["severity"],filter["confidence"],filter["confidence"],filter["since"],filter["until"],filter["until"],filter["after"]])
+}
+
+export func history_filter(module, after, until, latest) {
+    return {"module":module,"sensor":"","subject":"","metric":"","digest":"","severity":"","confidence":"","since":0,"until":until,"after":after,"latest":latest}
 }
 
 export func history(db, source, module, after, until) {
-    return db_query(db, "SELECT seq,digest,module,sensor,subject,metric,ts,value,unit,source,quality FROM observations WHERE source=? AND (?='' OR module=?) AND seq>? AND ts<=? ORDER BY seq LIMIT 250", [source, module, module, after, until])
+    return observation_page(db,source,history_filter(module,after,until,false))
 }
 
 export func findings(db, source, after, until) {
-    return db_query(db, "SELECT f.*,o.digest,o.module,o.subject,o.ts,o.source FROM findings f JOIN observations o ON o.seq=f.id WHERE o.source=? AND f.id>? AND o.ts<=? ORDER BY f.id LIMIT 250", [source, after, until])
+    return finding_page(db,source,history_filter("",after,until,false))
 }
 
 export func latest_history(db, source, module, until) {
-    return db_query(db, "SELECT * FROM (SELECT seq,digest,module,sensor,subject,metric,ts,value,unit,source,quality FROM observations WHERE source=? AND (?='' OR module=?) AND ts<=? ORDER BY seq DESC LIMIT 250) ORDER BY seq", [source, module, module, until])
-}
-
-export func latest_findings(db, source, until) {
-    return db_query(db, "SELECT * FROM (SELECT f.*,o.digest,o.module,o.subject,o.ts,o.source FROM findings f JOIN observations o ON o.seq=f.id WHERE o.source=? AND o.ts<=? ORDER BY f.id DESC LIMIT 250) ORDER BY id", [source, until])
+    return observation_page(db,source,history_filter(module,0,until,true))
 }

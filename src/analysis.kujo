@@ -1,24 +1,10 @@
 from src.store import failed
 from src.alerts import observe_finding
 
-# Earlier, good measurements from the same source and subject are candidate evidence.
-# Quarantine prior deviations so an incident does not immediately redefine the baseline.
-export func evaluate(db, record, seq) {
-    if record["metric"] == "channel" {
-        return true
-    }
-    rows := db_query(db, "SELECT seq,value,ts,digest FROM observations o WHERE module=? AND sensor=? AND subject=? AND metric=? AND source=? AND quality='good' AND ts<? AND ts>=? AND NOT EXISTS (SELECT 1 FROM findings f WHERE f.id=o.seq) ORDER BY ts DESC,seq DESC LIMIT 32", [record["module"], record["sensor"], record["subject"], record["metric"], record["source"], record["ts"], record["ts"] - 604800])
-    if failed(rows) {
-        return false
-    }
-    if len(rows) < 5 || record["quality"] != "good" {
-        return true
-    }
+export func deviation(record, rows) {
     total := 0.0
-    refs := []
     for row in rows {
         total = total + row["value"]
-        refs = append(refs, row["digest"])
     }
     mean := total / len(rows)
     sum_squares := 0.0
@@ -36,14 +22,35 @@ export func evaluate(db, record, seq) {
     }
     threshold := max(floor, 3.0 * sd)
     delta := record["value"] - mean
-    if abs(delta) < threshold {
+    return {"sample_count":len(rows),"mean":mean,"sd":sd,"delta":delta,"threshold":threshold,"triggered":abs(delta)>=threshold}
+}
+
+# Earlier, good measurements from the same source and subject are candidate evidence.
+# Quarantine prior deviations so an incident does not immediately redefine the baseline.
+export func evaluate(db, record, seq) {
+    if record["metric"] == "channel" {
         return true
+    }
+    rows := db_query(db, "SELECT seq,value,ts,digest FROM observations o WHERE module=? AND sensor=? AND subject=? AND metric=? AND source=? AND quality='good' AND ts<? AND ts>=? AND NOT EXISTS (SELECT 1 FROM findings f WHERE f.id=o.seq) ORDER BY ts DESC,seq DESC LIMIT 32", [record["module"], record["sensor"], record["subject"], record["metric"], record["source"], record["ts"], record["ts"] - 604800])
+    if failed(rows) {
+        return false
+    }
+    if len(rows) < 5 || record["quality"] != "good" {
+        return true
+    }
+    score := deviation(record,rows)
+    if !score["triggered"] {
+        return true
+    }
+    refs := []
+    for row in rows {
+        refs = append(refs,row["digest"])
     }
     prior := db_query(db, "SELECT o.digest,o.module,o.ts FROM findings f JOIN observations o ON f.id=o.seq WHERE o.source=? AND o.sensor=? AND o.subject=? AND o.module!=? AND o.ts BETWEEN ? AND ? ORDER BY o.ts DESC LIMIT 8", [record["source"], record["sensor"], record["subject"], record["module"], record["ts"] - 120, record["ts"]])
     if failed(prior) {
         return false
     }
-    details := {"version": 1, "sample_count": len(rows), "mean": mean, "sd": sd, "delta": delta, "threshold": threshold, "baseline_digests": refs, "related_deviations": prior, "alternative_explanations": ["Normal operating changes", "Collection or equipment changes"], "verify": "Check the source health and compare with an independent measurement"}
+    details := {"version": 1, "sample_count": score["sample_count"], "mean": score["mean"], "sd": score["sd"], "delta": score["delta"], "threshold": score["threshold"], "analysis_version": "rolling-sample-deviation-v1", "baseline_version": 1, "evaluated_at": to_int(now()), "baseline_digests": refs, "related_deviations": prior, "alternative_explanations": ["Normal operating changes", "Collection or equipment changes"], "verify": "Check the source health and compare with an independent measurement"}
     saved := db_execute(db, "INSERT INTO findings(id,title,severity,confidence,method,evidence) VALUES(?,?,'advisory','limited','rolling-sample-deviation-v1',?)", [seq, record["metric"] + " departed from its baseline", to_json(details)])
     return !failed(saved) && observe_finding(db, record, seq)
 }

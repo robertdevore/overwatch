@@ -67,10 +67,15 @@ def main():
         previous = root / "previous.sqlite"
         shutil.copyfile(backup, previous)
         with sqlite3.connect(previous) as database:
-            database.executescript("DROP TABLE alerts; DROP TABLE alert_policy; PRAGMA user_version=1;")
+            database.executescript("DROP TABLE finding_reviews; DROP TABLE alerts; DROP TABLE alert_policy; PRAGMA user_version=1;")
+            database.create_function("unixepoch", 0, lambda: int(time.time()))
+            database.execute("UPDATE findings SET state='acknowledged' WHERE id=(SELECT min(id) FROM findings)")
         upgraded = dict(env, OVERWATCH_STATE=str(root / "upgraded"))
         assert json.loads(run(upgraded, APP, "restore", str(previous))) == {"verified": 36}
         assert len(json.loads(run(upgraded, APP, "alert-policy"))) == 4
+        legacy_findings = json.loads(run(upgraded, APP, "synthetic-report"))["findings"]
+        assert legacy_findings[0]["state"] == "acknowledged"
+        assert len(json.loads(run(upgraded, APP, "finding-reviews", str(legacy_findings[0]["id"])))) == 1
         with sqlite3.connect(backup) as database:
             database.execute("UPDATE observations SET value=value+1 WHERE seq=1")
         rejected = dict(env, OVERWATCH_STATE=str(root / "rejected"))
@@ -113,6 +118,29 @@ def main():
                 findings = expect(base, "/api/v1/findings?source=synthetic", 200, key)
                 assert len(findings) == 6
                 expect(base, "/api/v1/findings", 200, key, json.dumps({"id": findings[0]["id"], "state": "resolved"}).encode())
+                selected = findings[0]["id"]
+                scoped = f"source=synthetic&id={selected}"
+                expect(base, f"/api/v1/finding-replay?id={selected}", 404, key)
+                assert expect(base, f"/api/v1/finding-replay?{scoped}", 200, key)["status"] == "reproduced"
+                assert expect(base, f"/api/v1/finding-reviews?{scoped}&until=1780000300", 200, key) == []
+                review = {"id": selected, "action": "state", "value": "false-positive"}
+                expect(base, "/api/v1/finding-reviews", 404, key, json.dumps(review).encode())
+                expect(base, f"/api/v1/finding-reviews?{scoped}&until=1780004000", 400, key, json.dumps(review).encode())
+                expect(base, f"/api/v1/finding-reviews?{scoped}", 200, key, json.dumps(review).encode())
+                states = expect(base, f"/api/v1/finding-reviews?{scoped}", 200, key)
+                assert [row["value"] for row in states] == ["resolved", "false-positive"]
+                replay = expect(base, "/api/v1/findings?source=synthetic&until=1780000700&module=wifi", 200, key)
+                past = next(row for row in replay if row["id"] == selected)
+                assert past["state"] == "open" and past["later_review"] == 1
+                events = expect(base, "/api/v1/timeline?source=synthetic&until=1780000700", 200, key)
+                assert len(events) == 6 and all(row["kind"] == "finding" for row in events)
+                assert len(expect(base, "/api/v1/timeline?source=synthetic", 200, key)) > len(events)
+                operational = expect(base, "/api/v1/timeline?module=wifi", 200, key)
+                assert any(item["detail"] == "module:0:15" for item in operational)
+                visible = expect(base, "/api/v1/observations?source=synthetic&module=wifi&subject=lab-gateway&since=1780000060&until=1780000120", 200, key)
+                assert [row["ts"] for row in visible] == [1780000060, 1780000120]
+                expect(base, "/api/v1/observations?since=200&until=100", 400, key)
+                expect(base, f"/api/v1/evidence?source=synthetic&digest={digest}&until=1700000000", 404, key)
                 alerts = expect(base, "/api/v1/alerts?source=synthetic", 200, key)
                 assert len(alerts) == 3 and all(item["count"] == 2 for item in alerts)
                 expect(base, "/api/v1/alerts", 200, key, json.dumps({"id": alerts[0]["id"], "state": "resolved"}).encode())

@@ -1,0 +1,76 @@
+from src.store import failed
+
+func is_state(value) {
+    return contains(["open","acknowledged","resolved","dismissed","false-positive"], value)
+}
+
+export func add_review(db, id, action, value, source) {
+    if type(id) != "int" || id <= 0 || type(value) != "string" {
+        return "invalid"
+    }
+    if !contains(["state","note","link"], action) {
+        return "invalid"
+    }
+    if action == "state" && !is_state(value) {
+        return "invalid"
+    }
+    if action == "note" && (len(trim(value)) == 0 || len(value) > 500) {
+        return "invalid"
+    }
+    if action == "link" && len(value) != 64 {
+        return "invalid"
+    }
+    if failed(db_begin_immediate(db)) {
+        return "storage-error"
+    }
+    target := db_query(db, "SELECT o.source FROM findings f JOIN observations o ON o.seq=f.id WHERE f.id=? AND (?='' OR o.source=?)", [id,source,source])
+    if failed(target) || len(target) != 1 {
+        db_rollback(db)
+        if failed(target) {
+            return "storage-error"
+        }
+        return "missing"
+    }
+    if action == "link" {
+        linked := db_query(db, "SELECT seq FROM observations WHERE digest=? AND source=?", [value,target[0]["source"]])
+        if failed(linked) || len(linked) != 1 {
+            db_rollback(db)
+            if failed(linked) {
+                return "storage-error"
+            }
+            return "missing"
+        }
+    }
+    current := db_query(db, "SELECT value,recorded_at FROM finding_reviews WHERE finding_id=? AND action=? ORDER BY recorded_at DESC,seq DESC LIMIT 1", [id,action])
+    if failed(current) {
+        db_rollback(db)
+        return "storage-error"
+    }
+    if len(current) > 0 && current[0]["value"] == value {
+        db_rollback(db)
+        return "updated"
+    }
+    stamp := to_int(now())
+    # Keep review order deterministic if the workstation clock is adjusted.
+    last := db_query(db, "SELECT recorded_at FROM finding_reviews WHERE finding_id=? ORDER BY recorded_at DESC,seq DESC LIMIT 1", [id])
+    if failed(last) {
+        db_rollback(db)
+        return "storage-error"
+    }
+    if len(last) > 0 {
+        stamp = max(stamp,last[0]["recorded_at"])
+    }
+    if failed(db_execute(db, "INSERT INTO finding_reviews(finding_id,recorded_at,action,value) VALUES(?,?,?,?)", [id,stamp,action,value])) {
+        db_rollback(db)
+        return "storage-error"
+    }
+    if failed(db_commit(db)) {
+        db_rollback(db)
+        return "storage-error"
+    }
+    return "updated"
+}
+
+export func review_entries(db, id, source, until, after) {
+    return db_query(db, "SELECT r.seq,r.recorded_at,r.action,r.value,CASE WHEN r.action='link' THEN EXISTS(SELECT 1 FROM observations linked WHERE linked.digest=r.value AND linked.source=o.source AND linked.ts<=? AND (linked.source='synthetic' OR CAST(linked.ingested AS INTEGER)<=?)) END AS evidence_available FROM finding_reviews r JOIN observations o ON o.seq=r.finding_id WHERE r.finding_id=? AND (?='' OR o.source=?) AND o.ts<=? AND (o.source='synthetic' OR CAST(o.ingested AS INTEGER)<=?) AND r.recorded_at<=? AND r.seq>? ORDER BY r.seq LIMIT 250", [until,until,id,source,source,until,until,until,after])
+}

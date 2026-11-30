@@ -22,7 +22,7 @@ export func valid_record(row, source) {
             return false
         }
     }
-    if !valid_identifier(row["subject"]) || type(row["ts"]) != "int" || row["ts"] <= 0 || row["ts"] > now() + 120 {
+    if !valid_identifier(row["subject"]) || type(row["ts"]) != "int" || row["ts"] <= 0 {
         return false
     }
     value := row["value"]
@@ -64,7 +64,7 @@ func normalized(row, source) {
 }
 
 export func ingest(db, row, source) {
-    if (!contains(["synthetic", "local"], source)) || !valid_record(row, source) {
+    if (!contains(["synthetic", "local"], source)) || !valid_record(row, source) || row["ts"] > now() + 120 {
         return "invalid"
     }
     # Local adapters emit only host aggregate or currently associated link measurements.

@@ -14,7 +14,7 @@ func poll(db) {
     }
     for row in rows {
         id := row["id"]
-        claim := db_query(db, "UPDATE modules SET last_attempt=?,health='collecting' WHERE id=? AND enabled=1 AND (last_attempt IS NULL OR last_attempt+interval_s<=?) RETURNING id", [now(), id, now()])
+        claim := db_query(db, "UPDATE modules SET last_attempt=? WHERE id=? AND enabled=1 AND (last_attempt IS NULL OR last_attempt+interval_s<=?) RETURNING id,last_attempt", [now(), id, now()])
         if failed(claim) {
             return false
         }
@@ -43,7 +43,7 @@ func poll(db) {
                 }
             }
         }
-        updated := db_execute(db, "UPDATE modules SET health=? WHERE id=? AND enabled=1", [health, id])
+        updated := db_execute(db, "UPDATE modules SET health=? WHERE id=? AND enabled=1 AND last_attempt=?", [health,id,claim[0]["last_attempt"]])
         if failed(updated) {
             return false
         }
