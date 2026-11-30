@@ -83,14 +83,10 @@ static const void *ipBytes(const struct sockaddr *address) {
     return NULL;
 }
 
-static NSDictionary *interfaceAddress(const struct sockaddr *address, const struct sockaddr *netmask) {
-    if (!address) return nil;
-    const void *bytes = ipBytes(address);
-    char rendered[INET6_ADDRSTRLEN];
-    if (!bytes || !inet_ntop(address->sa_family, bytes, rendered, sizeof(rendered))) return nil;
-    BOOL v4 = address->sa_family == AF_INET;
+static NSNumber *prefixLength(const struct sockaddr *netmask, int family) {
+    BOOL v4 = family == AF_INET;
     NSNumber *prefix = nil;
-    if (netmask && (netmask->sa_family == AF_UNSPEC || netmask->sa_family == address->sa_family)) {
+    if (netmask && (netmask->sa_family == AF_UNSPEC || netmask->sa_family == family)) {
         // Darwin may return a compact sockaddr with the zero mask tail omitted.
         size_t first = v4 ? offsetof(struct sockaddr_in, sin_addr) : offsetof(struct sockaddr_in6, sin6_addr);
         size_t length = v4 ? 4 : 16;
@@ -114,6 +110,16 @@ static NSDictionary *interfaceAddress(const struct sockaddr *address, const stru
         }
         if (contiguous) prefix = @(bits);
     }
+    return prefix;
+}
+
+static NSDictionary *interfaceAddress(const struct sockaddr *address, const struct sockaddr *netmask) {
+    if (!address) return nil;
+    const void *bytes = ipBytes(address);
+    char rendered[INET6_ADDRSTRLEN];
+    if (!bytes || !inet_ntop(address->sa_family, bytes, rendered, sizeof(rendered))) return nil;
+    BOOL v4 = address->sa_family == AF_INET;
+    NSNumber *prefix = prefixLength(netmask, address->sa_family);
     return @{@"family": v4 ? @"IPv4" : @"IPv6", @"address": @(rendered), @"prefix_length": prefix ?: NSNull.null};
 }
 
@@ -198,6 +204,94 @@ static NSDictionary *networkConfiguration(void) {
     NSArray *domains = dnsValues(dns[@"SearchDomains"], YES, &truncated);
     return @{@"version": @1, @"status": @"ready", @"rows": rows, @"gateways": gateways, @"dns_servers": servers,
              @"search_domains": domains, @"configuration": configuration ? @"ready" : @"unavailable", @"truncated": @(truncated)};
+}
+
+static BOOL routeAddresses(const uint8_t *bytes, size_t size, int slots, struct sockaddr_storage addresses[RTAX_MAX]) {
+    size_t offset = 0;
+    for (int slot = 0; slot < RTAX_MAX; slot++) {
+        if (!(slots & (1 << slot))) continue;
+        if (offset >= size) return NO;
+        size_t length = bytes[offset];
+        // The Darwin routing ABI uses 32-bit alignment, including empty masks.
+        size_t padded = length ? (length + 3) & ~(size_t)3 : 4;
+        if (padded > size - offset || length > sizeof(addresses[slot])) return NO;
+        memcpy(&addresses[slot], bytes + offset, length);
+        offset += padded;
+    }
+    return YES;
+}
+
+static NSString *routeIP(const struct sockaddr *address) {
+    const void *bytes = ipBytes(address);
+    if (!bytes) return nil;
+    struct in6_addr ipv6;
+    if (address->sa_family == AF_INET6) {
+        memcpy(&ipv6, bytes, sizeof(ipv6));
+        if (IN6_IS_ADDR_LINKLOCAL(&ipv6) || IN6_IS_ADDR_MC_LINKLOCAL(&ipv6)) {
+            // The interface is returned separately from Darwin's embedded IPv6 zone.
+            ipv6.s6_addr[2] = ipv6.s6_addr[3] = 0;
+        }
+        bytes = &ipv6;
+    }
+    char rendered[INET6_ADDRSTRLEN];
+    return inet_ntop(address->sa_family, bytes, rendered, sizeof(rendered)) ? @(rendered) : nil;
+}
+
+static NSDictionary *routeRow(const struct rt_msghdr2 *header, struct sockaddr_storage addresses[RTAX_MAX]) {
+    const struct sockaddr *destination = (const struct sockaddr *)&addresses[RTAX_DST];
+    const struct sockaddr *gateway = (const struct sockaddr *)&addresses[RTAX_GATEWAY];
+    if (destination->sa_family != AF_INET && destination->sa_family != AF_INET6) return nil;
+    NSString *address = routeIP(destination);
+    if (!address) return nil;
+    BOOL v4 = destination->sa_family == AF_INET;
+    NSNumber *prefix = header->rtm_flags & RTF_HOST ? @(v4 ? 32 : 128) :
+        prefixLength((const struct sockaddr *)&addresses[RTAX_NETMASK], destination->sa_family);
+    if (!(header->rtm_addrs & RTA_NETMASK) && !(header->rtm_flags & RTF_HOST) &&
+        ![address isEqualToString:v4 ? @"0.0.0.0" : @"::"]) prefix = nil;
+    NSString *nextHop = (header->rtm_flags & RTF_GATEWAY) && gateway->sa_family == destination->sa_family ? routeIP(gateway) : nil;
+    char interface[IF_NAMESIZE];
+    NSString *name = if_indextoname(header->rtm_index, interface) ? @(interface) : nil;
+    NSString *state = @"inactive";
+    if (header->rtm_flags & RTF_BLACKHOLE) state = @"blackhole";
+    else if (header->rtm_flags & RTF_REJECT) state = @"reject";
+    else if (header->rtm_flags & RTF_UP) state = @"active";
+    return @{@"family": v4 ? @"IPv4" : @"IPv6", @"destination": address, @"prefix_length": prefix ?: NSNull.null,
+             @"gateway": nextHop ?: NSNull.null, @"interface": validInterfaceName(name) ? name : NSNull.null,
+             @"scoped": @((BOOL)((header->rtm_flags & RTF_IFSCOPE) != 0)), @"state": state};
+}
+
+static NSDictionary *networkRoutes(void) {
+    NSDictionary *unavailable = @{@"status": @"route-query-failed", @"rows": @[]};
+    int mib[] = {CTL_NET, PF_ROUTE, 0, AF_UNSPEC, NET_RT_DUMP2, 0};
+    size_t size = 0;
+    size_t limit = 2 * 1024 * 1024;
+    if (sysctl(mib, 6, NULL, &size, NULL, 0) || size > limit) return unavailable;
+    size = MIN(limit, size + size / 2);
+    NSMutableData *buffer = [NSMutableData dataWithLength:size];
+    if (size && sysctl(mib, 6, buffer.mutableBytes, &size, NULL, 0)) return unavailable;
+    NSMutableArray *rows = [NSMutableArray array];
+    const uint8_t *bytes = buffer.bytes;
+    BOOL truncated = NO;
+    for (size_t offset = 0; offset < size;) {
+        struct rt_msghdr2 header;
+        if (size - offset < sizeof(header)) return unavailable;
+        memcpy(&header, bytes + offset, sizeof(header));
+        if (header.rtm_msglen < sizeof(header) || header.rtm_msglen > size - offset) return unavailable;
+        const uint8_t *items = bytes + offset + sizeof(header);
+        offset += header.rtm_msglen;
+        if (header.rtm_version != RTM_VERSION || (header.rtm_flags & RTF_LLINFO) ||
+            ((header.rtm_flags & RTF_WASCLONED) && (header.rtm_parentflags & RTF_PRCLONING))) continue;
+        struct sockaddr_storage addresses[RTAX_MAX] = {0};
+        if (!routeAddresses(items, header.rtm_msglen - sizeof(header), header.rtm_addrs, addresses)) return unavailable;
+        NSDictionary *row = routeRow(&header, addresses);
+        if (!row) continue;
+        if (rows.count == 128) {
+            truncated = YES;
+            break;
+        }
+        [rows addObject:row];
+    }
+    return @{@"version": @1, @"status": @"ready", @"rows": rows, @"truncated": @(truncated)};
 }
 
 static NSDictionary *trafficCounters(NSSet<NSString *> *active) {
@@ -500,6 +594,7 @@ int main(int argc, const char **argv) {
         if ([module isEqualToString:@"network"]) result = network(selected,NO);
         if ([module isEqualToString:@"network-interfaces"]) result = network(nil,YES);
         if ([module isEqualToString:@"network-configuration"]) result = networkConfiguration();
+        if ([module isEqualToString:@"network-routes"]) result = networkRoutes();
         if ([module isEqualToString:@"radio"]) result = radio();
         if ([module isEqualToString:@"resources"]) result = resources();
         if (!result) return 64;

@@ -167,6 +167,12 @@ try {
   await until(() => evaluate('document.querySelectorAll("#registry-topology .topology-node").length >= 3'));
   await evaluate('document.querySelector("#network-configuration summary").click()');
   await until(() => evaluate('document.getElementById("network-configuration-data").textContent.includes("Primary DNS servers") || document.getElementById("network-configuration-status").textContent === "Local configuration unavailable."'));
+  if (await evaluate('!!document.getElementById("network-routes")')) {
+    await evaluate('document.querySelector("#network-routes summary").click()');
+    await until(() => evaluate('!!document.querySelector("#network-routes tbody tr") || /No routes reported|Routing table unavailable/.test(document.querySelector("#network-routes [role=status]").textContent)'));
+    await evaluate('document.querySelector("#network-routes summary").click()');
+    await until(() => evaluate('!document.querySelector("#network-routes table")'));
+  }
   await evaluate('document.querySelector("#network-configuration summary").click()');
   await until(() => evaluate('document.getElementById("network-configuration-data").textContent === ""'));
   await evaluate('document.getElementById("topology-scope").value = "authorized-lab"; document.getElementById("topology-scope-form").requestSubmit()');

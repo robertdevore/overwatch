@@ -131,3 +131,43 @@ export func read_network_configuration() {
     return {"version":1,"status":"ready","interfaces":data["rows"],"gateways":data["gateways"],"dns_servers":data["dns_servers"],
         "search_domains":data["search_domains"],"configuration":data["configuration"],"truncated":data["truncated"]}
 }
+
+func valid_route(row) {
+    if !fields(row,["family","destination","prefix_length","gateway","interface","scoped","state"]) ||
+        !contains(["IPv4","IPv6"],row["family"]) || address_family(row["destination"])!=row["family"] ||
+        contains(row["destination"],"%") || type(row["scoped"])!="bool" ||
+        !contains(["active","inactive","reject","blackhole"],row["state"]) {
+        return false
+    }
+    limit := 128
+    if row["family"]=="IPv4" {
+        limit = 32
+    }
+    prefix := row["prefix_length"]
+    if type(prefix)!="null" && (type(prefix)!="int" || prefix<0 || prefix>limit) {
+        return false
+    }
+    return (type(row["gateway"])=="null" || address_family(row["gateway"])==row["family"]) &&
+        (type(row["interface"])=="null" || valid_interface_name(row["interface"]))
+}
+
+export func read_network_routes() {
+    result := run_native_poll("network-routes",{"timeout_ms":2500,"max_output_bytes":32768,"inherit_env":false})
+    if result["status"]!="ready" {
+        return {"status":result["status"]}
+    }
+    data := result["envelope"]
+    if data["status"]=="route-query-failed" {
+        return {"status":"route-query-failed"}
+    }
+    if data["status"]!="ready" || !fields(data,["version","status","rows","truncated"]) ||
+        data["version"]!=1 || type(data["truncated"])!="bool" || type(data["rows"])!="array" || len(data["rows"])>128 {
+        return {"status":"invalid-adapter-reading"}
+    }
+    for row in data["rows"] {
+        if !valid_route(row) {
+            return {"status":"invalid-adapter-reading"}
+        }
+    }
+    return {"version":1,"status":"ready","routes":data["rows"],"truncated":data["truncated"]}
+}

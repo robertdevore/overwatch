@@ -117,7 +117,7 @@ The first poll seeds the comparison. Changes to the active interface set, interf
 
 ## Local network configuration
 
-Open **Network → Local network configuration** in the current workstation view or run `./overwatch network-configuration`. The adapter reads IPv4 and IPv6 address and mask information using `getifaddrs`. Its link labels reflect the up and running flags. Default gateway and primary DNS settings come from the system's global network configuration. Supplemental DNS resolvers and other routing entries require separate coverage.
+Open **Network → Local network configuration** in the current workstation view or run `./overwatch network-configuration`. The adapter reads IPv4 and IPv6 address and mask information using `getifaddrs`. Its link labels reflect the up and running flags. Default gateway and primary DNS settings come from the system's global network configuration. Supplemental DNS resolvers require separate coverage. The routing table is available separately in the same view.
 
 The snapshot holds up to 32 interfaces, eight addresses per interface, one default gateway per address family, eight DNS servers, and eight search domains. A missing or non-contiguous mask leaves the prefix length unset. A display-limit notice distinguishes truncated output. The snapshot is read on demand and cleared in the dashboard when its panel closes, the view changes, or the dashboard locks. Addresses, gateways, and resolver details stay outside evidence retention, reports, and exports.
 
@@ -126,3 +126,9 @@ The snapshot holds up to 32 interfaces, eight addresses per interface, one defau
 Turn on **Collection modules → Network → Configuration history** to record host configuration changes in the local Network timeline. The setting defaults to off. With the Network module enabled, the continuous collector reads current host configuration on the Network polling cadence, including when a selected measurement interface is unavailable. The first complete sample establishes a comparison in memory. Restarting the collector or changing the enable setting establishes a fresh comparison.
 
 Events show the time and the categories that changed, including interface membership, link state, addresses and prefixes, gateways, and primary DNS. The collector ignores interface and address order. DNS order is significant because it represents configured priority. Incomplete snapshots leave the last complete comparison in memory. Events follow the workstation audit retention window and row cap. The stored event contains no address, interface identifier, DNS value, or raw baseline.
+
+## Local routing table
+
+Open **Network → Local network configuration → Routing table** or run `./overwatch network-routes`. The adapter reads the macOS routing table through `NET_RT_DUMP2` and reports IPv4 and IPv6 destinations and prefix lengths, IP gateways, interface names, kernel route state, and interface scope. An empty gateway field indicates that the route has no reported IP gateway. A route's active flag describes kernel state. Reachability is measured separately.
+
+The adapter omits link-layer cache entries and protocol-cloned cache routes. The display includes up to 128 routes and says when it is truncated. The bounded, authenticated snapshot is available only in the current local view and stays outside storage, reports, replay, and exports. [Apple Darwin netstat routing source](https://github.com/apple-oss-distributions/network_cmds/blob/main/netstat.tproj/route.c)

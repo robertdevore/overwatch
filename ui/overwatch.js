@@ -317,7 +317,58 @@ function renderNetworkConfiguration(data) {
       (address.prefix_length === null ? "" : "/" + address.prefix_length)).join(", ");
     add(`${item.name} · ${item.link}`, addresses || "No IP address");
   }
-  networkConfigurationData.append(rows);
+  networkConfigurationData.append(rows, networkRoutesPanel());
+}
+
+function networkRoutesPanel() {
+  const details = element("details");
+  details.id = "network-routes";
+  const status = element("p");
+  status.setAttribute("role", "status");
+  const data = element("div", "", "scroll");
+  details.append(element("summary", "Routing table"), status, data);
+  let generation = 0;
+  details.addEventListener("toggle", async () => {
+    const request = ++generation;
+    data.replaceChildren();
+    status.textContent = "";
+    const current = () => details.isConnected && details.open && request === generation && currentNetworkView();
+    if (!current()) return;
+    status.textContent = "Reading routes…";
+    try {
+      const result = await api("network-routes");
+      if (!current()) return;
+      if (result.status !== "ready") {
+        status.textContent = "Routing table unavailable.";
+        return;
+      }
+      status.textContent = result.truncated ? "Showing the first 128 routes." : (result.routes.length ? "" : "No routes reported.");
+      if (result.routes.length === 0) return;
+      const table = element("table");
+      const header = element("tr");
+      for (const label of ["Destination", "Gateway", "Interface", "State", "Scope"]) {
+        const cell = element("th", label);
+        cell.scope = "col";
+        header.append(cell);
+      }
+      const head = element("thead");
+      const body = element("tbody");
+      head.append(header);
+      for (const route of result.routes) {
+        const row = element("tr");
+        const destination = route.destination + (route.prefix_length === null ? "" : "/" + route.prefix_length);
+        for (const value of [destination, route.gateway ?? "—", route.interface ?? "—", route.state, route.scoped ? "Interface" : "General"]) {
+          row.append(element("td", value));
+        }
+        body.append(row);
+      }
+      table.append(head, body);
+      data.append(table);
+    } catch (error) {
+      if (current()) status.textContent = error.message;
+    }
+  });
+  return details;
 }
 
 async function loadNetworkConfiguration() {

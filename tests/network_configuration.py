@@ -27,6 +27,17 @@ VALID = {
 }
 
 
+FAMILY_ROUTES = {
+    "version": 1, "status": "ready", "truncated": False,
+    "rows": [
+        {"family": "IPv4", "destination": "0.0.0.0", "prefix_length": 0, "gateway": "192.0.2.1",
+         "interface": "en7", "scoped": False, "state": "active"},
+        {"family": "IPv6", "destination": "2001:db8::", "prefix_length": 64, "gateway": None,
+         "interface": "en8", "scoped": True, "state": "active"},
+    ],
+}
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix="overwatch-network-config-") as temp:
         root = Path(temp)
@@ -40,6 +51,7 @@ def main():
         adapter.write_text("""#!/bin/sh
 [ "$#" = 1 ] || exit 64
 case "$1" in
+  network-routes) exec /bin/cat .build/network-routes.json ;;
   network-configuration)
     /bin/cat .build/network-config.json
     printf . >> .build/config-polls
@@ -53,6 +65,8 @@ esac
         adapter.chmod(0o700)
         payload = build / "network-config.json"
         payload.write_text(json.dumps(VALID))
+        routes_payload = build / "network-routes.json"
+        routes_payload.write_text(json.dumps(FAMILY_ROUTES))
         env = dict(os.environ, OVERWATCH_STATE=str(state))
 
         def run(*args, ok=True):
@@ -63,6 +77,8 @@ esac
         live = json.loads(run("network-configuration"))
         assert live["interfaces"] == VALID["rows"] and live["gateways"] == VALID["gateways"]
         assert live["dns_servers"] == VALID["dns_servers"] and live["search_domains"] == VALID["search_domains"]
+        routes = json.loads(run("network-routes"))
+        assert routes["routes"] == FAMILY_ROUTES["rows"] and routes["truncated"] is False
         assert not (state / "overwatch.sqlite").exists(), "the CLI did not open a database"
         with socket.socket() as reserve:
             reserve.bind(("127.0.0.1", 0))
@@ -77,6 +93,23 @@ esac
                 for query in ("?source=synthetic", "?source=router", "?until=1", "?since=1"):
                     expect(base, path + query, 400, key)
                 assert expect(base, path, 200, key) == live
+                routes_path = "/api/v1/network-routes"
+                expect(base, routes_path, 401)
+                for query in ("?source=synthetic", "?source=router", "?until=1", "?since=1"):
+                    expect(base, routes_path + query, 400, key)
+                assert expect(base, routes_path, 200, key) == routes
+                for invalid in (
+                    {**FAMILY_ROUTES, "vendor": "unexpected metadata"},
+                    {**FAMILY_ROUTES, "rows": FAMILY_ROUTES["rows"] * 65},
+                    *({**FAMILY_ROUTES, "rows": [{**FAMILY_ROUTES["rows"][0], **error}]}
+                      for error in ({"prefix_length": 33}, {"scoped": 0}, {"gateway": "2001:db8::1"}, {"interface": "not/a/name"})),
+                ):
+                    routes_payload.write_text(json.dumps(invalid))
+                    assert expect(base, routes_path, 200, key) == {"status": "invalid-adapter-reading"}
+                routes_payload.write_text(json.dumps({**FAMILY_ROUTES, "truncated": True}))
+                assert expect(base, routes_path, 200, key)["truncated"] is True
+                routes_payload.write_text(" " * 32769)
+                assert expect(base, routes_path, 200, key) == {"status": "adapter-output-limit"}
                 settings = "/api/v1/network-configuration-history"
                 mode = b'{"id":"network","mode":"off"}'
                 expect(base, settings, 401, data=mode)

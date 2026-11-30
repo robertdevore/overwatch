@@ -28,3 +28,5 @@ Baseline: Kujo source 9cd7128e, installed executable 1.10.0. Host MacBookPro16,1
 Reusable upstream candidates include bounded authenticated event feeds and OS-neutral native capability receipts. No upstream changes required for the initial slice.
 
 The local network configuration read extends the native adapter with the macOS SystemConfiguration framework. The macOS SDK exports `SCDynamicStoreCopyMultiple` and the global IPv4, IPv6, and DNS keys. The adapter uses that supported framework for a read-only snapshot and `getifaddrs` for interface addresses and masks. Kujo retains the bounded process envelope, validation, authorization, and HTTP response.
+
+The local route table uses the Darwin routing snapshot ABI already available through macOS `sysctl`. The adapter reads a bounded buffer and validates routing record lengths and 32-bit sockaddr alignment before projecting typed fields for Kujo. [Apple Darwin netstat routing source](https://github.com/apple-oss-distributions/network_cmds/blob/main/netstat.tproj/route.c)

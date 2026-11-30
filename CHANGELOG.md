@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added an authenticated on-demand IPv4 and IPv6 routing table for the local macOS workstation.
+
 - Schema 29 adds opt-in local network configuration history with redacted change categories.
 
 - Added on-demand macOS interface addresses, prefix lengths, link flags, default gateways, and primary DNS settings.
