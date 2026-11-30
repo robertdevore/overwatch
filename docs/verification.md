@@ -10,6 +10,7 @@ python3 tests/check.py
 OVERWATCH_BROWSER='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' python3 tests/check.py
 python3 tests/native.py
 python3 tests/soak.py
+python3 tests/mixed_soak.py --seconds 600
 ./scripts/benchmark
 ```
 
@@ -37,7 +38,7 @@ The benchmark stored 4,000 synthetic observations in a new database, including t
 | Maximum process RSS | 17,752,064 bytes |
 | SQLite file after process exit | 2,129,920 bytes |
 
-A separate 67.0-second supervised run completed 32 authenticated health requests, retained five native network samples, and shut down the loopback listener and collector. The first shutdown attempt exposed Kujo subprocess signal behavior. The supervisor now signals collector shutdown via a private stop file and uses a bounded fallback. This is a short smoke soak. Lifetime storage growth, idle power, multi-module concurrency under load and multi-day stability require longer tests.
+A separate 67.0-second supervised run completed 32 authenticated health requests, retained five native network samples, and shut down the loopback listener and collector. The first shutdown attempt exposed Kujo subprocess signal behavior. The supervisor now signals collector shutdown via a private stop file and uses a bounded fallback. This is a short smoke soak. The mixed native workload below extends this check. Lifetime storage growth, idle power and multi-day stability remain open.
 
 See the redacted [verification receipt](../artifacts/verification.json) and [measured source composition](../artifacts/source-composition.json).
 
@@ -198,3 +199,38 @@ The Intel installation and WebKit suite took 21.89 seconds. The extracted archiv
 Schema 19 checks verified bounded retention, minute-level coalescing, severity filters, authenticated log access, and fixed recovery guidance. Chromium opened health history and changed its severity filter. The recovery fixture terminated only its own collector processes. The supervisor restarted the collector twice while keeping the same dashboard listener, then shut down both services after the next crash. An invalid retention setting recorded a configuration error and ended the supervised run.
 
 All nine Eval checks passed, including the 12.512-second recovery test. The Intel installation and WebKit suite took 18.40 seconds. The extracted archive passed signature verification, matched the signed bundle in 68 files, and returned redacted structured events through its bundled CLI. See the [supervised recovery receipt](../artifacts/operational-recovery.json).
+
+## Mixed native workload
+
+The ten-minute check runs authorized associated Wi-Fi, aggregate Bluetooth and host network sampling every 15 seconds. A native sensor agent sends interface observations to a separate process over loopback TLS, also every 15 seconds. Every five seconds a client requests the module list, diagnostics, two observation pages, a finding page and a resumable event page. Report, verification and backup schedules run alongside collection. The test uses a fresh private database with a 4,096-page cap. It verifies every retained observation, restores a backup into fresh state, and compares restored observation coverage by source and module.
+
+These comparison targets apply to the development Intel Mac, a fresh database and the specified local workload. The latency target time includes loopback HTTP and response decoding. Rendering, energy use, and sustained concurrency with multiple browser clients are separate measurements.
+
+| Metric | Development target |
+|---|---:|
+| Idle collector CPU during the network-only smoke | ≤0.5% of one core |
+| Mean collector CPU and peak sampled RSS under mixed load | ≤2% of one core and ≤64 MiB |
+| Authenticated dashboard API readiness | ≤2 s |
+| Mixed loopback requests per-route P95 | ≤100 ms |
+| Synthetic 4,000-row ingest throughput | ≥400 observations/s |
+| Mean bounded history query in the synthetic benchmark | ≤10 ms |
+| Main SQLite file through shutdown within the mixed load test budget | ≤16 MiB |
+| Mixed workload completion | ≥600 seconds, successful authenticated requests and scheduled jobs, and a verified restore |
+
+The table sets comparison targets for repeating qualification. Collector measurements exclude the dashboard, sensor, adapter subprocesses and operating system frameworks. File sizes are observed at five-second intervals and are reported separately for the SQLite file and WAL. A ten-minute run cannot establish multi-day stability or retention growth.
+
+The mixed run completed 600.005 seconds with 720 successful authenticated requests and no recorded warnings or errors. It retained 304 Wi-Fi measurements, 39 aggregate Bluetooth samples, 38 local network samples and 38 network samples from the TLS sensor. Two reports, two verifications and one scheduled backup completed. All 419 observations passed verification after restoring a separate final backup.
+
+| Metric | Observed |
+|---|---:|
+| Authenticated dashboard startup | 450.791 ms |
+| Loopback P95 range across six routes | 9.278–19.052 ms |
+| Mean and peak collector CPU over nine intervals | 0.303% and 0.440% of one core |
+| Peak sampled collector RSS | 17.30 MiB |
+| SQLite file before startup and after shutdown | 360,448 and 638,976 bytes |
+| Peak sampled WAL | 4,161,232 bytes |
+| Final probes and supervised stop | 7.25 s |
+| Synthetic ingestion throughput | 710.55 observations/s |
+| Synthetic mean bounded history query | 1.970 ms |
+
+The [mixed workload receipt](../artifacts/mixed-soak.json) records each route, the archive verification and the separate synthetic benchmark. All nine Eval checks passed after the workload. The workload exercised aggregate Bluetooth and associated Wi-Fi without device identity. The sensor ran on the same host as the receiver.

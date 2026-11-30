@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Ten-minute native Wi-Fi, Bluetooth, network and TLS sensor qualification with concurrent API reads, scheduled jobs and verified restore.
+
 - Structured redacted health history, severity filtering, recovery guidance, and bounded collector restart after fatal signals.
 
 - Live ingress rates, local CPU and memory diagnostics, database and volume budgets, and event-feed status in the command center.

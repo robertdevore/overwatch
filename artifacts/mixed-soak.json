@@ -1,0 +1,131 @@
+{
+  "date": "2026-11-30",
+  "runtime_commit": "1253fff7c328f8f2fb5d92daaec927daaefb97d2",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2 (25G83)",
+  "kujo": "1.10.0",
+  "schema": 19,
+  "test": {
+    "command": "python3 tests/mixed_soak.py --seconds 600",
+    "sha256": "c4268db375363a8af26f362d1a229e30abb1642f7f0b65647d405198cd99260e",
+    "verdict": "pass",
+    "sqlite_max_pages": 4096
+  },
+  "mixed_native_workload": {
+    "duration_seconds": 600.005,
+    "dashboard_startup_ms": 450.791,
+    "interval_seconds": 15,
+    "dashboard_request_interval_seconds": 5,
+    "request_latency": {
+      "modules": {
+        "requests": 120,
+        "median_ms": 5.138,
+        "p95_ms": 11.123,
+        "max_ms": 35.267
+      },
+      "diagnostics": {
+        "requests": 120,
+        "median_ms": 6.317,
+        "p95_ms": 13.087,
+        "max_ms": 56.039
+      },
+      "local_history": {
+        "requests": 120,
+        "median_ms": 9.712,
+        "p95_ms": 19.052,
+        "max_ms": 34.487
+      },
+      "local_findings": {
+        "requests": 120,
+        "median_ms": 6.101,
+        "p95_ms": 10.985,
+        "max_ms": 15.577
+      },
+      "sensor_history": {
+        "requests": 120,
+        "median_ms": 5.634,
+        "p95_ms": 10.772,
+        "max_ms": 12.324
+      },
+      "event_page": {
+        "requests": 120,
+        "median_ms": 5.603,
+        "p95_ms": 9.278,
+        "max_ms": 11.994
+      }
+    },
+    "observation_counts": [
+      {
+        "source": "local",
+        "module": "bluetooth",
+        "count": 39,
+        "span_seconds": 601
+      },
+      {
+        "source": "local",
+        "module": "network",
+        "count": 38,
+        "span_seconds": 589
+      },
+      {
+        "source": "local",
+        "module": "wifi",
+        "count": 304,
+        "span_seconds": 593
+      },
+      {
+        "source": "sensor",
+        "module": "network",
+        "count": 38,
+        "span_seconds": 588
+      }
+    ],
+    "module_health": {
+      "bluetooth": "ready",
+      "network": "ready",
+      "radio": "idle",
+      "wifi": "ready"
+    },
+    "workflows": {
+      "mixed-report": [
+        "completed",
+        "completed"
+      ],
+      "mixed-verify": [
+        "completed",
+        "completed"
+      ],
+      "mixed-backup": [
+        "completed"
+      ]
+    },
+    "resource_samples": 10,
+    "collector_cpu_intervals": 9,
+    "collector_cpu_mean_percent_of_core": 0.30263667019299256,
+    "collector_cpu_peak_percent_of_core": 0.4396274597063318,
+    "collector_peak_resident_bytes": 18137088,
+    "initial_sqlite_bytes": 360448,
+    "final_sqlite_bytes": 638976,
+    "peak_observed_sqlite_bytes": 622592,
+    "peak_observed_wal_bytes": 4161232,
+    "verified_restored_observations": 419,
+    "warning_codes": [],
+    "shutdown_seconds": 7.25
+  },
+  "synthetic_benchmark": {
+    "average_query_ms": 1.9699459400000068,
+    "history_queries": 100,
+    "ingestion_ms": 5629.423674,
+    "ingestion_rows_per_second": 710.5523107941511,
+    "rows": 4000,
+    "wall_seconds": 5.89,
+    "maximum_resident_bytes": 21192704,
+    "final_sqlite_bytes": 3080192
+  },
+  "eval": {
+    "run_id": "eval-db1f5c8b-103d-4fb4-b57d-ac3c92293de7",
+    "passed": 9,
+    "failed": 0,
+    "verdict": "pass",
+    "duration_seconds": 84.071
+  }
+}
