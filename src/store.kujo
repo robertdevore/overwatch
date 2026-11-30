@@ -23,21 +23,21 @@ export func connection() {
 
 export func migrate(db) {
     version := db_query(db, "PRAGMA user_version", [])
-    if failed(version) || version[0]["user_version"] > 7 {
+    if failed(version) || version[0]["user_version"] > 8 {
         return false
     }
-    if version[0]["user_version"] == 7 {
+    if version[0]["user_version"] == 8 {
         return true
     }
     if failed(db_begin_immediate(db)) {
         return false
     }
     current := db_query(db, "PRAGMA user_version", [])
-    if failed(current) || current[0]["user_version"] > 7 {
+    if failed(current) || current[0]["user_version"] > 8 {
         db_rollback(db)
         return false
     }
-    if current[0]["user_version"] == 7 {
+    if current[0]["user_version"] == 8 {
         return !failed(db_commit(db))
     }
     statements := [
@@ -113,14 +113,25 @@ export func migrate(db) {
             statements = append(statements,sql)
         }
     }
+    if current[0]["user_version"] < 7 {
+        for sql in [
+            "CREATE TABLE router_profiles (id TEXT PRIMARY KEY,adapter TEXT NOT NULL,host TEXT NOT NULL,port INTEGER NOT NULL,scope TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1,last_attempt INTEGER,last_success INTEGER,status TEXT NOT NULL DEFAULT 'ready',revision INTEGER NOT NULL DEFAULT 0)",
+            "CREATE TABLE router_snapshots (id INTEGER PRIMARY KEY AUTOINCREMENT,router TEXT NOT NULL REFERENCES router_profiles(id),ts INTEGER NOT NULL,payload TEXT NOT NULL,digest TEXT NOT NULL)",
+            "CREATE INDEX router_snapshot_history ON router_snapshots(router,id DESC)",
+            "CREATE INDEX router_snapshot_age ON router_snapshots(ts)",
+            "CREATE TRIGGER router_registered_audit AFTER INSERT ON router_profiles BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'router-registered',new.id); END",
+            "CREATE TRIGGER router_enabled_audit AFTER UPDATE OF enabled ON router_profiles WHEN old.enabled!=new.enabled BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'router-enabled:' || new.enabled,new.id); END",
+            "PRAGMA user_version=7"
+        ] {
+            statements = append(statements,sql)
+        }
+    }
     for sql in [
-        "CREATE TABLE router_profiles (id TEXT PRIMARY KEY,adapter TEXT NOT NULL,host TEXT NOT NULL,port INTEGER NOT NULL,scope TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1,last_attempt INTEGER,last_success INTEGER,status TEXT NOT NULL DEFAULT 'ready',revision INTEGER NOT NULL DEFAULT 0)",
-        "CREATE TABLE router_snapshots (id INTEGER PRIMARY KEY AUTOINCREMENT,router TEXT NOT NULL REFERENCES router_profiles(id),ts INTEGER NOT NULL,payload TEXT NOT NULL,digest TEXT NOT NULL)",
-        "CREATE INDEX router_snapshot_history ON router_snapshots(router,id DESC)",
-        "CREATE INDEX router_snapshot_age ON router_snapshots(ts)",
-        "CREATE TRIGGER router_registered_audit AFTER INSERT ON router_profiles BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'router-registered',new.id); END",
-        "CREATE TRIGGER router_enabled_audit AFTER UPDATE OF enabled ON router_profiles WHEN old.enabled!=new.enabled BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'router-enabled:' || new.enabled,new.id); END",
-        "PRAGMA user_version=7"
+        "CREATE TABLE baseline_versions (id INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, module TEXT NOT NULL REFERENCES modules(id), sensor TEXT NOT NULL, subject TEXT NOT NULL, metric TEXT NOT NULL, action TEXT NOT NULL CHECK(action IN ('approve','freeze','reset')), window_hours INTEGER NOT NULL CHECK(window_hours BETWEEN 1 AND 720), minimum INTEGER NOT NULL CHECK(minimum BETWEEN 5 AND 32), calendar TEXT NOT NULL CHECK(calendar IN ('all','hour','weekday')), reset_seq INTEGER NOT NULL, approved_after INTEGER NOT NULL, recorded_at INTEGER NOT NULL)",
+        "CREATE INDEX baseline_series_version ON baseline_versions(source,module,sensor,subject,metric,id DESC)",
+        "CREATE TABLE baseline_members (version INTEGER NOT NULL REFERENCES baseline_versions(id) ON DELETE CASCADE, seq INTEGER NOT NULL REFERENCES observations(seq) ON DELETE CASCADE, PRIMARY KEY(version,seq)) WITHOUT ROWID",
+        "CREATE INDEX baseline_member_retention ON baseline_members(seq)",
+        "PRAGMA user_version=8"
     ] {
         statements = append(statements,sql)
     }

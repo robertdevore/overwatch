@@ -3,6 +3,7 @@ from src.service import finding_page, history_filter
 from src.timeline import timeline
 from src.replay import replay_finding
 from src.sensors import list_sensors
+from src.baselines import baseline_report
 
 export func report_catalog() {
     return [
@@ -72,6 +73,7 @@ func finding_summary(db, spec, source, since, until) {
         if replay["status"] == "reproduced" {
             checked = checked + 1
             item["baseline_digests"] = replay["baseline_digests"]
+            item["baseline_policy_id"] = replay["baseline_policy_id"]
             item["deviation"] = replay["recomputed"]["delta"]
             item["threshold"] = replay["recomputed"]["threshold"]
         }
@@ -133,7 +135,12 @@ func report_snapshot(db, spec, source, since, until) {
     if spec["module"] == "radio" && source == "local" {
         limitations = append(limitations,"Receiver-backed RF sampling is currently unqualified.")
     }
-    if failed(current_data) || failed(previous_data) || failed(archived) || failed(events) || failed(engineering) {
+    baseline_rows := []
+    if spec["id"] == "baseline" {
+        baseline_rows = baseline_report(db,source,since,until)
+        limitations = append(limitations,"Baseline policies reflect approvals known before the report cutoff. Comparisons use retained inputs at the second following the latest available reading for up to twelve series.")
+    }
+    if failed(baseline_rows) || failed(current_data) || failed(previous_data) || failed(archived) || failed(events) || failed(engineering) {
         return {"error":"report-query-failed"}
     }
     event_rows := []
@@ -174,7 +181,11 @@ func report_snapshot(db, spec, source, since, until) {
     if len(summaries["records"]) > summaries["reproduced"] {
         recommendations = append(recommendations,"Inspect unavailable or contradictory finding evidence before relying on the summary.")
     }
-    return {"schema":"overwatch.report/v1","source":source,"kind":spec["id"],"title":spec["title"],"period":{"since":since,"until_exclusive":until,"previous_since":prior_since},"generated_at":to_int(now()),"generator":"deterministic","summary":to_string(observed)+" measurements in raw detail, "+to_string(archived_samples)+" archived measurements, "+to_string(len(event_rows))+" timeline events, "+to_string(len(engineering))+" operational records and "+to_string(summaries["reproduced"])+" reproduced findings shown.","measurements":current_data,"previous_measurements":previous_data,"archived_measurements":archived,"comparisons":comparisons(current_data,previous_data),"findings":summaries["records"],"events":event_rows,"operational_records":engineering,"collection_limits":limitations,"unresolved_questions":questions,"recommendations":recommendations}
+    report := {"schema":"overwatch.report/v1","source":source,"kind":spec["id"],"title":spec["title"],"period":{"since":since,"until_exclusive":until,"previous_since":prior_since},"generated_at":to_int(now()),"generator":"deterministic","summary":to_string(observed)+" measurements in raw detail, "+to_string(archived_samples)+" archived measurements, "+to_string(len(event_rows))+" timeline events, "+to_string(len(engineering))+" operational records and "+to_string(summaries["reproduced"])+" reproduced findings shown.","measurements":current_data,"previous_measurements":previous_data,"archived_measurements":archived,"comparisons":comparisons(current_data,previous_data),"findings":summaries["records"],"events":event_rows,"operational_records":engineering,"collection_limits":limitations,"unresolved_questions":questions,"recommendations":recommendations}
+    if spec["id"] == "baseline" {
+        report["baseline_policies"] = baseline_rows
+    }
+    return report
 }
 
 export func generate_report(db, kind, source, since, until) {

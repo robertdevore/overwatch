@@ -1,0 +1,238 @@
+from src.store import failed
+
+export func baseline_default() {
+    return {"id":0,"action":"default","window_hours":168,"minimum":5,"calendar":"all","reset_seq":0,"recorded_at":0}
+}
+
+func series_args(series) {
+    return [series["source"],series["module"],series["sensor"],series["subject"],series["metric"]]
+}
+
+export func baseline_series(source,module,sensor,subject,metric) {
+    if !contains(["local","synthetic","sensor","router"],source) || !contains(["wifi","bluetooth","network","radio"],module) {
+        return {}
+    }
+    if metric == "channel" {
+        return {}
+    }
+    for value in [sensor,subject,metric] {
+        if !regex_match(value,"^[A-Za-z0-9_.-]{1,64}$") {
+            return {}
+        }
+    }
+    return {"source":source,"module":module,"sensor":sensor,"subject":subject,"metric":metric}
+}
+
+export func baseline_versions(db,series,until,limit) {
+    return db_query(db,"SELECT * FROM baseline_versions WHERE source=? AND module=? AND sensor=? AND subject=? AND metric=? AND recorded_at<=? ORDER BY id DESC LIMIT ?",append(append(series_args(series),until),limit))
+}
+
+func calendar_column(calendar, column) {
+    if calendar == "hour" {
+        return "(" + column + " / 3600 % 24)"
+    }
+    if calendar == "weekday" {
+        return "((" + column + " / 86400 + 4) % 7)"
+    }
+    return "(" + column + " * 0)"
+}
+
+export func baseline_samples(db,series,policy,ts,as_of) {
+    slot := calendar_column(policy["calendar"],"o.ts") + "=" + calendar_column(policy["calendar"],"?")
+    if policy["action"] == "freeze" {
+        return db_query(db,"SELECT o.seq,o.value,o.ts,o.digest FROM baseline_members m JOIN observations o ON o.seq=m.seq WHERE m.version=? AND o.source=? AND o.module=? AND o.sensor=? AND o.subject=? AND o.metric=? AND o.quality='good' AND o.ts<? AND "+slot+" ORDER BY o.ts DESC,o.seq DESC LIMIT 32",
+            [policy["id"],series["source"],series["module"],series["sensor"],series["subject"],series["metric"],ts,ts])
+    }
+    return db_query(db,"SELECT o.seq,o.value,o.ts,o.digest FROM observations o WHERE o.source=? AND o.module=? AND o.sensor=? AND o.subject=? AND o.metric=? AND o.quality='good' AND o.ts<? AND o.ts>=? AND o.seq>? AND "+slot+" AND (o.source='synthetic' OR CAST(o.ingested AS INTEGER)<=?) AND NOT EXISTS (SELECT 1 FROM findings f WHERE f.id=o.seq) ORDER BY o.ts DESC,o.seq DESC LIMIT 32",
+        [series["source"],series["module"],series["sensor"],series["subject"],series["metric"],ts,ts-policy["window_hours"]*3600,policy["reset_seq"],ts,as_of])
+}
+
+export func baseline_for_evaluation(db,series,seq) {
+    versions := db_query(db,"SELECT * FROM baseline_versions WHERE source=? AND module=? AND sensor=? AND subject=? AND metric=? AND approved_after<? ORDER BY id DESC LIMIT 1",append(series_args(series),seq))
+    if failed(versions) {
+        return versions
+    }
+    if len(versions) == 0 {
+        return baseline_default()
+    }
+    return versions[0]
+}
+
+export func baseline_sample_matches(db,policy,sample,target) {
+    if sample["seq"] <= policy["reset_seq"] {
+        return false
+    }
+    if policy["action"] == "freeze" {
+        members := db_query(db,"SELECT seq FROM baseline_members WHERE version=? AND seq=?",[policy["id"],sample["seq"]])
+        if failed(members) || len(members) != 1 {
+            return false
+        }
+    } else if sample["ts"] < target["ts"] - policy["window_hours"] * 3600 {
+        return false
+    }
+    if policy["calendar"] == "all" {
+        return true
+    }
+    sql := "SELECT " + calendar_column(policy["calendar"],"?") + "=" + calendar_column(policy["calendar"],"?") + " AS matches"
+    result := db_query(db,sql,[sample["ts"],target["ts"]])
+    return !failed(result) && result[0]["matches"] == 1
+}
+
+func write_version(db,series,action,expected,hours,minimum,calendar) {
+    clock := to_int(now())
+    versions := db_query(db,"SELECT * FROM baseline_versions WHERE source=? AND module=? AND sensor=? AND subject=? AND metric=? ORDER BY id DESC LIMIT 1",series_args(series))
+    if failed(versions) {
+        return "storage-error"
+    }
+    prior := baseline_default()
+    if len(versions) != 0 {
+        prior = versions[0]
+    }
+    if prior["id"] != expected {
+        return "baseline-conflict"
+    }
+    records := db_query(db,"SELECT seq FROM observations WHERE source=? AND module=? AND sensor=? AND subject=? AND metric=? ORDER BY seq DESC LIMIT 1",series_args(series))
+    if failed(records) {
+        return "storage-error"
+    }
+    if len(records) == 0 {
+        return "missing"
+    }
+    reset := prior["reset_seq"]
+    if action != "approve" {
+        hours = prior["window_hours"]
+        minimum = prior["minimum"]
+        calendar = prior["calendar"]
+    }
+    if action == "reset" {
+        reset = records[0]["seq"]
+    }
+    if action == "freeze" && prior["action"] == "freeze" {
+        return "baseline-already-frozen"
+    }
+    written := db_query(db,"INSERT INTO baseline_versions(source,module,sensor,subject,metric,action,window_hours,minimum,calendar,reset_seq,approved_after,recorded_at) VALUES(?,?,?,?,?,?,?,?,?,?,(SELECT seq FROM sqlite_sequence WHERE name='observations'),?) RETURNING id",
+        [series["source"],series["module"],series["sensor"],series["subject"],series["metric"],action,hours,minimum,calendar,reset,clock])
+    if failed(written) || len(written) != 1 {
+        return "storage-error"
+    }
+    if action == "freeze" {
+        bucket := calendar_column(calendar,"o.ts")
+        saved := db_execute(db,"INSERT INTO baseline_members(version,seq) SELECT ?,seq FROM (SELECT o.seq,ROW_NUMBER() OVER (PARTITION BY "+bucket+" ORDER BY o.ts DESC,o.seq DESC) AS position,COUNT(*) OVER (PARTITION BY "+bucket+") AS sample_count FROM observations o WHERE o.source=? AND o.module=? AND o.sensor=? AND o.subject=? AND o.metric=? AND o.quality='good' AND o.ts<=? AND o.ts>=? AND o.seq>? AND NOT EXISTS(SELECT 1 FROM findings f WHERE f.id=o.seq)) WHERE position<=32 AND sample_count>=?",
+            [written[0]["id"],series["source"],series["module"],series["sensor"],series["subject"],series["metric"],clock,clock-hours*3600,reset,minimum])
+        if failed(saved) {
+            return "storage-error"
+        }
+        count := db_query(db,"SELECT COUNT(*) AS count FROM baseline_members WHERE version=?",[written[0]["id"]])
+        if failed(count) {
+            return "storage-error"
+        }
+        if count[0]["count"] == 0 {
+            return "insufficient-data"
+        }
+    }
+    return "updated"
+}
+
+export func change_baseline(db,series,action,expected,hours,minimum,calendar) {
+    if len(series) == 0 || !contains(["approve","freeze","reset"],action) || type(expected) != "int" || expected < 0 {
+        return "invalid"
+    }
+    if action == "approve" && (type(hours) != "int" || hours<1 || hours>720 || type(minimum) != "int" || minimum<5 || minimum>32 || !contains(["all","hour","weekday"],calendar)) {
+        return "invalid"
+    }
+    if failed(db_begin_immediate(db)) {
+        return "storage-error"
+    }
+    result := write_version(db,series,action,expected,hours,minimum,calendar)
+    if result != "updated" || failed(db_commit(db)) {
+        db_rollback(db)
+        if result == "updated" {
+            return "storage-error"
+        }
+    }
+    return result
+}
+
+func describe(db,series,policy,ts,as_of) {
+    rows := baseline_samples(db,series,policy,ts,as_of)
+    if failed(rows) {
+        return rows
+    }
+    policy["sample_count"] = len(rows)
+    policy["maturity"] = "insufficient-data"
+    policy["mean"] = null
+    if len(rows) >= policy["minimum"] {
+        total := 0.0
+        for row in rows {
+            total = total + row["value"]
+        }
+        policy["maturity"] = "ready"
+        policy["mean"] = total / len(rows)
+    }
+    return policy
+}
+
+func compare(db,series,ts,as_of) {
+    versions := baseline_versions(db,series,as_of,64)
+    if failed(versions) {
+        return versions
+    }
+    current := baseline_default()
+    previous := null
+    if len(versions) > 0 {
+        current = versions[0]
+        previous = baseline_default()
+        if len(versions) > 1 {
+            previous = versions[1]
+        }
+        previous = describe(db,series,previous,ts,as_of)
+        if failed(previous) {
+            return previous
+        }
+    }
+    current = describe(db,series,current,ts,as_of)
+    if failed(current) {
+        return current
+    }
+    return {"series":series,"at":ts,"as_of":as_of,"current":current,"previous":previous,"versions":versions}
+}
+
+export func baseline_comparison(db,series,ts,as_of) {
+    started := db_begin(db)
+    if failed(started) {
+        return started
+    }
+    snapshot := compare(db,series,ts,as_of)
+    if failed(snapshot) {
+        db_rollback(db)
+        return snapshot
+    }
+    committed := db_commit(db)
+    if failed(committed) {
+        db_rollback(db)
+        return committed
+    }
+    return snapshot
+}
+
+# Report generation already holds a read transaction.
+export func baseline_report(db,source,since,until) {
+    series := db_query(db,"SELECT source,module,sensor,subject,metric,unit,MAX(ts) AS last_ts FROM observations WHERE source=? AND ts>=? AND ts<? AND (source='synthetic' OR CAST(ingested AS INTEGER)<?) AND metric!='channel' GROUP BY source,module,sensor,subject,metric,unit ORDER BY last_ts DESC,module,sensor,subject,metric LIMIT 12",[source,since,until,until])
+    if failed(series) {
+        return series
+    }
+    comparisons := []
+    for row in series {
+        result := compare(db,row,row["last_ts"]+1,until-1)
+        if failed(result) {
+            return result
+        }
+        for label in ["current","previous"] {
+            policy := result[label]
+            if type(policy) != "null" {
+                comparisons = append(comparisons,{"module":row["module"],"sensor":row["sensor"],"subject":row["subject"],"metric":row["metric"],"unit":row["unit"],"at":result["at"],"slot":label,"version":policy["id"],"action":policy["action"],"calendar":policy["calendar"],"hours":policy["window_hours"],"minimum":policy["minimum"],"samples":policy["sample_count"],"maturity":policy["maturity"],"mean":policy["mean"]})
+            }
+        }
+    }
+    return comparisons
+}

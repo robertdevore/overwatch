@@ -1,0 +1,70 @@
+from src.store import connection, migrate, failed
+from src.observations import ingest
+from src.baselines import baseline_series, baseline_comparison, change_baseline
+from src.replay import replay_finding
+
+db := connection()
+assert(!failed(db) && migrate(db),"initialize schema for baseline tests")
+clock := to_int(now())
+hour := clock - clock % 86400 - 43200
+series := baseline_series("synthetic","wifi","local","baseline-lab","signal")
+
+func sample(db,ts,value,quality) {
+    row := {"module":"wifi","subject":"baseline-lab","metric":"signal","unit":"dBm","ts":ts,"value":value,"quality":quality}
+    assert(ingest(db,row,"synthetic") == "stored","store baseline fixture measurement")
+}
+
+for index in range(0,5) {
+    sample(db,hour-86400+index,-65,"good")
+    sample(db,hour-3600+index,-62,"good")
+    sample(db,hour+index,-60,"good")
+}
+sample(db,hour+5,-77,"limited")
+assert(change_baseline(db,series,"approve",0,72,5,"weekday") == "updated","approve weekday grouping")
+weekday := baseline_comparison(db,series,hour+7,to_int(now()))
+assert(weekday["current"]["sample_count"] == 10,"exclude other weekday and limited measurements")
+assert(weekday["previous"]["sample_count"] == 15,"compare with all-hour default")
+assert(change_baseline(db,series,"approve",0,72,5,"hour") == "baseline-conflict","reject a stale approval")
+assert(change_baseline(db,series,"approve",weekday["current"]["id"],72,6,"hour") == "updated","approve hourly grouping")
+hourly := baseline_comparison(db,series,hour+7,to_int(now()))
+assert(hourly["current"]["sample_count"] == 10 && hourly["current"]["mean"] == -62.5,"same UTC hour over two days")
+assert(change_baseline(db,series,"freeze",hourly["current"]["id"],0,0,"") == "updated","freeze a mature bucket")
+frozen := baseline_comparison(db,series,hour+7,to_int(now()))
+version := frozen["current"]["id"]
+assert(frozen["current"]["action"] == "freeze" && frozen["current"]["sample_count"] == 10,"retain frozen sample membership")
+assert(change_baseline(db,series,"freeze",version,0,0,"") == "baseline-already-frozen","prevent replacing frozen membership implicitly")
+
+sample(db,hour+20,-61,"good")
+sample(db,hour+30,-100,"good")
+detected := db_query(db,"SELECT f.id,f.evidence FROM findings f JOIN observations o ON f.id=o.seq WHERE o.ts=?",[hour+30])
+assert(len(detected) == 1,"detect deviation against frozen samples")
+target := detected[0]["id"]
+assert(parse_json(detected[0]["evidence"])["baseline_policy_id"] == version,"identify the exact approved policy")
+assert(replay_finding(db,target,"synthetic",to_int(now()))["status"] == "reproduced","reproduce using retained frozen membership")
+changed := parse_json(detected[0]["evidence"])
+changed["baseline_policy_id"] = hourly["current"]["id"]
+assert(!failed(db_execute(db,"UPDATE findings SET evidence=? WHERE id=?",[to_json(changed),target])),"substitute an earlier policy for the test")
+assert(replay_finding(db,target,"synthetic",to_int(now()))["status"] == "evidence-mismatch","the observation sequence binds the policy in force")
+assert(!failed(db_execute(db,"UPDATE findings SET evidence=? WHERE id=?",[detected[0]["evidence"],target])),"restore the test finding evidence")
+comparison := baseline_comparison(db,series,hour+40,to_int(now()))
+assert(comparison["current"]["sample_count"] == 10 && comparison["previous"]["sample_count"] == 11,"frozen membership stays fixed and a finding is quarantined")
+other := baseline_series("local","wifi","local","baseline-lab","signal")
+different_sensor := baseline_series("synthetic","wifi","other","baseline-lab","signal")
+assert(baseline_comparison(db,other,hour+40,to_int(now()))["current"]["sample_count"] == 0,"isolate sources")
+assert(baseline_comparison(db,different_sensor,hour+40,to_int(now()))["current"]["sample_count"] == 0,"isolate sensors")
+assert(change_baseline(db,series,"reset",version,0,0,"") == "updated","reset the active baseline")
+reset := baseline_comparison(db,series,hour+40,to_int(now()))
+assert(reset["current"]["maturity"] == "insufficient-data" && reset["current"]["sample_count"] == 0,"reset excludes prior samples")
+assert(change_baseline(db,series,"freeze",reset["current"]["id"],0,0,"") == "insufficient-data","rollback an immature freeze")
+assert(len(baseline_comparison(db,series,hour+40,to_int(now()))["versions"]) == 4,"failed actions leave no extra versions")
+for index in range(0,6) {
+    sample(db,hour+100+index,-55,"good")
+}
+mature := baseline_comparison(db,series,hour+120,to_int(now()))
+assert(mature["current"]["maturity"] == "ready" && mature["current"]["mean"] == -55,"approved policy adapts after reset")
+assert(replay_finding(db,target,"synthetic",to_int(now()))["status"] == "reproduced","new policies preserve earlier findings")
+assert(!failed(db_execute(db,"DELETE FROM observations WHERE subject='baseline-lab' AND ts<?",[hour])),"expire frozen evidence")
+after_expiry := baseline_comparison(db,series,hour+120,to_int(now()))
+assert(after_expiry["previous"]["maturity"] == "insufficient-data" && after_expiry["previous"]["sample_count"] == 5,"expired frozen samples are not replaced")
+assert(replay_finding(db,target,"synthetic",to_int(now()))["status"] == "baseline-unavailable","replay distinguishes retention from mismatched evidence")
+print("Overwatch approved baseline lifecycle checks passed")

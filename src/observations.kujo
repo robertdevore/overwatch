@@ -89,8 +89,9 @@ export func store_measurement(db,row,source,sensor) {
     if len(prior) > 0 {
         return "duplicate"
     }
-    written := db_query(db, "INSERT INTO observations(digest,module,sensor,subject,metric,ts,ingested,value,unit,source,quality,payload) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) RETURNING seq", [digest, record["module"], record["sensor"], record["subject"], record["metric"], record["ts"], now(), record["value"], record["unit"], source, record["quality"], payload])
-    if failed(written) || len(written) != 1 || !evaluate(db, record, written[0]["seq"]) {
+    ingested := now()
+    written := db_query(db, "INSERT INTO observations(digest,module,sensor,subject,metric,ts,ingested,value,unit,source,quality,payload) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) RETURNING seq", [digest, record["module"], record["sensor"], record["subject"], record["metric"], record["ts"], ingested, record["value"], record["unit"], source, record["quality"], payload])
+    if failed(written) || len(written) != 1 || !evaluate(db, record, written[0]["seq"], ingested) {
         return "storage-error"
     }
     return "stored"

@@ -51,6 +51,9 @@ func report_sections(report) {
         }
         sections = append(sections,{"name":headers[i],"records":items})
     }
+    if has_key(report,"baseline_policies") {
+        sections = append(sections,{"name":"Baseline policy comparisons","records":report["baseline_policies"]})
+    }
     return sections
 }
 

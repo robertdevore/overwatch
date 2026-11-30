@@ -1,6 +1,7 @@
 from src.store import failed
 from src.observations import verify_record
 from src.analysis import deviation
+from src.baselines import baseline_for_evaluation, baseline_sample_matches
 
 export func replay_finding(db, id, source, until) {
     rows := db_query(db, "SELECT o.*, f.method, f.evidence FROM findings f JOIN observations o ON o.seq=f.id WHERE f.id=? AND (?='' OR o.source=?) AND o.ts<=? AND (o.source='synthetic' OR CAST(o.ingested AS INTEGER)<=?)", [id,source,source,until,until])
@@ -18,6 +19,17 @@ export func replay_finding(db, id, source, until) {
     if !verify_record(target) || type(evidence) != "dict" || has_key(evidence,"baseline_digests")==0 || type(evidence["baseline_digests"]) != "array" || len(evidence["baseline_digests"]) < 5 || len(evidence["baseline_digests"]) > 32 {
         return {"status":"evidence-mismatch"}
     }
+    policy := baseline_for_evaluation(db,target,id)
+    if failed(policy) {
+        return {"status":"storage-error"}
+    }
+    if policy["id"] > 0 {
+        if has_key(evidence,"baseline_policy_id")==0 || evidence["baseline_policy_id"] != policy["id"] || len(evidence["baseline_digests"]) < policy["minimum"] {
+            return {"status":"evidence-mismatch"}
+        }
+    } else if has_key(evidence,"baseline_policy_id") {
+        return {"status":"evidence-mismatch"}
+    }
     baseline := []
     seen := []
     for digest in evidence["baseline_digests"] {
@@ -33,7 +45,7 @@ export func replay_finding(db, id, source, until) {
             return {"status":"baseline-unavailable"}
         }
         sample := samples[0]
-        if !verify_record(sample) || sample["quality"] != "good" || sample["ts"] >= target["ts"] || sample["ts"] < target["ts"]-604800 || sample["seq"] >= id {
+        if !verify_record(sample) || sample["quality"] != "good" || sample["ts"] >= target["ts"] || !baseline_sample_matches(db,policy,sample,target) || sample["seq"] >= id {
             return {"status":"evidence-mismatch"}
         }
         for key in ["source","module","sensor","subject","metric","unit"] {
@@ -53,5 +65,5 @@ export func replay_finding(db, id, source, until) {
     if !matches {
         return {"status":"analysis-mismatch","finding_id":id,"recomputed":result}
     }
-    return {"status":"reproduced","finding_id":id,"method":target["method"],"observation_digest":target["digest"],"baseline_digests":seen,"recomputed":result}
+    return {"status":"reproduced","finding_id":id,"method":target["method"],"baseline_policy_id":policy["id"],"observation_digest":target["digest"],"baseline_digests":seen,"recomputed":result}
 }

@@ -8,6 +8,7 @@ acceptance_criteria:
   - "Local and synthetic data remain isolated in queries and baseline calculations."
   - "Collectors default to disabled and cannot retain a row after a concurrent disable."
   - "Malformed or unauthorized control requests leave database state unchanged."
+  - "Baseline approval, freezing and reset are per series and preserve reproduction against the policy in force."
   - "Deterministic replay generates the expected findings and rejects invalid inputs."
   - "Backup restore works in a fresh private directory and rejects contradictory stored evidence."
   - "Reports preserve source and period boundaries and reproduce retained finding evidence."

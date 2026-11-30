@@ -12,6 +12,7 @@ from src.backups import backup_receipt, verify_backup, compact_database, limited
 from src.jobs import schedule_job, job_enabled, jobs, job_history, job_result, run_due_job
 from src.inventory import inventory
 from src.alerts import alert_list, alert_policies, configure_alerts, update_alert
+from src.baselines import baseline_series, baseline_comparison, change_baseline
 from src.observations import verify_record
 from src.exchange import summary_bundle, inspect_bundle
 
@@ -56,6 +57,9 @@ if command == "help" {
     print("sensors | sensor-readings MODULE | sensor-enroll ID LABEL SCOPE MODULES TOKEN_FILE | sensor-rotate ID TOKEN_FILE | sensor-revoke ID")
     print("sensor-listen PRIVATE_BIND PORT CERT_PEM KEY_PEM")
     print("sensor-agent ID HOST PORT CA_PEM CERT_SHA256 TOKEN_FILE MODULES SECONDS [once]")
+    print("baseline SOURCE MODULE SENSOR SUBJECT METRIC [AT_UNIX_SECONDS]")
+    print("baseline-approve SOURCE MODULE SENSOR SUBJECT METRIC EXPECTED_VERSION HOURS MIN_SAMPLES all|hour|weekday")
+    print("baseline-freeze|baseline-reset SOURCE MODULE SENSOR SUBJECT METRIC EXPECTED_VERSION")
     print("timeline local|synthetic|sensor|router [SINCE UNTIL] | auth-init | radio | doctor | version")
     exit(0)
 }
@@ -87,7 +91,7 @@ if failed(db) || !migrate(db) {
 }
 
 if command == "init" {
-    output({"status":"ready","schema":7})
+    output({"status":"ready","schema":8})
 } else if command == "status" || command == "doctor" {
     output({"version":"0.1.0","modules":module_list(db),"database":db_query(db,"PRAGMA quick_check",[]),"radio":"synthetic only","external_services":"disabled"})
 } else if command == "demo" && len(argv) == 1 {
@@ -186,6 +190,28 @@ if command == "init" {
     mutation(revoke_sensor(db,argv[1]),"updated")
 } else if command == "sensor-readings" && len(argv)==2 {
     output(history(db,"sensor",argv[1],0,now()))
+} else if command == "baseline" && contains([6,7],len(argv)) {
+    series := baseline_series(argv[1],argv[2],argv[3],argv[4],argv[5])
+    ts := to_int(now())
+    if len(argv) == 7 {
+        ts = to_int(argv[6])
+    }
+    if len(series) == 0 || failed(ts) || ts<=0 || ts>to_int(now()) {
+        abort("Invalid baseline series or observation clock")
+    }
+    output(baseline_comparison(db,series,ts,to_int(now())))
+} else if (command == "baseline-approve" && len(argv)==10) || (contains(["baseline-freeze","baseline-reset"],command) && len(argv)==7) {
+    series := baseline_series(argv[1],argv[2],argv[3],argv[4],argv[5])
+    action := split(command,"-")[1]
+    hours := 0
+    minimum := 0
+    calendar := ""
+    if action == "approve" {
+        hours = to_int(argv[7])
+        minimum = to_int(argv[8])
+        calendar = argv[9]
+    }
+    mutation(change_baseline(db,series,action,to_int(argv[6]),hours,minimum,calendar),"updated")
 } else if command == "timeline" && contains([2,4],len(argv)) && contains(["local","synthetic","sensor","router"],argv[1]) {
     since := 0
     until := to_int(now())
