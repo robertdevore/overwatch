@@ -1,0 +1,35 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "00d3e16799367dd1532f8bae0c990025075b161e",
+  "implementation_commits": [
+    "1f5631c49098a85dc02765290d408553f2d55436",
+    "d0d09efbaadf0c422aa79800c157ab81d3a0139b"
+  ],
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "kujo": "1.10.0",
+  "schema": 15,
+  "checks": {
+    "kujo_static_and_spec": "pass",
+    "private_profile_and_stale_revision": "pass",
+    "scoped_links_digest_uniqueness_and_corrections": "pass",
+    "historical_registry_and_revocation": "pass",
+    "schema_14_backfill_and_backup_compatibility": "pass",
+    "authenticated_api_and_summary_redaction": "pass",
+    "chromium_profile_inspector_and_correction": "pass",
+    "intel_desktop_install_embedded_webkit_and_archive": "pass"
+  },
+  "chromium_integration_wall_seconds": 28.819,
+  "desktop_install_suite_wall_seconds": 12.62,
+  "local_archive": {
+    "name": "Overwatch-macOS-x86_64-registry.tar.gz",
+    "bytes": 20659292,
+    "sha256": "c8acb958a4797eb878362658da659723d0690fb41d57a70c10578a21c5023a8b"
+  },
+  "eval": {
+    "run_id": "eval-41ca1ef8-7d5e-4cb8-ac51-faa72c02e418",
+    "passed": 8,
+    "failed": 0,
+    "verdict": "pass"
+  },
+  "runledger": "2026-11-30-codex-overwatch-asset-registry-qualification-001"
+}
