@@ -337,3 +337,9 @@ All 18 reported prefixes matched the independent `ifconfig` query. All 11 Eval c
 
 The host volume temporarily filled during archive creation, and the running collector exited when the Kujo runtime could not create the resource adapter's temporary input file. A separate fixture reproduced the runtime error with a non-directory temporary path. The collector now reports the affected resource and registered device polls as unavailable. The recovery fixture kept the dashboard reachable and observed both diagnostics.
  A subsequent suite touched the full disk in a SQLite migration fixture. With temporary fixtures isolated on a 192 MiB RAM-backed volume, all 11 checks passed on the recovery revision, including Chromium in 116.06 seconds.
+
+## Network configuration change history checkpoint
+
+Schema 29 migrated existing installations with collection of configuration history off. The supervised fixture verified all five change categories, no events for reordered interface addresses or truncated results, reseeding after opt-out, source isolation, and the absence of raw values in audit rows. Backup and restore preserved the opted-in setting. Twenty native adapter calls on Intel took a median 30.13 ms and a maximum 33.09 ms, including process startup and output capture.
+
+The first suite exposed a browser fixture timestamp incompatibility. The next run exposed a focused module control disappearing on save, and two fixture deadlines. The final run used a bound fixture timestamp, kept controls visible during saves, and passed all 11 Eval checks. Chromium verified changing the setting and reading the timeline in 162.34 seconds. The Intel desktop install and WebKit checks passed in 39.61 seconds. The extracted signed archive matched all 80 entries. See the [network configuration change history receipt](../artifacts/network-configuration-history.json).

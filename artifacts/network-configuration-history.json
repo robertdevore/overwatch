@@ -1,0 +1,53 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "bcd93e94aba039f19661eaaf0c7300a89da77033",
+  "implementation_commit": "7fb6e4a7e24cd82b01dfca3dea8d26c9a4397b89",
+  "verified_commit": "123b9918ba3253c1ad6a8783f724e5fca79d54f6",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "kujo": "1.10.0",
+  "schema": 29,
+  "checks": {
+    "schema_28_upgrade_and_default_off": "pass",
+    "all_five_redacted_change_categories": "pass",
+    "ignore_reordering_and_partial_reads": "pass",
+    "reseed_after_opt_out_and_source_isolation": "pass",
+    "authenticated_module_settings_and_chromium_timeline": "pass",
+    "backup_restore_keeps_setting": "pass",
+    "intel_desktop_fresh_default_off": "pass"
+  },
+  "native_adapter_timing": {
+    "samples": 20,
+    "median_ms": 30.125,
+    "max_ms": 33.086,
+    "scope": "native adapter process and output capture"
+  },
+  "chromium_integration_wall_seconds": 162.34,
+  "isolated_configuration_fixture_wall_seconds": 22.011,
+  "desktop_install_wall_seconds": 39.61,
+  "local_archive": {
+    "name": "Overwatch-macOS-x86_64-network-config-history.tar.gz",
+    "bytes": 20858361,
+    "sha256": "f4ef3e95f28c649151c39cb6b9a381e7480949ef138070f2ef2efb5b28c202f1",
+    "verified_files": 80
+  },
+  "eval": {
+    "run_id": "eval-6022f2af-1e2d-4153-b7c9-487de7e3e913",
+    "passed": 11,
+    "failed": 0,
+    "verdict": "pass",
+    "temporary_storage": "256 MiB RAM-backed verification volume"
+  },
+  "earlier_evaluations": [
+    {
+      "run_id": "eval-67f32f9d-52b0-482b-bb2e-a30dd3ccd4d8",
+      "issue": "SQLite version lacked unixepoch in the browser fixture"
+    },
+    {
+      "run_id": "eval-645d028d-f2e0-4d9e-a79b-96ae176d6b2b",
+      "issues": [
+        "module controls could disappear during save if another control had focus",
+        "backup and router fixtures exceeded 30-second deadline"
+      ]
+    }
+  ]
+}
