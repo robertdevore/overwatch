@@ -292,7 +292,7 @@ function createWifiPanel() {
         }
       }
       for (const point of accessPoints) series.set(`asset:${point.id}`, point);
-      const choices = [...series].map(([key, item]) => [key, item.asset ?? item.label ?? `${item.sensor} · ${item.subject}`]);
+      const choices = [...series].map(([key, item]) => [key, item.asset ?? item.label ?? (item.source === "local" && item.subject.startsWith("if-") ? `Interface ${item.subject.slice(3)}` : `${item.sensor} · ${item.subject}`)]);
       const shown = [...links.options].map(option => [option.value, option.text]);
       if (JSON.stringify(choices) !== JSON.stringify(shown)) {
         links.replaceChildren(...choices.map(([key, label]) => {

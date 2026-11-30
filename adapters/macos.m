@@ -56,25 +56,46 @@ static void appendWifi(NSMutableArray *rows, NSString *metric, NSString *unit, N
 }
 @end
 
-static NSDictionary *network(void) {
+static BOOL validInterfaceName(NSString *name) {
+    if (!name.length || name.length > 15) return NO;
+    NSCharacterSet *allowed = [NSCharacterSet characterSetWithCharactersInString:@"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-"];
+    return [name rangeOfCharacterFromSet:allowed.invertedSet].location == NSNotFound;
+}
+
+static NSArray<NSString *> *boundedInterfaceNames(NSSet<NSString *> *names) {
+    NSArray<NSString *> *sorted = [[names allObjects] sortedArrayUsingSelector:@selector(compare:)];
+    return sorted.count <= 32 ? sorted : [sorted subarrayWithRange:NSMakeRange(0, 32)];
+}
+
+static NSDictionary *network(NSString *selected, BOOL discovery) {
     struct ifaddrs *entries = NULL;
     if (getifaddrs(&entries) != 0) {
         return @{@"status": @"interface-query-failed", @"rows": @[]};
     }
     NSMutableSet *active = [NSMutableSet set];
+    NSMutableSet *available = [NSMutableSet set];
     for (struct ifaddrs *entry = entries; entry; entry = entry->ifa_next) {
+        if ((entry->ifa_flags & IFF_LOOPBACK) || !entry->ifa_name) continue;
+        NSString *name = @(entry->ifa_name);
+        if (validInterfaceName(name)) [available addObject:name];
         if (entry->ifa_addr && (entry->ifa_flags & (IFF_UP | IFF_RUNNING)) == (IFF_UP | IFF_RUNNING)
-            && !(entry->ifa_flags & IFF_LOOPBACK)
             && (entry->ifa_addr->sa_family == AF_INET || entry->ifa_addr->sa_family == AF_INET6)) {
-            [active addObject:@(entry->ifa_name)];
+            [active addObject:name];
         }
     }
     freeifaddrs(entries);
-    return @{@"status": @"ready", @"rows": @[reading(@"network", @"interfaces_up", @"count", active.count)]};
+    if (discovery) return @{@"version":@1, @"status":@"ready", @"rows":boundedInterfaceNames(available)};
+    if (selected && ![available containsObject:selected]) return @{@"status":@"interface-selection-unavailable", @"rows":@[]};
+    NSUInteger count = selected ? [active containsObject:selected] : active.count;
+    return @{@"status": @"ready", @"rows": @[reading(@"network", @"interfaces_up", @"count", count)]};
 }
 
-static NSDictionary *wifi(NSDictionary<NSString *, NSNumber *> *allowed) {
-    CWInterface *interface = CWWiFiClient.sharedWiFiClient.interface;
+static NSDictionary *wifi(NSDictionary<NSString *, NSNumber *> *allowed, NSString *selected) {
+    CWWiFiClient *client = CWWiFiClient.sharedWiFiClient;
+    CWInterface *interface = selected ? [client interfaceWithName:selected] : client.interface;
+    if (selected && ![interface.interfaceName isEqualToString:selected]) {
+        return @{@"status":@"interface-selection-unavailable", @"rows":@[]};
+    }
     if (!interface || !interface.powerOn) {
         return @{@"status": @"wifi-unavailable", @"rows": @[]};
     }
@@ -279,14 +300,23 @@ static NSDictionary *radio(void) {
 
 int main(int argc, const char **argv) {
     @autoreleasepool {
-        if (argc != 2) return 64;
+        if (argc < 2 || argc > 3) return 64;
         NSString *module = @(argv[1]);
+        NSString *selected = argc==3 ? @(argv[2]) : nil;
+        if (selected && (!validInterfaceName(selected) || ![@[@"wifi", @"wifi-registered", @"network"] containsObject:module])) return 64;
         NSDictionary *result = nil;
-        if ([module isEqualToString:@"wifi"]) result = wifi(nil);
+        if ([module isEqualToString:@"wifi"]) result = wifi(nil,selected);
+        if ([module isEqualToString:@"wifi-interfaces"]) {
+            NSMutableSet *names = [NSMutableSet set];
+            for (NSString *name in [CWWiFiClient.sharedWiFiClient interfaceNames]) {
+                if (validInterfaceName(name)) [names addObject:name];
+            }
+            result = @{@"version":@1, @"status":@"ready", @"rows":boundedInterfaceNames(names)};
+        }
         if ([module isEqualToString:@"wifi-registered"]) {
             NSDictionary *allowed = wifiAllowlist();
             if (!allowed) return 65;
-            result = wifi(allowed);
+            result = wifi(allowed,selected);
         }
         if ([module isEqualToString:@"bluetooth"]) result = bluetooth(nil);
         if ([module isEqualToString:@"bluetooth-registered"]) {
@@ -294,10 +324,17 @@ int main(int argc, const char **argv) {
             if (!allowed) return 65;
             result = bluetooth(allowed);
         }
-        if ([module isEqualToString:@"network"]) result = network();
+        if ([module isEqualToString:@"network"]) result = network(selected,NO);
+        if ([module isEqualToString:@"network-interfaces"]) result = network(nil,YES);
         if ([module isEqualToString:@"radio"]) result = radio();
         if ([module isEqualToString:@"resources"]) result = resources();
         if (!result) return 64;
+        if (selected) {
+            NSMutableDictionary *versioned = [result mutableCopy];
+            versioned[@"version"] = @1;
+            versioned[@"interface"] = selected;
+            result = versioned;
+        }
         NSData *json = [NSJSONSerialization dataWithJSONObject:result options:0 error:nil];
         if (!json) return 1;
         if (fwrite(json.bytes, 1, json.length, stdout) != json.length) return 1;

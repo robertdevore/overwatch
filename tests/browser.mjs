@@ -101,6 +101,10 @@ try {
   await until(() => evaluate('document.querySelector("#adapter-limits-wifi [role=status]")?.textContent === "Poll limits saved."'));
   await evaluate('(() => { const form = document.getElementById("adapter-limits-wifi"); form.elements.timeout_ms.value = ""; form.requestSubmit(); })()');
   await until(() => evaluate('!document.querySelector("#adapter-limits-wifi button").disabled && document.querySelector("#adapter-limits-wifi [role=status]").textContent === "Poll limits saved."'));
+  await evaluate('(() => { const form = document.getElementById("adapter-interface-wifi"); form.closest("details").open = true; form.elements.interface.focus(); })()');
+  await until(() => evaluate('document.querySelector("#adapter-interface-wifi select option").value === "" && !document.querySelector("#adapter-interface-wifi button").disabled'));
+  await evaluate('document.getElementById("adapter-interface-wifi").requestSubmit()');
+  await until(() => evaluate('document.querySelector("#adapter-interface-wifi [role=status]")?.textContent === "Interface saved."'));
   await evaluate('document.querySelector("#observation-settings summary").click()');
   await until(() => evaluate('!document.getElementById("observation-policy-form").hidden'));
   await evaluate('(() => { const picker = document.getElementById("observation-policy-module"); picker.value = "wifi"; picker.dispatchEvent(new Event("change")); for (const input of document.querySelectorAll("#observation-policy-options input")) input.checked = input.value === "signal"; document.querySelector("#observation-policy-form button[value=custom]").click(); })()');

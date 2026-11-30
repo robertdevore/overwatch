@@ -1,9 +1,9 @@
-from src.adapter_poll import run_native_poll
+from src.adapter_poll import run_selected_native_poll
 from src.store import failed
-from src.observations import ingest_wifi_poll
+from src.observations import ingest_interface_poll
 from src.wifi_identity import wifi_ap_allowlist, valid_wifi_identity
 
-export func wifi_poll(db,options) {
+export func wifi_poll(db,options,interface) {
     allowed := wifi_ap_allowlist(db)
     if failed(allowed) {
         return "storage-error"
@@ -13,12 +13,12 @@ export func wifi_poll(db,options) {
         mode = "wifi-registered"
         options["stdin"] = to_json(allowed)
     }
-    result := run_native_poll(mode,options)
+    result := run_selected_native_poll(mode,options,interface)
     if result["status"]!="ready" {
         return result["status"]
     }
     envelope := result["envelope"]
-    if contains(["wifi-unavailable","associated-signal-unavailable"],envelope["status"]) {
+    if contains(["wifi-unavailable","associated-signal-unavailable","interface-selection-unavailable"],envelope["status"]) {
         return envelope["status"]
     }
     if envelope["status"]!="ready" {
@@ -31,5 +31,5 @@ export func wifi_poll(db,options) {
         }
         identity = envelope["identity"]
     }
-    return ingest_wifi_poll(db,envelope["rows"],identity)
+    return ingest_interface_poll(db,"wifi",envelope["rows"],identity,interface)
 }

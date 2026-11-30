@@ -1,8 +1,8 @@
-from src.adapter_poll import adapter_poll_options, run_native_poll
+from src.adapter_poll import adapter_poll_options, run_selected_native_poll
 from src.store import connection, migrate, failed, retain
 from src.resource_collector import collect_resources
 from src.operational_log import record_operational_event, emit_startup_error
-from src.observations import ingest_poll
+from src.observations import ingest_interface_poll
 from src.bluetooth import bluetooth_poll
 from src.wifi_collect import wifi_poll
 from src.availability_probe import scan_sensor_contact
@@ -21,7 +21,7 @@ func poll(db) {
     }
     for row in rows {
         id := row["id"]
-        claim := db_query(db, "UPDATE modules SET last_attempt=? WHERE id=? AND enabled=1 AND (last_attempt IS NULL OR last_attempt+interval_s<=?) RETURNING id,last_attempt,poll_timeout_ms,poll_output_bytes", [now(), id, now()])
+        claim := db_query(db, "UPDATE modules SET last_attempt=? WHERE id=? AND enabled=1 AND (last_attempt IS NULL OR last_attempt+interval_s<=?) RETURNING id,last_attempt,poll_timeout_ms,poll_output_bytes,adapter_interface", [now(), id, now()])
         if failed(claim) {
             return false
         }
@@ -29,21 +29,22 @@ func poll(db) {
             continue
         }
         health := "adapter-unavailable"
+        interface := claim[0]["adapter_interface"]
         if id=="bluetooth" {
             health = bluetooth_poll(db,adapter_poll_options(id,claim[0]))
             if health!="ready" && failed(db_execute(db,"UPDATE availability_rules SET pending='[]' WHERE kind='bluetooth' AND ends_after IS NULL AND pending!='[]' AND EXISTS(SELECT 1 FROM modules WHERE id='bluetooth' AND enabled=1 AND last_attempt=?)",[claim[0]["last_attempt"]])) {
                 return false
             }
         } else if id=="wifi" {
-            health = wifi_poll(db,adapter_poll_options(id,claim[0]))
+            health = wifi_poll(db,adapter_poll_options(id,claim[0]),interface)
         } else if id=="network" {
-            result := run_native_poll(id,adapter_poll_options(id,claim[0]))
+            result := run_selected_native_poll(id,adapter_poll_options(id,claim[0]),interface)
             health = result["status"]
             if health=="ready" {
                 envelope := result["envelope"]
                 if envelope["status"]=="ready" {
-                    health = ingest_poll(db,id,envelope["rows"])
-                } else if envelope["status"]=="interface-query-failed" {
+                    health = ingest_interface_poll(db,id,envelope["rows"],null,interface)
+                } else if contains(["interface-query-failed","interface-selection-unavailable"],envelope["status"]) {
                     health = envelope["status"]
                 } else {
                     health = "invalid-adapter-reading"

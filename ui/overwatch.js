@@ -602,6 +602,62 @@ function renderAdapterLimits(module) {
   return details;
 }
 
+function renderInterfaceSelection(module) {
+  const details = element("details", "", "adapter-limits");
+  const form = element("form", "", "inline");
+  form.id = "adapter-interface-" + module.id;
+  const label = element("label", "Interface");
+  const select = element("select");
+  select.name = "interface";
+  let configured = module.adapter_interface;
+  select.append(new Option(module.id === "wifi" ? "Default Wi-Fi interface" : "All active interfaces", ""));
+  if (configured) select.append(new Option(configured, configured));
+  select.value = configured ?? "";
+  label.append(select);
+  const save = element("button", "Save interface", "secondary");
+  save.type = "submit";
+  const status = element("p");
+  status.setAttribute("role", "status");
+  form.append(label, save, status);
+  details.append(element("summary", "Collection interface"), form);
+  details.addEventListener("toggle", async () => {
+    if (!details.open || !key) return;
+    status.textContent = "Discovering interfaces…";
+    save.disabled = true;
+    try {
+      const result = await api("module-interfaces?id=" + module.id);
+      const value = select.value;
+      const names = new Set(result.interfaces);
+      if (configured) names.add(configured);
+      select.replaceChildren(select.options[0], ...[...names].map(name => new Option(name, name)));
+      select.value = names.has(value) ? value : "";
+      status.textContent = result.status === "ready" ?
+        (result.interfaces.length ? "" : "No interfaces were discovered.") : result.status;
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      save.disabled = false;
+    }
+  });
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const selection = select.value || null;
+    save.disabled = true;
+    status.textContent = "";
+    try {
+      await api("module-interface", { id: module.id, interface: selection });
+      configured = selection;
+      status.textContent = "Interface saved.";
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      save.disabled = false;
+    }
+  });
+  details.open = Boolean(byId(form.id)?.closest("details")?.open);
+  return details;
+}
+
 function renderModule(module) {
   const container = element("div", "", "row");
   const label = element("div");
@@ -641,6 +697,9 @@ function renderModule(module) {
   container.append(interval, save, toggle);
   if (module.adapter_poll_limits && byId("source").value === "local" && !byId("until").value) {
     container.append(renderAdapterLimits(module));
+    if (["wifi", "network"].includes(module.id) && Object.hasOwn(module, "adapter_interface")) {
+      container.append(renderInterfaceSelection(module));
+    }
   }
   return container;
 }

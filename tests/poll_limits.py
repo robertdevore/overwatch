@@ -22,9 +22,16 @@ def main():
 case "$1" in
     wifi|wifi-registered) exec /bin/sleep 2 ;;
     bluetooth|bluetooth-registered) exec /usr/bin/printf '%02000d' 1 ;;
+    network-interfaces) printf '{"version":1,"status":"ready","rows":["en7","en8"]}\\n' ;;
     network)
         now=$(/bin/date +%s)
-        printf '{"status":"ready","rows":[{"module":"network","subject":"workstation","metric":"interfaces_up","unit":"count","value":1,"ts":%s,"quality":"good"}]}\\n' "$now"
+        reading=$(printf '{"module":"network","subject":"workstation","metric":"interfaces_up","unit":"count","value":1,"ts":%s,"quality":"good"}' "$now")
+        case "$2" in
+            "") printf '{"status":"ready","rows":[%s]}\\n' "$reading" ;;
+            en7) printf '{"version":1,"interface":"en7","status":"ready","rows":[%s]}\\n' "$reading" ;;
+            en8) printf '{"version":1,"interface":"en7","status":"ready","rows":[%s]}\\n' "$reading" ;;
+            *) printf '{"version":1,"interface":"%s","status":"interface-selection-unavailable","rows":[]}\\n' "$2" ;;
+        esac
         ;;
     *) exit 1 ;;
 esac
@@ -52,7 +59,18 @@ esac
         assert {(row["module"], row["code"]) for row in events} == {
             ("wifi", "OW-ADAPTER-TIMEOUT"), ("bluetooth", "OW-ADAPTER-OUTPUT-LIMIT"),
         }
-    print("Overwatch isolated adapter poll limits passed")
+        assert json.loads(run("module-interfaces", "network"))["interfaces"] == ["en7", "en8"]
+        for name, health in (("en7", "ready"), ("en8", "invalid-adapter-reading"), ("en9", "interface-selection-unavailable")):
+            run("module-interface", "network", name)
+            run("collect", "once")
+            network = next(row for row in json.loads(run("status"))["modules"] if row["id"] == "network")
+            assert network["health"] == health
+        samples = json.loads(run("observations"))
+        assert {row["subject"] for row in samples} == {"workstation", "if-en7"} and len(samples) == 2
+        run("module-interface", "network", "auto")
+        run("collect", "once")
+        assert {row["subject"] for row in json.loads(run("observations"))} == {"workstation", "if-en7"}
+    print("Overwatch isolated adapter poll limits and interface selection passed")
 
 
 if __name__ == "__main__":

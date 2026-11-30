@@ -1,6 +1,7 @@
+from src.module_interfaces import configure_module_interface
 from src.store import connection
 from src.service import configure_module
-from src.observations import ingest, ingest_wifi_poll
+from src.observations import ingest, ingest_wifi_poll, ingest_interface_poll
 from src.module_observations import configure_module_observations
 from src.availability import configure_availability, current_availability, availability_key, list_availability
 from src.bluetooth import register_equipment, poll_allowlist, ingest_bluetooth_poll
@@ -40,4 +41,10 @@ bluetooth(db,stamp+2,allowed,[])
 assert(configure_module_observations(db,"bluetooth",null)=="updated","resume permitted equipment detection")
 bluetooth(db,stamp+3,allowed,[])
 assert(current_availability(db,key)["lost"]==0,"paused interval does not contribute to the next outage")
+assert(configure_module_interface(db,"wifi","en7")=="updated","select exact interface")
+assert(ingest_wifi_poll(db,[signal,noise],null)=="selection-changed","discard an in-flight automatic poll after changing selection")
+assert(ingest_interface_poll(db,"wifi",[signal,noise],null,"en7")=="ready","receive matched interface")
+assert(len(db_query(db,"SELECT seq FROM observations WHERE module='wifi' AND subject='if-en7'",[]))==2,"preserve interface-specific sample lineage")
+assert(configure_module_interface(db,"wifi",null)=="updated","restore automatic selection")
+assert(ingest_interface_poll(db,"wifi",[signal,noise],null,"en7")=="selection-changed","discard selected poll after returning to automatic")
 print("Module observation policy checks passed")

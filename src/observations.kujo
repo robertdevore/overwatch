@@ -1,3 +1,4 @@
+from src.module_interfaces import valid_interface_name
 from src.store import failed
 from src.analysis import evaluate
 from src.wifi_identity import valid_wifi_identity, save_wifi_identity
@@ -161,17 +162,22 @@ export func ingest(db, row, source) {
 # The collector validates each poll before taking the write lock. An overlapping
 # disable is checked by the existing store primitive inside the same transaction.
 export func ingest_poll(db,module,rows) {
-    return save_poll(db,module,rows,null)
+    return save_poll(db,module,rows,null,null)
 }
 
 export func ingest_wifi_poll(db,rows,identity) {
-    if type(identity)!="null" && !valid_wifi_identity(identity) {
-        return "invalid-adapter-reading"
-    }
-    return save_poll(db,"wifi",rows,identity)
+    return ingest_interface_poll(db,"wifi",rows,identity,null)
 }
 
-func save_poll(db,module,rows,identity) {
+export func ingest_interface_poll(db,module,rows,identity,interface) {
+    if !contains(["wifi","network"],module) || (type(interface)!="null" && !valid_interface_name(interface)) ||
+        (type(identity)!="null" && (!valid_wifi_identity(identity) || (type(interface)!="null" && has_key(identity,"interface")==1 && identity["interface"]!=interface))) {
+        return "invalid-adapter-reading"
+    }
+    return save_poll(db,module,rows,identity,interface)
+}
+
+func save_poll(db,module,rows,identity,interface) {
     limit := 1
     if module=="wifi" {
         limit = 8
@@ -198,9 +204,23 @@ func save_poll(db,module,rows,identity) {
     if failed(db_begin_immediate(db)) {
         return "storage-error"
     }
+    configured := db_query(db,"SELECT adapter_interface FROM modules WHERE id=?",[module])
+    if failed(configured) || len(configured)!=1 {
+        db_rollback(db)
+        return "storage-error"
+    }
+    if configured[0]["adapter_interface"]!=interface {
+        db_rollback(db)
+        return "selection-changed"
+    }
+    subject := "workstation"
+    if type(interface)!="null" {
+        subject = "if-"+interface
+    }
     digests := {}
     fresh_signal := false
     for row in rows {
+        row["subject"] = subject
         accepted := store_measurement(db,row,"local","local")
         if !contains(["stored","duplicate","filtered"],accepted) {
             db_rollback(db)
@@ -213,7 +233,7 @@ func save_poll(db,module,rows,identity) {
             }
         }
     }
-    if fresh_signal && !save_wifi_identity(db,identity,stamp,digests) {
+    if fresh_signal && !save_wifi_identity(db,identity,stamp,digests,subject) {
         db_rollback(db)
         return "storage-error"
     }

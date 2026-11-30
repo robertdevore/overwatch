@@ -235,7 +235,7 @@ case "${1:-}" in
         [ ! -L "$spool" ] || { echo "Request spool must not be a symlink" >&2; exit 1; }
         mkdir -p -m 700 "$spool"
         KUJO_HTTP_SERVER_MAX_IN_FLIGHT=8 KUJO_HTTP_SERVER_READ_TIMEOUT_MS=2500 \
-            exec kujo run --scheduler-no-timeout --untrusted --allow-clock --allow-env-read --allow-database --allow-fs-read --allow-fs-write --allow-fs-delete --allow-net-server src/server.kujo -- "$@"
+            exec kujo run --scheduler-no-timeout --untrusted --allow-clock --allow-env-read --allow-database --allow-fs-read --allow-fs-write --allow-fs-delete --allow-process-exec --allow-net-server src/server.kujo -- "$@"
         ;;
     collect)
         shift

@@ -55,7 +55,7 @@ export func valid_wifi_identity(identity) {
 
 # Called in the same write transaction as the original signal and metadata.
 # A consumed binding ID cannot be reused if it was revoked during collection.
-export func save_wifi_identity(db,identity,stamp,digests) {
+export func save_wifi_identity(db,identity,stamp,digests,subject) {
     action := identity["status"]
     if action=="matched" && has_key(digests,"signal") {
         name := null
@@ -66,8 +66,8 @@ export func save_wifi_identity(db,identity,stamp,digests) {
         if has_key(identity,"interface") {
             interface = identity["interface"]
         }
-        rows := db_query(db,"INSERT INTO wifi_ap_polls(signal_seq,binding,ts,digests,network_name,interface) SELECT o.seq,b.id,o.ts,?,?,? FROM observations o JOIN wifi_ap_bindings b ON b.id=? JOIN assets a ON a.id=b.asset WHERE o.digest=? AND o.source='local' AND o.module='wifi' AND o.sensor='local' AND o.subject='workstation' AND o.metric='signal' AND o.quality='good' AND b.created_at<=o.ts AND b.revoked_at IS NULL AND a.authorization!='revoked' AND a.category='access-point' ON CONFLICT DO NOTHING RETURNING signal_seq",
-            [to_json(digests),name,interface,identity["binding"],digests["signal"]])
+        rows := db_query(db,"INSERT INTO wifi_ap_polls(signal_seq,binding,ts,digests,network_name,interface) SELECT o.seq,b.id,o.ts,?,?,? FROM observations o JOIN wifi_ap_bindings b ON b.id=? JOIN assets a ON a.id=b.asset WHERE o.digest=? AND o.source='local' AND o.module='wifi' AND o.sensor='local' AND o.subject=? AND o.metric='signal' AND o.quality='good' AND b.created_at<=o.ts AND b.revoked_at IS NULL AND a.authorization!='revoked' AND a.category='access-point' ON CONFLICT DO NOTHING RETURNING signal_seq",
+            [to_json(digests),name,interface,identity["binding"],digests["signal"],subject])
         if failed(rows) {
             return false
         }

@@ -1,3 +1,4 @@
+from src.module_interfaces import configure_module_interface, discover_module_interfaces
 from src.adapter_poll import configure_adapter_poll
 from src.module_observations import module_observation_types, configure_module_observations
 from src.module_retention import module_retention, configure_module_retention
@@ -74,6 +75,7 @@ if command == "help" {
     print("module ID enable|disable INTERVAL_SECONDS | assets | register ID LABEL CATEGORY SCOPE")
     print("module-intelligence ID full|deviation|rules | module-log ID inherit|debug|info|warn|error")
     print("module-observations [ID all|none|METRIC [METRIC...]]")
+    print("module-interfaces ID | module-interface ID auto|INTERFACE")
     print("module-poll-limits ID TIMEOUT_MS OUTPUT_BYTES (use inherit for built-in limits)")
     print("module-retention [ID RAW_DAYS RAW_ROWS HOURLY_DAYS DAILY_DAYS] (use inherit to leave a setting at its default)")
     print("asset ID [UNTIL] | asset-revise ID PATCH.json | asset-evidence ID link|unlink DIGEST REASON")
@@ -219,6 +221,18 @@ if command == "init" {
         }
     }
     mutation(configure_module_observations(db,argv[1],metrics),"updated")
+} else if command=="module-interfaces" && len(argv)==2 {
+    result := discover_module_interfaces(argv[1])
+    if has_key(result,"error") {
+        abort(result["error"])
+    }
+    output(result)
+} else if command=="module-interface" && len(argv)==3 {
+    interface := argv[2]
+    if interface=="auto" {
+        interface = null
+    }
+    mutation(configure_module_interface(db,argv[1],interface),"updated")
 } else if command=="module-poll-limits" && len(argv)==4 {
     mutation(configure_adapter_poll(db,argv[1],nullable_decimal(argv[2]),nullable_decimal(argv[3])),"updated")
 } else if command=="module-retention" && len(argv)==1 {

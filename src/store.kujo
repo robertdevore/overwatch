@@ -1,4 +1,4 @@
-const stream_audit = "CREATE TRIGGER stream_audit AFTER INSERT ON audit BEGIN INSERT INTO event_log(source,kind,module) VALUES(CASE WHEN new.action LIKE 'router-%' THEN 'router' WHEN new.action LIKE 'sensor-%' THEN 'sensor' ELSE 'local' END,'operational',CASE WHEN new.action LIKE 'router-%' THEN 'network' WHEN new.action LIKE 'bluetooth-equipment-%' THEN 'bluetooth' WHEN new.action IN ('module-retention','module-intelligence','module-log-level','module-observation-types','module-poll-limits') OR new.action LIKE 'module:%' OR new.action LIKE 'module-health:%' OR new.action LIKE 'alert-policy:%' THEN new.subject ELSE '' END); END"
+const stream_audit = "CREATE TRIGGER stream_audit AFTER INSERT ON audit BEGIN INSERT INTO event_log(source,kind,module) VALUES(CASE WHEN new.action LIKE 'router-%' THEN 'router' WHEN new.action LIKE 'sensor-%' THEN 'sensor' ELSE 'local' END,'operational',CASE WHEN new.action LIKE 'router-%' THEN 'network' WHEN new.action LIKE 'bluetooth-equipment-%' THEN 'bluetooth' WHEN new.action IN ('module-retention','module-intelligence','module-log-level','module-observation-types','module-poll-limits','module-interface') OR new.action LIKE 'module:%' OR new.action LIKE 'module-health:%' OR new.action LIKE 'alert-policy:%' THEN new.subject ELSE '' END); END"
 
 export func failed(result) {
     return type(result) == "error"
@@ -25,21 +25,21 @@ export func connection() {
 
 export func migrate(db) {
     version := db_query(db, "PRAGMA user_version", [])
-    if failed(version) || version[0]["user_version"] > 24 {
+    if failed(version) || version[0]["user_version"] > 25 {
         return false
     }
-    if version[0]["user_version"] == 24 {
+    if version[0]["user_version"] == 25 {
         return true
     }
     if failed(db_begin_immediate(db)) {
         return false
     }
     current := db_query(db, "PRAGMA user_version", [])
-    if failed(current) || current[0]["user_version"] > 24 {
+    if failed(current) || current[0]["user_version"] > 25 {
         db_rollback(db)
         return false
     }
-    if current[0]["user_version"] == 24 {
+    if current[0]["user_version"] == 25 {
         return !failed(db_commit(db))
     }
     statements := [
@@ -330,13 +330,24 @@ export func migrate(db) {
             statements = append(statements,sql)
         }
     }
+    if current[0]["user_version"] < 24 {
+        for sql in [
+            "ALTER TABLE modules ADD COLUMN poll_timeout_ms INTEGER CHECK(poll_timeout_ms IS NULL OR (poll_timeout_ms BETWEEN 250 AND 7000 AND id IN ('wifi','bluetooth','network')))",
+            "ALTER TABLE modules ADD COLUMN poll_output_bytes INTEGER CHECK(poll_output_bytes IS NULL OR (poll_output_bytes BETWEEN 256 AND CASE id WHEN 'bluetooth' THEN 8192 ELSE 4096 END AND id IN ('wifi','bluetooth','network')))",
+            "CREATE TRIGGER module_poll_budget_audit AFTER UPDATE OF poll_timeout_ms,poll_output_bytes ON modules WHEN old.poll_timeout_ms IS NOT new.poll_timeout_ms OR old.poll_output_bytes IS NOT new.poll_output_bytes BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'module-poll-limits',new.id); END",
+            "DROP TRIGGER stream_audit",
+            stream_audit,
+            "PRAGMA user_version=24"
+        ] {
+            statements = append(statements,sql)
+        }
+    }
     for sql in [
-        "ALTER TABLE modules ADD COLUMN poll_timeout_ms INTEGER CHECK(poll_timeout_ms IS NULL OR (poll_timeout_ms BETWEEN 250 AND 7000 AND id IN ('wifi','bluetooth','network')))",
-        "ALTER TABLE modules ADD COLUMN poll_output_bytes INTEGER CHECK(poll_output_bytes IS NULL OR (poll_output_bytes BETWEEN 256 AND CASE id WHEN 'bluetooth' THEN 8192 ELSE 4096 END AND id IN ('wifi','bluetooth','network')))",
-        "CREATE TRIGGER module_poll_budget_audit AFTER UPDATE OF poll_timeout_ms,poll_output_bytes ON modules WHEN old.poll_timeout_ms IS NOT new.poll_timeout_ms OR old.poll_output_bytes IS NOT new.poll_output_bytes BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'module-poll-limits',new.id); END",
+        "ALTER TABLE modules ADD COLUMN adapter_interface TEXT CHECK(adapter_interface IS NULL OR (id IN ('wifi','network') AND length(adapter_interface) BETWEEN 1 AND 15 AND adapter_interface NOT GLOB '*[^A-Za-z0-9_.-]*'))",
+        "CREATE TRIGGER module_interface_audit AFTER UPDATE OF adapter_interface ON modules WHEN old.adapter_interface IS NOT new.adapter_interface BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'module-interface',new.id); END",
         "DROP TRIGGER stream_audit",
         stream_audit,
-        "PRAGMA user_version=24"
+        "PRAGMA user_version=25"
     ] {
         statements = append(statements,sql)
     }

@@ -61,7 +61,7 @@
       }
     },
     {
-      "name": "isolated native adapter resource budgets",
+      "name": "isolated native adapter budgets and interface selection",
       "check": "command_succeeds",
       "params": {
         "command": "python3 tests/poll_limits.py"

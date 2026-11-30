@@ -1,0 +1,53 @@
+from src.adapter_poll import run_native_poll
+from src.store import failed
+
+export func valid_interface_name(name) {
+    return type(name)=="string" && regex_match(name,"^[A-Za-z0-9_.-]{1,15}$")
+}
+
+func selectable(module) {
+    return contains(["wifi","network"],module)
+}
+
+export func configure_module_interface(db,module,interface) {
+    if type(module)!="string" || (type(interface)!="null" && !valid_interface_name(interface)) {
+        return "invalid"
+    }
+    if !selectable(module) {
+        return "missing"
+    }
+    sql := "UPDATE modules SET last_attempt=CASE WHEN adapter_interface IS NOT ? THEN NULL ELSE last_attempt END, health=CASE WHEN adapter_interface IS NOT ? AND enabled=1 THEN 'awaiting-collector' ELSE health END, adapter_interface=? WHERE id=? RETURNING id"
+    saved := db_query(db,sql,[interface,interface,interface,module])
+    if failed(saved) {
+        return "storage-error"
+    }
+    if len(saved)==0 {
+        return "missing"
+    }
+    return "updated"
+}
+
+export func discover_module_interfaces(module) {
+    if !selectable(module) {
+        return {"error":"missing"}
+    }
+    result := run_native_poll(module+"-interfaces",{"timeout_ms":2000,"max_output_bytes":2048,"inherit_env":false})
+    if result["status"]!="ready" {
+        return {"status":result["status"],"interfaces":[]}
+    }
+    envelope := result["envelope"]
+    if envelope["status"]!="ready" {
+        return {"status":envelope["status"],"interfaces":[]}
+    }
+    if has_key(envelope,"version")==0 || envelope["version"]!=1 || type(envelope["rows"])!="array" || len(envelope["rows"])>32 {
+        return {"status":"invalid-adapter-reading","interfaces":[]}
+    }
+    names := []
+    for name in envelope["rows"] {
+        if !valid_interface_name(name) || contains(names,name) {
+            return {"status":"invalid-adapter-reading","interfaces":[]}
+        }
+        names = append(names,name)
+    }
+    return {"status":"ready","interfaces":names}
+}

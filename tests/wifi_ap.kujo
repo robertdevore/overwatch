@@ -1,8 +1,9 @@
+from src.module_interfaces import configure_module_interface
 from src.store import connection,migrate,failed
 from src.service import register_asset,configure_module
 from src.registry import asset_detail,revise_asset
 from src.wifi_identity import bind_wifi_ap,list_wifi_aps,unbind_wifi_ap,wifi_ap_allowlist
-from src.observations import ingest_wifi_poll
+from src.observations import ingest_wifi_poll, ingest_interface_poll
 from src.wifi import wifi_ap_overview,wifi_overview
 
 func rows(ts,signal,channel) {
@@ -57,4 +58,14 @@ assert(unbind_wifi_ap(db,"wifi-west")=="updated" && len(wifi_ap_allowlist(db))==
 assert(len(wifi_overview(db,"local","local","workstation",clock-60,to_int(now()),0)["samples"])==5,"generic history does not duplicate authorized readings")
 assert(!failed(db_execute(db,"DELETE FROM observations WHERE digest=?",[east_view["samples"][0]["signal_digest"]])),"expire exact raw evidence")
 assert(len(wifi_ap_overview(db,"wifi-east",clock-60,to_int(now()),0)["samples"])==1,"raw retention expires AP metadata")
+assert(bind_wifi_ap(db,"wifi-west","02:00:00:00:00:04")=="updated","bind a new authorized fixture address")
+assert(!failed(db_execute(db,"UPDATE wifi_ap_bindings SET created_at=? WHERE asset='wifi-west' AND revoked_at IS NULL",[clock-2])),"establish selected fixture cutoff")
+selected := wifi_ap_allowlist(db)[0]
+assert(configure_module_interface(db,"wifi","en7")=="updated","select explicit authorized local interface")
+identity := {"status":"matched","binding":selected["id"],"interface":"en0"}
+assert(ingest_interface_poll(db,"wifi",rows(clock-1,-45,44),identity,"en7")=="invalid-adapter-reading","reject a mismatched identity interface")
+identity["interface"] = "en7"
+assert(ingest_interface_poll(db,"wifi",rows(clock-1,-45,44),identity,"en7")=="ready","retain authorized selected-interface poll")
+samples := wifi_ap_overview(db,"wifi-west",clock-60,to_int(now()),0)["samples"]
+assert(samples[len(samples)-1]["interface"]=="en7" && samples[len(samples)-1]["signal"]==-45,"project authorization evidence from the selected series")
 print("Overwatch access point history checks passed")

@@ -84,3 +84,15 @@ Local Wi-Fi, Bluetooth and network modules support independent subprocess deadli
 The deadline can be 250–7,000 ms. Output can be 256–4,096 bytes for Wi-Fi and network, or 256–8,192 bytes for Bluetooth. Each poll reads its limits when it is claimed. An exceeded limit has a distinct module health state and warning code, and the collector continues to the next module. A truncated response yields no observations from that poll.
 
 These controls apply to the local collector's native polls. Enrolled sensor agents, router HTTPS requests and the standalone radio probe have separate acquisition limits.
+
+## Collection interface selection
+
+Choose a specific local Wi-Fi or network interface under **Collection modules → Collection interface**. Discovery returns up to 32 interface names. Wi-Fi uses CoreWLAN and network discovery reads local non-loopback interface records. The CLI can persist a named interface while it is unplugged.
+
+```sh
+./overwatch module-interfaces wifi
+./overwatch module-interface wifi en0
+./overwatch module-interface wifi auto
+```
+
+Explicit selections use the version 1 native adapter response with the requested interface name. An unavailable interface produces a distinct health status. The collector discards a result if the selection changes before its ingest transaction. Explicit selections write to an `if-<name>` subject, preserving separate history and baselines from other interfaces and the automatic `workstation` series. Wi-Fi diagnostics exposes these as distinct links. A selected network interface yields a count of zero or one using the same active IPv4 or IPv6 rule as the aggregate. Automatic mode uses the existing CoreWLAN default Wi-Fi interface or the aggregate network measurement.

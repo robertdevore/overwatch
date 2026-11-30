@@ -49,7 +49,25 @@ export func configure_adapter_poll(db,module,timeout,output) {
 }
 
 export func run_native_poll(mode,options) {
-    result := spawn_process(["./.build/workstation",mode],options)
+    return run_adapter(["./.build/workstation",mode],options)
+}
+
+export func run_selected_native_poll(mode,options,interface) {
+    if type(interface)=="null" {
+        return run_native_poll(mode,options)
+    }
+    result := run_adapter(["./.build/workstation",mode,interface],options)
+    if result["status"]=="ready" {
+        envelope := result["envelope"]
+        if has_key(envelope,"version")==0 || envelope["version"]!=1 || has_key(envelope,"interface")==0 || envelope["interface"]!=interface {
+            return {"status":"invalid-adapter-reading"}
+        }
+    }
+    return result
+}
+
+func run_adapter(command,options) {
+    result := spawn_process(command,options)
     if failed(result) {
         return {"status":"adapter-unavailable"}
     }
