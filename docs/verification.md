@@ -246,3 +246,11 @@ The Intel installation and embedded WebKit check took 15.49 seconds and rendered
 Fixtures verified the newest evidence in each time bucket, empty intervals, ingestion cutoffs, retirement, raw retention, identifier filters and the 50-row cap. Chromium used the authenticated matrix, opened a sensor outage observation from the keyboard and checked synthetic isolation, mobile table scrolling and lock. The Chromium integration completed in 34.54 seconds. The local HTTPS router fixture recorded down and online states and exposed four retained gateway samples without returning router addresses.
 
 All nine Eval checks passed. The Intel desktop installation and WebKit suite took 14.61 seconds, including the empty matrix in a fresh workstation. The extracted signed archive matched 71 files in the tested bundle. The hardware and network sources in this checkpoint used controlled fixtures. See the [availability history receipt](../artifacts/availability-matrix.json).
+
+## Measurement history charts checkpoint
+
+Chromium exercised numeric and categorical chart modes, quality and time filters, heatmap hover, exact-timestamp scatter pairing and keyboard inspection of a paired observation. It checked that locking clears the chart and picker. The end-to-end suite ran in 41.31 seconds. All nine Eval checks passed.
+
+A separate headless Chromium probe timed 25 redraws per mode on a 250-reading synthetic series. Synchronous handler P95 was 10.5 ms for time series, 8.6 ms for area, 11.4 ms for distribution and 34.1 ms for the heatmap. The probe timed the input handler, canvas drawing calls and DOM updates. Browser presentation time and paired scatter performance remain unmeasured.
+
+The Intel desktop installation and WebKit suite took 14.90 seconds and rendered the synthetic area chart. The extracted signed archive matched the tested bundle in 72 files. See the [measurement history receipt](../artifacts/history-charts.json).

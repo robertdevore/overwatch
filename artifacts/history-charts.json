@@ -1,0 +1,54 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "20717f670d9b75a112491f31f33d2c02e22de1dc",
+  "implementation_commit": "9adb91c9c133a9894e3d65d519be4dbe569c8dbe",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "kujo": "1.10.0",
+  "checks": {
+    "single_series_and_paired_scatter_with_fixture": "pass",
+    "categorical_frequency_and_numeric_modes": "pass",
+    "source_quality_zoom_and_lock": "pass",
+    "heatmap_tooltip_and_keyboard_evidence": "pass",
+    "intel_desktop_install_and_embedded_webkit": "pass"
+  },
+  "chromium_integration_wall_seconds": 41.31,
+  "desktop_install_wall_seconds": 14.9,
+  "chromium_chart_redraw": {
+    "scope": "Single synthetic series, 250 readings, 1280x800 headless Chromium, synchronous handler only",
+    "readings": 250,
+    "by_mode": {
+      "line": {
+        "count": 25,
+        "p95_ms": 10.5,
+        "median_ms": 8.5
+      },
+      "area": {
+        "count": 25,
+        "p95_ms": 8.6,
+        "median_ms": 7.8
+      },
+      "distribution": {
+        "count": 25,
+        "p95_ms": 11.4,
+        "median_ms": 6.6
+      },
+      "heatmap": {
+        "count": 25,
+        "p95_ms": 34.1,
+        "median_ms": 22.6
+      }
+    }
+  },
+  "local_archive": {
+    "name": "Overwatch-macOS-x86_64-history-charts.tar.gz",
+    "bytes": 20693174,
+    "sha256": "6816f3bd1e5154e083227f0b31e59ecd260d92b81c682345a81653a1e057ae18",
+    "verified_files": 72
+  },
+  "eval": {
+    "run_id": "eval-fbba2379-9d1f-44e7-a69d-fded78339bb9",
+    "passed": 9,
+    "failed": 0,
+    "verdict": "pass"
+  }
+}
