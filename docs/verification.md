@@ -351,3 +351,11 @@ The Intel adapter returned 63 routes, including 15 IPv4 and 48 IPv6 entries. An 
 The bounded fixture verified use of the authenticated current view, separate IPv4 and IPv6 handling, omitted gateway values, invalid prefixes, mismatched next-hop families, typed scope markers, truncation reporting, and rejection of oversized native responses. The read left the observation store, audit history, and event feed empty.
 
 All 11 Eval checks passed, including Chromium integration in 93.74 seconds. Intel installation and embedded WebKit rendered the routing table in 30.39 seconds. The extracted signed archive matched all 80 files. See the [local routing table receipt](../artifacts/network-routes.json).
+
+## Local DNS resolver checkpoint
+
+The Intel CLI returned ten resolver records. An independent comparison matched one default, seven supplemental, and two interface-scoped records against `scutil --dns`, including six multicast entries. A fixture exercised the service-specific group and a nonstandard port. The CLI did not initialize a database.
+
+The fixtures exercised response caps, malformed DNS addresses and domains, unknown sections, authenticated current-view restrictions, and the absence of observation, audit, or event records. The dashboard view clears its data on collapse.
+
+All 11 Eval checks passed, including Chromium integration in 89.58 seconds. Intel installation and embedded WebKit passed in 25.98 seconds. The signed archive matched all 81 bundle entries and the extracted CLI read ten resolver records. The first archive copy encountered a full volume. The retry succeeded after an older expanded Radio build was matched to its archive and removed. See the [local DNS resolver receipt](../artifacts/dns-configuration.json).

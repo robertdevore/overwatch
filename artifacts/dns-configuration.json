@@ -1,0 +1,45 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "b231c0c0c43422c70b8a6a9cb1a83ecb70e4359c",
+  "implementation_commit": "d0e28ede5726f7e81f0ac0b24fbd35561fa91201",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "kujo": "1.10.0",
+  "schema": 29,
+  "checks": {
+    "authenticated_local_only_no_configuration_persistence": "pass",
+    "resolver_groups_bounds_and_malformed_input": "pass",
+    "independent_scutil_record_comparison": "pass",
+    "service_specific_resolver_and_port_fixture": "pass",
+    "chromium_and_intel_webkit_resolver_panel": "pass",
+    "extracted_signed_bundle_and_bundled_cli": "pass"
+  },
+  "native": {
+    "resolvers": 10,
+    "scope_counts": {
+      "default": 1,
+      "supplemental": 7,
+      "interface": 2
+    },
+    "multicast_resolvers": 6,
+    "matched_scutil_rows": 10,
+    "opened_database": false
+  },
+  "chromium_integration_wall_seconds": 89.576,
+  "isolated_fixture_wall_seconds": 22.486,
+  "desktop_install_wall_seconds": 25.98,
+  "local_archive": {
+    "name": "Overwatch-macOS-x86_64-dns-configuration.tar.gz",
+    "bytes": 20863319,
+    "sha256": "2cad8c49e8e6a782456e5aedab58ea0dd4202f1b06d06194c77dde10a1b380a9",
+    "verified_files": 81,
+    "bundled_cli_resolvers": 10
+  },
+  "eval": {
+    "run_id": "eval-fc8e5ac3-3a2f-4781-995e-690758b88b9f",
+    "passed": 11,
+    "failed": 0,
+    "verdict": "pass",
+    "temporary_storage": "256 MiB RAM-backed volume"
+  },
+  "native_reference": "https://github.com/apple-oss-distributions/configd/blob/main/dnsinfo/dnsinfo_logging.h"
+}
