@@ -1,0 +1,28 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "0bbe9ac90b405074751d5e47591fceedecc94950",
+  "kujo": "1.10.0",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "database_schema": 5,
+  "checks": {
+    "spec": "pass",
+    "syntax": "pass",
+    "fixture_tls_listener": "pass",
+    "native_tls_agent": "pass",
+    "offline_queue_recovery": "pass",
+    "credential_rotation_and_revocation": "pass",
+    "scope_and_atomic_ingest": "pass",
+    "sequence_and_clock_checks": "pass",
+    "chromium": "pass",
+    "cross_host": "unverified",
+    "non_macos_sensor_hardware": "unverified"
+  },
+  "native_sensor_suite_wall_seconds": 3.64,
+  "eval": {
+    "run_id": "eval-c52f368d-177b-4951-baa4-3bfc61ecde0c",
+    "passed": 3,
+    "failed": 0,
+    "verdict": "pass"
+  },
+  "runledger": "2026-11-30-codex-overwatch-tls-sensor-intake-and-buffered-agent-qualification-001"
+}

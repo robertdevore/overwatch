@@ -66,6 +66,9 @@ try {
   await evaluate(`document.getElementById("key").value = ${JSON.stringify(key)}; document.getElementById("unlock").requestSubmit()`);
   await until(() => evaluate('!document.getElementById("workspace").hidden'));
   assert.equal(await evaluate('document.getElementById("source-status").textContent'), "Local measurements");
+  await evaluate('const sensorSource = document.getElementById("source"); sensorSource.value = "sensor"; sensorSource.dispatchEvent(new Event("change"));');
+  await until(() => evaluate('!document.getElementById("sensor-panel").hidden && document.getElementById("sensor-list").textContent.includes("Fixture sensor")'));
+  assert.equal(await evaluate('document.getElementById("source-status").textContent'), "Enrolled sensors");
   await evaluate('const mode = document.getElementById("source"); mode.value = "synthetic"; mode.dispatchEvent(new Event("change"));');
   await until(() => evaluate('document.getElementById("observation-count").textContent === "36"'));
   assert.equal(await evaluate('document.getElementById("source-status").textContent'), "Synthetic replay");

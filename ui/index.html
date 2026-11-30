@@ -28,7 +28,7 @@
   <div id="workspace" hidden>
     <nav class="filters" aria-label="Observation filters">
       <div><label for="source">Source</label>
-      <select id="source"><option value="local">Live workstation</option><option value="synthetic">Synthetic replay</option></select></div>
+      <select id="source"><option value="local">Live workstation</option><option value="synthetic">Synthetic replay</option><option value="sensor">Enrolled sensors</option></select></div>
       <div><label for="module">Module</label>
       <select id="module"><option value="">All modules</option><option value="wifi">Wi-Fi</option><option value="bluetooth">Bluetooth</option><option value="network">Network</option><option value="radio">Radio</option></select></div>
       <div><label for="since">From</label><input type="datetime-local" id="since" step="1"></div>
@@ -85,6 +85,7 @@
         <ul id="job-list"></ul>
       </div>
     </details>
+    <section class="panel alerts-panel" id="sensor-panel" hidden><header><h2>Enrolled sensors</h2></header><div id="sensor-list"></div></section>
     <section class="panel alerts-panel"><header><h2>Intelligence timeline</h2></header><div id="timeline"></div></section>
     <section class="panel alerts-panel" id="alert-panel"><header><h2>Current alerts</h2></header><div id="alerts"></div></section>
     <section class="panel">

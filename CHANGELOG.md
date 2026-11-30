@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Explicit sensor enrollment, TLS 1.3 intake, durable retry buffering, source-isolated history and credential rotation and revocation.
+
 - Twelve deterministic report types with JSON, CSV, Markdown, HTML and evidence bundle exports.
 - Explicit local report and evidence verification schedules with bounded, digest-checked run history.
 

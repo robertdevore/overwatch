@@ -65,3 +65,9 @@ The [historical intelligence receipt](../artifacts/historical-intelligence.json)
 Schema 4 tests exercised all 12 report types, report window boundaries, previous-window comparison, detector reproduction in report evidence, HTML and CSV escaping, and detection of tampered bundles. Two concurrent workers competed for one eligible job and produced a single completed run. A supervised collector marked an expired verification claim interrupted and completed the newly due job. Restore preserved schema 3 finding reviews and rejected an altered stored report.
 
 The reported 15.03-second wall time covers the complete local integration suite with the Chromium workflow. See the [reporting and workflows receipt](../artifacts/reporting-workflows.json).
+
+## Distributed sensor checkpoint
+
+The schema 5 receiver and macOS agent passed qualification over local TLS. Tests used temporary credentials, an isolated trust root and a native interface measurement. They verified TLS 1.3 enforcement, certificate pin rejection before sending credentials, credential rotation and revocation, subject and module scope enforcement, clock rejection, retry deduplication, ordering and atomic batch rollback. An offline agent persisted a native sample in its outbox; a new invocation delivered it and cleared the acknowledged batch. The Chromium integration verified the enrolled-sensor status panel.
+
+The native-inclusive sensor suite ran in 3.64 seconds on the development Mac. Check the [distributed sensor receipt](../artifacts/distributed-sensors.json) for the measured suite and Eval result. Qualification covers loopback and the Intel macOS host. Physically separate hosts and additional sensor platforms remain open.

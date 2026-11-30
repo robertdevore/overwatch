@@ -444,19 +444,27 @@ async function refresh() {
   try {
     const params = query();
     const module = byId("module").value;
-    const [readings, findings, modules, assets, alerts, events] = await Promise.all([
+    const [readings, findings, modules, assets, alerts, events, sensors] = await Promise.all([
       api("observations?" + params + "&module=" + module),
       api("findings?" + params + "&module=" + module),
       api("modules"),
       api("assets"),
       api("alerts?" + params),
       api("timeline?" + params + "&module=" + module),
+      params.get("source") === "sensor" && !params.has("until") ? api("sensors") : [],
     ]);
     if (generation !== requestGeneration) return;
     rows = readings;
     const historical = params.has("until");
     for (const id of ["alert-summary","alert-panel","module-panel","asset-panel"]) byId(id).hidden = historical;
     const source = params.get("source");
+    byId("sensor-panel").hidden = source !== "sensor" || historical;
+    list(byId("sensor-list"), sensors, sensor => {
+      const node = element("div", "", "row");
+      node.append(element("strong", sensor.label), element("span", `${sensor.scope} · ${sensor.modules.join(", ")} · ${sensor.status}`));
+      if (sensor.last_seen != null) node.append(element("span", `Last seen ${time(sensor.last_seen)} · Clock offset ${sensor.clock_offset}s · Queue ${sensor.queue_depth}`));
+      return node;
+    }, "No enrolled sensors.");
     if (source === "synthetic" && module === "radio") {
       const scenario = radioScenario || await api("radio/replay");
       if (generation !== requestGeneration) return;
@@ -469,7 +477,7 @@ async function refresh() {
     byId("unlock").hidden = true;
     byId("lock").hidden = false;
     byId("connection").textContent = "Connected";
-    byId("source-status").textContent = source === "synthetic" ? "Synthetic replay" : params.has("until") ? "Historical playback" : "Local measurements";
+    byId("source-status").textContent = source === "synthetic" ? "Synthetic replay" : params.has("until") ? "Historical playback" : source === "sensor" ? "Enrolled sensors" : "Local measurements";
     byId("observation-count").textContent = readings.length;
     const alertsInView = alerts.filter(alert => !module || module === alert.module);
     byId("alert-count").textContent = alertsInView.filter(alert => alert.state !== "resolved").length;
@@ -546,7 +554,7 @@ byId("lock").addEventListener("click", () => {
   byId("review-entries").replaceChildren();
   byId("replay-output").replaceChildren();
   byId("evidence-body").replaceChildren();
-  for (const id of ["assets", "observations", "findings", "series", "modules", "alerts", "timeline"]) byId(id).replaceChildren();
+  for (const id of ["assets", "observations", "findings", "series", "modules", "alerts", "timeline", "sensor-list"]) byId(id).replaceChildren();
   byId("chart").width = 0;
   showError();
   byId("key").focus();

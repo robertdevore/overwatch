@@ -1,0 +1,53 @@
+# Enrolled sensors
+
+The sensor receiver is an opt-in process separate from the HTTP dashboard. It listens on an explicitly selected loopback or private IPv4 interface. Deploy it behind trusted network controls or a private tunnel and run the normal collector alongside it for retention. The dashboard itself remains loopback-only.
+
+## Enroll and connect
+
+Generate distinct owner-only credentials for each authorized device and transfer them through an approved secure channel. Native sensor collection uses the same macOS adapter as the workstation.
+
+```sh
+umask 077
+openssl rand -hex 32 > bench-sensor.token
+./overwatch sensor-enroll bench-one "Bench workstation" north-lab network bench-sensor.token
+./overwatch sensor-listen 127.0.0.1 18725 receiver.cert.pem receiver.key.pem
+```
+
+Use a certificate with an appropriate DNS name or IP address in its SAN and an owner-only unencrypted private key. The receiver prints its SHA-256 leaf certificate fingerprint. Verify that fingerprint independently before giving it to the sensor. For a private network, bind to the receiver's assigned private address and use the matching DNS name or IP address on the agent.
+
+```sh
+OVERWATCH_STATE="$HOME/.overwatch-bench-sensor" ./overwatch sensor-agent \
+  bench-one localhost 18725 receiver-ca.pem CERTIFICATE_SHA256 bench-sensor.token network 30
+```
+
+The sensor verifies the server hostname and certificate chain and checks the explicit leaf fingerprint before sending credentials. Substitute a lowercase 64-character hex fingerprint for `CERTIFICATE_SHA256`. The sensor accepts explicit Wi-Fi, Bluetooth and network adapter scopes, and an interval of 15–120 seconds. Each configured module must have been enrolled on the receiver. A device can claim only itself as the observation subject. Label and scope are provided by the receiver operator.
+
+The agent spools up to 32 observation batches in its private state. It retries delivery with a bounded delay, resumes after a temporary outage or device restart, and pauses new measurements when the queue reaches capacity. Persistent authorization, certificate pin, or sequence errors stop the agent and leave the queue available for operator inspection. An appended `once` argument processes one sample cycle and one pending delivery. Receiver credential rotation preserves sensor sequence and identity. Revocation is terminal for that enrollment. Backups may contain older authorization state, so review sensor enrollments and rotations before restarting a restored receiver.
+
+```sh
+./overwatch sensors
+./overwatch sensor-readings network
+./overwatch sensor-rotate bench-one replacement.token
+./overwatch sensor-revoke bench-one
+```
+
+Provide the new credential to the agent before restarting it after rotation. To renew the TLS certificate, supply the approved replacement CA and pin. Agent state is bound to the enrolled ID, receiver host and port, and module selection. Changes to those fields require a distinct queue state and, when necessary, an explicit new sensor enrollment. Status, sample quality counts, heartbeat time, reported queue depth and clock offset are available through the CLI and authenticated dashboard. A sensor is considered offline after 180 seconds without a new accepted envelope.
+
+## Wire protocol v1
+
+Transport uses TLS 1.3. Each connection carries one newline-terminated JSON request and one JSON response. A frame is limited to 8,192 bytes and four reads. Send canonical ASCII JSON for protocol identifiers and measurements. Persistent TCP sessions and pipelining are outside this protocol. Bearer credentials are never persisted by the receiver or logged by the protocol handlers.
+
+| Request field | Contract |
+|---|---|
+| `version` | Integer `1` |
+| `id` | Explicitly enrolled sensor identifier |
+| `token` | Per-sensor 32-byte random credential encoded as lowercase hex |
+| `sequence` | Positive integer. Start at 1 and advance by one per accepted envelope. |
+| `sent_at` | Current sender time in Unix seconds. Refresh this field on retry. |
+| `payload` | Fixed object containing `adapter`, `software`, `modules`, `queue_depth` and `observations` |
+
+The payload identifies adapter and software versions, declares a subset of the enrolled module scope, and carries a queue depth from 0 to 32. Each observation has `module`, `subject`, `metric`, `unit`, `ts`, `value` and `quality`. Submit at most four observations or an empty array for a heartbeat. The subject must equal the enrolled sensor ID. Unsupported measurement types and wrong-series subjects reject the entire batch. Authenticated observations older than one week expire without being stored and are counted in the acknowledgement.
+
+The receiver reports `accepted` or `duplicate` with the acknowledged sequence and authorized modules. A duplicate must repeat the last acknowledged sequence with the same payload. Update `sent_at` when retrying and preserve the payload. Out-of-order or changed retries return `sequence-conflict`. The receiver checks authorization inside the ingestion transaction, protects retries using the payload digest and atomically updates records and sequence. Batches that arrive faster than one new envelope per sensor per second return `busy`. The receiver rejects wall clock skew greater than 120 seconds and returns its current time on a `clock-skew` response. An `accepted` result reports the number of observations stored and expired.
+
+The receiver handles one connection at a time. Each stream uses 1.5-second read and write operation timeouts. Use network ACLs for trusted device subnets and keep the listener off public interfaces. This version qualifies macOS sender and receiver operation over local TLS. Raspberry Pi, ESP32, router integrations, dedicated appliances, SDR adapters and cross-host deployment still need hardware or network qualification.

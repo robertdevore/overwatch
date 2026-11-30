@@ -43,3 +43,7 @@ Require the dashboard key on every route.
 | GET | `/api/v1/job-result` | Completed run `id` and optional `format`. Verification results use JSON only. |
 
 See [reports and local workflows](reporting.md) for report coverage, formats, schedule controls and result retention.
+
+## Distributed sensor intake
+
+`GET /api/v1/sensors` lists enrolled sensor status in the authenticated loopback API. It excludes authentication material. Use `source=sensor` for observations, findings, evidence, timeline and manual report queries. Intake uses the separately configured [TLS sensor protocol](sensors.md).
