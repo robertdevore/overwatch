@@ -28,7 +28,7 @@
   <div id="workspace" hidden>
     <nav class="filters" aria-label="Observation filters">
       <div><label for="source">Source</label>
-      <select id="source"><option value="local">Live workstation</option><option value="synthetic">Synthetic replay</option><option value="sensor">Enrolled sensors</option></select></div>
+      <select id="source"><option value="local">Live workstation</option><option value="synthetic">Synthetic replay</option><option value="sensor">Enrolled sensors</option><option value="router">Router telemetry</option></select></div>
       <div><label for="module">Module</label>
       <select id="module"><option value="">All modules</option><option value="wifi">Wi-Fi</option><option value="bluetooth">Bluetooth</option><option value="network">Network</option><option value="radio">Radio</option></select></div>
       <div><label for="since">From</label><input type="datetime-local" id="since" step="1"></div>
@@ -91,6 +91,15 @@
         <h3>Scheduled workflows</h3>
         <button class="secondary" id="reload-jobs" type="button">Refresh workflows</button>
         <ul id="job-list"></ul>
+      </div>
+    </details>
+    <details class="panel alerts-panel" id="router-tools">
+      <summary>Router snapshots</summary>
+      <div class="note">
+        <label>Router <select id="router-profile"></select></label>
+        <label>Snapshot <select id="router-snapshot"></select></label>
+        <p id="router-status" role="status"></p>
+        <div id="router-snapshot-view"></div>
       </div>
     </details>
     <section class="panel alerts-panel" id="sensor-panel" hidden><header><h2>Enrolled sensors</h2></header><div id="sensor-list"></div></section>

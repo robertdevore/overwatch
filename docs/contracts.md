@@ -51,3 +51,7 @@ See [reports and local workflows](reporting.md) for report coverage, formats, sc
 ## Archived measurement query
 
 Use authenticated `GET /api/v1/rollups` with `source`, `tier` (`hourly` or `daily`), optional `module`, and inclusive-start/exclusive-end `since` and `until` in Unix seconds. It returns up to 250 most recent bucket records across the selected scope. The archive aggregates expired raw observations. Subject and sensor identifiers are omitted. See [storage maintenance](storage.md) for configured windows and workflow presets.
+
+## Router telemetry
+
+Authenticated `GET /api/v1/routers` lists registered router profiles and health. Authenticated `GET /api/v1/router-history?id=ID` lists recent digest-checked snapshots. Observe router-derived measurements, timeline and findings with `source=router`. Router polling is an explicit local CLI action. See [router configuration](routers.md).

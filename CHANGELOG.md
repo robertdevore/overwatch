@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Read-only OPNsense gateway history and scoped neighbor-cache snapshots through the CLI, API and command center.
+
 - Native macOS command center bundle with an embedded Kujo runtime and local install and upgrade workflows.
 
 - Hourly and daily archive tiers, checked local backup rotation, and scheduled SQLite compaction.

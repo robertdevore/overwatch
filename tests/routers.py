@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import ssl
+import subprocess
 import sqlite3
 import tempfile
 import threading
@@ -27,6 +28,8 @@ def main():
         credentials.chmod(0o600)
         calls = []
         mode = ["normal"]
+        request_in_flight = threading.Event()
+        allow_reply = threading.Event()
         token = "Basic " + base64.b64encode(b"fixture-key:fixture-secret").decode()
 
         class Router(http.server.BaseHTTPRequestHandler):
@@ -38,6 +41,11 @@ def main():
                 if self.headers.get("Authorization") != token:
                     self.send_error(401)
                     return
+                if mode[0] == "hold" and self.path == "/api/routes/gateway/status":
+                    request_in_flight.set()
+                    if not allow_reply.wait(timeout=3):
+                        self.send_error(503)
+                        return
                 if mode[0] == "redirect":
                     self.send_response(302)
                     self.send_header("Location", "/unexpected")
@@ -100,6 +108,26 @@ def main():
                 run(env, APP, "router-poll", "redirect", cert, credentials, ok=False)
                 assert calls[-1] == "/api/routes/gateway/status" and "/unexpected" not in calls
                 assert json.loads(run(env, APP, "router-history", "redirect")) == []
+                run(env, APP, "router-add", "invalid-ca", "opnsense", "127.0.0.1", port, "192.168.43.0/24")
+                not_a_cert = root / "invalid.pem"
+                not_a_cert.write_text("fixture is not a trust anchor")
+                requests_before = len(calls)
+                run(env, APP, "router-poll", "invalid-ca", not_a_cert, credentials, ok=False)
+                assert len(calls) == requests_before
+
+                run(env, APP, "router-add", "interrupt", "opnsense", "127.0.0.1", port, "192.168.43.0/24")
+                mode[0] = "hold"
+                process = subprocess.Popen([APP, "router-poll", "interrupt", cert, credentials], env=env,
+                                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                try:
+                    assert request_in_flight.wait(timeout=3)
+                    run(env, APP, "router-enable", "interrupt", "off")
+                finally:
+                    allow_reply.set()
+                    stdout, stderr = process.communicate(timeout=8)
+                assert process.returncode != 0 and "router-poll-interrupted" in stdout, (stdout, stderr)
+                assert len(calls) == requests_before + 1
+                assert json.loads(run(env, APP, "router-history", "interrupt")) == []
                 with sqlite3.connect(root / "private/overwatch.sqlite") as database:
                     database.execute("UPDATE router_snapshots SET payload='{}'")
                 assert not json.loads(run(env, APP, "router-history", "floor"))[0]["verified"]

@@ -13,4 +13,5 @@
 | Apple Silicon macOS | Unverified | Native adapter uses the local SDK and architecture. Needs build, permission and workload checks. |
 | Linux and Windows | Unverified | No native adapters or packaging qualification. |
 | Enrolled macOS sensors | Verified over loopback TLS | Native host measurement, buffered reconnect and isolated storage verified on Intel macOS. Multi-host deployment is unqualified. |
-| Raspberry Pi, ESP32, router API and provider integrations | Unqualified | Requires separate adapters and authorized test infrastructure. |
+| OPNsense router API | HTTPS fixture qualified | Live appliance, account permissions and firmware qualification remain open. |
+| Raspberry Pi, ESP32, other router families and provider integrations | Unqualified | Requires separate adapters and authorized test infrastructure. |

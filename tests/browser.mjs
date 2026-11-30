@@ -66,6 +66,9 @@ try {
   await evaluate(`document.getElementById("key").value = ${JSON.stringify(key)}; document.getElementById("unlock").requestSubmit()`);
   await until(() => evaluate('!document.getElementById("workspace").hidden'));
   assert.equal(await evaluate('document.getElementById("source-status").textContent'), "Local measurements");
+  await evaluate('document.querySelector("#router-tools summary").click()');
+  await until(() => evaluate('document.getElementById("router-status").textContent.includes("No configured routers")'));
+  await evaluate('document.querySelector("#router-tools summary").click()');
   await evaluate('const sensorSource = document.getElementById("source"); sensorSource.value = "sensor"; sensorSource.dispatchEvent(new Event("change"));');
   await until(() => evaluate('!document.getElementById("sensor-panel").hidden && document.getElementById("sensor-list").textContent.includes("Fixture sensor")'));
   assert.equal(await evaluate('document.getElementById("source-status").textContent'), "Enrolled sensors");

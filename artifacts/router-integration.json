@@ -1,0 +1,26 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "16225acee8f297bc2751a2aadf8a1f869d4fbf49",
+  "kujo": "1.10.0",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "schema": 7,
+  "qualification": "loopback HTTPS fixture for the OPNsense adapter",
+  "checks": {
+    "spec": "pass",
+    "scoped_https_gets": "pass",
+    "credential_permissions_tls_and_redirects": "pass",
+    "poll_throttle_enable_state_and_in_flight_disable": "pass",
+    "snapshot_source_history_analysis_and_restore_integrity": "pass",
+    "chromium_dashboard": "pass",
+    "live_opnsense_appliance": "unqualified",
+    "other_router_families": "unqualified"
+  },
+  "router_suite_wall_seconds": 2.96,
+  "eval": {
+    "run_id": "eval-c494d3e1-6e07-46d1-81df-cee27f5fc315",
+    "passed": 5,
+    "failed": 0,
+    "verdict": "pass"
+  },
+  "runledger": "2026-11-30-codex-overwatch-scoped-opnsense-router-qualification-001"
+}

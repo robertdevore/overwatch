@@ -76,6 +76,66 @@ function list(node, items, render, empty) {
   node.replaceChildren(...(items.length ? items.map(render) : [element("p", empty, "note")]));
 }
 
+let routerRequest = 0;
+let routerSnapshots = [];
+
+function renderRouterSnapshot() {
+  const view = byId("router-snapshot-view");
+  view.replaceChildren();
+  const chosen = routerSnapshots.find(item => String(item.id) === byId("router-snapshot").value);
+  if (!chosen?.snapshot || !chosen.verified) return;
+  const { gateways, neighbors } = chosen.snapshot;
+  const topology = element("ul");
+  topology.append(element("li", `${chosen.snapshot.router} · managed router`));
+  const branches = element("ul");
+  for (const gateway of gateways) {
+    const latency = gateway.latency_ms == null ? "unavailable" : gateway.latency_ms + " ms";
+    const loss = gateway.loss_percent == null ? "unavailable" : gateway.loss_percent + "%";
+    branches.append(element("li", `${gateway.name} · router-reported ${gateway.state} · latency ${latency} · loss ${loss}`));
+  }
+  for (const neighbor of neighbors) {
+    branches.append(element("li", `${neighbor.address} · ${neighbor.interface} · inferred from router cache`));
+  }
+  const branch = element("li", "Reported relationships");
+  branch.append(branches);
+  topology.append(branch);
+  view.append(element("p", `Authorized scope ${chosen.snapshot.scope} · ${time(chosen.ts)}`), topology);
+}
+
+async function loadRouterSnapshots() {
+  const request = ++routerRequest;
+  if (!key || !byId("router-tools").open) return;
+  const select = byId("router-profile");
+  const selected = select.value;
+  const status = byId("router-status");
+  try {
+    const profiles = await api("routers");
+    if (!key || routerRequest !== request) return;
+    select.replaceChildren(...profiles.map(profile => {
+      const option = element("option", `${profile.id} · ${profile.status}`);
+      option.value = profile.id;
+      return option;
+    }));
+    if (profiles.some(profile => profile.id === selected)) select.value = selected;
+    const snapshots = select.value ? await api("router-history?id=" + encodeURIComponent(select.value)) : [];
+    if (!key || routerRequest !== request) return;
+    routerSnapshots = snapshots;
+    byId("router-snapshot").replaceChildren(...routerSnapshots.map(row => {
+      const option = element("option", time(row.ts) + (row.verified ? "" : " · integrity check failed"));
+      option.value = row.id;
+      return option;
+    }));
+    renderRouterSnapshot();
+    status.textContent = profiles.length ? (routerSnapshots.length ? "" : "No retained snapshots.") : "No configured routers.";
+  } catch (error) {
+    if (key && routerRequest === request) status.textContent = error.message;
+  }
+}
+
+byId("router-tools").addEventListener("toggle",loadRouterSnapshots);
+byId("router-profile").addEventListener("change",loadRouterSnapshots);
+byId("router-snapshot").addEventListener("change",renderRouterSnapshot);
+
 let archiveRequest = 0;
 
 async function loadArchive() {
@@ -508,7 +568,7 @@ async function refresh() {
     byId("unlock").hidden = true;
     byId("lock").hidden = false;
     byId("connection").textContent = "Connected";
-    byId("source-status").textContent = source === "synthetic" ? "Synthetic replay" : params.has("until") ? "Historical playback" : source === "sensor" ? "Enrolled sensors" : "Local measurements";
+    byId("source-status").textContent = source === "synthetic" ? "Synthetic replay" : params.has("until") ? "Historical playback" : source === "sensor" ? "Enrolled sensors" : source === "router" ? "Router telemetry" : "Local measurements";
     byId("observation-count").textContent = readings.length;
     const alertsInView = alerts.filter(alert => !module || module === alert.module);
     byId("alert-count").textContent = alertsInView.filter(alert => alert.state !== "resolved").length;
@@ -576,6 +636,10 @@ byId("lock").addEventListener("click", () => {
   byId("report-tools").open = false;
   byId("archive-tools").open = false;
   archiveRequest++;
+  routerRequest++;
+  byId("router-tools").open = false;
+  routerSnapshots = [];
+  for (const id of ["router-profile","router-snapshot","router-snapshot-view","router-status"]) byId(id).replaceChildren();
   byId("archive-rows").replaceChildren();
   byId("archive-status").textContent = "";
   radioReplay.hide();

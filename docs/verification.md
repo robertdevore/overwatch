@@ -83,3 +83,9 @@ Retention verification aged synthetic measurements in isolated state, checked th
 The Intel macOS test built and verified ad-hoc signatures for the app, bundled Kujo executable, and native adapter. The installer copied the bundle into an isolated Applications directory and preserved the previous copy on upgrade. The installed CLI used the packaged runtime with system-only PATH. The native WebKit smoke test opened an authenticated 36-observation synthetic replay and a fresh private workstation. It also rejected a state directory with public permissions and confirmed service shutdown left no collector control directory.
 
 Installation and launch qualification took 13.42 seconds. The compressed local archive was compared against the verified bundle file by file, including executable permissions, before the expanded copy was removed. The [macOS desktop receipt](../artifacts/macos-desktop.json) records the result and archive hash. Developer ID signing, notarization, Apple Silicon, and Finder-launched hardware prompts remain unqualified.
+
+## Router integration checkpoint
+
+Schema 7 qualification used an isolated HTTPS fixture for the documented OPNsense gateway and ARP endpoints. The suite checked private credentials, certificate trust, redirect rejection, request throttling, disabling a poll in flight, IPv4 scope filtering, per-source analysis and reporting, event history, and snapshot integrity during restore. Chromium also exercised the authenticated router panel.
+
+The router suite took 2.96 seconds. The [router integration receipt](../artifacts/router-integration.json) records the result. Live OPNsense firmware and the remaining router families still require qualification.
