@@ -13,7 +13,8 @@ Requests must target `127.0.0.1:<port>`. Static UI files require the expected Ho
 | GET | `/api/v1/capabilities` | Versioned local API and event feed capabilities |
 | GET | `/api/v1/events` | Authenticated [resumable event feed](events.md). Use `source` and the `Last-Event-ID` header. |
 | GET | `/api/v1/modules` | Collection flags, interval and health |
-| GET | `/api/v1/alerts` | Most recent 250 alert groups for the requested source |
+| GET | `/api/v1/alerts` | Most recent 250 alert groups for the requested source with priority rank and delivery status |
+| GET | `/api/v1/alert-history` | `source` and optional Unix `until`. Up to 250 decision events with priority, finding ID and delivery status. |
 | GET | `/api/v1/radio/replay` | Validated synthetic dBFS spectrum frames and bundled fixture SHA-256 |
 | GET | `/api/v1/assets` | Up to 250 manually registered assets |
 | GET | `/api/v1/bluetooth-equipment` | Optional `until`. Returns the owner-declared registry without platform UUIDs. Pass `id` and optionally `since` to read up to 300 evidence-linked observations for one device. |
@@ -27,10 +28,10 @@ Requests must target `127.0.0.1:<port>`. Static UI files require the expected Ho
 | POST | `/api/v1/baseline` | Same series query fields. JSON action `approve`, `freeze` or `reset` and current `version`. Approval also requires integers `hours`, `minimum` and string `calendar`. Stale versions return HTTP 409. |
 | GET | `/api/v1/hypotheses` | `source`, finding `id`, and optional `until`. Returns the recorded correlation, competing explanations, and their revision history at the cutoff. |
 | POST | `/api/v1/hypotheses` | `source` and finding `id` with a [hypothesis revision body](correlation.md). Current view only. Stale revisions return HTTP 409. |
-| GET | `/api/v1/finding-replay` | `source`, finding `id`, and optional `until`. Recompute the detector against the retained record and baseline. |
+| GET | `/api/v1/finding-replay` | `source`, finding `id`, and optional `until`. Recompute the detector against retained observations and the applicable baseline or threshold. |
 | GET | `/api/v1/evidence` | `digest`, `source`, and optional `until` |
 | POST | `/api/v1/modules` | Body with `id`, integer `enabled` (0 or 1) and integer `interval_s` |
-| POST | `/api/v1/alerts` | Body with integer `id` and `state` (acknowledged or resolved) |
+| POST | `/api/v1/alerts` | Body with integer `id` and `state` (acknowledged or resolved). An optional `source` query parameter scopes the update. Requires a current view. |
 | POST | `/api/v1/findings` | Legacy disposition endpoint with integer `id` and `state` |
 | POST | `/api/v1/finding-reviews` | `source` plus body with integer `id`, `action` (state, note, or link), and string `value`. This endpoint requires a current view. |
 

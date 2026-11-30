@@ -1,0 +1,82 @@
+from src.store import failed
+
+export func add_threshold(db,source,module,sensor,subject,metric,unit,direction,trip,clear,priority) {
+    if !contains(["local","synthetic","sensor","router"],source) || !contains(["wifi","bluetooth","network","radio"],module) || !contains(["above","below"],direction) || !contains(["dBm","dBFS","Mbps","count","flag","percent","ms"],unit) || type(priority)!="int" || priority<0 || priority>4 {
+        return "invalid"
+    }
+    for label in [sensor,subject,metric] {
+        if type(label)!="string" || !regex_match(label,"^[A-Za-z0-9_.-]{1,64}$") {
+            return "invalid"
+        }
+    }
+    for value in [trip,clear] {
+        if (type(value)!="float" && type(value)!="int") || !(value>=-200 && value<=1000000000) {
+            return "invalid"
+        }
+    }
+    if (direction=="above" && clear>=trip) || (direction=="below" && clear<=trip) {
+        return "invalid"
+    }
+    sql := "INSERT INTO threshold_rules(source,module,sensor,subject,metric,unit,direction,trip,clear,priority,starts_after) SELECT ?,?,?,?,?,?,?,?,?,?,COALESCE((SELECT seq FROM sqlite_sequence WHERE name='observations'),0) WHERE (SELECT COUNT(*) FROM threshold_rules)<1024 ON CONFLICT DO NOTHING RETURNING id"
+    saved := db_query(db,sql,[source,module,sensor,subject,metric,unit,direction,trip,clear,priority])
+    if failed(saved) {
+        return "storage-error"
+    }
+    if len(saved)==0 {
+        return "duplicate-or-capacity"
+    }
+    return "updated"
+}
+
+export func disable_threshold(db,id) {
+    if type(id)!="int" || id<1 {
+        return "invalid"
+    }
+    saved := db_query(db,"UPDATE threshold_rules SET ends_after=COALESCE((SELECT seq FROM sqlite_sequence WHERE name='observations'),0) WHERE id=? AND ends_after IS NULL RETURNING id",[id])
+    if failed(saved) {
+        return "storage-error"
+    }
+    if len(saved)==0 {
+        return "missing"
+    }
+    return "updated"
+}
+
+export func list_thresholds(db,source) {
+    return db_query(db,"SELECT id,source,module,sensor,subject,metric,unit,direction,trip,clear,priority,latched,last_ts FROM threshold_rules WHERE source=? AND ends_after IS NULL ORDER BY id LIMIT 250",[source])
+}
+
+export func threshold_crossed(direction,value,boundary) {
+    return (direction=="above" && value>=boundary) || (direction=="below" && value<=boundary)
+}
+
+# Called inside the observation transaction. A partial or stale batch cannot
+# advance the exact-series latch.
+export func advance_threshold(db,record,seq) {
+    rows := db_query(db,"SELECT id,direction,trip,clear,priority,last_ts,latched FROM threshold_rules WHERE source=? AND module=? AND sensor=? AND subject=? AND metric=? AND unit=? AND ends_after IS NULL AND starts_after<?",[record["source"],record["module"],record["sensor"],record["subject"],record["metric"],record["unit"],seq])
+    if failed(rows) {
+        return rows
+    }
+    if len(rows)==0 {
+        return {}
+    }
+    rule := rows[0]
+    if type(rule["last_ts"])!="null" && record["ts"]<=rule["last_ts"] {
+        return {}
+    }
+    opened := rule["latched"]==0 && threshold_crossed(rule["direction"],record["value"],rule["trip"])
+    latched := rule["latched"]
+    if opened {
+        latched = 1
+    } else if (rule["direction"]=="above" && record["value"]<=rule["clear"]) || (rule["direction"]=="below" && record["value"]>=rule["clear"]) {
+        latched = 0
+    }
+    saved := db_execute(db,"UPDATE threshold_rules SET latched=?,last_ts=? WHERE id=?",[latched,record["ts"],rule["id"]])
+    if failed(saved) {
+        return saved
+    }
+    if opened {
+        return rule
+    }
+    return {}
+}

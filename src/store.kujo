@@ -23,21 +23,21 @@ export func connection() {
 
 export func migrate(db) {
     version := db_query(db, "PRAGMA user_version", [])
-    if failed(version) || version[0]["user_version"] > 12 {
+    if failed(version) || version[0]["user_version"] > 13 {
         return false
     }
-    if version[0]["user_version"] == 12 {
+    if version[0]["user_version"] == 13 {
         return true
     }
     if failed(db_begin_immediate(db)) {
         return false
     }
     current := db_query(db, "PRAGMA user_version", [])
-    if failed(current) || current[0]["user_version"] > 12 {
+    if failed(current) || current[0]["user_version"] > 13 {
         db_rollback(db)
         return false
     }
-    if current[0]["user_version"] == 12 {
+    if current[0]["user_version"] == 13 {
         return !failed(db_commit(db))
     }
     statements := [
@@ -175,22 +175,43 @@ export func migrate(db) {
             statements = append(statements,sql)
         }
     }
+    if current[0]["user_version"] < 12 {
+        for sql in [
+            "CREATE TABLE event_log (id INTEGER PRIMARY KEY AUTOINCREMENT, recorded_at INTEGER NOT NULL DEFAULT(CAST(strftime('%s','now') AS INTEGER)), source TEXT NOT NULL, kind TEXT NOT NULL, module TEXT NOT NULL DEFAULT '')",
+            "CREATE INDEX event_log_source ON event_log(source,id)",
+            "CREATE TRIGGER stream_trim AFTER INSERT ON event_log WHEN new.id%128=0 BEGIN DELETE FROM event_log WHERE id<=new.id-4096; END",
+            "CREATE TRIGGER stream_observation AFTER INSERT ON observations BEGIN INSERT INTO event_log(source,kind,module) VALUES(new.source,'observation',new.module); END",
+            "CREATE TRIGGER stream_finding AFTER INSERT ON findings BEGIN INSERT INTO event_log(source,kind,module) SELECT source,'finding',module FROM observations WHERE seq=new.id; END",
+            "CREATE TRIGGER stream_review AFTER INSERT ON finding_reviews BEGIN INSERT INTO event_log(source,kind,module) SELECT source,'review',module FROM observations WHERE seq=new.finding_id; END",
+            "CREATE TRIGGER stream_hypothesis AFTER INSERT ON hypothesis_revisions BEGIN INSERT INTO event_log(source,kind,module) SELECT source,'hypothesis',module FROM observations WHERE seq=new.finding_id; END",
+            "CREATE TRIGGER stream_alert_insert AFTER INSERT ON alerts BEGIN INSERT INTO event_log(source,kind,module) VALUES(new.source,'alert',new.module); END",
+            "CREATE TRIGGER stream_alert_update AFTER UPDATE OF count,state ON alerts WHEN old.count!=new.count OR old.state!=new.state BEGIN INSERT INTO event_log(source,kind,module) VALUES(new.source,'alert',new.module); END",
+            "CREATE TRIGGER stream_baseline AFTER INSERT ON baseline_versions BEGIN INSERT INTO event_log(source,kind,module) VALUES(new.source,'baseline',new.module); END",
+            "CREATE TRIGGER stream_audit AFTER INSERT ON audit BEGIN INSERT INTO event_log(source,kind,module) VALUES(CASE WHEN new.action LIKE 'router-%' THEN 'router' WHEN new.action LIKE 'sensor-%' THEN 'sensor' ELSE 'local' END,'operational',CASE WHEN new.action LIKE 'router-%' THEN 'network' WHEN new.action LIKE 'bluetooth-equipment-%' THEN 'bluetooth' WHEN new.action LIKE 'module:%' OR new.action LIKE 'module-health:%' OR new.action LIKE 'alert-policy:%' THEN new.subject ELSE '' END); END",
+            "CREATE TRIGGER stream_router_snapshot AFTER INSERT ON router_snapshots BEGIN INSERT INTO event_log(source,kind,module) VALUES('router','router-snapshot','network'); END",
+            "CREATE TRIGGER stream_topology AFTER INSERT ON asset_dependency_events BEGIN INSERT INTO event_log(source,kind,module) VALUES('local','topology','network'); END",
+            "CREATE TRIGGER stream_workflow AFTER UPDATE OF status ON job_runs WHEN new.status!=old.status BEGIN INSERT INTO event_log(source,kind) VALUES(new.source,'workflow'); END",
+            "PRAGMA user_version=12"
+        ] {
+            statements = append(statements,sql)
+        }
+    }
     for sql in [
-        "CREATE TABLE event_log (id INTEGER PRIMARY KEY AUTOINCREMENT, recorded_at INTEGER NOT NULL DEFAULT(CAST(strftime('%s','now') AS INTEGER)), source TEXT NOT NULL, kind TEXT NOT NULL, module TEXT NOT NULL DEFAULT '')",
-        "CREATE INDEX event_log_source ON event_log(source,id)",
-        "CREATE TRIGGER stream_trim AFTER INSERT ON event_log WHEN new.id%128=0 BEGIN DELETE FROM event_log WHERE id<=new.id-4096; END",
-        "CREATE TRIGGER stream_observation AFTER INSERT ON observations BEGIN INSERT INTO event_log(source,kind,module) VALUES(new.source,'observation',new.module); END",
-        "CREATE TRIGGER stream_finding AFTER INSERT ON findings BEGIN INSERT INTO event_log(source,kind,module) SELECT source,'finding',module FROM observations WHERE seq=new.id; END",
-        "CREATE TRIGGER stream_review AFTER INSERT ON finding_reviews BEGIN INSERT INTO event_log(source,kind,module) SELECT source,'review',module FROM observations WHERE seq=new.finding_id; END",
-        "CREATE TRIGGER stream_hypothesis AFTER INSERT ON hypothesis_revisions BEGIN INSERT INTO event_log(source,kind,module) SELECT source,'hypothesis',module FROM observations WHERE seq=new.finding_id; END",
-        "CREATE TRIGGER stream_alert_insert AFTER INSERT ON alerts BEGIN INSERT INTO event_log(source,kind,module) VALUES(new.source,'alert',new.module); END",
-        "CREATE TRIGGER stream_alert_update AFTER UPDATE OF count,state ON alerts WHEN old.count!=new.count OR old.state!=new.state BEGIN INSERT INTO event_log(source,kind,module) VALUES(new.source,'alert',new.module); END",
-        "CREATE TRIGGER stream_baseline AFTER INSERT ON baseline_versions BEGIN INSERT INTO event_log(source,kind,module) VALUES(new.source,'baseline',new.module); END",
-        "CREATE TRIGGER stream_audit AFTER INSERT ON audit BEGIN INSERT INTO event_log(source,kind,module) VALUES(CASE WHEN new.action LIKE 'router-%' THEN 'router' WHEN new.action LIKE 'sensor-%' THEN 'sensor' ELSE 'local' END,'operational',CASE WHEN new.action LIKE 'router-%' THEN 'network' WHEN new.action LIKE 'bluetooth-equipment-%' THEN 'bluetooth' WHEN new.action LIKE 'module:%' OR new.action LIKE 'module-health:%' OR new.action LIKE 'alert-policy:%' THEN new.subject ELSE '' END); END",
-        "CREATE TRIGGER stream_router_snapshot AFTER INSERT ON router_snapshots BEGIN INSERT INTO event_log(source,kind,module) VALUES('router','router-snapshot','network'); END",
-        "CREATE TRIGGER stream_topology AFTER INSERT ON asset_dependency_events BEGIN INSERT INTO event_log(source,kind,module) VALUES('local','topology','network'); END",
-        "CREATE TRIGGER stream_workflow AFTER UPDATE OF status ON job_runs WHEN new.status!=old.status BEGIN INSERT INTO event_log(source,kind) VALUES(new.source,'workflow'); END",
-        "PRAGMA user_version=12"
+        "ALTER TABLE alerts ADD COLUMN priority INTEGER NOT NULL DEFAULT 1 CHECK(priority BETWEEN 0 AND 4)",
+        "ALTER TABLE alert_policy ADD COLUMN min_priority INTEGER NOT NULL DEFAULT 0 CHECK(min_priority BETWEEN 0 AND 4)",
+        "ALTER TABLE alert_policy ADD COLUMN escalate_after INTEGER NOT NULL DEFAULT 0 CHECK(escalate_after BETWEEN 0 AND 100 AND escalate_after!=1)",
+        "CREATE TABLE threshold_rules (id INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, module TEXT NOT NULL REFERENCES modules(id), sensor TEXT NOT NULL, subject TEXT NOT NULL, metric TEXT NOT NULL, unit TEXT NOT NULL, direction TEXT NOT NULL CHECK(direction IN('above','below')), trip REAL NOT NULL, clear REAL NOT NULL, priority INTEGER NOT NULL CHECK(priority BETWEEN 0 AND 4), starts_after INTEGER NOT NULL, ends_after INTEGER, last_ts INTEGER, latched INTEGER NOT NULL DEFAULT 0 CHECK(latched IN (0,1)))",
+        "CREATE UNIQUE INDEX threshold_live_series ON threshold_rules(source,module,sensor,subject,metric,unit) WHERE ends_after IS NULL",
+        "CREATE TABLE alert_windows (id INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, module TEXT NOT NULL, starts INTEGER NOT NULL, finishes INTEGER NOT NULL, kind TEXT NOT NULL CHECK(kind IN('suppression','maintenance')), cancelled INTEGER)",
+        "CREATE INDEX alert_window_scope ON alert_windows(source,module,starts,finishes) WHERE cancelled IS NULL",
+        "CREATE TABLE alert_history (id INTEGER PRIMARY KEY AUTOINCREMENT, recorded_at INTEGER NOT NULL DEFAULT(CAST(strftime('%s','now') AS INTEGER)), source TEXT NOT NULL, module TEXT NOT NULL, event TEXT NOT NULL, priority INTEGER NOT NULL, alert_id INTEGER, finding_id INTEGER, reason TEXT NOT NULL DEFAULT '')",
+        "CREATE INDEX alert_history_source ON alert_history(source,id DESC)",
+        "INSERT INTO alert_history(source,module,event,priority,alert_id,finding_id,reason) SELECT source,module,'checkpoint',priority,id,finding_id,state FROM alerts",
+        "CREATE TRIGGER alert_history_insert AFTER INSERT ON alerts BEGIN INSERT INTO alert_history(source,module,event,priority,alert_id,finding_id) VALUES(new.source,new.module,'opened',new.priority,new.id,new.finding_id); END",
+        "CREATE TRIGGER alert_history_update AFTER UPDATE ON alerts WHEN old.state!=new.state OR old.priority!=new.priority OR old.count!=new.count BEGIN INSERT INTO alert_history(source,module,event,priority,alert_id,finding_id) VALUES(new.source,new.module,CASE WHEN old.state!=new.state THEN new.state WHEN old.priority!=new.priority THEN 'escalated' ELSE 'grouped' END,new.priority,new.id,new.finding_id); END",
+        "CREATE TRIGGER alert_history_stream AFTER INSERT ON alert_history WHEN new.event='suppressed' BEGIN INSERT INTO event_log(source,kind,module) VALUES(new.source,'alert',new.module); END",
+        "CREATE TRIGGER alert_history_trim AFTER INSERT ON alert_history WHEN new.id%128=0 BEGIN DELETE FROM alert_history WHERE id<=new.id-4096; END",
+        "PRAGMA user_version=13"
     ] {
         statements = append(statements,sql)
     }
@@ -231,7 +252,7 @@ func retain_once(db, days) {
     }
     cutoff := now() - days * 86400
     limit := db_query(db,"SELECT COALESCE(MAX(seq),0)-? AS bound FROM observations",[max_rows])
-    if failed(limit) || !retain_rollup(db,3600,hourly,cutoff,limit[0]["bound"]) || !retain_rollup(db,86400,daily,cutoff,limit[0]["bound"]) || failed(db_execute(db, "DELETE FROM observations WHERE ingested < ? OR seq <= ?", [cutoff,limit[0]["bound"]])) || failed(db_execute(db, "DELETE FROM audit WHERE ts < ? OR id <= (SELECT MAX(id)-10000 FROM audit)", [cutoff])) || failed(db_execute(db,"DELETE FROM job_runs WHERE finished<?",[cutoff])) || failed(db_execute(db,"DELETE FROM router_snapshots WHERE ts<?",[cutoff])) || failed(db_execute(db,"DELETE FROM event_log WHERE id<=(SELECT MAX(id) FROM event_log WHERE recorded_at<?)",[cutoff])) {
+    if failed(limit) || !retain_rollup(db,3600,hourly,cutoff,limit[0]["bound"]) || !retain_rollup(db,86400,daily,cutoff,limit[0]["bound"]) || failed(db_execute(db, "DELETE FROM observations WHERE ingested < ? OR seq <= ?", [cutoff,limit[0]["bound"]])) || failed(db_execute(db, "DELETE FROM audit WHERE ts < ? OR id <= (SELECT MAX(id)-10000 FROM audit)", [cutoff])) || failed(db_execute(db,"DELETE FROM job_runs WHERE finished<?",[cutoff])) || failed(db_execute(db,"DELETE FROM router_snapshots WHERE ts<?",[cutoff])) || failed(db_execute(db,"DELETE FROM event_log WHERE id<=(SELECT MAX(id) FROM event_log WHERE recorded_at<?)",[cutoff])) || failed(db_execute(db,"DELETE FROM alert_history WHERE recorded_at<?",[cutoff])) || failed(db_execute(db,"DELETE FROM alert_windows WHERE finishes<?",[cutoff])) {
         db_rollback(db)
         return false
     }

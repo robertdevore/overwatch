@@ -43,4 +43,5 @@ All collectors start disabled. To enable authorized workstation Wi-Fi, run `./ov
 - [Privacy, threat model and security policy](SECURITY.md)
 - [Host, hardware and platform coverage](docs/compatibility.md)
 - [Kujo ecosystem audit](docs/ecosystem-audit.md)
+- [Thresholds and alert lifecycle](docs/alerts.md)
 - [Verification, benchmarks and release qualification](docs/verification.md)

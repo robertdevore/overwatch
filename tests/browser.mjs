@@ -149,8 +149,11 @@ try {
   await evaluate('const action = document.getElementById("review-action"); action.value = "note"; action.dispatchEvent(new Event("change")); document.getElementById("review-value").value = "Synthetic analyst note"; document.getElementById("add-review").requestSubmit();');
   await until(() => evaluate('document.getElementById("review-entries").textContent.includes("Synthetic analyst note")'));
   await evaluate('document.getElementById("review").close()');
+  await evaluate('document.querySelector("#alert-history summary").click()');
+  await until(() => evaluate('document.getElementById("alert-history-list").textContent.includes("available in app")'));
   await evaluate('const until = document.getElementById("until"); const cutoff = new Date(1780000700 * 1000); until.value = new Date(cutoff.getTime() - cutoff.getTimezoneOffset() * 60000).toISOString().slice(0, 19); until.dispatchEvent(new Event("change"));');
   await until(() => evaluate('document.getElementById("alert-panel").hidden && document.getElementById("findings").textContent.includes("Review activity after the playback cutoff")'));
+  await until(() => evaluate('document.getElementById("alert-history-list").textContent.includes("No alert events in this view.")'));
   await until(() => evaluate('document.getElementById("baseline-comparison").textContent.includes("Default rolling policy")'));
   assert.equal(await evaluate('document.getElementById("baseline-form").hidden'), true);
   await evaluate('document.querySelector("#baseline-tools summary").click()');

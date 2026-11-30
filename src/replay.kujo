@@ -1,7 +1,33 @@
 from src.store import failed
 from src.observations import verify_record
 from src.analysis import deviation
+from src.thresholds import threshold_crossed
 from src.baselines import baseline_for_evaluation, baseline_sample_matches
+
+func replay_threshold(db,target) {
+    evidence := parse_json(target["evidence"])
+    if !verify_record(target) || type(evidence)!="dict" || has_key(evidence,"rule_id")==0 || target["quality"]!="good" {
+        return {"status":"evidence-mismatch"}
+    }
+    rows := db_query(db,"SELECT id,direction,trip,clear FROM threshold_rules WHERE id=? AND source=? AND module=? AND sensor=? AND subject=? AND metric=? AND unit=? AND starts_after<? AND (ends_after IS NULL OR ends_after>=?)",[evidence["rule_id"],target["source"],target["module"],target["sensor"],target["subject"],target["metric"],target["unit"],target["seq"],target["seq"]])
+    if failed(rows) {
+        return {"status":"storage-error"}
+    }
+    if len(rows)!=1 {
+        return {"status":"evidence-mismatch"}
+    }
+    rule := rows[0]
+    for field in ["direction","trip","clear"] {
+        if has_key(evidence,field)==0 || evidence[field]!=rule[field] {
+            return {"status":"evidence-mismatch"}
+        }
+    }
+    delta := target["value"]-rule["clear"]
+    if has_key(evidence,"delta")==0 || evidence["delta"]!=delta || !threshold_crossed(rule["direction"],target["value"],rule["trip"]) {
+        return {"status":"analysis-mismatch"}
+    }
+    return {"status":"reproduced","finding_id":target["seq"],"method":target["method"],"baseline_policy_id":0,"observation_digest":target["digest"],"baseline_digests":[],"recomputed":{"delta":delta,"threshold":rule["trip"],"clear":rule["clear"],"rule_id":rule["id"]}}
+}
 
 export func replay_finding(db, id, source, until) {
     rows := db_query(db, "SELECT o.*, f.method, f.evidence FROM findings f JOIN observations o ON o.seq=f.id WHERE f.id=? AND (?='' OR o.source=?) AND o.ts<=? AND (o.source='synthetic' OR CAST(o.ingested AS INTEGER)<=?)", [id,source,source,until,until])
@@ -12,6 +38,9 @@ export func replay_finding(db, id, source, until) {
         return {"status":"missing"}
     }
     target := rows[0]
+    if target["method"]=="threshold-rule-v1" {
+        return replay_threshold(db,target)
+    }
     if target["method"] != "rolling-sample-deviation-v1" {
         return {"status":"unsupported-method"}
     }

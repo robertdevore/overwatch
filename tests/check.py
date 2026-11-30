@@ -45,7 +45,17 @@ def expect(base, path, status, key=None, data=None, headers=None):
         return content
 
 
+def drop_alert_schema(database):
+    database.executescript(
+        "DROP TRIGGER alert_history_insert; DROP TRIGGER alert_history_update; "
+        "DROP TABLE alert_history; DROP TABLE alert_windows; DROP TABLE threshold_rules; "
+        "ALTER TABLE alerts DROP COLUMN priority; ALTER TABLE alert_policy DROP COLUMN min_priority; "
+        "ALTER TABLE alert_policy DROP COLUMN escalate_after;"
+    )
+
+
 def drop_event_schema(database):
+    drop_alert_schema(database)
     for (name,) in database.execute("SELECT name FROM sqlite_master WHERE type='trigger' AND name GLOB 'stream_*'").fetchall():
         database.execute(f'DROP TRIGGER "{name}"')
     database.execute("DROP TABLE event_log")
@@ -59,6 +69,20 @@ def main():
         run(dict(env, OVERWATCH_STATE=str(root / "core")), APP, "init")
         output = run(dict(env, OVERWATCH_STATE=str(root / "core")), "kujo", "run", "tests/core.kujo")
         assert "Overwatch core checks passed" in output, output
+
+        alert_env = dict(env, OVERWATCH_STATE=str(root / "alerts"))
+        run(alert_env, APP, "init")
+        assert "Overwatch alert controls passed" in run(alert_env, "kujo", "run", "tests/alert_controls.kujo")
+
+        legacy_alert_env = dict(env, OVERWATCH_STATE=str(root / "legacy-alerts"))
+        run(legacy_alert_env, APP, "demo")
+        legacy_alert_db = Path(legacy_alert_env["OVERWATCH_STATE"]) / "overwatch.sqlite"
+        with sqlite3.connect(legacy_alert_db) as db:
+            drop_alert_schema(db)
+            db.execute("PRAGMA user_version=12")
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 13
+        migrated_alerts = json.loads(run(legacy_alert_env, APP, "alert-history", "synthetic"))
+        assert len(migrated_alerts) == 3 and all(row["event"] == "checkpoint" for row in migrated_alerts)
 
         history_env = dict(env, OVERWATCH_STATE=str(root / "topology"))
         run(history_env, APP, "register", "head", "Head", "router", "lab")
@@ -249,7 +273,7 @@ def main():
             database.executescript("DROP TABLE bluetooth_equipment; DROP TRIGGER topology_dependency_added; DROP TRIGGER topology_dependency_removed; DROP TABLE asset_dependency_events; DROP TABLE topology_history; DROP TABLE hypothesis_revisions; DROP TABLE correlation_policy; DROP TABLE asset_dependencies; DROP INDEX observation_correlation; DROP TABLE baseline_members; DROP TABLE baseline_versions; PRAGMA user_version=7;")
         v7_upgrade = dict(env, OVERWATCH_STATE=str(root / "v7-upgrade"))
         assert json.loads(run(v7_upgrade, APP, "restore", str(schema_seven))) == {"verified": 36}
-        assert json.loads(run(v7_upgrade, APP, "init"))["schema"] == 12
+        assert json.loads(run(v7_upgrade, APP, "init"))["schema"] == 13
         series = ["synthetic", "wifi", "local", "lab-gateway", "signal"]
         run(v7_upgrade, APP, "baseline-approve", *series, "0", "168", "6", "all")
         baseline = json.loads(run(v7_upgrade, APP, "baseline", *series, "1780000481"))
@@ -435,7 +459,16 @@ def main():
                 expect(base, f"/api/v1/evidence?source=synthetic&digest={digest}&until=1700000000", 404, key)
                 alerts = expect(base, "/api/v1/alerts?source=synthetic", 200, key)
                 assert len(alerts) == 3 and all(item["count"] == 2 for item in alerts)
-                expect(base, "/api/v1/alerts", 200, key, json.dumps({"id": alerts[0]["id"], "state": "resolved"}).encode())
+                alert_history_path = "/api/v1/alert-history?source=synthetic"
+                expect(base, alert_history_path, 401)
+                assert expect(base, alert_history_path + "&until=1", 200, key) == []
+                expect(base, "/api/v1/alert-history?source=unknown", 400, key)
+                update = json.dumps({"id": alerts[0]["id"], "state": "resolved"}).encode()
+                expect(base, "/api/v1/alerts?source=local", 404, key, update)
+                expect(base, "/api/v1/alerts?source=synthetic&until=1", 400, key, update)
+                expect(base, "/api/v1/alerts?source=synthetic", 200, key, update)
+                history = expect(base, alert_history_path, 200, key)
+                assert history[0]["event"] == "resolved" and history[0]["delivery"] == "available-in-app"
                 if os.environ.get("OVERWATCH_BROWSER"):
                     print(run(env, "node", "tests/browser.mjs", base, str(key_file)).strip())
             finally:

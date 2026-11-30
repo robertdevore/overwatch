@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Source-scoped alert history, numeric thresholds with hysteresis, processing-time maintenance windows and group escalation.
+
 - Synthetic spectrum and waterfall controls with selected-band comparison, noise-floor and occupancy charts, and labeled PNG export.
 
 - Opt-in Ollama interpretation with a local payload preview, approval digest, scoped evidence references and provider timing.

@@ -26,6 +26,7 @@ acceptance_criteria:
   - "Optional local interpretation requires approval of the exact loopback payload and returns only evidence-linked structured drafts."
   - "The synthetic spectrum model has validated dimensions and timestamps, labels playback and snapshots, and separates threshold analysis from hardware qualification."
   - "Authorized topology distinguishes operator-confirmed dependencies, router-reported targets and inferred cache relationships, with cutoff-aware inspection."
+  - "Threshold rules scope matching to authorized series and reproduce retained comparisons. Alert decisions record suppression, escalation and operator actions within a bounded source history."
   - "Release notes identify all unverified hardware and platform capabilities."
 eval_requirements:
   - description: "Run the core and API suite"

@@ -609,18 +609,20 @@ byId("replay-finding").addEventListener("click", async () => {
   }
 });
 
+const alertPriorities = ["Informational", "Advisory", "Elevated", "High", "Critical"];
+
 function renderAlert(alert) {
   const node = element("div", "", "row");
   const description = element("div");
   description.append(element("strong", `${names[alert.module]} · ${alert.metric}`),
-    element("p", `${alert.subject} · ${alert.state} · ${alert.count} deviation${alert.count === 1 ? "" : "s"}`));
+    element("p", `${alert.subject} · ${alertPriorities[alert.priority]} · ${alert.state} · ${alert.count} deviation${alert.count === 1 ? "" : "s"}`));
   const actions = element("div", "", "inline");
   actions.append(button("Observation", () => viewEvidence(alert.digest)));
   if (alert.state !== "resolved") {
     for (const state of ["acknowledged", "resolved"].filter(item => item !== alert.state)) {
       actions.append(button(state === "resolved" ? "Resolve" : "Acknowledge", async () => {
         try {
-          await api("alerts", { id: alert.id, state });
+          await api("alerts?" + new URLSearchParams({ source: byId("source").value }), { id: alert.id, state });
           node.remove();
           refresh();
         } catch (error) { showError(error.message); }
@@ -630,6 +632,19 @@ function renderAlert(alert) {
   node.append(description, actions);
   return node;
 }
+
+function renderAlertHistory(event) {
+  const node = element("div", "", "row");
+  const status = event.reason ? event.reason.replaceAll("-", " ") : "available in app";
+  node.append(element("strong", `${names[event.module]} · ${event.event}`),
+    element("span", `${time(event.recorded_at)} · ${alertPriorities[event.priority]} · ${status}`));
+  if (event.finding_id != null) node.append(element("span", `Finding ${event.finding_id}`));
+  return node;
+}
+
+byId("alert-history").addEventListener("toggle", () => {
+  if (byId("alert-history").open) refresh();
+});
 
 function seriesKey(row) {
   return `${names[row.module]} · ${row.sensor} · ${row.subject} · ${row.metric} (${row.unit})`;
@@ -789,14 +804,15 @@ async function refresh() {
   try {
     const params = query();
     const module = byId("module").value;
-    const [readings, findings, modules, assets, alerts, events, sensors] = await Promise.all([
+    const [readings, findings, modules, assets, alerts, events, sensors, alertEvents] = await Promise.all([
       api("observations?" + params + "&module=" + module),
       api("findings?" + params + "&module=" + module),
       api("modules"),
       api("assets"),
-      api("alerts?" + params),
+      params.has("until") ? [] : api("alerts?" + params),
       api("timeline?" + params + "&module=" + module),
       params.get("source") === "sensor" && !params.has("until") ? api("sensors") : [],
+      byId("alert-history").open ? api("alert-history?" + params) : [],
     ]);
     if (generation !== requestGeneration) return;
     rows = readings;
@@ -832,6 +848,8 @@ async function refresh() {
     if (!byId("alerts").contains(document.activeElement) || initialView) {
       list(byId("alerts"), alertsInView, renderAlert, "No alerts in this view.");
     }
+    list(byId("alert-history-list"), alertEvents.filter(event => !module || module === event.module),
+      renderAlertHistory, "No alert events in this view.");
     byId("freshness").textContent = readings.length ? time(Math.max(...readings.map(row => row.ts))) : "No observations";
     if (!byId("modules").contains(document.activeElement) || initialView) {
       list(byId("modules"), modules, renderModule, "No modules");

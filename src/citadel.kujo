@@ -271,7 +271,10 @@ func row_valid(row,payload) {
         return exact_fields(row,["category","at","ref"]) && contains(["computer","router","access-point","sensor","peripheral","receiver","other"],row["category"]) && observation_stamp(row["at"],payload,true)
     }
     if kind=="findings" {
-        return exact_fields(row,["module","at","severity","confidence","method","state","ref"]) && contains(modules,row["module"]) && observation_stamp(row["at"],payload,false) && row["severity"]=="advisory" && row["confidence"]=="limited" && row["method"]=="rolling-sample-deviation-v1" && contains(["open","acknowledged","resolved","dismissed","false-positive"],row["state"])
+        if !exact_fields(row,["module","at","severity","confidence","method","state","ref"]) || !contains(modules,row["module"]) || !observation_stamp(row["at"],payload,false) || row["confidence"]!="limited" || !contains(["open","acknowledged","resolved","dismissed","false-positive"],row["state"]) {
+            return false
+        }
+        return (row["method"]=="rolling-sample-deviation-v1" && row["severity"]=="advisory") || (row["method"]=="threshold-rule-v1" && contains(["informational","advisory","elevated","high","critical"],row["severity"]))
     }
     if kind=="events" {
         return exact_fields(row,["module","at","event","ref"]) && (row["module"]=="" || contains(modules,row["module"])) && observation_stamp(row["at"],payload,false) && contains(["finding","review","operational","baseline","hypothesis"],row["event"])

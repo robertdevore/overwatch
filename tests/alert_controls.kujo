@@ -1,0 +1,62 @@
+from src.alerts import add_alert_window, alert_history, alert_list, cancel_alert_window, configure_alert_priority, update_alert_scoped
+from src.observations import ingest
+from src.replay import replay_finding
+from src.reporting import generate_report
+from src.store import connection, failed, migrate
+from src.thresholds import add_threshold, disable_threshold, list_thresholds
+
+db := connection()
+assert(!failed(db) && migrate(db),"open alert test database")
+clock := to_int(now())
+stamp := clock-90
+assert(configure_alert_priority(db,"network",1,2)=="updated","enable repeat escalation")
+assert(add_threshold(db,"synthetic","network","local","lab","latency","ms","above",80,80,2)=="invalid","reject zero hysteresis")
+assert(add_threshold(db,"synthetic","network","local","lab","latency","ms","above",80,70,2)=="updated","register exact series")
+assert(add_threshold(db,"synthetic","network","local","lab","latency","ms","above",90,75,3)=="duplicate-or-capacity","prevent competing thresholds for a series")
+reading := {"module":"network","subject":"lab","metric":"latency","unit":"ms","quality":"good","value":80,"ts":stamp}
+other := reading
+other["subject"] = "other"
+assert(ingest(db,other,"synthetic")=="stored" && len(alert_list(db,"synthetic"))==0,"isolate exact series")
+assert(ingest(db,reading,"synthetic")=="stored","admit boundary measurement")
+first := alert_list(db,"synthetic")
+assert(len(first)==1 && first[0]["priority"]==2 && first[0]["count"]==1,"open elevated alert")
+for sample in [[2,76],[1,68],[3,80],[4,70],[5,80]] {
+    reading["ts"] = stamp+sample[0]
+    reading["value"] = sample[1]
+    assert(ingest(db,reading,"synthetic")=="stored","store hysteresis sample")
+}
+active := alert_list(db,"synthetic")[0]
+assert(active["id"]==first[0]["id"] && active["count"]==2 && active["priority"]==3,"stale clear cannot rearm, timely clear rearms and escalation groups")
+assert(update_alert_scoped(db,active["id"],"resolved","local")=="missing","scope lifecycle mutation")
+assert(update_alert_scoped(db,active["id"],"acknowledged","synthetic")=="updated","acknowledge active alert")
+assert(update_alert_scoped(db,active["id"],"resolved","synthetic")=="updated","resolve active alert")
+assert(disable_threshold(db,list_thresholds(db,"synthetic")[0]["id"])=="updated","disable threshold without deleting evidence")
+replay := replay_finding(db,first[0]["finding_id"],"synthetic",clock+10)
+assert(replay["status"]=="reproduced" && replay["recomputed"]["threshold"]==80,"replay disabled rule")
+assert(add_threshold(db,"synthetic","network","local","lab","latency","ms","below",69,74,0)=="updated","replace with low threshold")
+reading["ts"] = stamp+6
+reading["value"] = 69
+assert(ingest(db,reading,"synthetic")=="stored","admit low threshold boundary")
+history := alert_history(db,"synthetic",clock+10)
+assert(history[0]["event"]=="suppressed" && history[0]["reason"]=="severity-filter","record filtered alert")
+assert(configure_alert_priority(db,"network",0,0)=="updated","allow informational priority")
+assert(add_alert_window(db,"synthetic","network","maintenance",clock-2,clock+100)=="updated","start bounded maintenance")
+for sample in [[7,74],[8,69]] {
+    reading["ts"] = stamp+sample[0]
+    reading["value"] = sample[1]
+    assert(ingest(db,reading,"synthetic")=="stored","store maintenance evidence")
+}
+history = alert_history(db,"synthetic",clock+10)
+assert(history[0]["event"]=="suppressed" && history[0]["reason"]=="maintenance" && history[0]["delivery"]=="suppressed","log maintenance decision")
+assert(cancel_alert_window(db,1)=="updated","cancel maintenance window")
+for sample in [[9,74],[10,69]] {
+    reading["ts"] = stamp+sample[0]
+    reading["value"] = sample[1]
+    assert(ingest(db,reading,"synthetic")=="stored","store cooldown evidence")
+}
+history = alert_history(db,"synthetic",clock+10)
+assert(history[0]["reason"]=="cooldown" && history[3]["event"]=="resolved" && history[4]["event"]=="acknowledged" && history[5]["event"]=="escalated" && history[6]["event"]=="opened","preserve lifecycle history")
+assert(len(alert_history(db,"local",clock+10))==0 && len(alert_history(db,"synthetic",clock-60))==0,"scope alert history by source and recorded time")
+report := generate_report(db,"daily","synthetic",clock-120,clock)
+assert(has_key(report,"findings") && len(report["findings"])==5,"include threshold evidence in reports")
+print("Overwatch alert controls passed")

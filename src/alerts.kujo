@@ -1,15 +1,36 @@
 from src.store import failed
 
-export func observe_finding(db, record, id, upstream) {
+export func alert_severity(priority) {
+    return ["informational","advisory","elevated","high","critical"][priority]
+}
+
+func suppressed(db,record,id,priority,reason) {
+    return !failed(db_execute(db,"INSERT INTO alert_history(source,module,event,priority,finding_id,reason) VALUES(?,?,'suppressed',?,?,?)",
+        [record["source"],record["module"],priority,id,reason]))
+}
+
+export func observe_finding(db, record, id, upstream, priority) {
     policy := db_query(db, "SELECT * FROM alert_policy WHERE module=?", [record["module"]])
-    if failed(policy) || len(policy) != 1 {
+    if failed(policy) || len(policy)!=1 {
         return false
     }
-    if policy[0]["enabled"] == 0 {
-        return true
+    config := policy[0]
+    if config["enabled"]==0 {
+        return suppressed(db,record,id,priority,"disabled")
+    }
+    if priority<config["min_priority"] {
+        return suppressed(db,record,id,priority,"severity-filter")
+    }
+    clock := to_int(now())
+    guards := db_query(db,"SELECT kind FROM alert_windows WHERE cancelled IS NULL AND source=? AND module IN ('',?) AND starts<=? AND finishes>? ORDER BY kind,id LIMIT 1",[record["source"],record["module"],clock,clock])
+    if failed(guards) {
+        return false
+    }
+    if len(guards)>0 {
+        return suppressed(db,record,id,priority,guards[0]["kind"])
     }
     if type(upstream)!="null" {
-        parent := db_query(db,"UPDATE alerts SET count=count+1,last_ts=MAX(last_ts,?) WHERE source=? AND state!='resolved' AND finding_id=? RETURNING id",[record["ts"],record["source"],upstream])
+        parent := db_query(db,"UPDATE alerts SET count=count+1,last_ts=MAX(last_ts,?),priority=MAX(priority,MIN(4,?+CASE WHEN count+1 >= NULLIF((SELECT escalate_after FROM alert_policy WHERE module=alerts.module),0) THEN 1 ELSE 0 END)) WHERE source=? AND state!='resolved' AND finding_id=? RETURNING id",[record["ts"],priority,record["source"],upstream])
         if failed(parent) {
             return false
         }
@@ -18,51 +39,102 @@ export func observe_finding(db, record, id, upstream) {
         }
     }
     series := sha256(to_json([record["source"],record["module"],record["sensor"],record["subject"],record["metric"]]))
-    active := db_query(db, "UPDATE alerts SET count=count+1,finding_id=CASE WHEN last_ts<=? THEN ? ELSE finding_id END,last_ts=MAX(last_ts,?) WHERE series=? AND state!='resolved' RETURNING id", [record["ts"],id,record["ts"],series])
+    active := db_query(db, "UPDATE alerts SET count=count+1,finding_id=CASE WHEN last_ts<=? THEN ? ELSE finding_id END,last_ts=MAX(last_ts,?),priority=MAX(priority,MIN(4,?+CASE WHEN ?>0 AND count+1>=? THEN 1 ELSE 0 END)) WHERE series=? AND state!='resolved' RETURNING id", [record["ts"],id,record["ts"],priority,config["escalate_after"],config["escalate_after"],series])
     if failed(active) {
         return false
     }
-    if len(active) > 0 {
+    if len(active)>0 {
         return true
     }
     recent := db_query(db, "SELECT resolved_at FROM alerts WHERE series=? AND state='resolved' ORDER BY resolved_at DESC LIMIT 1", [series])
     if failed(recent) {
         return false
     }
-    if len(recent) > 0 && to_int(now()) - recent[0]["resolved_at"] < policy[0]["cooldown_s"] {
-        return true
+    if len(recent)>0 && clock-recent[0]["resolved_at"]<config["cooldown_s"] {
+        return suppressed(db,record,id,priority,"cooldown")
     }
-    return !failed(db_execute(db, "INSERT INTO alerts(series,source,module,sensor,subject,metric,finding_id,first_ts,last_ts) VALUES(?,?,?,?,?,?,?,?,?)", [series,record["source"],record["module"],record["sensor"],record["subject"],record["metric"],id,record["ts"],record["ts"]]))
+    return !failed(db_execute(db,"INSERT INTO alerts(id,series,source,module,sensor,subject,metric,finding_id,first_ts,last_ts,priority) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+        [id,series,record["source"],record["module"],record["sensor"],record["subject"],record["metric"],id,record["ts"],record["ts"],priority]))
 }
 
 export func alert_list(db, source) {
-    return db_query(db, "SELECT a.id,a.module,a.subject,a.metric,a.first_ts,a.last_ts,a.count,a.state,a.finding_id,o.digest FROM alerts a JOIN observations o ON o.seq=a.finding_id WHERE a.source=? ORDER BY a.last_ts DESC,a.id DESC LIMIT 250", [source])
+    return db_query(db,"SELECT a.id,a.module,a.subject,a.metric,a.first_ts,a.last_ts,a.count,a.state,a.priority,a.finding_id,o.digest,'available-in-app' AS delivery FROM alerts a JOIN observations o ON o.seq=a.finding_id WHERE a.source=? ORDER BY a.last_ts DESC,a.id DESC LIMIT 250",[source])
 }
 
 export func alert_policies(db) {
-    return db_query(db, "SELECT * FROM alert_policy ORDER BY module", [])
+    return db_query(db,"SELECT * FROM alert_policy ORDER BY module",[])
 }
 
 export func configure_alerts(db, module, enabled, cooldown) {
-    if !contains(["wifi","bluetooth","network","radio"],module) || type(enabled) != "int" || !contains([0,1],enabled) || type(cooldown) != "int" || cooldown < 0 || cooldown > 86400 {
+    if !contains(["wifi","bluetooth","network","radio"],module) || type(enabled)!="int" || !contains([0,1],enabled) || type(cooldown)!="int" || cooldown<0 || cooldown>86400 {
         return "invalid"
     }
-    if failed(db_execute(db, "UPDATE alert_policy SET enabled=?,cooldown_s=? WHERE module=?", [enabled,cooldown,module])) {
+    if failed(db_execute(db,"UPDATE alert_policy SET enabled=?,cooldown_s=? WHERE module=?",[enabled,cooldown,module])) {
         return "storage-error"
     }
     return "updated"
 }
 
-export func update_alert(db, id, state) {
-    if type(id) != "int" || id <= 0 || !contains(["acknowledged","resolved"],state) {
+export func configure_alert_priority(db,module,minimum,escalate) {
+    if !contains(["wifi","bluetooth","network","radio"],module) || type(minimum)!="int" || minimum<0 || minimum>4 || type(escalate)!="int" || escalate<0 || escalate>100 || escalate==1 {
         return "invalid"
     }
-    result := db_query(db, "UPDATE alerts SET state=?,resolved_at=CASE WHEN ?='resolved' THEN ? ELSE NULL END WHERE id=? AND state!='resolved' RETURNING id", [state,state,to_int(now()),id])
-    if failed(result) {
+    if failed(db_execute(db,"UPDATE alert_policy SET min_priority=?,escalate_after=? WHERE module=?",[minimum,escalate,module])) {
         return "storage-error"
     }
-    if len(result) == 0 {
+    return "updated"
+}
+
+export func add_alert_window(db,source,module,kind,starts,ends) {
+    if !contains(["local","synthetic","sensor","router"],source) || !contains(["","wifi","bluetooth","network","radio"],module) || !contains(["maintenance","suppression"],kind) || type(starts)!="int" || type(ends)!="int" || starts<0 || ends<=starts || ends-starts>2678400 || ends<=to_int(now()) {
+        return "invalid"
+    }
+    saved := db_query(db,"INSERT INTO alert_windows(source,module,starts,finishes,kind) SELECT ?,?,?,?,? WHERE (SELECT COUNT(*) FROM alert_windows WHERE cancelled IS NULL AND finishes>unixepoch())<64 RETURNING id",[source,module,starts,ends,kind])
+    if failed(saved) {
+        return "storage-error"
+    }
+    if len(saved)==0 {
+        return "capacity"
+    }
+    return "updated"
+}
+
+export func cancel_alert_window(db,id) {
+    if type(id)!="int" || id<1 {
+        return "invalid"
+    }
+    saved := db_query(db,"UPDATE alert_windows SET cancelled=unixepoch() WHERE id=? AND cancelled IS NULL RETURNING id",[id])
+    if failed(saved) {
+        return "storage-error"
+    }
+    if len(saved)==0 {
         return "missing"
     }
     return "updated"
+}
+
+export func list_alert_windows(db,source) {
+    return db_query(db,"SELECT id,module,kind,starts,finishes,cancelled FROM alert_windows WHERE source=? ORDER BY id DESC LIMIT 250",[source])
+}
+
+export func alert_history(db,source,until) {
+    return db_query(db,"SELECT id,recorded_at,module,event,priority,alert_id,finding_id,reason,CASE WHEN event='suppressed' THEN 'suppressed' ELSE 'available-in-app' END AS delivery FROM alert_history WHERE source=? AND recorded_at<=? ORDER BY id DESC LIMIT 250",[source,until])
+}
+
+export func update_alert_scoped(db,id,state,source) {
+    if type(id)!="int" || id<=0 || !contains(["acknowledged","resolved"],state) {
+        return "invalid"
+    }
+    result := db_query(db,"UPDATE alerts SET state=?,resolved_at=CASE WHEN ?='resolved' THEN ? ELSE NULL END WHERE id=? AND (?='' OR source=?) AND state!='resolved' RETURNING id",[state,state,to_int(now()),id,source,source])
+    if failed(result) {
+        return "storage-error"
+    }
+    if len(result)==0 {
+        return "missing"
+    }
+    return "updated"
+}
+
+export func update_alert(db,id,state) {
+    return update_alert_scoped(db,id,state,"")
 }

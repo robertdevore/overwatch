@@ -1,6 +1,7 @@
 from src.store import connection, migrate, failed
 from src.observations import verify_record, valid_identifier
-from src.alerts import alert_list, update_alert
+from src.alerts import alert_list, update_alert_scoped, alert_history
+from src.correlation import valid_source
 from src.service import module_list, configure_module, observation_page, finding_page, history_filter, rollup_span, archived_measurements
 from src.reviews import add_review, review_entries
 from src.replay import replay_finding
@@ -354,14 +355,33 @@ server := server.route("GET", "/api/v1/alerts", func(req) {
     if !authorized(req) {
         return denied()
     }
-    return deliver(alert_list(db,source_for(req)))
+    source := source_for(req)
+    if !valid_source(source) {
+        return respond(400,{"error":"Invalid alert source"})
+    }
+    return deliver(alert_list(db,source))
+})
+server := server.route("GET", "/api/v1/alert-history", func(req) {
+    if !authorized(req) {
+        return denied()
+    }
+    source := source_for(req)
+    until := to_int(param(req,"until",to_string(to_int(now()))))
+    if !valid_source(source) || failed(until) || until<0 {
+        return respond(400,{"error":"Invalid alert history query"})
+    }
+    return deliver(alert_history(db,source,until))
 })
 server := server.route_upload("POST", "/api/v1/alerts", spool, 1024, authorize_write, func(req) {
     data := body(req)
     if !(has_key(data, "id") && has_key(data, "state")) {
         return respond(400, {"error":"Expected id and state"})
     }
-    return write_result(update_alert(db,data["id"],data["state"]))
+    source := param(req,"source","")
+    if (source!="" && !valid_source(source)) || param(req,"until","")!="" {
+        return respond(400,{"error":"Invalid alert update scope"})
+    }
+    return write_result(update_alert_scoped(db,data["id"],data["state"],source))
 })
 server := server.route("GET", "/api/v1/assets", func(req) {
     if !authorized(req) {

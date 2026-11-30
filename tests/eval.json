@@ -5,6 +5,7 @@
   "tests": [
     {
       "name": "end-to-end isolated workstation checks",
+      "timeout_seconds": 60,
       "check": "command_succeeds",
       "params": {
         "command": "python3 tests/check.py"

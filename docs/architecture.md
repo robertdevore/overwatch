@@ -24,7 +24,8 @@ An adapter extension should expose permissions and acquisition failure, pass mea
 |---|---|
 | Measurement | Normalized timestamp, module, metric, unit, value, quality, source, sensor and subject |
 | Baseline | Up to 32 preceding good samples from the same series. Default window is seven days with five minimum. Operators can approve [versioned policies](baselines.md). |
-| Finding | A deviation from that baseline, with a method version, magnitude, threshold, evidence digests and alternative explanations |
+| Finding | A baseline deviation or [configured threshold crossing](alerts.md) with a method version and linked evidence |
+| Alert decision | A source-scoped record of in-app grouping, severity escalation, suppression or operator disposition |
 | Related deviation | A same-source finding linked by timing, subject or explicitly registered infrastructure dependencies in the [configured window](correlation.md) |
 | Alert group | An unresolved in-app alert counts related deviations in its series or compatible downstream symptoms with a recorded upstream dependency |
 | Review state | Append-only analyst dispositions, notes and same-source evidence links. Dispositions include open, acknowledged, resolved, dismissed and false-positive. |

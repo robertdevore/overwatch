@@ -11,7 +11,8 @@ from src.routers import router_adapters, register_router, router_enabled, list_r
 from src.backups import backup_receipt, verify_backup, compact_database, limited_snapshot
 from src.jobs import schedule_job, job_enabled, jobs, job_history, job_result, run_due_job
 from src.inventory import inventory
-from src.alerts import alert_list, alert_policies, configure_alerts, update_alert
+from src.alerts import alert_list, alert_policies, configure_alerts, update_alert, configure_alert_priority, add_alert_window, cancel_alert_window, list_alert_windows, alert_history
+from src.thresholds import add_threshold, disable_threshold, list_thresholds
 from src.baselines import baseline_series, baseline_comparison, change_baseline
 from src.observations import verify_record, valid_identifier
 from src.exchange import summary_bundle, inspect_bundle
@@ -59,7 +60,10 @@ if command == "help" {
     print("ai-run APPROVAL_SHA256 MODEL TASK SOURCE SINCE UNTIL QUESTION_FILE [PORT [SECONDS [MAX_RECORDS]]]")
     print("citadel-export KIND SOURCE SINCE UNTIL coarse|linked KEY_FILE [SELECTOR] | citadel-verify KEY_FILE FILE")
     print("inventory AUTHORIZED_PRIVATE_IPV4_CIDR | exchange local|synthetic | exchange-verify PATH")
-    print("alerts local|synthetic | alert-policy [MODULE enable|disable COOLDOWN_SECONDS] | alert ID acknowledged|resolved")
+    print("alerts SOURCE | alert-policy [MODULE enable|disable COOLDOWN_SECONDS] | alert ID acknowledged|resolved")
+    print("alert-priority MODULE MINIMUM_RANK ESCALATE_AFTER | alert-history SOURCE [UNTIL]")
+    print("alert-window SOURCE MODULE|all maintenance|suppression START END | alert-window-cancel ID | alert-windows SOURCE")
+    print("threshold-add SOURCE MODULE SENSOR SUBJECT METRIC UNIT above|below TRIP CLEAR RANK | threshold-disable ID | thresholds SOURCE")
     print("brief-types | brief TYPE SOURCE SINCE UNTIL [json|csv|markdown|html|bundle] | brief-verify FILE")
     print("jobs | schedule NAME report TYPE SOURCE MINUTES | schedule NAME verify|backup|compact MINUTES")
     print("backup-list | backup-verify SNAPSHOT_DIR | compact | rollups SOURCE hourly|daily SINCE UNTIL")
@@ -126,7 +130,7 @@ if failed(db) || !migrate(db) {
 }
 
 if command == "init" {
-    output({"status":"ready","schema":12})
+    output({"status":"ready","schema":13})
 } else if command == "status" || command == "doctor" {
     output({"version":"0.1.0","modules":module_list(db),"database":db_query(db,"PRAGMA quick_check",[]),"radio":"synthetic only","external_services":"disabled"})
 } else if command == "demo" && len(argv) == 1 {
@@ -159,7 +163,7 @@ if command == "init" {
         abort(result["error"])
     }
     output(result)
-} else if command == "alerts" && len(argv) == 2 && contains(["local","synthetic"],argv[1]) {
+} else if command == "alerts" && len(argv) == 2 && valid_source(argv[1]) {
     output(alert_list(db, argv[1]))
 } else if command == "alert-policy" && len(argv) == 1 {
     output(alert_policies(db))
@@ -169,6 +173,33 @@ if command == "init" {
         enabled = 1
     }
     mutation(configure_alerts(db,argv[1],enabled,to_int(argv[3])), "updated")
+} else if command == "alert-priority" && len(argv) == 4 {
+    mutation(configure_alert_priority(db,argv[1],to_int(argv[2]),to_int(argv[3])), "updated")
+} else if command == "alert-window" && len(argv) == 6 {
+    module := argv[2]
+    if module=="all" {
+        module = ""
+    }
+    mutation(add_alert_window(db,argv[1],module,argv[3],to_int(argv[4]),to_int(argv[5])), "updated")
+} else if command == "alert-window-cancel" && len(argv) == 2 {
+    mutation(cancel_alert_window(db,to_int(argv[1])), "updated")
+} else if command == "alert-windows" && len(argv) == 2 && valid_source(argv[1]) {
+    output(list_alert_windows(db,argv[1]))
+} else if command == "alert-history" && contains([2,3],len(argv)) && valid_source(argv[1]) {
+    until := to_int(now())
+    if len(argv)==3 {
+        until = to_int(argv[2])
+    }
+    if failed(until) || until<0 {
+        abort("Invalid alert history cutoff")
+    }
+    output(alert_history(db,argv[1],until))
+} else if command == "threshold-add" && len(argv) == 11 {
+    mutation(add_threshold(db,argv[1],argv[2],argv[3],argv[4],argv[5],argv[6],argv[7],to_float(argv[8]),to_float(argv[9]),to_int(argv[10])), "updated")
+} else if command == "threshold-disable" && len(argv) == 2 {
+    mutation(disable_threshold(db,to_int(argv[1])), "updated")
+} else if command == "thresholds" && len(argv) == 2 && valid_source(argv[1]) {
+    output(list_thresholds(db,argv[1]))
 } else if command == "alert" && len(argv) == 3 {
     mutation(update_alert(db,to_int(argv[1]),argv[2]), "updated")
 } else if command == "assets" && len(argv) == 1 {
