@@ -184,6 +184,7 @@ def main():
                     raise RuntimeError("dashboard did not start")
                 expect(base, "/api/v1/modules", 401)
                 expect(base, "/api/v1/reports", 401)
+                expect(base, "/api/v1/desktop-proof?challenge=" + "a" * 64, 401)
                 expect(base, "/api/v1/rollups", 401)
                 assert expect(base, "/api/v1/rollups?source=synthetic&tier=hourly", 200, key) == []
                 expect(base, "/api/v1/rollups?tier=minute", 400, key)

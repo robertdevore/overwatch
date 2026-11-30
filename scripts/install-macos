@@ -1,0 +1,60 @@
+#!/bin/sh
+set -eu
+umask 022
+[ "$(uname -s)" = Darwin ] || { echo "Desktop installation requires macOS" >&2; exit 1; }
+root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd -P)
+upgrade=0
+if [ "${1:-}" = --upgrade ]; then
+    upgrade=1
+    shift
+fi
+[ "$#" -le 2 ] || { echo "Usage: scripts/install-macos [--upgrade] [SOURCE.app] [APPLICATIONS_DIRECTORY]" >&2; exit 1; }
+source_app=${1:-"$root/.build/Overwatch.app"}
+applications=${2:-"$HOME/Applications"}
+case "$source_app" in /*) ;; *) source_app="$PWD/$source_app" ;; esac
+case "$applications" in /*) ;; *) applications="$PWD/$applications" ;; esac
+
+validate_bundle() {
+    [ -d "$1" ] && [ ! -L "$1" ] || return 1
+    identifier=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$1/Contents/Info.plist") || return 1
+    [ "$identifier" = local.overwatch.workstation ] && codesign --verify --deep --strict "$1"
+}
+
+validate_bundle "$source_app" || { echo "Source is not a verified Overwatch bundle" >&2; exit 1; }
+mkdir -p "$applications"
+target="$applications/Overwatch.app"
+previous="$applications/Overwatch.previous.app"
+lock="$applications/.overwatch-install-lock"
+mkdir "$lock" || { echo "Another installation may be running" >&2; exit 1; }
+stage=""
+rollback=0
+cleanup() {
+    if [ "$rollback" -eq 1 ] && [ -d "$previous" ] && [ ! -e "$target" ] && [ ! -L "$target" ]; then
+        mv "$previous" "$target"
+    fi
+    if [ -n "$stage" ] && [ -d "$stage" ]; then
+        find "$stage" -depth -delete
+    fi
+    rmdir "$lock"
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+if [ "$upgrade" -eq 1 ]; then
+    validate_bundle "$target" || { echo "No verified Overwatch installation to upgrade" >&2; exit 1; }
+    [ ! -e "$previous" ] && [ ! -L "$previous" ] || { echo "Move the previous app out of the Applications directory first" >&2; exit 1; }
+else
+    [ ! -e "$target" ] && [ ! -L "$target" ] || { echo "Overwatch is already installed. Quit it and use --upgrade." >&2; exit 1; }
+fi
+
+stage=$(mktemp -d "$applications/.overwatch-install.XXXXXXXX")
+cp -cR "$source_app" "$stage/Overwatch.app"
+validate_bundle "$stage/Overwatch.app"
+if [ "$upgrade" -eq 1 ]; then
+    rollback=1
+    mv "$target" "$previous"
+    mv "$stage/Overwatch.app" "$target"
+    rollback=0
+else
+    mv "$stage/Overwatch.app" "$target"
+fi
+printf '%s\n' "$target"

@@ -12,14 +12,16 @@ from src.jobs import jobs, job_history, job_result
 
 port := env_int("OVERWATCH_PORT", 8754)
 db := connection()
-token_file := read_file(env("OVERWATCH_STATE") + "/dashboard-key")
-if failed(db) || !migrate(db) || failed(port) || port < 1024 || port > 65535 || failed(token_file) {
-    print("Dashboard initialization failed. Run overwatch auth-init and check OVERWATCH_PORT.")
-    exit(1)
+desktop_key := env("OVERWATCH_DESKTOP_KEY")
+token := desktop_key
+if token=="" {
+    token_file := read_file(env("OVERWATCH_STATE") + "/dashboard-key")
+    if !failed(token_file) {
+        token = trim(token_file)
+    }
 }
-token := trim(token_file)
-if len(token) != 64 {
-    print("Dashboard key is invalid")
+if failed(db) || !migrate(db) || failed(port) || port < 1024 || port > 65535 || len(token)!=64 || (desktop_key!="" && !regex_match(token,"^[a-f0-9]{64}$")) {
+    print("Dashboard initialization failed. Run overwatch auth-init and check OVERWATCH_PORT.")
     exit(1)
 }
 proof := hmac_sha256(token, "overwatch-dashboard-v1")
@@ -145,6 +147,13 @@ server := server.route("GET", "/api/v1/radio/replay", func(req) {
         return denied()
     }
     return deliver(parse_json(read_file("fixtures/spectrum.json")))
+})
+server := server.route("GET", "/api/v1/desktop-proof", func(req) {
+    challenge := param(req,"challenge","")
+    if desktop_key=="" || header(req,"host")!=host || !regex_match(challenge,"^[a-f0-9]{64}$") {
+        return denied()
+    }
+    return respond(200,{"proof":hmac_sha256(desktop_key,"overwatch-desktop/v1/"+challenge)})
 })
 server := server.route("GET", "/api/v1/modules", func(req) {
     if !authorized(req) {

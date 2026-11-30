@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+resources=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+if [ -z "${OVERWATCH_STATE:-}" ]; then
+    OVERWATCH_STATE="$HOME/Library/Application Support/Overwatch"
+fi
+PATH="$resources/runtime:/usr/bin:/bin:/usr/sbin:/sbin"
+export OVERWATCH_STATE PATH
+exec "$resources/overwatch" "$@"

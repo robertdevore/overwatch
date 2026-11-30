@@ -85,6 +85,7 @@ private_credential() {
 }
 
 run_collector() {
+    unset OVERWATCH_DESKTOP_KEY
     exec kujo run --scheduler-no-timeout --untrusted --allow-clock --allow-env-read \
         --allow-database --allow-process-exec --allow-fs-read src/collector.kujo -- "$@"
 }
@@ -146,7 +147,7 @@ supervise() {
 case "${1:-}" in
     start)
         [ "$#" -eq 1 ] || { echo "start takes no arguments" >&2; exit 1; }
-        [ -f "$OVERWATCH_STATE/dashboard-key" ] || { echo "Run overwatch auth-init first" >&2; exit 1; }
+        [ -n "${OVERWATCH_DESKTOP_KEY:-}" ] || [ -f "$OVERWATCH_STATE/dashboard-key" ] || { echo "Run overwatch auth-init first" >&2; exit 1; }
         supervise start
         ;;
     auth-init)

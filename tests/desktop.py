@@ -1,0 +1,78 @@
+"""Verify the built app, bundled CLI, embedded WebKit and backend shutdown."""
+import json
+import os
+from pathlib import Path
+import plistlib
+import signal
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def run(args, env=None, ok=True, timeout=15):
+    result = subprocess.run(args, cwd=ROOT, env=env, capture_output=True, text=True, timeout=timeout)
+    assert (result.returncode == 0) == ok, (args, result.stdout, result.stderr)
+    return result.stdout
+
+
+def main():
+    check_installer = "--install" in sys.argv[1:]
+    arguments = [arg for arg in sys.argv[1:] if arg != "--install"]
+    bundle = Path(arguments[0]).resolve() if arguments else ROOT / ".build/Overwatch.app"
+    assets = bundle / "Contents/Resources/Overwatch"
+    run(["codesign", "--verify", "--deep", "--strict", bundle])
+    metadata = plistlib.loads((bundle / "Contents/Info.plist").read_bytes())
+    assert metadata["CFBundleIdentifier"] == "local.overwatch.workstation"
+    assert metadata["NSBluetoothAlwaysUsageDescription"]
+    assert (assets / "kujo-runtime-notices/LICENSE").exists()
+    for record in (".state", "dashboard-key", "overwatch.sqlite", ".git"):
+        assert not list(bundle.rglob(record)), record
+
+    with tempfile.TemporaryDirectory(prefix="overwatch-desktop-") as temp:
+        installed = bundle
+        if check_installer:
+            applications = Path(temp) / "Isolated Applications"
+            installer = ROOT / "scripts/install-macos"
+            installed = Path(run([installer, bundle, applications]).strip())
+            assert installed == applications / "Overwatch.app"
+            run([installer, bundle, applications], ok=False)
+            run([installer, "--upgrade", bundle, applications])
+            previous = applications / "Overwatch.previous.app"
+            assert previous.is_dir()
+            run(["codesign", "--verify", "--deep", "--strict", previous])
+            run([installer, "--upgrade", bundle, applications], ok=False)
+            assert not list(applications.glob(".overwatch-install*"))
+        cli = installed / "Contents/Resources/Overwatch/cli"
+        main_binary = installed / "Contents/MacOS/Overwatch"
+        state = Path(temp) / "private state"
+        env = dict(os.environ, PATH="/usr/bin:/bin:/usr/sbin:/sbin", OVERWATCH_STATE=str(state))
+        env.pop("OVERWATCH_DESKTOP_KEY", None)
+        assert run([cli, "version"], env).strip() == "0.1.0"
+        assert json.loads(run([cli, "init"], env))["status"] == "ready"
+        assert json.loads(run([cli, "demo"], env))["status"] == "synthetic replay loaded"
+        assert json.loads(run([cli, "verify"], env))["verified"] == 36
+        assert state.stat().st_mode & 0o777 == 0o700
+        app = subprocess.Popen([main_binary, "--smoke", state], cwd=ROOT, env=env,
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                               start_new_session=True)
+        try:
+            stdout, stderr = app.communicate(timeout=35)
+        except subprocess.TimeoutExpired:
+            os.killpg(app.pid, signal.SIGTERM)
+            try:
+                app.communicate(timeout=8)
+            except subprocess.TimeoutExpired:
+                os.killpg(app.pid, signal.SIGKILL)
+                app.communicate()
+            raise
+        assert app.returncode == 0, (stdout, stderr)
+        assert "Desktop WebKit rendered the authenticated 36-sample synthetic replay" in stdout, (stdout, stderr)
+        assert not list(state.glob(".collector.*"))
+        assert not (state / "dashboard-key").exists()
+    print("Overwatch desktop bundle checks passed")
+
+
+if __name__ == "__main__":
+    main()

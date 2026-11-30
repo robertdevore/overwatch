@@ -1,0 +1,55 @@
+#!/bin/sh
+set -eu
+umask 022
+[ "$(uname -s)" = Darwin ] || { echo "macOS is required to build the desktop bundle" >&2; exit 1; }
+caller=$(pwd -P)
+cd "$(dirname "$0")/.."
+root=$(pwd -P)
+dest=${1:-"$root/.build/Overwatch.app"}
+[ "$#" -le 1 ] || { echo "Usage: scripts/package-macos [OUTPUT.app]" >&2; exit 1; }
+case "$dest" in /*) ;; *) dest="$caller/$dest" ;; esac
+case "$dest" in *.app) ;; *) echo "Output must end in .app" >&2; exit 1 ;; esac
+[ ! -e "$dest" ] && [ ! -L "$dest" ] || { echo "Output already exists" >&2; exit 1; }
+for utility in xcrun clang lipo codesign plutil; do
+    command -v "$utility" >/dev/null || { echo "Install Apple Command Line Tools" >&2; exit 1; }
+done
+runtime=${OVERWATCH_PACKAGE_KUJO:-}
+if [ -z "$runtime" ]; then
+    runtime=$(command -v kujo) || { echo "Install Kujo 1.10.0 or set OVERWATCH_PACKAGE_KUJO" >&2; exit 1; }
+fi
+case "$runtime" in /*) ;; *) runtime="$caller/$runtime" ;; esac
+[ -x "$runtime" ] && [ "$("$runtime" --version)" = 'kujo 1.10.0' ] ||
+    { echo "Supply a trusted Kujo 1.10.0 Mach-O runtime" >&2; exit 1; }
+lipo "$runtime" -verify_arch "$(uname -m)" >/dev/null ||
+    { echo "Kujo runtime architecture must support this Mac" >&2; exit 1; }
+xcrun --show-sdk-path >/dev/null
+plutil -lint desktop/Info.plist >/dev/null
+MACOSX_DEPLOYMENT_TARGET=13.0 ./scripts/build-native
+
+parent=$(dirname "$dest")
+mkdir -p "$parent"
+stage=$(mktemp -d "$parent/.overwatch-package.XXXXXXXX")
+trap 'find "$stage" -depth -delete' EXIT
+trap 'exit 1' HUP INT TERM
+bundle="$stage/Overwatch.app"
+bin="$bundle/Contents/MacOS"
+assets="$bundle/Contents/Resources/Overwatch"
+mkdir -p "$bin" "$assets/src" "$assets/ui" "$assets/fixtures" "$assets/scripts" "$assets/.build" "$assets/runtime"
+cp desktop/Info.plist "$bundle/Contents/Info.plist"
+cp -c "$runtime" "$assets/runtime/kujo"
+cp desktop/overwatch-cli "$assets/cli"
+chmod 755 "$assets/runtime/kujo" "$assets/cli"
+cp overwatch "$assets/overwatch"
+cp src/*.kujo "$assets/src/"
+cp ui/*.html ui/*.css ui/*.js "$assets/ui/"
+cp fixtures/scenario.json fixtures/spectrum.json "$assets/fixtures/"
+cp scripts/managed-backup "$assets/scripts/"
+cp .build/workstation "$assets/.build/"
+cp LICENSE "$assets/LICENSE"
+cp -R desktop/kujo-runtime-notices "$assets/kujo-runtime-notices"
+clang -Wall -Wextra -Werror -Wno-unused-parameter -fobjc-arc -mmacosx-version-min=13.0     -framework AppKit -framework WebKit -framework Security desktop/main.m -o "$bin/Overwatch"
+codesign --force --sign - --timestamp=none "$assets/.build/workstation"
+codesign --force --sign - --timestamp=none "$bundle"
+codesign --verify --deep --strict "$bundle"
+mv "$bundle" "$dest"
+printf '%s\n' "$dest"
