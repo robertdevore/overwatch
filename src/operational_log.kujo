@@ -12,6 +12,8 @@ const events = {
     "OW-DASHBOARD-EXIT":["supervisor","error","Dashboard service ended","Check the configured loopback port and workstation state."],
     "OW-SENSOR-EXIT":["supervisor","error","Sensor agent ended","Check receiver trust, enrollment, and local queue status before restarting."],
     "OW-ADAPTER-DEGRADED":["collector","warn","Module poll did not produce a usable result","Check adapter availability, operating-system permissions, and module health."],
+    "OW-ADAPTER-TIMEOUT":["collector","warn","Native poll exceeded its time budget","Review the module poll time limit and adapter health."],
+    "OW-ADAPTER-OUTPUT-LIMIT":["collector","warn","Native poll exceeded its output budget","Review the module output limit and the authorized equipment selection."],
     "OW-ADAPTER-READY":["collector","info","Module poll returned to ready","Inspect recent observations for resumed collection."],
     "OW-ADAPTER-TRANSITION":["collector","debug","Module entered a different non-ready state","Inspect module health for the current status."],
     "OW-COLLECTOR-POLL":["collector","error","Collector could not complete a poll cycle","Check storage health and available disk space."],

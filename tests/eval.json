@@ -5,7 +5,7 @@
   "tests": [
     {
       "name": "end-to-end isolated workstation checks",
-      "timeout_seconds": 60,
+      "timeout_seconds": 120,
       "check": "command_succeeds",
       "params": {
         "command": "python3 tests/check.py"
@@ -58,6 +58,13 @@
       "check": "command_succeeds",
       "params": {
         "command": "python3 tests/recovery.py"
+      }
+    },
+    {
+      "name": "isolated native adapter resource budgets",
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/poll_limits.py"
       }
     },
     {

@@ -201,3 +201,7 @@ button.topology-node { display: block; width: 100%; text-align: left; background
 
 #observation-policy-form fieldset { margin-block: .5rem; border: 1px solid var(--line) }
 #observation-policy-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); gap: .2rem .75rem }
+
+.adapter-limits { flex-basis: 100% }
+.adapter-limits form { align-items: end; margin-top: .5rem }
+.adapter-limits input { display: block; width: 10ch }

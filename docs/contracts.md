@@ -32,6 +32,7 @@ Requests must target `127.0.0.1:<port>`. Static UI files require the expected Ho
 | GET | `/api/v1/observations` | `source`, optional `module`, `sensor`, `subject`, `metric` and `digest`, plus `after` sequence, `since` and `until` timestamps and `latest=1` for the most recent page |
 | POST | `/api/v1/module-intelligence` | Set `id` and `mode` in the current workstation view. Module status exposes the configured mode in `intelligence`. |
 | POST | `/api/v1/module-log` | Set `id` and `level` in the current workstation view. Use `debug`, `info`, `warn`, `error` or `null` to inherit. Module status exposes the override as `log_level`. |
+| POST | `/api/v1/module-poll-limits` | Set `id`, `timeout_ms` and `output_bytes` for a native module in the current workstation view. Use `null` to inherit. Module status exposes overrides and supported bounds. |
 | GET | `/api/v1/module-observations` | List installed metric IDs and the active allowlist for each module in the current workstation view. |
 | POST | `/api/v1/module-observations` | Set `id` and `metrics`. Use a list of installed metric IDs, `[]` to store none, or `null` to follow the installed catalog. |
 | GET | `/api/v1/module-retention` | List module storage overrides in the current workstation view. |

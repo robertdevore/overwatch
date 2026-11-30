@@ -1,0 +1,70 @@
+from src.store import failed
+
+const output_limits = {"wifi":4096,"bluetooth":8192,"network":4096}
+
+export func adapter_poll_limits(module) {
+    if has_key(output_limits,module)==0 {
+        return null
+    }
+    return {"min_timeout_ms":250,"max_timeout_ms":7000,"min_output_bytes":256,"max_output_bytes":output_limits[module]}
+}
+
+export func adapter_poll_options(module,settings) {
+    limits := adapter_poll_limits(module)
+    timeout := settings["poll_timeout_ms"]
+    output := settings["poll_output_bytes"]
+    if type(timeout)=="null" {
+        timeout = limits["max_timeout_ms"]
+    }
+    if type(output)=="null" {
+        output = limits["max_output_bytes"]
+    }
+    return {"timeout_ms":timeout,"max_output_bytes":output,"inherit_env":false}
+}
+
+func valid_override(value,minimum,maximum) {
+    return type(value)=="null" || (type(value)=="int" && value>=minimum && value<=maximum)
+}
+
+export func configure_adapter_poll(db,module,timeout,output) {
+    if type(module)!="string" {
+        return "invalid"
+    }
+    limits := adapter_poll_limits(module)
+    if type(limits)=="null" {
+        return "missing"
+    }
+    if !valid_override(timeout,limits["min_timeout_ms"],limits["max_timeout_ms"]) ||
+        !valid_override(output,limits["min_output_bytes"],limits["max_output_bytes"]) {
+        return "invalid"
+    }
+    updated := db_query(db,"UPDATE modules SET poll_timeout_ms=?,poll_output_bytes=? WHERE id=? RETURNING id",[timeout,output,module])
+    if failed(updated) {
+        return "storage-error"
+    }
+    if len(updated)==0 {
+        return "missing"
+    }
+    return "updated"
+}
+
+export func run_native_poll(mode,options) {
+    result := spawn_process(["./.build/workstation",mode],options)
+    if failed(result) {
+        return {"status":"adapter-unavailable"}
+    }
+    if result.timed_out {
+        return {"status":"adapter-timeout"}
+    }
+    if result.stdout_truncated || result.stderr_truncated {
+        return {"status":"adapter-output-limit"}
+    }
+    if !result.success {
+        return {"status":"adapter-unavailable"}
+    }
+    envelope := parse_json(result.stdout)
+    if type(envelope)!="dict" || has_key(envelope,"status")==0 || has_key(envelope,"rows")==0 {
+        return {"status":"invalid-adapter-reading"}
+    }
+    return {"status":"ready","envelope":envelope}
+}

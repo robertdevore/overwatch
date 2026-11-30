@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Schema 24 adds per-module deadlines and output limits for native adapter polls, with distinct health codes for each limit.
+
 - Schema 23 adds per-module allowlists for new normalized observations, with dashboard and CLI controls.
 
 - Schema 22 adds per-module structured log thresholds with CLI and dashboard controls.

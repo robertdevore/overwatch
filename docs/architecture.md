@@ -71,3 +71,16 @@ Open **Collection modules → Observation types** to inspect the supported norma
 The allowlist applies at ingest to new normalized observations from the workstation, enrolled sensors, configured routers and synthetic replay. Adapter polling, enrollment authorization and raw input validation still apply. An empty selection stores no new observations for the module. Existing observations remain available under retention. Router snapshots remain governed by router configuration and snapshot retention. Synthetic spectrum replay reads its separate fixture.
 
 When a monitor's measurement type is excluded, its status is **paused-by-policy**. Pending Bluetooth and gateway miss sequences are cleared when their measurement types are disabled. An already-open alert retains its recorded history and waits for a permitted recovery observation. Sensor batches acknowledge filtered readings separately from stored readings.
+
+## Native adapter poll limits
+
+Local Wi-Fi, Bluetooth and network modules support independent subprocess deadlines and captured output limits. In **Collection modules**, expand **Adapter poll limits** for the module. Blank fields use the built-in limits. The CLI accepts milliseconds and bytes.
+
+```sh
+./overwatch module-poll-limits wifi 2500 2048
+./overwatch module-poll-limits wifi inherit inherit
+```
+
+The deadline can be 250–7,000 ms. Output can be 256–4,096 bytes for Wi-Fi and network, or 256–8,192 bytes for Bluetooth. Each poll reads its limits when it is claimed. An exceeded limit has a distinct module health state and warning code, and the collector continues to the next module. A truncated response yields no observations from that poll.
+
+These controls apply to the local collector's native polls. Enrolled sensor agents, router HTTPS requests and the standalone radio probe have separate acquisition limits.

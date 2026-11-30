@@ -552,6 +552,56 @@ function renderModuleSetting(module, setting) {
   return [field, save];
 }
 
+function renderAdapterLimits(module) {
+  const limits = module.adapter_poll_limits;
+  const details = element("details", "", "adapter-limits");
+  const form = element("form", "", "inline");
+  form.id = "adapter-limits-" + module.id;
+  details.open = Boolean(byId(form.id)?.closest("details")?.open);
+  const fields = [
+    ["Time limit (ms)", "timeout_ms", limits.min_timeout_ms, limits.max_timeout_ms, module.poll_timeout_ms],
+    ["Output limit (bytes)", "output_bytes", limits.min_output_bytes, limits.max_output_bytes, module.poll_output_bytes],
+  ];
+  for (const [title, name, min, max, value] of fields) {
+    const label = element("label", title);
+    const input = element("input");
+    input.type = "number";
+    input.name = name;
+    input.min = min;
+    input.max = max;
+    input.placeholder = String(max);
+    input.value = value ?? "";
+    label.append(input);
+    form.append(label);
+  }
+  const submit = element("button", "Save poll limits", "secondary");
+  submit.type = "submit";
+  form.append(submit);
+  const status = element("p");
+  status.setAttribute("role", "status");
+  form.append(status);
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const values = { id: module.id };
+    for (const [, name] of fields) {
+      const value = form.elements[name].value;
+      values[name] = value === "" ? null : Number(value);
+    }
+    submit.disabled = true;
+    status.textContent = "";
+    try {
+      await api("module-poll-limits", values);
+      status.textContent = "Poll limits saved.";
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      submit.disabled = false;
+    }
+  });
+  details.append(element("summary", "Adapter poll limits"), form);
+  return details;
+}
+
 function renderModule(module) {
   const container = element("div", "", "row");
   const label = element("div");
@@ -589,6 +639,9 @@ function renderModule(module) {
     } catch (error) { showError(error.message); }
   });
   container.append(interval, save, toggle);
+  if (module.adapter_poll_limits && byId("source").value === "local" && !byId("until").value) {
+    container.append(renderAdapterLimits(module));
+  }
   return container;
 }
 

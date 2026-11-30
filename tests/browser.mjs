@@ -97,6 +97,10 @@ try {
   await until(() => evaluate('document.getElementById("log-level-wifi")?.value === "debug" && !document.getElementById("log-level-wifi").closest("label").nextElementSibling.disabled'));
   await evaluate('(() => { const field = document.getElementById("log-level-wifi"); field.value = ""; field.closest("label").nextElementSibling.click(); })()');
   await until(() => evaluate('document.getElementById("log-level-wifi")?.value === "" && !document.getElementById("log-level-wifi").closest("label").nextElementSibling.disabled'));
+  await evaluate('(() => { const form = document.getElementById("adapter-limits-wifi"); form.closest("details").open = true; form.elements.timeout_ms.value = "3000"; form.elements.timeout_ms.focus(); form.requestSubmit(); })()');
+  await until(() => evaluate('document.querySelector("#adapter-limits-wifi [role=status]")?.textContent === "Poll limits saved."'));
+  await evaluate('(() => { const form = document.getElementById("adapter-limits-wifi"); form.elements.timeout_ms.value = ""; form.requestSubmit(); })()');
+  await until(() => evaluate('!document.querySelector("#adapter-limits-wifi button").disabled && document.querySelector("#adapter-limits-wifi [role=status]").textContent === "Poll limits saved."'));
   await evaluate('document.querySelector("#observation-settings summary").click()');
   await until(() => evaluate('!document.getElementById("observation-policy-form").hidden'));
   await evaluate('(() => { const picker = document.getElementById("observation-policy-module"); picker.value = "wifi"; picker.dispatchEvent(new Event("change")); for (const input of document.querySelectorAll("#observation-policy-options input")) input.checked = input.value === "signal"; document.querySelector("#observation-policy-form button[value=custom]").click(); })()');

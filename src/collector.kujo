@@ -1,3 +1,4 @@
+from src.adapter_poll import adapter_poll_options, run_native_poll
 from src.store import connection, migrate, failed, retain
 from src.resource_collector import collect_resources
 from src.operational_log import record_operational_event, emit_startup_error
@@ -20,7 +21,7 @@ func poll(db) {
     }
     for row in rows {
         id := row["id"]
-        claim := db_query(db, "UPDATE modules SET last_attempt=? WHERE id=? AND enabled=1 AND (last_attempt IS NULL OR last_attempt+interval_s<=?) RETURNING id,last_attempt", [now(), id, now()])
+        claim := db_query(db, "UPDATE modules SET last_attempt=? WHERE id=? AND enabled=1 AND (last_attempt IS NULL OR last_attempt+interval_s<=?) RETURNING id,last_attempt,poll_timeout_ms,poll_output_bytes", [now(), id, now()])
         if failed(claim) {
             return false
         }
@@ -29,22 +30,23 @@ func poll(db) {
         }
         health := "adapter-unavailable"
         if id=="bluetooth" {
-            health = bluetooth_poll(db)
+            health = bluetooth_poll(db,adapter_poll_options(id,claim[0]))
             if health!="ready" && failed(db_execute(db,"UPDATE availability_rules SET pending='[]' WHERE kind='bluetooth' AND ends_after IS NULL AND pending!='[]' AND EXISTS(SELECT 1 FROM modules WHERE id='bluetooth' AND enabled=1 AND last_attempt=?)",[claim[0]["last_attempt"]])) {
                 return false
             }
         } else if id=="wifi" {
-            health = wifi_poll(db)
+            health = wifi_poll(db,adapter_poll_options(id,claim[0]))
         } else if id=="network" {
-            result := spawn_process(["./.build/workstation", id], {"timeout_ms": 7000, "max_output_bytes": 4096, "inherit_env": false})
-            if !failed(result) && result.success && !result.stdout_truncated {
-                envelope := parse_json(result.stdout)
-                if type(envelope)=="dict" && has_key(envelope,"rows") && has_key(envelope,"status") {
-                    if envelope["status"]=="ready" {
-                        health = ingest_poll(db,id,envelope["rows"])
-                    } else if contains(["interface-query-failed"],envelope["status"]) {
-                        health = envelope["status"]
-                    }
+            result := run_native_poll(id,adapter_poll_options(id,claim[0]))
+            health = result["status"]
+            if health=="ready" {
+                envelope := result["envelope"]
+                if envelope["status"]=="ready" {
+                    health = ingest_poll(db,id,envelope["rows"])
+                } else if envelope["status"]=="interface-query-failed" {
+                    health = envelope["status"]
+                } else {
+                    health = "invalid-adapter-reading"
                 }
             }
         }
@@ -56,6 +58,10 @@ func poll(db) {
             code := "OW-ADAPTER-TRANSITION"
             if health=="ready" {
                 code = "OW-ADAPTER-READY"
+            } else if health=="adapter-timeout" {
+                code = "OW-ADAPTER-TIMEOUT"
+            } else if health=="adapter-output-limit" {
+                code = "OW-ADAPTER-OUTPUT-LIMIT"
             } else if contains(["ready","awaiting-collector"],row["health"]) {
                 code = "OW-ADAPTER-DEGRADED"
             }

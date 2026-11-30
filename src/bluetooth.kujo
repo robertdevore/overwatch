@@ -1,3 +1,4 @@
+from src.adapter_poll import run_native_poll
 from src.store import failed
 from src.observations import valid_record, ingest_poll, store_measurement
 
@@ -134,25 +135,21 @@ export func ingest_bluetooth_poll(db,rows,matches,allowed) {
     return "ready"
 }
 
-export func bluetooth_poll(db) {
+export func bluetooth_poll(db,options) {
     allowed := poll_allowlist(db)
     if failed(allowed) {
         return "storage-error"
     }
     mode := "bluetooth"
-    options := {"timeout_ms":7000,"max_output_bytes":8192,"inherit_env":false}
     if len(allowed)>0 {
         mode = "bluetooth-registered"
         options["stdin"] = to_json(allowed)
     }
-    result := spawn_process(["./.build/workstation",mode],options)
-    if failed(result) || !result.success || result.stdout_truncated {
-        return "adapter-unavailable"
+    result := run_native_poll(mode,options)
+    if result["status"]!="ready" {
+        return result["status"]
     }
-    envelope := parse_json(result.stdout)
-    if type(envelope)!="dict" || has_key(envelope,"status")==0 || has_key(envelope,"rows")==0 {
-        return "invalid-adapter-reading"
-    }
+    envelope := result["envelope"]
     if envelope["status"]=="bluetooth-unavailable-or-permission-required" {
         return envelope["status"]
     }

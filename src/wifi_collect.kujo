@@ -1,26 +1,23 @@
+from src.adapter_poll import run_native_poll
 from src.store import failed
 from src.observations import ingest_wifi_poll
 from src.wifi_identity import wifi_ap_allowlist, valid_wifi_identity
 
-export func wifi_poll(db) {
+export func wifi_poll(db,options) {
     allowed := wifi_ap_allowlist(db)
     if failed(allowed) {
         return "storage-error"
     }
     mode := "wifi"
-    options := {"timeout_ms":7000,"max_output_bytes":4096,"inherit_env":false}
     if len(allowed)>0 {
         mode = "wifi-registered"
         options["stdin"] = to_json(allowed)
     }
-    result := spawn_process(["./.build/workstation",mode],options)
-    if failed(result) || !result.success || result.stdout_truncated {
-        return "adapter-unavailable"
+    result := run_native_poll(mode,options)
+    if result["status"]!="ready" {
+        return result["status"]
     }
-    envelope := parse_json(result.stdout)
-    if type(envelope)!="dict" || has_key(envelope,"status")==0 || has_key(envelope,"rows")==0 {
-        return "invalid-adapter-reading"
-    }
+    envelope := result["envelope"]
     if contains(["wifi-unavailable","associated-signal-unavailable"],envelope["status"]) {
         return envelope["status"]
     }

@@ -1,3 +1,4 @@
+from src.adapter_poll import configure_adapter_poll
 from src.module_observations import module_observation_types, configure_module_observations
 from src.module_retention import module_retention, configure_module_retention
 from src.operational_log import operational_events, record_operational_event, valid_supervisor_event, configure_module_log_level
@@ -52,6 +53,16 @@ func mutation(status, success) {
     output({"status": status})
 }
 
+func nullable_decimal(token) {
+    if token=="inherit" {
+        return null
+    }
+    if !regex_match(token,"^[0-9]{1,6}$") {
+        abort("invalid")
+    }
+    return to_int(token)
+}
+
 argv := args()
 command := "help"
 if len(argv) > 0 {
@@ -63,6 +74,7 @@ if command == "help" {
     print("module ID enable|disable INTERVAL_SECONDS | assets | register ID LABEL CATEGORY SCOPE")
     print("module-intelligence ID full|deviation|rules | module-log ID inherit|debug|info|warn|error")
     print("module-observations [ID all|none|METRIC [METRIC...]]")
+    print("module-poll-limits ID TIMEOUT_MS OUTPUT_BYTES (use inherit for built-in limits)")
     print("module-retention [ID RAW_DAYS RAW_ROWS HOURLY_DAYS DAILY_DAYS] (use inherit to leave a setting at its default)")
     print("asset ID [UNTIL] | asset-revise ID PATCH.json | asset-evidence ID link|unlink DIGEST REASON")
     print("finding ID open|acknowledged|resolved|dismissed|false-positive | evidence DIGEST | verify | retain DAYS | backup PATH | restore PATH")
@@ -207,21 +219,15 @@ if command == "init" {
         }
     }
     mutation(configure_module_observations(db,argv[1],metrics),"updated")
+} else if command=="module-poll-limits" && len(argv)==4 {
+    mutation(configure_adapter_poll(db,argv[1],nullable_decimal(argv[2]),nullable_decimal(argv[3])),"updated")
 } else if command=="module-retention" && len(argv)==1 {
     output(module_retention(db))
 } else if command=="module-retention" && len(argv)==6 {
     policy := {"id":argv[1]}
     fields := ["raw_days","raw_rows","hourly_days","daily_days"]
     for i in range(0,len(fields)) {
-        token := argv[i+2]
-        value := null
-        if token!="inherit" {
-            if !regex_match(token,"^[0-9]{1,6}$") {
-                abort("invalid")
-            }
-            value = to_int(token)
-        }
-        policy[fields[i]] = value
+        policy[fields[i]] = nullable_decimal(argv[i+2])
     }
     mutation(configure_module_retention(db,policy),"updated")
 } else if command == "radio-replay" && len(argv)==1 {
