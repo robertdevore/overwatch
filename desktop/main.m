@@ -243,6 +243,7 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
           " && document.querySelector('#log-level-wifi')?.value === ''"
           " && document.querySelector('#adapter-limits-wifi input[name=timeout_ms]')?.placeholder === '7000'"
           " && document.querySelector('#adapter-interface-wifi select')?.value === ''"
+          " && document.querySelector('#identity-policy-wifi')?.value === 'authorized'"
           " && !document.querySelector('#observation-policy-form').hidden && document.querySelector('#observation-policy-module').options.length === 4; })()";
     }
     [self.web evaluateJavaScript:script completionHandler:^(id value, NSError *error) {

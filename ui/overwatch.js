@@ -526,6 +526,8 @@ byId("export-report").addEventListener("click", async () => {
 const moduleSettings = [
   { label: "Intelligence", field: "intelligence", route: "module-intelligence", parameter: "mode",
     values: [["Full analysis", "full"], ["Baseline deviations", "deviation"], ["Configured rules only", "rules"]] },
+  { label: "Identity collection", field: "identity_policy", route: "module-identity-policy", parameter: "policy",
+    values: [["Authorized devices", "authorized"], ["Aggregate only", "aggregate-only"]] },
   { label: "Log level", field: "log_level", route: "module-log", parameter: "level",
     values: [["Workstation default", ""], ["Debug", "debug"], ["Info", "info"], ["Warning", "warn"], ["Error", "error"]] },
 ];
@@ -665,7 +667,7 @@ function renderModule(module) {
   container.append(label);
   if (byId("source").value === "local" && !byId("until").value) {
     for (const setting of moduleSettings) {
-      if (Object.hasOwn(module, setting.field)) container.append(...renderModuleSetting(module, setting));
+      if (Object.hasOwn(module, setting.field) && (setting.field !== "identity_policy" || module.identity_policy !== null)) container.append(...renderModuleSetting(module, setting));
     }
   }
   if (module.id === "radio") return container;

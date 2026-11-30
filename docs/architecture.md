@@ -96,3 +96,15 @@ Choose a specific local Wi-Fi or network interface under **Collection modules â†
 ```
 
 Explicit selections use the version 1 native adapter response with the requested interface name. An unavailable interface produces a distinct health status. The collector discards a result if the selection changes before its ingest transaction. Explicit selections write to an `if-<name>` subject, preserving separate history and baselines from other interfaces and the automatic `workstation` series. Wi-Fi diagnostics exposes these as distinct links. A selected network interface yields a count of zero or one using the same active IPv4 or IPv6 rule as the aggregate. Automatic mode uses the existing CoreWLAN default Wi-Fi interface or the aggregate network measurement.
+
+## Wireless identity collection
+
+In **Collection modules**, set **Identity collection** independently for Wi-Fi and Bluetooth. **Authorized devices** applies existing access point bindings and registered Bluetooth equipment allowlists. **Aggregate only** keeps associated link measurements and Bluetooth advertisement counts and pauses the collection of identifying metadata and per-equipment readings. Bluetooth availability monitors show that their evidence is paused. Existing registrations and history follow their existing authorization and retention policies.
+
+```sh
+./overwatch module-identity-policy wifi aggregate-only
+./overwatch module-identity-policy bluetooth aggregate-only
+./overwatch module-identity-policy wifi authorized
+```
+
+The collector omits the identity allowlist from new polls while the policy is aggregate only. It checks the policy again inside the ingest transaction before storing identity data from an in-flight poll. Returning to authorized collection reuses eligible registrations. Schema 26 upgrades preserve prior behavior and the audit records a policy change without including device identifiers.

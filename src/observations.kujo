@@ -204,7 +204,7 @@ func save_poll(db,module,rows,identity,interface) {
     if failed(db_begin_immediate(db)) {
         return "storage-error"
     }
-    configured := db_query(db,"SELECT adapter_interface FROM modules WHERE id=?",[module])
+    configured := db_query(db,"SELECT adapter_interface,identity_policy FROM modules WHERE id=?",[module])
     if failed(configured) || len(configured)!=1 {
         db_rollback(db)
         return "storage-error"
@@ -212,6 +212,9 @@ func save_poll(db,module,rows,identity,interface) {
     if configured[0]["adapter_interface"]!=interface {
         db_rollback(db)
         return "selection-changed"
+    }
+    if configured[0]["identity_policy"]=="aggregate-only" {
+        identity = null
     }
     subject := "workstation"
     if type(interface)!="null" {

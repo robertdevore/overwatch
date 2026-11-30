@@ -6,7 +6,7 @@ from src.reviews import add_review
 from src.registry import valid_asset_category
 
 export func module_list(db) {
-    rows := db_query(db, "SELECT id,enabled,interval_s,intelligence,log_level,last_attempt,poll_timeout_ms,poll_output_bytes,adapter_interface,CASE WHEN enabled=1 AND last_attempt IS NOT NULL AND last_attempt+MAX(interval_s*2,30)<? THEN 'stale' ELSE health END AS health FROM modules ORDER BY id", [now()])
+    rows := db_query(db, "SELECT id,enabled,interval_s,intelligence,log_level,last_attempt,poll_timeout_ms,poll_output_bytes,adapter_interface,CASE WHEN id IN ('wifi','bluetooth') THEN identity_policy END AS identity_policy,CASE WHEN enabled=1 AND last_attempt IS NOT NULL AND last_attempt+MAX(interval_s*2,30)<? THEN 'stale' ELSE health END AS health FROM modules ORDER BY id", [now()])
     if failed(rows) {
         return rows
     }
@@ -28,6 +28,21 @@ export func configure_module(db, id, enabled, interval) {
     result := db_execute(db, "UPDATE modules SET enabled=?,interval_s=?,health=CASE WHEN ?=0 THEN 'disabled' WHEN enabled=0 THEN 'awaiting-collector' ELSE health END,last_attempt=CASE WHEN enabled=0 THEN NULL ELSE last_attempt END WHERE id=?", [enabled, interval, enabled, id])
     if failed(result) {
         return "storage-error"
+    }
+    return "updated"
+}
+
+export func configure_module_identity_policy(db,id,policy) {
+    if !contains(["wifi","bluetooth"],id) || !contains(["authorized","aggregate-only"],policy) {
+        return "invalid"
+    }
+    sql := "UPDATE modules SET last_attempt=CASE WHEN identity_policy!=? THEN NULL ELSE last_attempt END, identity_policy=? WHERE id=? RETURNING id"
+    rows := db_query(db,sql,[policy,policy,id])
+    if failed(rows) {
+        return "storage-error"
+    }
+    if len(rows)==0 {
+        return "missing"
     }
     return "updated"
 }

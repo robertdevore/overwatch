@@ -26,7 +26,7 @@ export func unbind_wifi_ap(db,asset) {
 }
 
 export func wifi_ap_allowlist(db) {
-    return db_query(db,"SELECT b.id,b.bssid FROM wifi_ap_bindings b JOIN assets a ON a.id=b.asset WHERE b.revoked_at IS NULL AND a.authorization!='revoked' AND a.category='access-point' ORDER BY b.id LIMIT 32",[])
+    return db_query(db,"SELECT b.id,b.bssid FROM wifi_ap_bindings b JOIN assets a ON a.id=b.asset WHERE b.revoked_at IS NULL AND a.authorization!='revoked' AND a.category='access-point' AND EXISTS(SELECT 1 FROM modules WHERE id='wifi' AND identity_policy='authorized') ORDER BY b.id LIMIT 32",[])
 }
 
 export func valid_wifi_identity(identity) {
@@ -79,7 +79,7 @@ export func save_wifi_identity(db,identity,stamp,digests,subject) {
 }
 
 export func wifi_ap_status(db) {
-    sql := "SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM wifi_ap_bindings WHERE revoked_at IS NULL) THEN 'no-active-bindings' WHEN m.enabled=0 THEN 'disabled' WHEN s.recorded_at IS NULL THEN 'awaiting-poll' WHEN s.recorded_at+MAX(m.interval_s*2,30)<? OR m.health!='ready' THEN 'stale' ELSE s.status END AS status,s.recorded_at FROM modules m LEFT JOIN wifi_ap_status s ON s.id=1 WHERE m.id='wifi'"
+    sql := "SELECT CASE WHEN m.identity_policy='aggregate-only' THEN 'aggregate-only' WHEN NOT EXISTS(SELECT 1 FROM wifi_ap_bindings WHERE revoked_at IS NULL) THEN 'no-active-bindings' WHEN m.enabled=0 THEN 'disabled' WHEN s.recorded_at IS NULL THEN 'awaiting-poll' WHEN s.recorded_at+MAX(m.interval_s*2,30)<? OR m.health!='ready' THEN 'stale' ELSE s.status END AS status,s.recorded_at FROM modules m LEFT JOIN wifi_ap_status s ON s.id=1 WHERE m.id='wifi'"
     rows := db_query(db,sql,[to_int(now())])
     if failed(rows) {
         return rows

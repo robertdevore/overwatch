@@ -1,8 +1,8 @@
 from src.module_interfaces import configure_module_interface
 from src.store import connection,migrate,failed
-from src.service import register_asset,configure_module
+from src.service import register_asset,configure_module,configure_module_identity_policy
 from src.registry import asset_detail,revise_asset
-from src.wifi_identity import bind_wifi_ap,list_wifi_aps,unbind_wifi_ap,wifi_ap_allowlist
+from src.wifi_identity import bind_wifi_ap,list_wifi_aps,unbind_wifi_ap,wifi_ap_allowlist,wifi_ap_status
 from src.observations import ingest_wifi_poll, ingest_interface_poll
 from src.wifi import wifi_ap_overview,wifi_overview
 
@@ -68,4 +68,12 @@ identity["interface"] = "en7"
 assert(ingest_interface_poll(db,"wifi",rows(clock-1,-45,44),identity,"en7")=="ready","retain authorized selected-interface poll")
 samples := wifi_ap_overview(db,"wifi-west",clock-60,to_int(now()),0)["samples"]
 assert(samples[len(samples)-1]["interface"]=="en7" && samples[len(samples)-1]["signal"]==-45,"project authorization evidence from the selected series")
+assert(configure_module_identity_policy(db,"wifi","aggregate-only")=="updated","pause authorized identity capture")
+assert(len(wifi_ap_allowlist(db))==0 && wifi_ap_status(db)["status"]=="aggregate-only","no new adapter allowlist")
+assert(ingest_interface_poll(db,"wifi",rows(clock,-44,44),identity,"en7")=="ready","accept in-flight aggregate metrics")
+assert(len(wifi_ap_overview(db,"wifi-west",clock-60,to_int(now()),0)["samples"])==len(samples),"drop in-flight identity")
+link := wifi_overview(db,"local","local","if-en7",clock-60,to_int(now()),0)
+assert(len(link["samples"])==2,"retain independent channel and signal measurements")
+assert(configure_module_identity_policy(db,"wifi","authorized")=="updated" && len(wifi_ap_allowlist(db))==1,"resume the existing authorized binding")
+assert(wifi_ap_status(db)["status"]=="awaiting-poll","resume waits for new AP evidence")
 print("Overwatch access point history checks passed")

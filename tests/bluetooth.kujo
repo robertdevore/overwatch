@@ -1,6 +1,7 @@
 from src.store import connection, migrate, failed
-from src.service import configure_module
+from src.service import configure_module, configure_module_identity_policy
 from src.bluetooth import register_equipment, revoke_equipment, poll_allowlist, ingest_bluetooth_poll, equipment_list, equipment_history
+from src.availability import configure_availability, list_availability
 from src.observations import ingest, valid_record
 from src.timeline import timeline
 from src.exchange import summary_bundle, inspect_bundle
@@ -41,4 +42,14 @@ assert(db_query(db,"SELECT count(*) AS total FROM observations",[])[0]["total"]=
 new := {"module":"bluetooth","sensor":"local","subject":"bt-keyboard","metric":"ble_rssi","unit":"dBm","quality":"good","value":-55,"ts":clock}
 assert(ingest(db,new,"local")=="unauthorized" && !valid_record(new,"sensor"),"scoped fields stay on the local allowlist path")
 assert(inspect_bundle(to_json(summary_bundle(db,"local")))["verified"],"preserve aggregate export contract")
+assert(configure_module(db,"bluetooth",1,15)=="updated","resume fixture collection")
+allowed = poll_allowlist(db)
+assert(configure_availability(db,"bluetooth","speaker","",2,2)=="updated","monitor authorized equipment")
+assert(configure_module_identity_policy(db,"bluetooth","aggregate-only")=="updated","pause authorized equipment capture")
+assert(len(poll_allowlist(db))==0,"no identifiers are passed to new scans")
+assert(list_availability(db)[0]["status"]=="paused-by-policy","monitor reflects deliberate pause")
+assert(ingest_bluetooth_poll(db,aggregate(clock+2),[],allowed)=="ready","preserve in-flight aggregate")
+assert(len(equipment_history(db,"speaker",0,to_int(now())+2)["observations"])==2,"no absence observation while aggregate-only")
+assert(db_query(db,"SELECT count(*) AS total FROM observations",[])[0]["total"]==8,"store only the aggregate")
+assert(configure_module_identity_policy(db,"bluetooth","authorized")=="updated" && len(poll_allowlist(db))==1,"resume the existing equipment allowlist")
 print("Overwatch Bluetooth equipment lifecycle checks passed")

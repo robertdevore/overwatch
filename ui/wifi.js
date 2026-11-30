@@ -273,6 +273,7 @@ function createWifiPanel() {
         if (identity.capture.status && identity.capture.status !== "no-active-bindings") {
           const state = {
             matched: "Authorized association matched",
+            "aggregate-only": "Access point identity collection paused",
             "identifier-unavailable": "CoreWLAN association identifier unavailable",
             unregistered: "Association is outside the configured access point list",
             disabled: "Wi-Fi collection is disabled",

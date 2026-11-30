@@ -33,6 +33,7 @@ Requests must target `127.0.0.1:<port>`. Static UI files require the expected Ho
 | POST | `/api/v1/module-intelligence` | Set `id` and `mode` in the current workstation view. Module status exposes the configured mode in `intelligence`. |
 | POST | `/api/v1/module-log` | Set `id` and `level` in the current workstation view. Use `debug`, `info`, `warn`, `error` or `null` to inherit. Module status exposes the override as `log_level`. |
 | GET | `/api/v1/module-interfaces` | Discover local interface names for `id=wifi` or `id=network` in the current workstation view. |
+| POST | `/api/v1/module-identity-policy` | Set the current workstation policy with `id` (`wifi` or `bluetooth`) and `policy` (`authorized` or `aggregate-only`). The modules response returns the active `identity_policy`. |
 | POST | `/api/v1/module-interface` | Set `id` and `interface` for Wi-Fi or network. Use `null` for automatic selection. |
 | POST | `/api/v1/module-poll-limits` | Set `id`, `timeout_ms` and `output_bytes` for a native module in the current workstation view. Use `null` to inherit. Module status exposes overrides and supported bounds. |
 | GET | `/api/v1/module-observations` | List installed metric IDs and the active allowlist for each module in the current workstation view. |

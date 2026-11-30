@@ -1,4 +1,4 @@
-const stream_audit = "CREATE TRIGGER stream_audit AFTER INSERT ON audit BEGIN INSERT INTO event_log(source,kind,module) VALUES(CASE WHEN new.action LIKE 'router-%' THEN 'router' WHEN new.action LIKE 'sensor-%' THEN 'sensor' ELSE 'local' END,'operational',CASE WHEN new.action LIKE 'router-%' THEN 'network' WHEN new.action LIKE 'bluetooth-equipment-%' THEN 'bluetooth' WHEN new.action IN ('module-retention','module-intelligence','module-log-level','module-observation-types','module-poll-limits','module-interface') OR new.action LIKE 'module:%' OR new.action LIKE 'module-health:%' OR new.action LIKE 'alert-policy:%' THEN new.subject ELSE '' END); END"
+const stream_audit = "CREATE TRIGGER stream_audit AFTER INSERT ON audit BEGIN INSERT INTO event_log(source,kind,module) VALUES(CASE WHEN new.action LIKE 'router-%' THEN 'router' WHEN new.action LIKE 'sensor-%' THEN 'sensor' ELSE 'local' END,'operational',CASE WHEN new.action LIKE 'router-%' THEN 'network' WHEN new.action LIKE 'bluetooth-equipment-%' THEN 'bluetooth' WHEN new.action IN ('module-retention','module-intelligence','module-log-level','module-observation-types','module-poll-limits','module-interface','module-identity-policy') OR new.action LIKE 'module:%' OR new.action LIKE 'module-health:%' OR new.action LIKE 'alert-policy:%' THEN new.subject ELSE '' END); END"
 
 export func failed(result) {
     return type(result) == "error"
@@ -25,21 +25,21 @@ export func connection() {
 
 export func migrate(db) {
     version := db_query(db, "PRAGMA user_version", [])
-    if failed(version) || version[0]["user_version"] > 25 {
+    if failed(version) || version[0]["user_version"] > 26 {
         return false
     }
-    if version[0]["user_version"] == 25 {
+    if version[0]["user_version"] == 26 {
         return true
     }
     if failed(db_begin_immediate(db)) {
         return false
     }
     current := db_query(db, "PRAGMA user_version", [])
-    if failed(current) || current[0]["user_version"] > 25 {
+    if failed(current) || current[0]["user_version"] > 26 {
         db_rollback(db)
         return false
     }
-    if current[0]["user_version"] == 25 {
+    if current[0]["user_version"] == 26 {
         return !failed(db_commit(db))
     }
     statements := [
@@ -342,12 +342,23 @@ export func migrate(db) {
             statements = append(statements,sql)
         }
     }
+    if current[0]["user_version"] < 25 {
+        for sql in [
+            "ALTER TABLE modules ADD COLUMN adapter_interface TEXT CHECK(adapter_interface IS NULL OR (id IN ('wifi','network') AND length(adapter_interface) BETWEEN 1 AND 15 AND adapter_interface NOT GLOB '*[^A-Za-z0-9_.-]*'))",
+            "CREATE TRIGGER module_interface_audit AFTER UPDATE OF adapter_interface ON modules WHEN old.adapter_interface IS NOT new.adapter_interface BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'module-interface',new.id); END",
+            "DROP TRIGGER stream_audit",
+            stream_audit,
+            "PRAGMA user_version=25"
+        ] {
+            statements = append(statements,sql)
+        }
+    }
     for sql in [
-        "ALTER TABLE modules ADD COLUMN adapter_interface TEXT CHECK(adapter_interface IS NULL OR (id IN ('wifi','network') AND length(adapter_interface) BETWEEN 1 AND 15 AND adapter_interface NOT GLOB '*[^A-Za-z0-9_.-]*'))",
-        "CREATE TRIGGER module_interface_audit AFTER UPDATE OF adapter_interface ON modules WHEN old.adapter_interface IS NOT new.adapter_interface BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'module-interface',new.id); END",
+        "ALTER TABLE modules ADD COLUMN identity_policy TEXT NOT NULL DEFAULT 'authorized' CHECK(identity_policy='authorized' OR (id IN ('wifi','bluetooth') AND identity_policy='aggregate-only'))",
+        "CREATE TRIGGER module_identity_policy_changed AFTER UPDATE OF identity_policy ON modules WHEN old.identity_policy!=new.identity_policy BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'module-identity-policy',new.id); UPDATE availability_rules SET pending='[]' WHERE new.id='bluetooth' AND kind='bluetooth' AND ends_after IS NULL AND pending!='[]'; DELETE FROM wifi_ap_status WHERE new.id='wifi'; END",
         "DROP TRIGGER stream_audit",
         stream_audit,
-        "PRAGMA user_version=25"
+        "PRAGMA user_version=26"
     ] {
         statements = append(statements,sql)
     }

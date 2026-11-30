@@ -101,6 +101,11 @@ try {
   await until(() => evaluate('document.querySelector("#adapter-limits-wifi [role=status]")?.textContent === "Poll limits saved."'));
   await evaluate('(() => { const form = document.getElementById("adapter-limits-wifi"); form.elements.timeout_ms.value = ""; form.requestSubmit(); })()');
   await until(() => evaluate('!document.querySelector("#adapter-limits-wifi button").disabled && document.querySelector("#adapter-limits-wifi [role=status]").textContent === "Poll limits saved."'));
+  await evaluate('(() => { const field = document.getElementById("identity-policy-wifi"); field.value = "aggregate-only"; field.parentElement.nextElementSibling.click(); })()');
+  await until(() => evaluate('document.getElementById("identity-policy-wifi")?.value === "aggregate-only" && !document.getElementById("identity-policy-wifi").parentElement.nextElementSibling.disabled'));
+  assert.equal(await evaluate('document.getElementById("identity-policy-network")'), null);
+  await evaluate('(() => { const field = document.getElementById("identity-policy-wifi"); field.value = "authorized"; field.parentElement.nextElementSibling.click(); })()');
+  await until(() => evaluate('document.getElementById("identity-policy-wifi")?.value === "authorized" && !document.getElementById("identity-policy-wifi").parentElement.nextElementSibling.disabled'));
   await evaluate('(() => { const form = document.getElementById("adapter-interface-wifi"); form.closest("details").open = true; form.elements.interface.focus(); })()');
   await until(() => evaluate('document.querySelector("#adapter-interface-wifi select option").value === "" && !document.querySelector("#adapter-interface-wifi button").disabled'));
   await evaluate('document.getElementById("adapter-interface-wifi").requestSubmit()');

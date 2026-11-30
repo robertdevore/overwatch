@@ -6,7 +6,7 @@ from src.operational_log import operational_events, record_operational_event, va
 from src.diagnostics import diagnostics_source, operational_diagnostics
 from src.registry import asset_list, asset_detail, revise_asset, change_asset_evidence
 from src.store import connection, migrate, failed, retain
-from src.service import module_list, configure_module, configure_module_intelligence, register_asset, update_finding, history, findings, rollup_span, archived_measurements
+from src.service import module_list, configure_module, configure_module_intelligence, register_asset, update_finding, history, findings, rollup_span, archived_measurements, configure_module_identity_policy
 from src.demo import demo
 from src.reviews import add_review, review_entries
 from src.replay import replay_finding
@@ -75,6 +75,7 @@ if command == "help" {
     print("module ID enable|disable INTERVAL_SECONDS | assets | register ID LABEL CATEGORY SCOPE")
     print("module-intelligence ID full|deviation|rules | module-log ID inherit|debug|info|warn|error")
     print("module-observations [ID all|none|METRIC [METRIC...]]")
+    print("module-identity-policy wifi|bluetooth authorized|aggregate-only")
     print("module-interfaces ID | module-interface ID auto|INTERFACE")
     print("module-poll-limits ID TIMEOUT_MS OUTPUT_BYTES (use inherit for built-in limits)")
     print("module-retention [ID RAW_DAYS RAW_ROWS HOURLY_DAYS DAILY_DAYS] (use inherit to leave a setting at its default)")
@@ -227,6 +228,8 @@ if command == "init" {
         abort(result["error"])
     }
     output(result)
+} else if command=="module-identity-policy" && len(argv)==3 {
+    mutation(configure_module_identity_policy(db,argv[1],argv[2]),"updated")
 } else if command=="module-interface" && len(argv)==3 {
     interface := argv[2]
     if interface=="auto" {

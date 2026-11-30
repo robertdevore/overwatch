@@ -35,7 +35,7 @@ export func revoke_equipment(db,id) {
 }
 
 export func poll_allowlist(db) {
-    return db_query(db,"SELECT id,peripheral FROM bluetooth_equipment WHERE revoked_at IS NULL ORDER BY id LIMIT 16",[])
+    return db_query(db,"SELECT id,peripheral FROM bluetooth_equipment WHERE revoked_at IS NULL AND EXISTS(SELECT 1 FROM modules WHERE id='bluetooth' AND identity_policy='authorized') ORDER BY id LIMIT 16",[])
 }
 
 func observation(id,metric,unit,value,ts) {
@@ -88,7 +88,7 @@ func save_poll(db,aggregate,requested) {
         return accepted
     }
     for id in keys(requested) {
-        active := db_query(db,"SELECT id FROM bluetooth_equipment WHERE id=? AND revoked_at IS NULL",[id])
+        active := db_query(db,"SELECT id FROM bluetooth_equipment WHERE id=? AND revoked_at IS NULL AND EXISTS(SELECT 1 FROM modules WHERE id='bluetooth' AND identity_policy='authorized')",[id])
         if failed(active) {
             return "storage-error"
         }
