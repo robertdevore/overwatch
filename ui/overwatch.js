@@ -59,10 +59,11 @@ function time(seconds) {
   return new Date(seconds * 1000).toLocaleString();
 }
 
-async function viewEvidence(digest, includeEarlier = false) {
+async function viewEvidence(digest, includeEarlier = false, source) {
   try {
     const params = query();
     if (includeEarlier) params.delete("since");
+    if (source) params.set("source", source);
     params.set("digest", digest);
     const record = await api("evidence?" + params);
     if (!key) return;
@@ -76,6 +77,173 @@ async function viewEvidence(digest, includeEarlier = false) {
 function list(node, items, render, empty) {
   node.replaceChildren(...(items.length ? items.map(render) : [element("p", empty, "note")]));
 }
+
+let assetSequence = 0;
+const assetDialog = byId("asset-inspector");
+const assetCategories = ["computer", "mobile-device", "router", "access-point", "server", "camera", "iot-device",
+  "bluetooth-peripheral", "sensor", "sdr-receiver", "development-board", "other", "peripheral", "receiver"];
+const assetProfileFields = [
+  ["manufacturer", "Manufacturer"], ["model", "Model"], ["interfaces", "Interfaces", "list"],
+  ["network_identifiers", "Network identifiers", "list"], ["bluetooth_identifiers", "Bluetooth identifiers", "list"],
+  ["expected_availability", "Expected availability", ["unspecified", "continuous", "scheduled", "on-demand"]],
+  ["operating_characteristics", "Operating characteristics", "area"], ["sensors", "Enrolled sensor IDs", "list"],
+  ["routers", "Router profile IDs", "list"], ["tags", "Tags", "list"], ["notes", "Notes", "area"],
+];
+
+function clearAsset() {
+  assetSequence++;
+  assetDialog.close();
+  byId("asset-content").replaceChildren();
+  byId("asset-status").textContent = "";
+}
+
+assetDialog.addEventListener("close", () => {
+  if (!assetDialog.open) clearAsset();
+});
+
+function assetField(name, title, value = "", mode, required = false) {
+  const label = element("label", title);
+  let control;
+  if (Array.isArray(mode)) {
+    control = element("select");
+    for (const option of mode) {
+      const item = element("option", option);
+      item.value = option;
+      control.append(item);
+    }
+  } else {
+    control = element(mode === "area" || mode === "list" ? "textarea" : "input");
+    if (mode === "list") control.placeholder = "One entry per line";
+  }
+  control.name = name;
+  control.required = required;
+  control.value = Array.isArray(value) ? value.join("\n") : value;
+  label.append(control);
+  return label;
+}
+
+function assetForm(label, fields, save) {
+  const form = element("form", "", "row");
+  const submit = element("button", label, "secondary");
+  form.append(...fields, submit);
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const request = assetSequence;
+    submit.disabled = true;
+    byId("asset-status").textContent = "";
+    try {
+      await save(Object.fromEntries(new FormData(form)));
+    } catch (error) {
+      if (assetSequence === request) byId("asset-status").textContent = error.message;
+    } finally {
+      submit.disabled = false;
+    }
+  });
+  return form;
+}
+
+function renderAsset(asset) {
+  const item = element("div", "", "row");
+  item.append(element("strong", asset.label),
+    element("span", `${asset.category} · ${asset.scope} · ${asset.authorization}`),
+    button("Inspect asset", () => inspectAsset(asset.id)));
+  return item;
+}
+
+function assetEvidenceLink(link) {
+  const item = element("li", `${time(link.observed_at)} · ${link.source} · ${link.subject} · ${link.reason}`);
+  if (link.unlinked_at != null) item.append(element("span", ` · Unlinked at ${time(link.unlinked_at)} · ${link.unlink_reason}`));
+  if (link.retained) item.append(" ", button("Inspect observation", () => viewEvidence(link.digest, true, link.source)));
+  else item.append(" · Observation expired");
+  return item;
+}
+
+async function inspectAsset(id) {
+  const request = ++assetSequence;
+  const params = new URLSearchParams({ id });
+  const until = query().get("until");
+  if (until) params.set("until", until);
+  const content = byId("asset-content");
+  content.replaceChildren();
+  byId("asset-title").textContent = "Asset";
+  byId("asset-status").textContent = "Loading…";
+  if (!assetDialog.open) assetDialog.showModal();
+  try {
+    const asset = await api("asset?" + params);
+    if (assetSequence !== request || !assetDialog.open || !key) return;
+    byId("asset-title").textContent = asset.label;
+    byId("asset-status").textContent = `${asset.id} · ${asset.scope} · ${asset.authorization} · ${asset.identity_confidence}`;
+    content.append(element("p", `Registered ${time(asset.created)} · Last verified observation ${asset.last_verified_observation == null ? "unavailable" : time(asset.last_verified_observation)}`));
+    const profile = element("dl");
+    for (const [field, label] of assetProfileFields) {
+      const value = asset.profile[field];
+      if (value == null || value.length === 0) continue;
+      profile.append(element("dt", label), element("dd", Array.isArray(value) ? value.join(", ") : value));
+    }
+    content.append(profile, element("h3", "Observation links"));
+    const links = element("ul");
+    links.append(...(asset.observation_links.length ? asset.observation_links.map(assetEvidenceLink) : [element("li", "No linked observations.", "note")]));
+    content.append(links, element("h3", "Revision history"));
+    const history = element("ul");
+    for (const revision of asset.history) {
+      const item = element("li", `${time(revision.recorded_at)} · ${revision.label} · ${revision.category} · ${revision.authorization} · ${revision.reason}`);
+      const details = element("details");
+      details.append(element("summary", "Profile at revision"), element("pre", JSON.stringify(revision.profile, null, 2)));
+      item.append(details);
+      history.append(item);
+    }
+    content.append(history);
+    if (until) return;
+    const edit = element("details");
+    edit.append(element("summary", "Correct asset"));
+    const fields = [assetField("label", "Name", asset.label, undefined, true),
+      assetField("category", "Category", asset.category, assetCategories),
+      assetField("authorization", "Authorization", asset.authorization, ["authorized", "owned", "revoked"]),
+      assetField("identity_confidence", "Identity confidence", asset.identity_confidence, ["declared", "operator-confirmed"]),
+      ...assetProfileFields.map(([field, label, mode]) => assetField(field, label, asset.profile[field] ?? (Array.isArray(mode) ? mode[0] : ""), mode)),
+      assetField("reason", "Reason for correction", "", undefined, true)];
+    edit.append(assetForm("Save correction", fields, async values => {
+      const { label, category, authorization, identity_confidence, reason } = values;
+      const patch = {};
+      for (const [field, , mode] of assetProfileFields) {
+        const value = mode === "list" ? values[field].split("\n").map(entry => entry.trim()).filter(Boolean) : values[field];
+        const previous = asset.profile[field] ?? (mode === "list" ? [] : (Array.isArray(mode) ? mode[0] : ""));
+        if (JSON.stringify(value) !== JSON.stringify(previous)) patch[field] = value;
+      }
+      await api("asset?" + params, { revision: asset.revision, label, category, authorization, identity_confidence, reason, profile: patch });
+      if (assetSequence === request) inspectAsset(id);
+      refresh();
+    }));
+    content.append(edit);
+    if (asset.authorization === "revoked") return;
+    const attach = element("details");
+    attach.append(element("summary", "Manage observation link"),
+      assetForm("Save observation link", [assetField("action", "Action", "link", ["link", "unlink"]),
+        assetField("digest", "Observation SHA-256", "", undefined, true), assetField("reason", "Evidence for this association", "", undefined, true)], async values => {
+        await api("asset-evidence?" + params, values);
+        if (assetSequence === request) inspectAsset(id);
+        refresh();
+      }));
+    content.append(attach);
+  } catch (error) {
+    if (assetSequence === request) byId("asset-status").textContent = error.message;
+  }
+}
+
+byId("asset-register").addEventListener("click", () => {
+  const request = ++assetSequence;
+  byId("asset-title").textContent = "Register asset";
+  byId("asset-status").textContent = "";
+  byId("asset-content").replaceChildren(assetForm("Register", [
+    assetField("id", "Stable ID", "", undefined, true), assetField("label", "Name", "", undefined, true),
+    assetField("category", "Category", "computer", assetCategories), assetField("scope", "Authorized scope", "", undefined, true),
+  ], async values => {
+    await api("assets", values);
+    if (assetSequence === request) inspectAsset(values.id);
+    refresh();
+  }));
+  assetDialog.showModal();
+});
 
 const bluetoothPanel = createBluetoothPanel();
 let bluetoothHealth;
@@ -817,7 +985,7 @@ async function refresh() {
       api("observations?" + params + "&module=" + module),
       api("findings?" + params + "&module=" + module),
       api("modules"),
-      api("assets"),
+      params.get("source") === "local" ? api("assets?" + params) : [],
       params.has("until") ? [] : api("alerts?" + params),
       api("timeline?" + params + "&module=" + module),
       params.get("source") === "sensor" && !params.has("until") ? api("sensors") : [],
@@ -829,8 +997,10 @@ async function refresh() {
     bluetoothPanel.load(params, bluetoothHealth, readings);
     wifiPanel.load(rows, params);
     const historical = params.has("until");
-    for (const id of ["alert-summary","alert-panel","module-panel","asset-panel"]) byId(id).hidden = historical;
+    for (const id of ["alert-summary","alert-panel","module-panel"]) byId(id).hidden = historical;
     const source = params.get("source");
+    byId("asset-panel").hidden = source !== "local";
+    byId("asset-register").hidden = historical;
     byId("sensor-panel").hidden = source !== "sensor" || historical;
     list(byId("sensor-list"), sensors, sensor => {
       const node = element("div", "", "row");
@@ -866,7 +1036,9 @@ async function refresh() {
     if (!byId("findings").contains(document.activeElement) || initialView) {
       list(byId("findings"), findings.toReversed(), renderFinding, "No findings in this view.");
     }
-    list(byId("assets"), assets, asset => element("div", `${asset.label} · ${asset.category} · ${asset.scope}`, "row"), "Register authorized equipment through the CLI.");
+    if (!byId("assets").contains(document.activeElement) || initialView) {
+      list(byId("assets"), assets, renderAsset, "No registered assets in this view.");
+    }
     list(byId("timeline"), events, event => {
       const node = element("div", "", "row");
       node.append(element("span", time(event.ts)), element("span", `${event.subject} · ${event.kind} · ${event.detail}`));
@@ -951,6 +1123,7 @@ byId("lock").addEventListener("click", () => {
   byId("connection").textContent = "Locked";
   byId("evidence").close();
   byId("review").close();
+  clearAsset();
   activeReview = undefined;
   clearHypotheses();
   byId("review-entries").replaceChildren();
@@ -963,6 +1136,7 @@ byId("lock").addEventListener("click", () => {
 });
 function redraw() {
   generation++;
+  clearAsset();
   followLiveEvents();
   wifiPanel.clear();
   bluetoothPanel.clear();

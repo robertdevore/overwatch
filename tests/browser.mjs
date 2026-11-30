@@ -98,6 +98,11 @@ try {
   await evaluate('document.querySelector("#registry-topology .topology-details li button").click()');
   assert.match(await evaluate('document.querySelector("#registry-topology .topology-details").textContent'), /Fixture gateway → Fixture access point/);
   await evaluate('document.querySelector("#topology-tools summary").click()');
+  await evaluate('Array.from(document.querySelectorAll("#assets .row")).find(row => row.textContent.includes("Fixture access point")).querySelector("button").click()');
+  await until(() => evaluate('document.getElementById("asset-inspector").open && document.getElementById("asset-content").textContent.includes("Fixture Works")'));
+  await evaluate('const form = document.querySelector("#asset-content form"); form.parentElement.open = true; form.elements.model.value = "Browser fixture"; form.elements.reason.value = "Confirm UI correction"; form.requestSubmit();');
+  await until(() => evaluate('document.querySelector("#asset-content dl")?.textContent.includes("Browser fixture") && document.getElementById("asset-content").textContent.includes("Confirm UI correction")'));
+  await evaluate('document.getElementById("asset-inspector").close()');
   await evaluate('const sensorSource = document.getElementById("source"); sensorSource.value = "sensor"; sensorSource.dispatchEvent(new Event("change"));');
   await until(() => evaluate('!document.getElementById("sensor-panel").hidden && document.getElementById("sensor-list").textContent.includes("Fixture sensor")'));
   assert.equal(await evaluate('document.getElementById("source-status").textContent'), "Enrolled sensors");

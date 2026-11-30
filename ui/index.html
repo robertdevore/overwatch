@@ -88,7 +88,7 @@
     </section>
     <div class="panels">
       <section class="panel"><header><h2>Findings and evidence</h2></header><div id="findings"></div></section>
-      <section class="panel" id="asset-panel"><header><h2>Authorized equipment</h2></header><div id="assets"></div></section>
+      <section class="panel" id="asset-panel"><header><h2>Authorized equipment</h2><button class="secondary" id="asset-register" type="button">Register asset</button></header><div id="assets"></div></section>
     </div>
     <details class="panel alerts-panel" id="archive-tools">
       <summary>Archived measurements</summary>
@@ -214,6 +214,12 @@
     <textarea id="review-value" maxlength="500" rows="3" hidden></textarea>
     <button type="submit">Save review</button>
   </form>
+</dialog>
+<dialog id="asset-inspector" aria-labelledby="asset-title">
+  <form method="dialog"><button class="secondary">Close</button></form>
+  <h2 id="asset-title">Asset</h2>
+  <p id="asset-status" class="note" role="status"></p>
+  <div id="asset-content"></div>
 </dialog>
 <dialog id="evidence">
   <form method="dialog"><button class="secondary">Close</button></form>
