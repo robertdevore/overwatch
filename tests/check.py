@@ -4,6 +4,7 @@ import csv
 import io
 import json
 import os
+import secrets
 import shutil
 from pathlib import Path
 import socket
@@ -54,6 +55,10 @@ def main():
 
         run(env, APP, "init")
         run(env, APP, "auth-init")
+        remote_key = root / "fixture-sensor-key"
+        remote_key.write_text(secrets.token_hex(32))
+        remote_key.chmod(0o600)
+        run(env, APP, "sensor-enroll", "fixture-sensor", "Fixture sensor", "authorized-lab", "network", remote_key)
         key_file = state / "dashboard-key"
         assert state.stat().st_mode & 0o777 == 0o700
         assert key_file.stat().st_mode & 0o777 == 0o600
@@ -136,7 +141,7 @@ def main():
         schema_three = root / "schema-three.sqlite"
         shutil.copyfile(backup, schema_three)
         with sqlite3.connect(schema_three) as database:
-            database.executescript("DROP TABLE job_runs; DROP TABLE jobs; PRAGMA user_version=3;")
+            database.executescript("DROP TABLE sensors; DROP TABLE job_runs; DROP TABLE jobs; PRAGMA user_version=3;")
             finding_id = database.execute("SELECT min(id) FROM findings").fetchone()[0]
             database.execute("INSERT INTO finding_reviews(finding_id,recorded_at,action,value) VALUES(?,?,?,?)",
                              (finding_id, int(time.time()), "state", "dismissed"))
@@ -147,7 +152,7 @@ def main():
         previous = root / "previous.sqlite"
         shutil.copyfile(backup, previous)
         with sqlite3.connect(previous) as database:
-            database.executescript("DROP TABLE job_runs; DROP TABLE jobs; DROP TABLE finding_reviews; DROP TABLE alerts; DROP TABLE alert_policy; PRAGMA user_version=1;")
+            database.executescript("DROP TABLE sensors; DROP TABLE job_runs; DROP TABLE jobs; DROP TABLE finding_reviews; DROP TABLE alerts; DROP TABLE alert_policy; PRAGMA user_version=1;")
             database.create_function("unixepoch", 0, lambda: int(time.time()))
             database.execute("UPDATE findings SET state='acknowledged' WHERE id=(SELECT min(id) FROM findings)")
         upgraded = dict(env, OVERWATCH_STATE=str(root / "upgraded"))
@@ -179,6 +184,9 @@ def main():
                     raise RuntimeError("dashboard did not start")
                 expect(base, "/api/v1/modules", 401)
                 expect(base, "/api/v1/reports", 401)
+                expect(base, "/api/v1/sensors", 401)
+                sensor = expect(base, "/api/v1/sensors", 200, key)[0]
+                assert sensor["id"] == "fixture-sensor" and sensor["modules"] == ["network"] and "proof" not in sensor
                 assert len(expect(base, "/api/v1/report-types", 200, key)) == 12
                 expect(base, "/api/v1/reports?source=external&since=1780000000&until=1780000700", 400, key)
                 report_selector = "kind=daily&source=synthetic&since=1780000000&until=1780000700"

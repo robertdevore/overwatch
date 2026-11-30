@@ -4,6 +4,7 @@ from src.demo import demo
 from src.reviews import add_review, review_entries
 from src.replay import replay_finding
 from src.timeline import timeline
+from src.sensors import enroll_sensor, rotate_sensor, revoke_sensor, list_sensors
 from src.reporting import report_catalog, generate_report
 from src.report_formats import report_format, render_report, inspect_report_bundle
 from src.jobs import schedule_job, job_enabled, jobs, job_history, job_result, run_due_job
@@ -47,6 +48,9 @@ if command == "help" {
     print("brief-types | brief TYPE SOURCE SINCE UNTIL [json|csv|markdown|html|bundle] | brief-verify FILE")
     print("jobs | schedule NAME report TYPE SOURCE MINUTES | schedule NAME verify MINUTES")
     print("job-enable NAME on|off | job-runs NAME | job-result RUN_ID [FORMAT] | jobs-tick")
+    print("sensors | sensor-readings MODULE | sensor-enroll ID LABEL SCOPE MODULES TOKEN_FILE | sensor-rotate ID TOKEN_FILE | sensor-revoke ID")
+    print("sensor-listen PRIVATE_BIND PORT CERT_PEM KEY_PEM")
+    print("sensor-agent ID HOST PORT CA_PEM CERT_SHA256 TOKEN_FILE MODULES SECONDS [once]")
     print("timeline local|synthetic [SINCE UNTIL] | auth-init | radio | doctor | version")
     exit(0)
 }
@@ -61,7 +65,7 @@ if failed(db) || !migrate(db) {
 }
 
 if command == "init" {
-    output({"status":"ready","schema":4})
+    output({"status":"ready","schema":5})
 } else if command == "status" || command == "doctor" {
     output({"version":"0.1.0","modules":module_list(db),"database":db_query(db,"PRAGMA quick_check",[]),"radio":"synthetic only","external_services":"disabled"})
 } else if command == "demo" && len(argv) == 1 {
@@ -118,7 +122,25 @@ if command == "init" {
     if result["status"] != "reproduced" {
         exit(1)
     }
-} else if command == "timeline" && contains([2,4],len(argv)) && contains(["local","synthetic"],argv[1]) {
+} else if command == "sensors" && len(argv)==1 {
+    output(list_sensors(db))
+} else if command == "sensor-enroll" && len(argv)==6 {
+    secret := read_file(argv[5])
+    if failed(secret) {
+        abort("Could not read sensor credential file")
+    }
+    mutation(enroll_sensor(db,argv[1],argv[2],argv[3],split(argv[4],","),trim(secret)),"updated")
+} else if command == "sensor-rotate" && len(argv)==3 {
+    secret := read_file(argv[2])
+    if failed(secret) {
+        abort("Could not read sensor credential file")
+    }
+    mutation(rotate_sensor(db,argv[1],trim(secret)),"updated")
+} else if command == "sensor-revoke" && len(argv)==2 {
+    mutation(revoke_sensor(db,argv[1]),"updated")
+} else if command == "sensor-readings" && len(argv)==2 {
+    output(history(db,"sensor",argv[1],0,now()))
+} else if command == "timeline" && contains([2,4],len(argv)) && contains(["local","synthetic","sensor"],argv[1]) {
     since := 0
     until := to_int(now())
     if len(argv) == 4 {

@@ -1,0 +1,191 @@
+from src.store import failed
+from src.observations import valid_identifier, valid_record, store_measurement
+
+export func valid_modules(modules) {
+    if type(modules)!="array" || len(modules)<1 || len(modules)>3 {
+        return false
+    }
+    seen := []
+    for module in modules {
+        if !contains(["wifi","bluetooth","network"],module) || contains(seen,module) {
+            return false
+        }
+        seen = append(seen,module)
+    }
+    return true
+}
+
+export func valid_token(token) {
+    return type(token)=="string" && len(token)==64 && regex_match(token,"^[a-f0-9]{64}$")
+}
+
+export func enroll_sensor(db,id,label,scope,modules,token) {
+    if !valid_identifier(id) || contains(["local","synthetic","workstation"],id) || !valid_identifier(scope) || type(label)!="string" || len(trim(label))==0 || len(label)>120 || !valid_modules(modules) || !valid_token(token) {
+        return "invalid"
+    }
+    proof := hmac_sha256(token,"overwatch-sensor/v1/"+id)
+    rows := db_query(db,"INSERT INTO sensors(id,label,scope,modules,proof,enrolled_at) SELECT ?,?,?,?,?,? WHERE (SELECT count(*) FROM sensors)<32 ON CONFLICT(id) DO NOTHING RETURNING id",[id,label,scope,to_json(modules),proof,to_int(now())])
+    if failed(rows) {
+        return "storage-error"
+    }
+    if len(rows)==0 {
+        return "duplicate-or-capacity"
+    }
+    return "updated"
+}
+
+export func rotate_sensor(db,id,token) {
+    if !valid_identifier(id) || !valid_token(token) {
+        return "invalid"
+    }
+    proof := hmac_sha256(token,"overwatch-sensor/v1/"+id)
+    rows := db_query(db,"UPDATE sensors SET proof=? WHERE id=? AND revoked_at IS NULL RETURNING id",[proof,id])
+    if failed(rows) {
+        return "storage-error"
+    }
+    if len(rows)==0 {
+        return "missing"
+    }
+    return "updated"
+}
+
+export func revoke_sensor(db,id) {
+    if !valid_identifier(id) {
+        return "invalid"
+    }
+    rows := db_query(db,"UPDATE sensors SET revoked_at=?,proof='' WHERE id=? AND revoked_at IS NULL RETURNING id",[to_int(now()),id])
+    if failed(rows) {
+        return "storage-error"
+    }
+    if len(rows)==0 {
+        return "missing"
+    }
+    return "updated"
+}
+
+export func list_sensors(db) {
+    rows := db_query(db,"SELECT id,label,scope,modules,enrolled_at,revoked_at,last_seen,last_sequence,clock_offset,adapter,software,capabilities,queue_depth,good_rows,limited_rows,CASE WHEN revoked_at IS NOT NULL THEN 'revoked' WHEN last_seen IS NULL THEN 'enrolled' WHEN last_seen<? THEN 'offline' ELSE 'online' END AS status FROM sensors ORDER BY id",[to_int(now())-180])
+    if failed(rows) {
+        return rows
+    }
+    output := []
+    for row in rows {
+        row["modules"] = parse_json(row["modules"])
+        if type(row["capabilities"])=="string" {
+            row["capabilities"] = parse_json(row["capabilities"])
+        }
+        output = append(output,row)
+    }
+    return output
+}
+
+func rejected(db,status) {
+    db_rollback(db)
+    return {"version":1,"status":status}
+}
+
+func validate_envelope(request) {
+    if type(request)!="dict" || len(request)!=6 {
+        return false
+    }
+    for key in ["version","id","token","sequence","sent_at","payload"] {
+        if has_key(request,key)==0 {
+            return false
+        }
+    }
+    return request["version"]==1 && valid_identifier(request["id"]) && valid_token(request["token"]) && type(request["sequence"])=="int" && request["sequence"]>0 && type(request["sent_at"])=="int" && request["sent_at"]>0 && type(request["payload"])=="dict"
+}
+
+func validate_payload(payload) {
+    if len(payload)!=5 {
+        return false
+    }
+    for key in ["adapter","software","modules","queue_depth","observations"] {
+        if has_key(payload,key)==0 {
+            return false
+        }
+    }
+    return valid_identifier(payload["adapter"]) && valid_identifier(payload["software"]) && valid_modules(payload["modules"]) && type(payload["queue_depth"])=="int" && payload["queue_depth"]>=0 && payload["queue_depth"]<=32 && type(payload["observations"])=="array" && len(payload["observations"])<=4
+}
+
+export func accept_sensor_message(db,request) {
+    if !validate_envelope(request) || !validate_payload(request["payload"]) {
+        return {"version":1,"status":"invalid"}
+    }
+    id := request["id"]
+    auth := db_query(db,"SELECT proof FROM sensors WHERE id=? AND revoked_at IS NULL",[id])
+    if failed(auth) {
+        return {"version":1,"status":"retry"}
+    }
+    if len(auth)!=1 || !hmac_sha256_verify(request["token"],"overwatch-sensor/v1/"+id,auth[0]["proof"]) {
+        return {"version":1,"status":"denied"}
+    }
+    stamp := to_int(now())
+    offset := request["sent_at"]-stamp
+    if abs(offset)>120 {
+        return {"version":1,"status":"clock-skew","server_time":stamp}
+    }
+    payload := request["payload"]
+    digest := sha256(to_json(payload))
+    if failed(db_begin_immediate(db)) {
+        return {"version":1,"status":"retry"}
+    }
+    rows := db_query(db,"SELECT modules,last_seen,last_sequence,last_digest FROM sensors WHERE id=? AND proof=? AND revoked_at IS NULL",[id,auth[0]["proof"]])
+    if failed(rows) {
+        return rejected(db,"retry")
+    }
+    if len(rows)!=1 {
+        return rejected(db,"denied")
+    }
+    sensor := rows[0]
+    modules := parse_json(sensor["modules"])
+    if !valid_modules(modules) {
+        return rejected(db,"retry")
+    }
+    if request["sequence"]==sensor["last_sequence"] && digest==sensor["last_digest"] {
+        db_rollback(db)
+        return {"version":1,"status":"duplicate","sequence":request["sequence"],"modules":modules}
+    }
+    if request["sequence"]!=sensor["last_sequence"]+1 {
+        return rejected(db,"sequence-conflict")
+    }
+    if type(sensor["last_seen"])=="int" && sensor["last_seen"]>=stamp {
+        return rejected(db,"busy")
+    }
+    for declared in payload["modules"] {
+        if !contains(modules,declared) {
+            db_rollback(db)
+            return {"version":1,"status":"scope-denied","modules":modules}
+        }
+    }
+    good := 0
+    limited := 0
+    expired := 0
+    for row in payload["observations"] {
+        # The identity of an authorized sensor is the only supported subject
+        # for its workstation measurements.
+        if !valid_record(row,"sensor") || len(row)!=7 || row["subject"]!=id || !contains(payload["modules"],row["module"]) || row["ts"]>stamp+120 {
+            return rejected(db,"observation-denied")
+        }
+        if row["ts"]<stamp-604800 {
+            expired = expired+1
+            continue
+        }
+        result := store_measurement(db,row,"sensor",id)
+        if !contains(["stored","duplicate"],result) {
+            return rejected(db,"retry")
+        }
+        if result=="stored" {
+            if row["quality"]=="good" {
+                good = good+1
+            } else {
+                limited = limited+1
+            }
+        }
+    }
+    saved := db_execute(db,"UPDATE sensors SET last_seen=?,last_sequence=?,last_digest=?,clock_offset=?,adapter=?,software=?,capabilities=?,queue_depth=?,good_rows=good_rows+?,limited_rows=limited_rows+? WHERE id=?",[stamp,request["sequence"],digest,offset,payload["adapter"],payload["software"],to_json(payload["modules"]),payload["queue_depth"],good,limited,id])
+    if failed(saved) || failed(db_commit(db)) {
+        return rejected(db,"retry")
+    }
+    return {"version":1,"status":"accepted","sequence":request["sequence"],"modules":modules,"stored":good+limited,"expired":expired}
+}

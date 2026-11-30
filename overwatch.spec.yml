@@ -12,12 +12,17 @@ acceptance_criteria:
   - "Backup restore works in a fresh private directory and rejects contradictory stored evidence."
   - "Reports preserve source and period boundaries and reproduce retained finding evidence."
   - "Concurrent collectors claim each due workflow once and expired claims have an inspectable outcome."
+  - "Remote observations require pinned TLS, enrollment, authorized module scope and an increasing sequence."
   - "Release notes identify all unverified hardware and platform capabilities."
 eval_requirements:
   - description: "Run the core and API suite"
     check_type: "command"
     params:
       command: "python3 tests/check.py"
+  - description: "Run the loopback TLS sensor suite"
+    check_type: "command"
+    params:
+      command: "python3 tests/sensors.py"
 risks:
   - risk: "Generic wireless measurements may be misinterpreted as identified device observations."
     mitigation: "Record only the local LAN cache on explicit scoped query and coarse workstation radio readings with no third-party identifiers."

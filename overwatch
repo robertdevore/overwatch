@@ -28,7 +28,7 @@ if [ "${1:-}" = restore ]; then
     [ -f "$backup" ] || { echo "Backup file is missing" >&2; exit 1; }
     database_check=$(sqlite3 -readonly "$backup" 'PRAGMA quick_check; PRAGMA user_version;')
     case "$database_check" in
-      "$(printf 'ok\n1')"|"$(printf 'ok\n2')"|"$(printf 'ok\n3')"|"$(printf 'ok\n4')") ;;
+      "$(printf 'ok\n1')"|"$(printf 'ok\n2')"|"$(printf 'ok\n3')"|"$(printf 'ok\n4')"|"$(printf 'ok\n5')") ;;
       *) echo "Backup is corrupt or has an incompatible schema" >&2; exit 1 ;;
     esac
     mkdir -m 700 "$OVERWATCH_STATE" || { echo "Restore requires a new state directory" >&2; exit 1; }
@@ -48,19 +48,40 @@ case "$(uname -s)" in
 esac
 [ "$mode" = 700 ] || { echo "State directory needs mode 700" >&2; exit 1; }
 
+private_credential() {
+    [ -f "$1" ] && [ ! -L "$1" ] && [ -O "$1" ] || return 1
+    case "$(uname -s)" in
+        Darwin|FreeBSD) credential_mode=$(stat -f %Lp "$1") ;;
+        *) credential_mode=$(stat -c %a "$1") ;;
+    esac
+    [ "$credential_mode" = 600 ] || [ "$credential_mode" = 400 ]
+}
+
 run_collector() {
     exec kujo run --scheduler-no-timeout --untrusted --allow-clock --allow-env-read \
         --allow-database --allow-process-exec --allow-fs-read src/collector.kujo -- "$@"
 }
 
+run_sensor_agent() {
+    KUJO_ALLOW_PRIVATE_NETWORK_DESTINATIONS=${KUJO_ALLOW_PRIVATE_NETWORK_DESTINATIONS:-1} \
+        exec kujo run --scheduler-no-timeout --untrusted --allow-clock --allow-env-read \
+        --allow-database --allow-process-exec --allow-fs-read --allow-net-client src/sensor_agent.kujo -- "$@"
+}
+
 supervise() {
+    mode=$1
+    shift
     control=$(mktemp -d "$OVERWATCH_STATE/.collector.XXXXXXXX")
     OVERWATCH_STOP_FILE="$control/stop"
     export OVERWATCH_STOP_FILE
-    run_collector &
+    if [ "$mode" = sensor ]; then
+        run_sensor_agent "$@" &
+    else
+        run_collector &
+    fi
     collector_pid=$!
     dashboard_pid=""
-    if [ "$1" = start ]; then
+    if [ "$mode" = start ]; then
         "$project/overwatch" dashboard &
         dashboard_pid=$!
     fi
@@ -129,6 +150,41 @@ case "${1:-}" in
             echo "Collect takes only the optional word once" >&2
             exit 1
         fi
+        ;;
+    sensor-listen)
+        shift
+        [ "$#" -eq 4 ] || { echo "Specify a private bind, port, certificate and key" >&2; exit 1; }
+        sensor_cert=$3
+        sensor_key=$4
+        case "$sensor_cert" in /*) ;; *) sensor_cert="$caller/$sensor_cert" ;; esac
+        case "$sensor_key" in /*) ;; *) sensor_key="$caller/$sensor_key" ;; esac
+        private_credential "$sensor_key" || { echo "TLS key needs an owner-only regular file" >&2; exit 1; }
+        exec kujo run --scheduler-no-timeout --untrusted --allow-clock --allow-env-read \
+            --allow-database --allow-fs-read --allow-net-server --allow-net-client src/sensor_receiver.kujo -- "$1" "$2" "$sensor_cert" "$sensor_key"
+        ;;
+    sensor-agent)
+        shift
+        [ "$#" -eq 8 ] || [ "$#" -eq 9 ] || { echo "Run overwatch help for sensor-agent arguments" >&2; exit 1; }
+        sensor_ca=$4
+        sensor_token=$6
+        case "$sensor_ca" in /*) ;; *) sensor_ca="$caller/$sensor_ca" ;; esac
+        case "$sensor_token" in /*) ;; *) sensor_token="$caller/$sensor_token" ;; esac
+        private_credential "$sensor_token" || { echo "Sensor credential needs an owner-only regular file" >&2; exit 1; }
+        if [ "$#" -eq 9 ]; then
+            run_sensor_agent "$1" "$2" "$3" "$sensor_ca" "$5" "$sensor_token" "$7" "$8" "$9"
+        else
+            supervise sensor "$1" "$2" "$3" "$sensor_ca" "$5" "$sensor_token" "$7" "$8"
+        fi
+        ;;
+    sensor-rotate)
+        [ "$#" -eq 3 ] || { echo "Specify sensor ID and credential path" >&2; exit 1; }
+        case "$3" in /*) ;; *) set -- "$1" "$2" "$caller/$3" ;; esac
+        private_credential "$3" || { echo "Sensor credential needs an owner-only regular file" >&2; exit 1; }
+        ;;
+    sensor-enroll)
+        [ "$#" -eq 6 ] || { echo "Run overwatch help for sensor-enroll arguments" >&2; exit 1; }
+        case "$6" in /*) ;; *) set -- "$1" "$2" "$3" "$4" "$5" "$caller/$6" ;; esac
+        private_credential "$6" || { echo "Sensor credential needs an owner-only regular file" >&2; exit 1; }
         ;;
     backup|exchange-verify|brief-verify)
         [ "$#" -eq 2 ] || { echo "Specify a file path" >&2; exit 1; }

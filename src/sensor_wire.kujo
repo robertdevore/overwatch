@@ -1,0 +1,36 @@
+from src.store import failed
+
+export func read_frame(stream) {
+    buffer := ""
+    for part in range(0,4) {
+        chunk := tls_receive(stream,8192)
+        if failed(chunk) || type(chunk)!="string" || len(chunk)==0 {
+            return {}
+        }
+        buffer = buffer+chunk
+        if len(buffer)>8192 {
+            return {}
+        }
+        if contains(buffer,"\n") {
+            lines := split(buffer,"\n")
+            if len(lines)!=2 || lines[1]!="" {
+                return {}
+            }
+            result := parse_json(lines[0])
+            if type(result)=="dict" {
+                return result
+            }
+            return {}
+        }
+    }
+    return {}
+}
+
+export func send_frame(stream,message) {
+    text := to_json(message)+"\n"
+    if len(text)>8192 {
+        return false
+    }
+    written := tls_send(stream,text)
+    return !failed(written)
+}

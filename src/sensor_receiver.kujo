@@ -1,0 +1,63 @@
+from src.store import connection, migrate, failed
+from src.inventory import scope_for
+from src.sensors import accept_sensor_message
+from src.sensor_wire import read_frame, send_frame
+
+argv := args()
+if len(argv)!=4 {
+    print("Usage: overwatch sensor-listen PRIVATE_BIND PORT CERT_PEM KEY_PEM")
+    exit(1)
+}
+bind := argv[0]
+port := to_int(argv[1])
+if (bind!="127.0.0.1" && len(scope_for(bind+"/32"))==0) || failed(port) || port<1024 || port>65535 {
+    print("Specify loopback or an explicit private IPv4 bind and a nonprivileged port")
+    exit(1)
+}
+db := connection()
+acceptor := tls_acceptor(argv[2],argv[3],{"min_version":"1.3"})
+if failed(db) || !migrate(db) || failed(acceptor) {
+    print("Sensor receiver could not prepare its database or TLS identity")
+    exit(1)
+}
+listener := tcp_listen(bind,port)
+if failed(listener) {
+    print("Sensor receiver could not bind")
+    exit(1)
+}
+identity := tls_info(acceptor)
+print("Sensor receiver certificate SHA-256 "+identity["certificate_sha256"])
+
+func protected_ingest(db,request) {
+    try {
+        return accept_sensor_message(db,request)
+    } except err {
+        try {
+            db_rollback(db)
+        } except rollback_error {
+            # There may be no transaction if storage failed before validation.
+        }
+        return {"version":1,"status":"retry"}
+    }
+}
+
+while true {
+    client := tcp_accept(listener)
+    if failed(client) {
+        print("Sensor receiver accept failed")
+        exit(1)
+    }
+    try {
+        tcp_set_timeouts(client,1500,1500)
+        stream := tls_upgrade_server(client,acceptor)
+        if !failed(stream) {
+            request := read_frame(stream)
+            result := protected_ingest(db,request)
+            send_frame(stream,result)
+            tls_close(stream)
+        }
+    } except err {
+        # A failed handshake or read belongs to this connection only.
+        tcp_close(client)
+    }
+}

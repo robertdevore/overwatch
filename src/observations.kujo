@@ -59,8 +59,35 @@ export func valid_record(row, source) {
     return false
 }
 
-func normalized(row, source) {
-    return {"version": 1, "sensor": "local", "module": row["module"], "subject": row["subject"], "metric": row["metric"], "unit": row["unit"], "ts": row["ts"], "value": row["value"], "quality": row["quality"], "source": source}
+func normalized(row, source, sensor) {
+    return {"version": 1, "sensor": sensor, "module": row["module"], "subject": row["subject"], "metric": row["metric"], "unit": row["unit"], "ts": row["ts"], "value": row["value"], "quality": row["quality"], "source": source}
+}
+
+# Internal storage primitive. Callers hold the transaction and validate the
+# observation, source authorization and sensor scope before calling it.
+export func store_measurement(db,row,source,sensor) {
+    record := normalized(row, source, sensor)
+    payload := to_json(record)
+    digest := sha256(payload)
+    state := db_query(db, "SELECT enabled FROM modules WHERE id=?", [record["module"]])
+    if failed(state) || len(state) != 1 {
+        return "storage-error"
+    }
+    if source == "local" && state[0]["enabled"] != 1 {
+        return "disabled"
+    }
+    prior := db_query(db, "SELECT seq FROM observations WHERE digest=?", [digest])
+    if failed(prior) {
+        return "storage-error"
+    }
+    if len(prior) > 0 {
+        return "duplicate"
+    }
+    written := db_query(db, "INSERT INTO observations(digest,module,sensor,subject,metric,ts,ingested,value,unit,source,quality,payload) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) RETURNING seq", [digest, record["module"], record["sensor"], record["subject"], record["metric"], record["ts"], now(), record["value"], record["unit"], source, record["quality"], payload])
+    if failed(written) || len(written) != 1 || !evaluate(db, record, written[0]["seq"]) {
+        return "storage-error"
+    }
+    return "stored"
 }
 
 export func ingest(db, row, source) {
@@ -74,31 +101,10 @@ export func ingest(db, row, source) {
     if failed(db_begin_immediate(db)) {
         return "storage-error"
     }
-    record := normalized(row, source)
-    payload := to_json(record)
-    digest := sha256(payload)
-    state := db_query(db, "SELECT enabled FROM modules WHERE id=?", [record["module"]])
-    if failed(state) || len(state) != 1 {
+    result := store_measurement(db,row,source,"local")
+    if result != "stored" {
         db_rollback(db)
-        return "storage-error"
-    }
-    if source == "local" && state[0]["enabled"] != 1 {
-        db_rollback(db)
-        return "disabled"
-    }
-    prior := db_query(db, "SELECT seq FROM observations WHERE digest=?", [digest])
-    if failed(prior) {
-        db_rollback(db)
-        return "storage-error"
-    }
-    if len(prior) > 0 {
-        db_rollback(db)
-        return "duplicate"
-    }
-    written := db_query(db, "INSERT INTO observations(digest,module,sensor,subject,metric,ts,ingested,value,unit,source,quality,payload) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) RETURNING seq", [digest, record["module"], record["sensor"], record["subject"], record["metric"], record["ts"], now(), record["value"], record["unit"], source, record["quality"], payload])
-    if failed(written) || len(written) != 1 || !evaluate(db, record, written[0]["seq"]) {
-        db_rollback(db)
-        return "storage-error"
+        return result
     }
     if failed(db_commit(db)) {
         db_rollback(db)

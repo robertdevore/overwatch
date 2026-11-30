@@ -1,0 +1,167 @@
+"""Exercise the opt-in sensor listener using an isolated trust root and loopback."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import secrets
+import socket
+import sqlite3
+import ssl
+import subprocess
+import tempfile
+import time
+
+from check import APP, ROOT, run
+
+CERTIFICATE_CONF = """[req]
+prompt = no
+distinguished_name = dn
+x509_extensions = v3
+[dn]
+CN = localhost
+[v3]
+subjectAltName = DNS:localhost,IP:127.0.0.1
+basicConstraints = critical,CA:TRUE
+keyUsage = digitalSignature,keyCertSign
+"""
+
+
+def message(context, port, body, fragmented=False):
+    with socket.create_connection(("127.0.0.1", port), timeout=4) as client:
+        with context.wrap_socket(client, server_hostname="localhost") as stream:
+            assert stream.version() == "TLSv1.3"
+            encoded = json.dumps(body, separators=(",", ":")).encode() + b"\n"
+            if fragmented:
+                stream.sendall(encoded[:30])
+                stream.sendall(encoded[30:])
+            else:
+                stream.sendall(encoded)
+            with stream.makefile("rb") as response:
+                return json.loads(response.readline(8193))
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix="overwatch-sensors-") as temp:
+        root = Path(temp)
+        central = dict(os.environ, OVERWATCH_STATE=str(root / "central"))
+        client = dict(os.environ, OVERWATCH_STATE=str(root / "agent"))
+        cert = root / "certificate.pem"
+        key = root / "private.pem"
+        config = root / "openssl.cnf"
+        config.write_text(CERTIFICATE_CONF)
+        run(central, "openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+            "-days", "2", "-config", config, "-keyout", key, "-out", cert)
+        key.chmod(0o600)
+        context = ssl.create_default_context(cafile=str(cert))
+        context.minimum_version = ssl.TLSVersion.TLSv1_3
+        credential = root / "sensor-token"
+        token = secrets.token_hex(32)
+        credential.write_text(token)
+        credential.chmod(0o600)
+        credential.chmod(0o644)
+        run(central, APP, "sensor-enroll", "permissive", "Permission check", "north-lab", "network", credential, ok=False)
+        credential.chmod(0o600)
+        run(central, APP, "sensor-enroll", "lab-one", "Lab workbench", "north-lab", "network", credential)
+        run(central, APP, "sensor-enroll", "native-node", "Native adapter", "north-lab", "network", credential)
+        run(central, APP, "sensor-enroll", "overscope", "Scope check", "north-lab", "radio", credential, ok=False)
+        run(central, APP, "sensor-enroll", "lab-one", "Duplicate", "north-lab", "network", credential, ok=False)
+        run(central, APP, "sensor-listen", "0.0.0.0", "18725", cert, key, ok=False)
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            port = listener.getsockname()[1]
+        fingerprint = hashlib.sha256(ssl.PEM_cert_to_DER_cert(cert.read_text())).hexdigest()
+        agent_args = [APP, "sensor-agent", "native-node", "localhost", str(port), cert, fingerprint, credential, "network", "15", "once"]
+        if os.environ.get("OVERWATCH_SENSOR_NATIVE") == "1":
+            run(client, APP.parent / "scripts/build-native")
+            result = json.loads(run(client, *agent_args, ok=False))
+            assert result["status"] == "offline"
+            outbox = Path(client["OVERWATCH_STATE"]) / "sensor-outbox.sqlite"
+            with sqlite3.connect(outbox) as pending:
+                assert pending.execute("SELECT seq FROM outbox").fetchall() == [(1,)]
+        with subprocess.Popen([APP, "sensor-listen", "127.0.0.1", str(port), cert, key],
+                              cwd=ROOT, env=central, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as receiver:
+            try:
+                for _ in range(40):
+                    try:
+                        with socket.create_connection(("127.0.0.1", port), timeout=0.2):
+                            break
+                    except OSError:
+                        assert receiver.poll() is None, receiver.communicate()
+                        time.sleep(0.1)
+                else:
+                    raise AssertionError("Sensor receiver did not start")
+                older = ssl.create_default_context(cafile=str(cert))
+                older.maximum_version = ssl.TLSVersion.TLSv1_2
+                try:
+                    with socket.create_connection(("127.0.0.1", port), timeout=4) as link:
+                        with older.wrap_socket(link, server_hostname="localhost"):
+                            raise AssertionError("Listener accepted TLS 1.2")
+                except ssl.SSLError:
+                    pass
+                stamp = int(time.time())
+                row = {"module": "network", "subject": "lab-one", "metric": "interfaces_up",
+                       "unit": "count", "ts": stamp, "value": 2, "quality": "good"}
+                data = {"adapter": "test-fixture", "software": "test-1", "modules": ["network"],
+                        "queue_depth": 1, "observations": [row]}
+                frame = {"version": 1, "id": "lab-one", "token": token, "sequence": 1,
+                         "sent_at": stamp, "payload": data}
+                assert message(context, port, {**frame, "token": "0" * 64})["status"] == "denied"
+                assert message(context, port, {**frame, "sent_at": stamp - 500})["status"] == "clock-skew"
+                assert message(context, port, {**frame, "payload": {**data, "modules": ["wifi"]}})["status"] == "scope-denied"
+                bad_row = {**row, "subject": "other-device"}
+                bad = {**frame, "payload": {**data, "observations": [row, bad_row]}}
+                assert message(context, port, bad)["status"] == "observation-denied"
+                assert json.loads(run(central, APP, "sensor-readings", "network")) == []
+                receipt = message(context, port, frame, fragmented=True)
+                assert receipt["status"] == "accepted" and receipt["stored"] == 1 and receipt["modules"] == ["network"]
+                assert message(context, port, frame)["status"] == "duplicate"
+                assert message(context, port, {**frame, "payload": {**data, "observations": []}})["status"] == "sequence-conflict"
+                assert message(context, port, {**frame, "sequence": 3})["status"] == "sequence-conflict"
+                sensor = next(row for row in json.loads(run(central, APP, "sensors")) if row["id"] == "lab-one")
+                assert sensor["status"] == "online" and sensor["good_rows"] == 1 and "proof" not in sensor
+                assert json.loads(run(central, APP, "observations", "network")) == []
+                assert len(json.loads(run(central, APP, "sensor-readings", "network"))) == 1
+                report = json.loads(run(central, APP, "brief", "sensor-health", "sensor", str(stamp-10), str(int(time.time())+1)))
+                assert report["operational_records"][0]["id"] == "lab-one"
+                while int(time.time()) <= sensor["last_seen"]:
+                    time.sleep(0.05)
+                heartbeat = {**frame, "sequence": 2, "sent_at": int(time.time()),
+                             "payload": {**data, "observations": []}}
+                rotated = root / "rotated-token"
+                rotated_token = secrets.token_hex(32)
+                rotated.write_text(rotated_token)
+                rotated.chmod(0o600)
+                run(central, APP, "sensor-rotate", "lab-one", rotated)
+                assert message(context, port, heartbeat)["status"] == "denied"
+                heartbeat["token"] = rotated_token
+                assert message(context, port, heartbeat)["status"] == "accepted"
+                assert message(context, port, {**frame, "token": rotated_token})["status"] == "sequence-conflict"
+                run(central, APP, "sensor-revoke", "lab-one")
+                run(central, APP, "sensor-rotate", "lab-one", credential, ok=False)
+                assert message(context, port, heartbeat)["status"] == "denied"
+                events = json.loads(run(central, APP, "timeline", "sensor"))
+                assert {event["detail"] for event in events if event["subject"] == "lab-one"} >= {
+                    "sensor-enrolled", "sensor-credential-rotated", "sensor-revoked",
+                }
+                if os.environ.get("OVERWATCH_SENSOR_NATIVE") == "1":
+                    wrong_pin = agent_args.copy()
+                    wrong_pin[6] = "0" * 64
+                    received = run(dict(client, OVERWATCH_STATE=str(root / "wrong-pin")), *wrong_pin, ok=False)
+                    pin_result = json.loads(received)
+                    assert pin_result["status"] == "untrusted-receiver", received
+                    result = json.loads(run(client, *agent_args))
+                    assert result["status"] == "delivered"
+                    with sqlite3.connect(outbox) as pending:
+                        assert pending.execute("SELECT seq FROM outbox").fetchall() == []
+                    retained = json.loads(run(central, APP, "sensor-readings", "network"))
+                    assert any(row["sensor"] == "native-node" for row in retained)
+                    assert json.loads(run(central, APP, "verify"))["verified"] == len(retained)
+            finally:
+                receiver.terminate()
+                receiver.wait(timeout=5)
+                assert token.encode() not in receiver.stdout.read() + receiver.stderr.read()
+    print("Overwatch sensor integration checks passed")
+
+
+if __name__ == "__main__":
+    main()

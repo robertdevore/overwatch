@@ -2,6 +2,7 @@ from src.store import failed
 from src.service import finding_page, history_filter
 from src.timeline import timeline
 from src.replay import replay_finding
+from src.sensors import list_sensors
 
 export func report_catalog() {
     return [
@@ -103,6 +104,13 @@ func report_snapshot(db, spec, source, since, until) {
     if source == "local" && contains(["infrastructure","health"],mode) {
         events = db_query(db,"SELECT ts,'operational' AS kind,subject,action AS detail FROM audit WHERE ts>=? AND ts<? AND (action LIKE 'module-health:%' OR (? AND (action LIKE 'module:%' OR action LIKE 'alert-policy:%' OR action='asset-authorized'))) ORDER BY ts DESC,id DESC LIMIT 20",[since,until,mode=="infrastructure"])
     }
+    if source == "sensor" && mode == "health" {
+        engineering = list_sensors(db)
+        limitations = append(limitations,"Remote sensor registry status is current at generation time.")
+    }
+    if source == "sensor" {
+        limitations = append(limitations,"Remote records come from explicitly enrolled sensors with per-sensor module scopes.")
+    }
     if mode == "equipment" && source == "local" {
         engineering = db_query(db,"SELECT id,label,category,scope,created,'unverified' AS availability FROM assets WHERE created<? ORDER BY id LIMIT 50",[until])
         questions = append(questions,"Which registered assets have independently confirmed availability during the period?")
@@ -162,7 +170,7 @@ func report_snapshot(db, spec, source, since, until) {
 
 export func generate_report(db, kind, source, since, until) {
     definition := report_definition(kind)
-    if len(definition) == 0 || !contains(["local","synthetic"],source) || type(since) != "int" || type(until) != "int" || since < 0 || until <= since || until-since > 31622400 || until > to_int(now())+1 {
+    if len(definition) == 0 || !contains(["local","synthetic","sensor"],source) || type(since) != "int" || type(until) != "int" || since < 0 || until <= since || until-since > 31622400 || until > to_int(now())+1 {
         return {"error":"invalid-report-query"}
     }
     if failed(db_begin(db)) {

@@ -9,6 +9,11 @@
       "params": {"command": "python3 tests/check.py"}
     },
     {
+      "name": "authenticated TLS receiver and sensor scope checks",
+      "check": "command_succeeds",
+      "params": {"command": "python3 tests/sensors.py"}
+    },
+    {
       "name": "named Kujo CLI entry point",
       "check": "output_contains",
       "params": {"command": "./overwatch version", "expected": "0.1.0"}
