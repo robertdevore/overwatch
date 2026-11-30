@@ -17,6 +17,7 @@ from src.observations import verify_record, valid_identifier
 from src.exchange import summary_bundle, inspect_bundle
 from src.citadel import citadel_key, citadel_export, citadel_verify
 from src.local_ai import local_ai_command
+from src.radio_replay import load_radio_replay
 from src.correlation import valid_source, dependencies, configure_dependency, correlation_policies, configure_correlation
 from src.hypotheses import inspect_hypotheses, revise_hypothesis
 from src.topology import registry_topology, router_topology
@@ -76,7 +77,7 @@ if command == "help" {
     print("topology registry [SCOPE [UNTIL]] | topology router ID [SNAPSHOT_ID [UNTIL]]")
     print("dependencies | dependency DEPENDENT UPSTREAM add|remove | correlation-policy [SOURCE SECONDS]")
     print("hypotheses SOURCE FINDING_ID [UNTIL] | hypothesis-revise SOURCE FINDING_ID JSON_FILE")
-    print("timeline local|synthetic|sensor|router [SINCE UNTIL] | auth-init | radio | doctor | version")
+    print("timeline local|synthetic|sensor|router [SINCE UNTIL] | auth-init | radio | radio-replay | doctor | version")
     exit(0)
 }
 if command == "version" {
@@ -139,6 +140,12 @@ if command == "init" {
         enabled = 1
     }
     mutation(configure_module(db, argv[1], enabled, to_int(argv[3])), "updated")
+} else if command == "radio-replay" && len(argv)==1 {
+    replay := load_radio_replay()
+    if has_key(replay,"error") {
+        abort(replay["error"])
+    }
+    output(replay)
 } else if command == "radio" && len(argv) == 1 {
     result := spawn_process(["./.build/workstation", "radio"], {"timeout_ms":3000,"max_output_bytes":2048,"inherit_env":false})
     if failed(result) || !result.success || result.stdout_truncated {

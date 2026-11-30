@@ -157,21 +157,28 @@ static NSDictionary *radio(void) {
     kern_return_t result = IOServiceGetMatchingServices(kIOMainPortDefault,
         IOServiceMatching("IOUSBHostDevice"), &devices);
     if (result != KERN_SUCCESS) {
-        return @{@"status": @"usb-query-unavailable", @"rtl_candidates": @0, @"live_sampling": @NO};
+        return @{@"status": @"usb-query-unavailable", @"rtl_candidates": @0, @"airspy_candidates": @0, @"live_sampling": @NO};
     }
-    NSUInteger candidates = 0;
+    NSUInteger rtlCandidates = 0;
+    NSUInteger airspyCandidates = 0;
     io_service_t device;
     while ((device = IOIteratorNext(devices)) != IO_OBJECT_NULL) {
         NSNumber *vendor = CFBridgingRelease(IORegistryEntryCreateCFProperty(device, CFSTR("idVendor"), kCFAllocatorDefault, 0));
         NSNumber *product = CFBridgingRelease(IORegistryEntryCreateCFProperty(device, CFSTR("idProduct"), kCFAllocatorDefault, 0));
         if (vendor.unsignedIntValue == 0x0bda && (product.unsignedIntValue == 0x2832 || product.unsignedIntValue == 0x2838)) {
-            candidates++;
+            rtlCandidates++;
+        }
+        if (vendor.unsignedIntValue == 0x1d50 && product.unsignedIntValue == 0x60a1) {
+            airspyCandidates++;
         }
         IOObjectRelease(device);
     }
     IOObjectRelease(devices);
-    return @{@"status": candidates > 0 ? @"possible-rtl-receiver" : @"no-known-rtl-usb-id",
-             @"rtl_candidates": @(candidates), @"live_sampling": @NO};
+    NSString *status = @"no-known-rtl-usb-id";
+    if (rtlCandidates > 0) status = @"possible-rtl-receiver";
+    else if (airspyCandidates > 0) status = @"possible-airspy-receiver";
+    return @{@"status": status, @"rtl_candidates": @(rtlCandidates), @"airspy_candidates": @(airspyCandidates),
+             @"live_sampling": @NO};
 }
 
 int main(int argc, const char **argv) {

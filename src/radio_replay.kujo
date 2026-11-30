@@ -1,0 +1,54 @@
+from src.store import failed
+
+func number_in(value,low,high) {
+    return (type(value)=="int" || type(value)=="float") && value>=low && value<=high
+}
+
+export func validate_spectrum(value) {
+    if type(value)!="dict" || len(value)!=6 {
+        return false
+    }
+    for field in ["version","source","unit","start_mhz","step_mhz","frames"] {
+        if has_key(value,field)==0 {
+            return false
+        }
+    }
+    if value["version"]!=1 || value["source"]!="synthetic" || value["unit"]!="dBFS" || !number_in(value["start_mhz"],0.001,100000) || !number_in(value["step_mhz"],0.000001,1000) || type(value["frames"])!="array" || len(value["frames"])<1 || len(value["frames"])>240 {
+        return false
+    }
+    width := 0
+    last := 0
+    for frame in value["frames"] {
+        if type(frame)!="dict" || len(frame)!=2 || has_key(frame,"ts")==0 || has_key(frame,"bins")==0 || type(frame["ts"])!="int" || frame["ts"]<=last || frame["ts"]>253402300799 || type(frame["bins"])!="array" || len(frame["bins"])<2 || len(frame["bins"])>512 {
+            return false
+        }
+        if width!=0 && len(frame["bins"])!=width {
+            return false
+        }
+        for reading in frame["bins"] {
+            if !number_in(reading,-160,0) {
+                return false
+            }
+        }
+        width = len(frame["bins"])
+        last = frame["ts"]
+    }
+    return value["start_mhz"]+(width-1)*value["step_mhz"]<=100000
+}
+
+export func load_radio_replay() {
+    size := file_size("fixtures/spectrum.json")
+    if failed(size) || size<=0 || size>524288 {
+        return {"error":"radio-fixture-unavailable"}
+    }
+    raw := read_file("fixtures/spectrum.json")
+    if failed(raw) || len(raw)>524288 {
+        return {"error":"radio-fixture-unavailable"}
+    }
+    data := parse_json(raw)
+    if !validate_spectrum(data) {
+        return {"error":"invalid-synthetic-spectrum"}
+    }
+    data["fixture_sha256"] = sha256(raw)
+    return data
+}

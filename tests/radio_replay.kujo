@@ -1,0 +1,19 @@
+from src.radio_replay import validate_spectrum, load_radio_replay
+
+replay := {"version":1,"source":"synthetic","start_mhz":98,"step_mhz":0.1,"unit":"dBFS","frames":[{"ts":10,"bins":[-100,-95]},{"ts":11,"bins":[-93,-88]}]}
+assert(validate_spectrum(replay),"accept finite uniform ordered bins")
+replay["source"] = "live"
+assert(!validate_spectrum(replay),"reject mislabeled live data")
+replay["source"] = "synthetic"
+replay["frames"] = [{"ts":10,"bins":[-100,-95]},{"ts":10,"bins":[-93,-88]}]
+assert(!validate_spectrum(replay),"require monotonically ordered frames")
+replay["frames"] = [{"ts":10,"bins":[-100,-95]},{"ts":11,"bins":[-93]}]
+assert(!validate_spectrum(replay),"require uniform bins")
+replay["frames"] = [{"ts":10,"bins":[-100,2]}]
+assert(!validate_spectrum(replay),"reject out-of-range signed power")
+replay["frames"] = [{"ts":10,"bins":[-100,-2]}]
+replay["step_mhz"] = 0
+assert(!validate_spectrum(replay),"reject zero bin step")
+bundled := load_radio_replay()
+assert(bundled["source"]=="synthetic" && len(bundled["frames"])==18 && len(bundled["fixture_sha256"])==64,"validated fixture carries digest")
+print("Overwatch radio replay validation passed")
