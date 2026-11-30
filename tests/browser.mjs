@@ -153,6 +153,10 @@ try {
   await evaluate('document.querySelector("#router-tools summary").click()');
   await evaluate('document.querySelector("#topology-tools summary").click()');
   await until(() => evaluate('document.querySelectorAll("#registry-topology .topology-node").length >= 3'));
+  await evaluate('document.querySelector("#network-configuration summary").click()');
+  await until(() => evaluate('document.getElementById("network-configuration-data").textContent.includes("Primary DNS servers") || document.getElementById("network-configuration-status").textContent === "Local configuration unavailable."'));
+  await evaluate('document.querySelector("#network-configuration summary").click()');
+  await until(() => evaluate('document.getElementById("network-configuration-data").textContent === ""'));
   await evaluate('document.getElementById("topology-scope").value = "authorized-lab"; document.getElementById("topology-scope-form").requestSubmit()');
   await until(() => evaluate('document.querySelectorAll("#registry-topology .topology-node").length === 3'));
   await until(() => evaluate('(() => { const canvas = document.querySelector("#registry-topology canvas"); return canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data.some((component, index) => index % 4 === 3 && component > 0); })()'));

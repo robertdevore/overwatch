@@ -1,0 +1,133 @@
+from src.adapter_poll import run_native_poll
+from src.inventory import address_number
+from src.module_interfaces import valid_interface_name
+
+func fields(value,names) {
+    if type(value)!="dict" || len(value)!=len(names) {
+        return false
+    }
+    for name in names {
+        if has_key(value,name)==0 {
+            return false
+        }
+    }
+    return true
+}
+
+func address_family(value) {
+    if type(value)!="string" || len(value)>61 {
+        return ""
+    }
+    if address_number(value)>=0 {
+        return "IPv4"
+    }
+    scoped := split(value,"%")
+    if len(scoped)>2 || (len(scoped)==2 && !valid_interface_name(scoped[1])) {
+        return ""
+    }
+    address := scoped[0]
+    if contains(address,":")==0 || contains(address,":::") || len(address)>45 {
+        return ""
+    }
+    halves := split(address,"::")
+    if len(halves)>2 {
+        return ""
+    }
+    segments := []
+    for half in halves {
+        if half!="" {
+            for segment in split(half,":") {
+                segments = append(segments,segment)
+            }
+        }
+    }
+    count := 0
+    for index in range(0,len(segments)) {
+        segment := segments[index]
+        if regex_match(segment,"^[0-9A-Fa-f]{1,4}$") {
+            count = count+1
+        } else if index==len(segments)-1 && address_number(segment)>=0 && regex_match(address,"[0-9]$") {
+            count = count+2
+        } else {
+            return ""
+        }
+    }
+    if (len(halves)==1 && count==8) || (len(halves)==2 && count<8) {
+        return "IPv6"
+    }
+    return ""
+}
+
+func valid_addresses(addresses) {
+    if type(addresses)!="array" || len(addresses)>8 {
+        return false
+    }
+    for item in addresses {
+        if !fields(item,["family","address","prefix_length"]) || !contains(["IPv4","IPv6"],item["family"]) ||
+            address_family(item["address"])!=item["family"] || contains(item["address"],"%") {
+            return false
+        }
+        prefix := item["prefix_length"]
+        limit := 128
+        if item["family"]=="IPv4" {
+            limit = 32
+        }
+        if type(prefix)!="null" && (type(prefix)!="int" || prefix<0 || prefix>limit) {
+            return false
+        }
+    }
+    return true
+}
+
+func valid_configuration(data) {
+    if !fields(data,["version","status","rows","gateways","configuration","dns_servers","search_domains","truncated"]) ||
+        data["version"]!=1 || !contains(["ready","unavailable"],data["configuration"]) || type(data["truncated"])!="bool" ||
+        type(data["rows"])!="array" || len(data["rows"])>32 || type(data["gateways"])!="array" || len(data["gateways"])>2 ||
+        type(data["dns_servers"])!="array" || len(data["dns_servers"])>8 || type(data["search_domains"])!="array" || len(data["search_domains"])>8 {
+        return false
+    }
+    names := []
+    for item in data["rows"] {
+        if !fields(item,["name","link","addresses"]) || !valid_interface_name(item["name"]) || contains(names,item["name"]) ||
+            !contains(["running","up","down"],item["link"]) || !valid_addresses(item["addresses"]) {
+            return false
+        }
+        names = append(names,item["name"])
+    }
+    families := []
+    for item in data["gateways"] {
+        if !fields(item,["family","address","interface"]) || !contains(["IPv4","IPv6"],item["family"]) ||
+            contains(families,item["family"]) || address_family(item["address"])!=item["family"] ||
+            (type(item["interface"])!="null" && !valid_interface_name(item["interface"])) {
+            return false
+        }
+        families = append(families,item["family"])
+    }
+    for address in data["dns_servers"] {
+        if address_family(address)=="" {
+            return false
+        }
+    }
+    for domain in data["search_domains"] {
+        if type(domain)!="string" || !regex_match(domain,"^[A-Za-z0-9_.-]{1,253}$") {
+            return false
+        }
+    }
+    return true
+}
+
+export func read_network_configuration() {
+    result := run_native_poll("network-configuration",{"timeout_ms":2500,"max_output_bytes":32768,"inherit_env":false})
+    if result["status"]!="ready" {
+        return {"status":result["status"]}
+    }
+    data := result["envelope"]
+    if data["status"]=="interface-query-failed" {
+        return {"status":"interface-query-failed"}
+    }
+    if data["status"]!="ready" || !valid_configuration(data) {
+        return {"status":"invalid-adapter-reading"}
+    }
+    return {"version":1,"status":"ready","interfaces":data["rows"],"gateways":data["gateways"],"dns_servers":data["dns_servers"],
+        "search_domains":data["search_domains"],"configuration":data["configuration"],"truncated":data["truncated"]}
+}

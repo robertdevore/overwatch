@@ -205,3 +205,6 @@ button.topology-node { display: block; width: 100%; text-align: left; background
 .adapter-limits { flex-basis: 100% }
 .adapter-limits form { align-items: end; margin-top: .5rem }
 .adapter-limits input { display: block; width: 10ch }
+
+#network-configuration dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: .35rem .75rem }
+#network-configuration dd { margin: 0; overflow-wrap: anywhere }

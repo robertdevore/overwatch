@@ -8,9 +8,12 @@
 #import <CoreBluetooth/CoreBluetooth.h>
 #import <CoreWLAN/CoreWLAN.h>
 #import <IOKit/IOKitLib.h>
+#import <SystemConfiguration/SystemConfiguration.h>
+#include <arpa/inet.h>
 #include <ifaddrs.h>
 #include <net/if.h>
 #include <net/route.h>
+#include <stddef.h>
 #include <sys/socket.h>
 #include <sys/sysctl.h>
 #include <sys/time.h>
@@ -68,6 +71,133 @@ static BOOL validInterfaceName(NSString *name) {
 static NSArray<NSString *> *boundedInterfaceNames(NSSet<NSString *> *names) {
     NSArray<NSString *> *sorted = [[names allObjects] sortedArrayUsingSelector:@selector(compare:)];
     return sorted.count <= 32 ? sorted : [sorted subarrayWithRange:NSMakeRange(0, 32)];
+}
+
+static const void *ipBytes(const struct sockaddr *address) {
+    if (address->sa_family == AF_INET && address->sa_len >= sizeof(struct sockaddr_in)) {
+        return &((const struct sockaddr_in *)address)->sin_addr;
+    }
+    if (address->sa_family == AF_INET6 && address->sa_len >= sizeof(struct sockaddr_in6)) {
+        return &((const struct sockaddr_in6 *)address)->sin6_addr;
+    }
+    return NULL;
+}
+
+static NSDictionary *interfaceAddress(const struct sockaddr *address, const struct sockaddr *netmask) {
+    if (!address) return nil;
+    const void *bytes = ipBytes(address);
+    char rendered[INET6_ADDRSTRLEN];
+    if (!bytes || !inet_ntop(address->sa_family, bytes, rendered, sizeof(rendered))) return nil;
+    BOOL v4 = address->sa_family == AF_INET;
+    NSNumber *prefix = nil;
+    if (netmask && (netmask->sa_family == AF_UNSPEC || netmask->sa_family == address->sa_family)) {
+        // Darwin may return a compact sockaddr with the zero mask tail omitted.
+        size_t first = v4 ? offsetof(struct sockaddr_in, sin_addr) : offsetof(struct sockaddr_in6, sin6_addr);
+        size_t length = v4 ? 4 : 16;
+        uint8_t mask[16] = {0};
+        if (netmask->sa_len > first) {
+            size_t provided = MIN(length, netmask->sa_len - first);
+            memcpy(mask, (const uint8_t *)netmask + first, provided);
+        }
+        NSUInteger bits = 0;
+        BOOL gap = NO;
+        BOOL contiguous = YES;
+        for (size_t offset = 0; offset < length; offset++) {
+            for (uint8_t bit = 0x80; bit; bit >>= 1) {
+                if (mask[offset] & bit) {
+                    if (gap) contiguous = NO;
+                    bits++;
+                } else {
+                    gap = YES;
+                }
+            }
+        }
+        if (contiguous) prefix = @(bits);
+    }
+    return @{@"family": v4 ? @"IPv4" : @"IPv6", @"address": @(rendered), @"prefix_length": prefix ?: NSNull.null};
+}
+
+static NSString *configurationIP(id value, int family) {
+    if (![value isKindOfClass:NSString.class]) return nil;
+    NSArray<NSString *> *parts = [value componentsSeparatedByString:@"%"];
+    if (parts.count > 2 || (parts.count == 2 && !validInterfaceName(parts[1]))) return nil;
+    uint8_t bytes[16];
+    if (family != AF_INET && inet_pton(AF_INET6, parts[0].UTF8String, bytes) == 1) return value;
+    if (family != AF_INET6 && parts.count == 1 && inet_pton(AF_INET, parts[0].UTF8String, bytes) == 1) return value;
+    return nil;
+}
+
+static void addGateway(NSMutableArray *rows, NSDictionary *configuration, int family) {
+    if (![configuration isKindOfClass:NSDictionary.class]) return;
+    NSString *address = configurationIP(configuration[@"Router"], family);
+    id interface = configuration[@"PrimaryInterface"];
+    if (!address) return;
+    BOOL named = [interface isKindOfClass:NSString.class] && validInterfaceName(interface);
+    [rows addObject:@{@"family": family == AF_INET ? @"IPv4" : @"IPv6", @"address": address,
+                       @"interface": named ? interface : NSNull.null}];
+}
+
+static NSArray *dnsValues(id values, BOOL domains, BOOL *truncated) {
+    NSMutableArray *out = [NSMutableArray array];
+    if (![values isKindOfClass:NSArray.class]) return out;
+    NSCharacterSet *domainChars = [NSCharacterSet characterSetWithCharactersInString:@"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._"];
+    for (id value in values) {
+        if (![value isKindOfClass:NSString.class] || ![value length] || [value length] > 253) continue;
+        BOOL valid = domains ? [value rangeOfCharacterFromSet:domainChars.invertedSet].location == NSNotFound
+                             : configurationIP(value, AF_UNSPEC) != nil;
+        if (valid && ![out containsObject:value]) {
+            if (out.count == 8) {
+                *truncated = YES;
+                break;
+            }
+            [out addObject:value];
+        }
+    }
+    return out;
+}
+
+static NSDictionary *networkConfiguration(void) {
+    struct ifaddrs *entries = NULL;
+    if (getifaddrs(&entries) != 0) return @{@"status": @"interface-query-failed", @"rows": @[]};
+    NSMutableDictionary<NSString *, NSMutableDictionary *> *interfaces = [NSMutableDictionary dictionary];
+    BOOL truncated = NO;
+    for (const struct ifaddrs *entry = entries; entry; entry = entry->ifa_next) {
+        if (!entry->ifa_name || (entry->ifa_flags & IFF_LOOPBACK)) continue;
+        NSString *name = @(entry->ifa_name);
+        if (!validInterfaceName(name)) continue;
+        NSMutableDictionary *row = interfaces[name];
+        if (!row) {
+            if (interfaces.count == 32) {
+                truncated = YES;
+                continue;
+            }
+            NSString *link = !(entry->ifa_flags & IFF_UP) ? @"down" : (entry->ifa_flags & IFF_RUNNING) ? @"running" : @"up";
+            row = [@{@"name": name, @"link": link, @"addresses": [NSMutableArray array]} mutableCopy];
+            interfaces[name] = row;
+        }
+        NSDictionary *address = interfaceAddress(entry->ifa_addr, entry->ifa_netmask);
+        NSMutableArray *addresses = row[@"addresses"];
+        if (address && ![addresses containsObject:address]) {
+            if (addresses.count < 8) [addresses addObject:address];
+            else truncated = YES;
+        }
+    }
+    freeifaddrs(entries);
+    NSMutableArray *rows = [NSMutableArray array];
+    for (NSString *name in [[interfaces allKeys] sortedArrayUsingSelector:@selector(compare:)]) [rows addObject:interfaces[name]];
+    NSArray *keys = @[@"State:/Network/Global/IPv4", @"State:/Network/Global/IPv6", @"State:/Network/Global/DNS"];
+    SCDynamicStoreRef store = SCDynamicStoreCreate(NULL, CFSTR("Overwatch"), NULL, NULL);
+    NSDictionary *configuration = store ? CFBridgingRelease(SCDynamicStoreCopyMultiple(store, (__bridge CFArrayRef)keys, NULL)) : nil;
+    if (store) CFRelease(store);
+    NSMutableArray *gateways = [NSMutableArray array];
+    addGateway(gateways, configuration[keys[0]], AF_INET);
+    addGateway(gateways, configuration[keys[1]], AF_INET6);
+    NSDictionary *dns = configuration[keys[2]];
+    if (![dns isKindOfClass:NSDictionary.class]) dns = nil;
+    NSArray *servers = dnsValues(dns[@"ServerAddresses"], NO, &truncated);
+    NSArray *domains = dnsValues(dns[@"SearchDomains"], YES, &truncated);
+    return @{@"version": @1, @"status": @"ready", @"rows": rows, @"gateways": gateways, @"dns_servers": servers,
+             @"search_domains": domains, @"configuration": configuration ? @"ready" : @"unavailable", @"truncated": @(truncated)};
 }
 
 static NSDictionary *trafficCounters(NSSet<NSString *> *active) {
@@ -369,6 +499,7 @@ int main(int argc, const char **argv) {
         }
         if ([module isEqualToString:@"network"]) result = network(selected,NO);
         if ([module isEqualToString:@"network-interfaces"]) result = network(nil,YES);
+        if ([module isEqualToString:@"network-configuration"]) result = networkConfiguration();
         if ([module isEqualToString:@"radio"]) result = radio();
         if ([module isEqualToString:@"resources"]) result = resources();
         if (!result) return 64;

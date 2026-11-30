@@ -68,6 +68,13 @@
       }
     },
     {
+      "name": "bounded current local network configuration",
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/network_configuration.py"
+      }
+    },
+    {
       "name": "named Kujo CLI entry point",
       "check": "output_contains",
       "params": {

@@ -1,3 +1,4 @@
+from src.network_configuration import read_network_configuration
 from src.module_interfaces import configure_module_interface, discover_module_interfaces
 from src.adapter_poll import configure_adapter_poll
 from src.module_observations import module_observation_types, configure_module_observations
@@ -585,6 +586,15 @@ server := server.route("GET", "/api/v1/availability-history", func(req) {
     }
     result["range_limited"] = since>requested
     return respond(200,result)
+})
+server := server.route("GET", "/api/v1/network-configuration", func(req) {
+    if !authorized(req) {
+        return denied()
+    }
+    if source_for(req)!="local" || has_key(req["query"],"since") || has_key(req["query"],"until") {
+        return respond(400,{"error":"Network configuration requires the current workstation view"})
+    }
+    return respond(200,read_network_configuration())
 })
 server := server.route("GET", "/api/v1/module-interfaces", func(req) {
     if !authorized(req) {

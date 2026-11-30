@@ -289,7 +289,73 @@ async function loadRegistryTopology() {
   }
 }
 
-byId("topology-tools").addEventListener("toggle", loadRegistryTopology);
+const networkConfiguration = byId("network-configuration");
+const networkConfigurationData = byId("network-configuration-data");
+const networkConfigurationStatus = byId("network-configuration-status");
+let networkConfigurationRequest = 0;
+
+function clearNetworkConfiguration() {
+  networkConfigurationRequest++;
+  networkConfigurationData.replaceChildren();
+  networkConfigurationStatus.textContent = "";
+}
+
+function currentNetworkView() {
+  return key && networkConfiguration.open && byId("topology-tools").open &&
+    byId("source").value === "local" && !query().has("since") && !query().has("until");
+}
+
+function renderNetworkConfiguration(data) {
+  const rows = element("dl");
+  const add = (label, value) => rows.append(element("dt", label), element("dd", value));
+  add("Default gateways", data.gateways.map(item =>
+    `${item.family} ${item.address}${item.interface ? ` · ${item.interface}` : ""}`).join(", ") || "None reported");
+  add("Primary DNS servers", data.dns_servers.join(", ") || "None reported");
+  add("DNS search domains", data.search_domains.join(", ") || "None reported");
+  for (const item of data.interfaces) {
+    const addresses = item.addresses.map(address => address.address +
+      (address.prefix_length === null ? "" : "/" + address.prefix_length)).join(", ");
+    add(`${item.name} · ${item.link}`, addresses || "No IP address");
+  }
+  networkConfigurationData.append(rows);
+}
+
+async function loadNetworkConfiguration() {
+  clearNetworkConfiguration();
+  if (!currentNetworkView()) {
+    if (key && networkConfiguration.open && byId("topology-tools").open) {
+      networkConfigurationStatus.textContent = "Available in the current workstation view.";
+    }
+    return;
+  }
+  const request = networkConfigurationRequest;
+  networkConfigurationStatus.textContent = "Reading local configuration…";
+  try {
+    const data = await api("network-configuration");
+    if (request !== networkConfigurationRequest || !currentNetworkView()) return;
+    if (data.status !== "ready") {
+      networkConfigurationStatus.textContent = "Local configuration unavailable.";
+      return;
+    }
+    renderNetworkConfiguration(data);
+    const notes = [];
+    if (data.configuration === "unavailable") notes.push("Gateway and DNS configuration unavailable.");
+    if (data.truncated) notes.push("Some entries exceeded the display limit.");
+    networkConfigurationStatus.textContent = notes.join(" ");
+  } catch (error) {
+    if (request === networkConfigurationRequest && currentNetworkView()) networkConfigurationStatus.textContent = error.message;
+  }
+}
+
+networkConfiguration.addEventListener("toggle", loadNetworkConfiguration);
+byId("network-configuration-refresh").addEventListener("click", loadNetworkConfiguration);
+byId("topology-tools").addEventListener("toggle", () => {
+  loadRegistryTopology();
+  if (!byId("topology-tools").open) {
+    networkConfiguration.open = false;
+    clearNetworkConfiguration();
+  }
+});
 byId("topology-scope-form").addEventListener("submit", event => {
   event.preventDefault();
   loadRegistryTopology();
@@ -1471,6 +1537,8 @@ byId("lock").addEventListener("click", () => {
   registryTopology.clear();
   routerTopology.clear();
   byId("topology-tools").open = false;
+  networkConfiguration.open = false;
+  clearNetworkConfiguration();
   byId("topology-scope-form").reset();
   byId("router-tools").open = false;
   routerPolicyForm.hidden = true;
@@ -1511,6 +1579,8 @@ function redraw() {
   baselineRequest++;
   baselineContext = undefined;
   byId("baseline-form").hidden = true;
+  networkConfiguration.open = false;
+  clearNetworkConfiguration();
   loadRouterSnapshots();
   loadArchive();
   clearReport();

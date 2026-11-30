@@ -32,6 +32,7 @@ Requests must target `127.0.0.1:<port>`. Static UI files require the expected Ho
 | GET | `/api/v1/observations` | `source`, optional `module`, `sensor`, `subject`, `metric` and `digest`, plus `after` sequence, `since` and `until` timestamps and `latest=1` for the most recent page |
 | POST | `/api/v1/module-intelligence` | Set `id` and `mode` in the current workstation view. Module status exposes the configured mode in `intelligence`. |
 | POST | `/api/v1/module-log` | Set `id` and `level` in the current workstation view. Use `debug`, `info`, `warn`, `error` or `null` to inherit. Module status exposes the override as `log_level`. |
+| GET | `/api/v1/network-configuration` | Read the current macOS IPv4/IPv6 interface configuration, default gateways, and primary DNS settings. Requires the current local view. |
 | GET | `/api/v1/module-interfaces` | Discover local interface names for `id=wifi` or `id=network` in the current workstation view. |
 | POST | `/api/v1/module-identity-policy` | Set the current workstation policy with `id` (`wifi` or `bluetooth`) and `policy` (`authorized` or `aggregate-only`). The modules response returns the active `identity_policy`. |
 | POST | `/api/v1/module-interface` | Set `id` and `interface` for Wi-Fi or network. Use `null` for automatic selection. |
