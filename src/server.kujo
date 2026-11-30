@@ -170,6 +170,7 @@ server := server.route("GET", "/wifi.js", func(req) { return static_file(req, "u
 server := server.route("GET", "/topology.js", func(req) { return static_file(req, "ui/topology.js", "text/javascript; charset=utf-8") })
 server := server.route("GET", "/spectrum.js", func(req) { return static_file(req, "ui/spectrum.js", "text/javascript; charset=utf-8") })
 server := server.route("GET", "/diagnostics.js", func(req) { return static_file(req, "ui/diagnostics.js", "text/javascript; charset=utf-8") })
+server := server.route("GET", "/activity.js", func(req) { return static_file(req, "ui/activity.js", "text/javascript; charset=utf-8") })
 server := server.route("GET", "/dashboard-layout.js", func(req) { return static_file(req, "ui/dashboard-layout.js", "text/javascript; charset=utf-8") })
 server := server.route("GET", "/api/v1/diagnostic-events", func(req) {
     if !authorized(req) {

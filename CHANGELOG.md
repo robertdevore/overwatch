@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Optional observation activity rings with source and time filters, reduced motion, and keyboard-accessible evidence and registry links.
+
 - Ten-minute native Wi-Fi, Bluetooth, network and TLS sensor qualification with concurrent API reads, scheduled jobs and verified restore.
 
 - Structured redacted health history, severity filtering, recovery guidance, and bounded collector restart after fatal signals.

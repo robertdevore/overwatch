@@ -618,6 +618,9 @@ def main():
                     assert len(east["samples"]) == 6 and east["quality"]["paired_samples"] == 6
                     assert east["channel_review"]["status"] == "validation-candidate"
                     assert expect(base, "/api/v1/wifi?asset=wifi-west", 200, key)["channel_review"]["status"] == "owned-binding-required"
+                    signals = expect(base, "/api/v1/observations?source=local&module=wifi&metric=signal&latest=1", 200, key)
+                    run(env, APP, "register", "activity-host", "Activity fixture workstation", "computer", "activity-lab")
+                    run(env, APP, "asset-evidence", "activity-host", "link", signals[-1]["digest"], "Activity view fixture")
                     run(dict(env, OVERWATCH_LOG_LEVEL="info"), APP, "supervisor-event", "OW-COLLECTOR-RETRY")
                     print(run(env, "node", "tests/browser.mjs", base, str(key_file)).strip())
             finally:

@@ -56,7 +56,7 @@ try {
   }
   async function evaluate(expression) {
     const result = await call("Runtime.evaluate", { expression, returnByValue: true });
-    if (result.exceptionDetails) throw new Error(result.exceptionDetails.text);
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
     return result.result.value;
   }
   await call("Runtime.enable");
@@ -75,6 +75,18 @@ try {
   await until(() => evaluate('!document.getElementById("diagnostic-log").textContent.includes("OW-COLLECTOR-RETRY")'));
   await evaluate('document.querySelector("#operational-diagnostics summary").click()');
   await until(() => evaluate('performance.getEntriesByType("resource").filter(entry => entry.name.includes("/api/v1/events")).length >= 2'));
+  await evaluate('document.querySelector("#activity-view summary").click()');
+  await until(() => evaluate('document.getElementById("activity-asset-list").textContent.includes("Activity fixture workstation")'));
+  assert.match(await evaluate('document.getElementById("activity-status").textContent'), /Live workstation/);
+  await evaluate('document.querySelector("#activity-asset-list button").click()');
+  await until(() => evaluate('document.getElementById("asset-title").textContent === "Activity fixture workstation"'));
+  await evaluate('document.getElementById("asset-inspector").close()');
+  await until(() => evaluate('(() => { const chart = document.getElementById("activity-chart"); return chart.width > 0 && chart.getContext("2d").getImageData(0, 0, chart.width, chart.height).data.some((value, index) => index % 4 === 3 && value > 0); })()'));
+  await evaluate('document.querySelector("#activity-rows tr button").focus()');
+  await call("Input.dispatchKeyEvent", { type: "keyDown", key: " ", code: "Space", windowsVirtualKeyCode: 32 });
+  await call("Input.dispatchKeyEvent", { type: "keyUp", key: " ", code: "Space", windowsVirtualKeyCode: 32 });
+  await until(() => evaluate('document.getElementById("evidence").open && document.getElementById("evidence-body").textContent.includes("local")'));
+  await evaluate('document.getElementById("evidence").close()');
   execFileSync("./overwatch", ["register", "browser-feed", "Feed delivery fixture", "computer", "lab"], { stdio: "ignore" });
   await until(() => evaluate('document.getElementById("assets").textContent.includes("Feed delivery fixture")'));
   await evaluate('document.querySelector("#bluetooth-tools summary").click()');
@@ -133,6 +145,9 @@ try {
   await evaluate('const mode = document.getElementById("source"); mode.value = "synthetic"; mode.dispatchEvent(new Event("change"));');
   await until(() => evaluate('document.getElementById("observation-count").textContent === "36"'));
   assert.equal(await evaluate('document.getElementById("source-status").textContent'), "Synthetic replay");
+  await until(() => evaluate('document.getElementById("activity-status").textContent.startsWith("Synthetic replay")'));
+  assert.equal(await evaluate('document.getElementById("activity-assets").hidden'), true);
+  assert.equal(await evaluate('document.querySelectorAll("#activity-rows tr").length'), 4);
   assert.equal(await evaluate('document.getElementById("observation-rate-tile").hidden'), true);
   assert.match(await evaluate('document.getElementById("chart").getAttribute("aria-label")'), /9 readings/);
   await evaluate('const picker = document.getElementById("series"); picker.value = Array.from(picker.options).find(option => option.text.includes("signal")).value; picker.dispatchEvent(new Event("change")); document.querySelector("#baseline-tools summary").click()');
@@ -184,6 +199,7 @@ try {
   await evaluate('const until = document.getElementById("until"); const cutoff = new Date(1780000700 * 1000); until.value = new Date(cutoff.getTime() - cutoff.getTimezoneOffset() * 60000).toISOString().slice(0, 19); until.dispatchEvent(new Event("change"));');
   await until(() => evaluate('document.getElementById("alert-panel").hidden && document.getElementById("findings").textContent.includes("Review activity after the playback cutoff")'));
   await until(() => evaluate('document.getElementById("alert-history-list").textContent.includes("No alert events in this view.")'));
+  assert.match(await evaluate('document.getElementById("activity-status").textContent'), /Synthetic replay playback/);
   await until(() => evaluate('document.getElementById("baseline-comparison").textContent.includes("Default rolling policy")'));
   assert.equal(await evaluate('document.getElementById("baseline-form").hidden'), true);
   await evaluate('document.querySelector("#baseline-tools summary").click()');
@@ -198,6 +214,10 @@ try {
   await evaluate('const moduleFilter = document.getElementById("module"); moduleFilter.value = "radio"; moduleFilter.dispatchEvent(new Event("change"));');
   await until(() => evaluate('!document.getElementById("radio-replay").hidden'));
   assert.match(await evaluate('document.getElementById("spectrum").getAttribute("aria-label")'), /Synthetic spectrum/);
+  assert.equal(await evaluate('document.querySelector("#activity-rows tr td").textContent'), "Radio");
+  assert.equal(await evaluate('document.querySelectorAll("#activity-rows tr").length'), 1);
+  await evaluate('(() => { const picker = document.getElementById("activity-window"); picker.value = "300"; picker.dispatchEvent(new Event("change")); })()');
+  assert.equal(await evaluate('document.querySelector("#activity-rows tr td:nth-child(2)").textContent'), "6");
   assert.match(await evaluate('document.getElementById("waterfall").getAttribute("aria-label")'), /18 sequential frames/);
   await evaluate('const radioBand = document.getElementById("radio-band"); radioBand.value = "high"; radioBand.dispatchEvent(new Event("change"));');
   assert.match(await evaluate('document.getElementById("radio-summary").textContent'), /100.4–102.7 MHz/);
@@ -250,12 +270,17 @@ try {
   await evaluate('document.getElementById("layout-load-saved").click(); document.getElementById("dashboard-layout-settings").close()');
   await call("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await until(() => evaluate("screen.width === 390"));
+  await evaluate('(() => { const source = document.getElementById("source"); source.value = "synthetic"; source.dispatchEvent(new Event("change")); document.getElementById("activity-view").open = true; })()');
+  await until(() => evaluate('!document.getElementById("activity-chart").hidden && document.getElementById("activity-chart").width > 0'));
+  assert.match(await evaluate('document.getElementById("activity-status").textContent'), /Synthetic replay/);
   const overflow = await evaluate('Array.from(document.querySelectorAll("main, .summary, .summary > div, .filters, .filters > div, .panels, .panel, .panel header select, .intro, .row")).filter(node => node.getBoundingClientRect().right > 390).map(node => [node.tagName, node.className, node.id, node.getBoundingClientRect().right])');
   assert.deepEqual(overflow, []);
   assert.equal(await evaluate('document.documentElement.scrollWidth <= 390'), true);
   await evaluate('document.getElementById("lock").click()');
   assert.equal(await evaluate('document.getElementById("workspace").hidden'), true);
   assert.equal(await evaluate('document.getElementById("evidence-body").textContent'), "");
+  assert.equal(await evaluate('document.getElementById("activity-rows").textContent'), "");
+  assert.equal(await evaluate('document.getElementById("activity-chart").width'), 0);
   assert.deepEqual(faults, []);
   console.log("Chromium dashboard flow passed");
 } finally {

@@ -18,3 +18,11 @@ Six layouts are built in.
 Load a preset or saved layout to edit a draft. Enter a name under **Save as** to keep a copy of its panel settings and choose **Apply layout** to save and activate the draft. Up to eight named layouts are available. Saving under the same name replaces that layout. Density and motion apply across layouts. Remove a saved layout and apply the change to remove it from storage. The dashboard loads the saved active layout after unlocking or restarting. Settings live in the workstation database alongside other local configuration.
 
 Dashboard layouts contain display preferences. Collectors, authorization, data-source and playback filters, and workflow schedules are controlled elsewhere in the command center. If another dashboard window saves a newer revision, reopen Layout settings to load that revision before applying a new draft.
+
+## Observation activity
+
+Open **Observation activity** inside Measurement history to see a radial timeline for the selected source and module. Choose a five-minute, fifteen-minute, or one-hour window. Live views end at the current time, synthetic replay ends at the latest loaded sample, and historical playback ends at the selected cutoff. The global start filter can shorten the interval.
+
+The four fixed directions distinguish modules. Radius shows age, with the newest time near the center. Dots increase in size with the number of observations in each time bin. Diamonds indicate recorded events and older marks fade. A brief expanding ring highlights new activity when motion is enabled. The view honors both the OS preference and the dashboard's **Reduced** setting.
+
+The activity table shows good and limited observation counts and event counts. Select a module's latest observation to inspect its retained evidence. The all-module local view can show registered assets whose verified evidence falls in the interval. Asset labels link to the registry. The scope and time interval appear above the chart, along with a notice when the latest-250 response cap is reached.

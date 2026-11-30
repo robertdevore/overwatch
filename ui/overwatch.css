@@ -169,3 +169,8 @@ button.topology-node { display: block; width: 100%; text-align: left; background
 #diagnostic-history > summary { cursor: pointer }
 #diagnostic-log { padding-inline-start: 1.25rem }
 #diagnostic-log li { overflow-wrap: anywhere; margin-block: .55rem }
+
+#activity-view > summary { cursor: pointer; padding: .7rem 1rem; border-top: 1px solid var(--line); font-weight: 650 }
+#activity-chart { height: 248px; margin: .5rem 0; background: var(--bg); border-radius: 4px }
+#activity-guide { margin-bottom: .75rem }
+#activity-assets ul { display: flex; flex-wrap: wrap; gap: .5rem; padding: 0; list-style: none }

@@ -12,6 +12,7 @@
 <script defer src="/event-feed.js"></script>
 <script defer src="/diagnostics.js"></script>
 <script defer src="/dashboard-layout.js"></script>
+<script defer src="/activity.js"></script>
 <script defer src="/overwatch.js"></script>
 </head>
 <body>
@@ -68,6 +69,17 @@
       <section class="panel" id="history-panel">
         <header><h2>Measurement history</h2><label for="series">Series</label><select id="series"></select></header>
         <div class="plot"><canvas id="chart" role="img"></canvas><p id="no-series">No measurements in this view.</p></div>
+        <details id="activity-view">
+          <summary>Observation activity</summary>
+          <div class="plot">
+            <label>Activity window <select id="activity-window"><option value="300">5 minutes</option><option value="900" selected>15 minutes</option><option value="3600">1 hour</option></select></label>
+            <p id="activity-status" role="status"></p>
+            <canvas id="activity-chart" role="img" aria-label="Observation activity rings" aria-describedby="activity-guide activity-status" hidden></canvas>
+            <p id="activity-guide">Nearer the center is more recent. Larger dots show more observations, diamonds show recorded events, and older marks fade. The four directions separate modules. The display measures activity over time.</p>
+            <div class="scroll"><table id="activity-summary" hidden><thead><tr><th>Module</th><th>Good</th><th>Limited</th><th>Events</th><th>Latest observation</th></tr></thead><tbody id="activity-rows"></tbody></table></div>
+            <div id="activity-assets" hidden><h3>Registered assets with linked evidence</h3><ul id="activity-asset-list"></ul></div>
+          </div>
+        </details>
       </section>
       <section class="panel" id="module-panel">
         <header><h2>Collection modules</h2></header>

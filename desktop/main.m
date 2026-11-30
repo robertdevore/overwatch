@@ -219,7 +219,9 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
         return;
     }
     NSString *script = selected
-        ? @"!document.querySelector('#workspace').hidden && document.querySelector('#observation-count').textContent === '36'"
+        ? @"(() => { if (document.querySelector('#workspace').hidden || document.querySelector('#observation-count').textContent !== '36') return false;"
+         " const activity = document.querySelector('#activity-view'); if (!activity.open) activity.open = true;"
+         " return !document.querySelector('#activity-summary').hidden && document.querySelectorAll('#activity-rows tr').length === 4; })()"
         : @"(() => { if (document.querySelector('#workspace').hidden) return false; const source = document.querySelector('#source'); source.value = 'synthetic'; source.dispatchEvent(new Event('change')); return true; })()";
     if (self.emptySmoke) {
         script = @"!document.querySelector('#workspace').hidden && document.querySelector('#observation-count').textContent === '0'";
@@ -228,7 +230,7 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
         BOOL success = !error && [value isEqual:@YES];
         if (success && (selected || self.emptySmoke)) {
             puts(self.emptySmoke ? "Desktop WebKit rendered a fresh private workstation" :
-                "Desktop WebKit rendered the authenticated 36-sample synthetic replay");
+                "Desktop WebKit rendered the authenticated 36-sample synthetic replay and activity summary");
             self.exitStatus = 0;
             [NSApp terminate:nil];
         } else {

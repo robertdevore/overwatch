@@ -960,6 +960,8 @@ function chart() {
   canvas.setAttribute("aria-label", `${byId("series").value}. ${points.length} readings from ${time(first)} through ${time(last)}. Minimum ${low}, maximum ${high}. Exact measurements appear in the observation log.`);
 }
 
+const activityView = createActivityView({ names, time, inspect: viewEvidence, inspectAsset });
+
 const diagnosticsPanel = createDiagnosticsPanel(api);
 const eventFeed = createEventFeed(refresh, diagnosticsPanel.connection);
 byId("operational-diagnostics").addEventListener("toggle", () => {
@@ -1032,6 +1034,7 @@ async function refresh() {
     ]);
     if (generation !== requestGeneration) return;
     rows = readings;
+    activityView.update(params, module, readings, events, assets);
     bluetoothHealth = modules.find(module => module.id === "bluetooth");
     bluetoothPanel.load(params, bluetoothHealth, readings);
     wifiPanel.load(rows, params);
@@ -1108,6 +1111,7 @@ async function refresh() {
   } catch (error) {
     if (generation === requestGeneration) {
       showError(error.message);
+      activityView.clear("Observation activity is unavailable.");
       byId("connection").textContent = "Connection unavailable";
     }
   } finally {
@@ -1131,6 +1135,8 @@ byId("lock").addEventListener("click", () => {
   key = "";
   dashboardLayout.reset();
   diagnosticsPanel.reset();
+  activityView.clear();
+  byId("activity-view").open = false;
   byId("operational-diagnostics").open = false;
   eventFeed.stop();
   generation++;
@@ -1181,6 +1187,7 @@ byId("lock").addEventListener("click", () => {
 });
 function redraw() {
   generation++;
+  activityView.clear("Loading observation activity…");
   clearAsset();
   followLiveEvents();
   wifiPanel.clear();
