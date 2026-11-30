@@ -2,7 +2,7 @@
 
 ## Observation v1
 
-The normalized observation includes `version`, `sensor`, `module`, `subject`, `metric`, `unit`, `ts`, `value`, `quality` and `source`. The database assigns a monotonically growing sequence and records ingestion time and payload digest. Times are Unix seconds. Sources are `local` and `synthetic`. Quality is `good` or `limited`. The registered local collector accepts only `workstation` as subject. A measurement more than 120 seconds ahead of the host clock is invalid. Source and metric bounds are enforced in Kujo. Receiver-generated `sensor_contact_age` records report elapsed seconds at a configured outage or zero when contact resumes. Authenticated remote messages cannot submit that metric. The configured router monitor records `gateway_health` states 0 online, 1 degraded and 2 down from a scoped poll.
+The [normalized observation schema](../schemas/observation.schema.json) includes `version`, `sensor`, `module`, `subject`, `metric`, `unit`, `ts`, `value`, `quality` and `source`. The database assigns a monotonically growing sequence and records ingestion time and payload digest. Times are Unix seconds. Sources are `local`, `router`, `sensor` and `synthetic`. Quality is `good` or `limited`. The registered local collector accepts only `workstation` as subject. A measurement more than 120 seconds ahead of the host clock is invalid. Source and metric bounds are enforced in Kujo. Receiver-generated `sensor_contact_age` records report elapsed seconds at a configured outage or zero when contact resumes. Authenticated remote messages cannot submit that metric. The configured router monitor records `gateway_health` states 0 online, 1 degraded and 2 down from a scoped poll.
 
 ## Loopback HTTP v1
 

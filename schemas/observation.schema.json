@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Overwatch normalized observation v1",
+  "description": "The stored observation payload. Source authorization, metric and unit combinations, series restrictions, clock limits and acquisition policy are checked by the Kujo ingestion service.",
+  "type": "object",
+  "required": [
+    "version",
+    "sensor",
+    "module",
+    "subject",
+    "metric",
+    "unit",
+    "ts",
+    "value",
+    "quality",
+    "source"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "const": 1 },
+    "sensor": { "type": "string", "pattern": "^[a-zA-Z0-9_.-]{1,64}$" },
+    "module": { "enum": ["wifi", "bluetooth", "network", "radio"] },
+    "subject": { "type": "string", "pattern": "^[a-zA-Z0-9_.-]{1,64}$" },
+    "metric": { "type": "string", "minLength": 1 },
+    "unit": { "type": "string", "minLength": 1 },
+    "ts": { "type": "integer", "minimum": 1, "description": "Unix seconds at acquisition." },
+    "value": { "type": "number", "minimum": -200, "maximum": 1000000000 },
+    "quality": { "enum": ["good", "limited"] },
+    "source": { "enum": ["local", "router", "sensor", "synthetic"] }
+  }
+}

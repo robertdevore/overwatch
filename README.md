@@ -2,7 +2,7 @@
 
 Overwatch is a local-first workstation for authorized wireless and infrastructure diagnostics, written in Kujo. It collects explicitly enabled workstation metrics, stores local history, detects changes with a transparent rolling baseline, and traces findings to retained measurements. The command center runs in the native macOS app or in a browser over an authenticated loopback API.
 
-This checkout is a workstation preview. Review [platform coverage](docs/compatibility.md) and [release status](CHANGELOG.md) before relying on it.
+This checkout is a workstation preview. Review [platform coverage](docs/compatibility.md) and [release qualification](docs/acceptance.md) before relying on it.
 
 ## Install and start
 
