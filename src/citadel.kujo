@@ -1,3 +1,4 @@
+from src.registry import valid_asset_category
 from src.store import failed
 from src.service import finding_page, history_filter
 from src.reporting import generate_report, report_definition
@@ -132,7 +133,7 @@ func events_packet(db,source,since,until,profile,key) {
 }
 
 func asset_packet(db,id,until,profile,key) {
-    rows := db_query(db,"SELECT category,CAST(created AS INTEGER) AS created FROM assets WHERE id=? AND created<?",[id,until])
+    rows := db_query(db,"SELECT r.category,CAST(a.created AS INTEGER) AS created FROM assets a JOIN asset_revisions r ON r.id=(SELECT id FROM asset_revisions WHERE asset=a.id AND recorded_at<? ORDER BY recorded_at DESC,id DESC LIMIT 1) WHERE a.id=? AND a.created<? AND r.authorization!='revoked'",[until,id,until])
     if failed(rows) {
         return {"error":"storage-error"}
     }
@@ -268,7 +269,7 @@ func row_valid(row,payload) {
         return false
     }
     if kind=="assets" {
-        return exact_fields(row,["category","at","ref"]) && contains(["computer","router","access-point","sensor","peripheral","receiver","other"],row["category"]) && observation_stamp(row["at"],payload,true)
+        return exact_fields(row,["category","at","ref"]) && valid_asset_category(row["category"]) && observation_stamp(row["at"],payload,true)
     }
     if kind=="findings" {
         if !exact_fields(row,["module","at","severity","confidence","method","state","ref"]) || !contains(modules,row["module"]) || !observation_stamp(row["at"],payload,false) || row["confidence"]!="limited" || !contains(["open","acknowledged","resolved","dismissed","false-positive"],row["state"]) {

@@ -1,0 +1,58 @@
+from src.store import connection, failed, migrate
+from src.service import register_asset, configure_module
+from src.observations import ingest
+from src.sensors import enroll_sensor
+from src.registry import asset_detail, asset_list, revise_asset, change_asset_evidence
+from src.correlation import configure_dependency, dependencies
+from src.topology import registry_topology
+from src.timeline import timeline
+
+db := connection()
+assert(!failed(db) && migrate(db),"initialize asset registry")
+assert(register_asset(db,"lab-host","Original host","computer","lab")=="registered","register owner-authorized device")
+assert(register_asset(db,"monitor","Monitor","computer","lab")=="registered","register second authorized device")
+assert(register_asset(db,"gateway","Gateway","router","lab")=="registered","register upstream device")
+assert(register_asset(db,"camera","Camera","camera","lab")=="registered","accept additional categories")
+token := "0000000000000000000000000000000000000000000000000000000000000000"
+assert(enroll_sensor(db,"probe","Probe","lab",["network"],token)=="updated","enroll sensor in asset scope")
+assert(enroll_sensor(db,"outside","Outside","other",["network"],token)=="updated","enroll separate scope")
+clock := to_int(now())
+original := asset_detail(db,"lab-host",clock)
+assert(original["authorization"]=="authorized" && original["identity_confidence"]=="declared","preserve authorization provenance")
+correction := {"revision":original["revision"],"reason":"Label and scope review","label":"Lab host","authorization":"owned","identity_confidence":"operator-confirmed","profile":{"manufacturer":"Fixture Co.","model":"Fixture host","interfaces":["en0"],"network_identifiers":["private alias"],"bluetooth_identifiers":["owned peripheral alias"],"expected_availability":"continuous","operating_characteristics":"Lab workload","sensors":["probe"],"tags":["critical"],"notes":"Owner-only note"}}
+assert(revise_asset(db,"lab-host",{"revision":original["revision"],"reason":"Wrong scope","profile":{"sensors":["outside"]}})=="invalid-association","reject out-of-scope sensor association")
+assert(revise_asset(db,"lab-host",correction)=="updated","save explicit owner correction")
+assert(revise_asset(db,"lab-host",correction)=="conflict","stale write cannot overwrite")
+asset := asset_detail(db,"lab-host",to_int(now()))
+assert(len(asset["history"])==2 && asset["profile"]["sensors"]==["probe"] && asset["profile"]["notes"]=="Owner-only note","load private profile and revision history")
+assert(contains(to_json(asset_list(db,"lab",to_int(now()),10)),"Owner-only note")==0,"list does not expose private details")
+assert(configure_dependency(db,"lab-host","gateway","add")=="updated","record operator-declared dependency")
+assert(configure_module(db,"network",1,15)=="updated","enable owned host sample")
+row := {"module":"network","subject":"workstation","metric":"interfaces_up","unit":"count","value":4,"quality":"good","ts":clock-30}
+assert(ingest(db,row,"local")=="stored","store local host sample")
+assert(ingest(db,row,"synthetic")=="stored","store replay sample separately")
+refs := db_query(db,"SELECT source,digest FROM observations ORDER BY source",[])
+digest := refs[0]["digest"]
+assert(change_asset_evidence(db,"lab-host","link",refs[1]["digest"],"Synthetic observation")=="ineligible-evidence","exclude synthetic identity confirmation")
+assert(change_asset_evidence(db,"camera","link",digest,"Unrelated asset")=="ineligible-evidence","host metrics cannot authenticate arbitrary equipment")
+assert(change_asset_evidence(db,"lab-host","link",digest,"Explicit workstation identity")=="updated","record one authorized interpretation")
+assert(change_asset_evidence(db,"monitor","link",digest,"Conflicting identity")=="conflict","same sample cannot confirm two identities")
+linked := asset_detail(db,"lab-host",to_int(now()))
+assert(linked["last_verified_observation"]==clock-30 && linked["observation_links"][0]["retained"]==1,"project verified observation")
+assert(!failed(db_execute(db,"UPDATE assets SET created=? WHERE id='lab-host'",[clock-20])),"set deterministic historical registration")
+assert(!failed(db_execute(db,"UPDATE asset_revisions SET recorded_at=CASE WHEN id=? THEN ? ELSE ? END WHERE asset='lab-host'",[original["revision"],clock-20,clock-10])),"set historical edit cutoff")
+assert(!failed(db_execute(db,"UPDATE asset_evidence SET linked_at=? WHERE asset='lab-host'",[clock-5])),"set historical link cutoff")
+past := asset_detail(db,"lab-host",clock-15)
+assert(past["label"]=="Original host" && len(past["history"])==1 && len(past["observation_links"])==0,"historical view excludes later edits and links")
+assert(change_asset_evidence(db,"lab-host","unlink",digest,"Correct original attribution")=="updated","record link correction")
+assert(change_asset_evidence(db,"lab-host","link",digest,"Reconfirm owner attribution")=="updated","explicit relink changes only current state")
+assert(revise_asset(db,"lab-host",{"revision":asset["revision"],"reason":"Owner withdrew authorization","authorization":"revoked"})=="updated","revoke registry authorization")
+revoked := asset_detail(db,"lab-host",to_int(now()))
+assert(revoked["authorization"]=="revoked" && type(revoked["last_verified_observation"])=="null","revoke in-use links")
+assert(len(dependencies(db))==0 && configure_dependency(db,"lab-host","gateway","add")=="dependency-unchanged","retire live dependency edges")
+assert(change_asset_evidence(db,"lab-host","link",digest,"Stale authorization")=="missing","refuse evidence on revoked registry entry")
+assert(!failed(db_execute(db,"DELETE FROM observations WHERE digest=?",[digest])),"expire raw sample")
+expired := asset_detail(db,"lab-host",to_int(now()))
+assert(expired["observation_links"][0]["retained"]==0 && len(expired["observation_links"])==2,"retain link audit without raw observation")
+assert(contains(to_json(timeline(db,"local","",0,to_int(now()))),"asset-revised"),"registry changes appear in local timeline")
+print("Overwatch registry checks passed")

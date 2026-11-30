@@ -1,0 +1,272 @@
+from src.store import failed
+from src.observations import valid_identifier, verify_record
+
+export func valid_asset_category(category) {
+    return contains(["computer","mobile-device","router","access-point","server","camera","iot-device","bluetooth-peripheral","sensor","sdr-receiver","development-board","other","peripheral","receiver"],category)
+}
+
+const text_limits = {"manufacturer":120,"model":120,"operating_characteristics":512,"notes":1024}
+const list_fields = ["interfaces","network_identifiers","bluetooth_identifiers","sensors","routers","tags"]
+
+func apply_profile_patch(db,patch,profile,scope) {
+    for field in keys(patch) {
+        value := patch[field]
+        if has_key(text_limits,field) {
+            if type(value)!="string" || len(value)>text_limits[field] {
+                return "invalid"
+            }
+        } else if field=="expected_availability" {
+            if !contains(["unspecified","continuous","scheduled","on-demand"],value) {
+                return "invalid"
+            }
+        } else if contains(list_fields,field) {
+            if type(value)!="array" || len(value)>16 {
+                return "invalid"
+            }
+            seen := []
+            for entry in value {
+                if type(entry)!="string" || len(trim(entry))==0 || len(entry)>96 || contains(seen,entry) {
+                    return "invalid"
+                }
+                if contains(["routers","sensors","tags"],field) && !valid_identifier(entry) {
+                    return "invalid"
+                }
+                seen = append(seen,entry)
+            }
+            if contains(["sensors","routers"],field) {
+                sql := "SELECT count(*) AS total FROM router_profiles WHERE id IN (SELECT value FROM json_each(?))"
+                params := [to_json(value)]
+                if field=="sensors" {
+                    sql = "SELECT count(*) AS total FROM sensors WHERE id IN (SELECT value FROM json_each(?)) AND scope=? AND revoked_at IS NULL"
+                    params = append(params,scope)
+                }
+                allowed := db_query(db,sql,params)
+                if failed(allowed) {
+                    return "storage-error"
+                }
+                if allowed[0]["total"]!=len(value) {
+                    return "invalid-association"
+                }
+            }
+        } else {
+            return "invalid"
+        }
+        profile[field] = value
+    }
+    return profile
+}
+
+func abort_change(db,status) {
+    db_rollback(db)
+    return status
+}
+
+func finish_change(db) {
+    if failed(db_commit(db)) {
+        return abort_change(db,"storage-error")
+    }
+    return "updated"
+}
+
+func valid_reason(reason) {
+    return type(reason)=="string" && len(trim(reason))>0 && len(reason)<=256
+}
+
+export func revise_asset(db,id,request) {
+    if !valid_identifier(id) || type(request)!="dict" || has_key(request,"revision")==0 || has_key(request,"reason")==0 ||
+        type(request["revision"])!="int" || request["revision"]<1 || !valid_reason(request["reason"]) {
+        return "invalid"
+    }
+    for field in keys(request) {
+        if !contains(["revision","reason","label","category","authorization","identity_confidence","profile"],field) {
+            return "invalid"
+        }
+    }
+    if (has_key(request,"label") && (type(request["label"])!="string" || len(trim(request["label"]))==0 || len(request["label"])>120)) ||
+        (has_key(request,"category") && !valid_asset_category(request["category"])) ||
+        (has_key(request,"authorization") && !contains(["owned","authorized","revoked"],request["authorization"])) ||
+        (has_key(request,"identity_confidence") && !contains(["declared","operator-confirmed"],request["identity_confidence"])) ||
+        (has_key(request,"profile") && type(request["profile"])!="dict") {
+        return "invalid"
+    }
+    if failed(db_begin_immediate(db)) {
+        return "storage-error"
+    }
+    rows := db_query(db,"SELECT r.*,a.scope FROM asset_revisions r JOIN assets a ON a.id=r.asset WHERE a.id=? ORDER BY r.id DESC LIMIT 1",[id])
+    if failed(rows) {
+        return abort_change(db,"storage-error")
+    }
+    if len(rows)==0 {
+        return abort_change(db,"missing")
+    }
+    current := rows[0]
+    if current["id"]!=request["revision"] {
+        return abort_change(db,"conflict")
+    }
+    profile := parse_json(current["profile"])
+    if type(profile)!="dict" {
+        return abort_change(db,"storage-error")
+    }
+    if has_key(request,"profile") {
+        patched := apply_profile_patch(db,request["profile"],profile,current["scope"])
+        if type(patched)!="dict" {
+            return abort_change(db,patched)
+        }
+        profile = patched
+    }
+    for field in ["label","category","authorization","identity_confidence"] {
+        if has_key(request,field) {
+            current[field] = request[field]
+        }
+    }
+    saved := db_query(db,"INSERT INTO asset_revisions(asset,recorded_at,label,category,authorization,identity_confidence,profile,reason) SELECT ?,unixepoch(),?,?,?,?,?,? WHERE (SELECT count(*) FROM asset_revisions WHERE asset=?)<256 RETURNING id",
+        [id,current["label"],current["category"],current["authorization"],current["identity_confidence"],to_json(profile),trim(request["reason"]),id])
+    if failed(saved) {
+        return abort_change(db,"storage-error")
+    }
+    if len(saved)==0 {
+        return abort_change(db,"capacity")
+    }
+    if failed(db_execute(db,"UPDATE assets SET label=?,category=?,authorization=? WHERE id=?",[current["label"],current["category"],current["authorization"],id])) {
+        return abort_change(db,"storage-error")
+    }
+    if current["authorization"]=="revoked" {
+        if failed(db_execute(db,"UPDATE asset_evidence SET unlinked_at=unixepoch(),unlink_reason='authorization revoked' WHERE asset=? AND unlinked_at IS NULL",[id])) ||
+            failed(db_execute(db,"DELETE FROM asset_dependencies WHERE dependent=? OR upstream=?",[id,id])) {
+            return abort_change(db,"storage-error")
+        }
+    }
+    return finish_change(db)
+}
+
+# Links identify one trusted, retained sample chosen by the operator. The raw
+# identifier and the approved registry ID are never inferred to be equivalent.
+func linkable(db,asset,sample) {
+    if !verify_record(sample) || sample["quality"]!="good" || sample["ts"]>to_int(now()) {
+        return false
+    }
+    profile := parse_json(asset["profile"])
+    if type(profile)!="dict" {
+        return false
+    }
+    source := sample["source"]
+    if source=="sensor" && sample["metric"]!="sensor_contact_age" && sample["subject"]==sample["sensor"] &&
+        has_key(profile,"sensors") && contains(profile["sensors"],sample["sensor"]) {
+        rows := db_query(db,"SELECT id FROM sensors WHERE id=? AND scope=? AND revoked_at IS NULL",[sample["sensor"],asset["scope"]])
+        if failed(rows) {
+            return rows
+        }
+        return len(rows)==1
+    }
+    if source=="router" && has_key(profile,"routers") && contains(profile["routers"],sample["sensor"]) {
+        return contains(["gateway_latency","gateway_loss","gateway_health"],sample["metric"])
+    }
+    if source=="local" && sample["sensor"]=="local" {
+        if sample["subject"]=="workstation" {
+            return asset["category"]=="computer" && contains(["interfaces_up","signal"],sample["metric"])
+        }
+        if sample["metric"]=="ble_seen" && sample["value"]==1 {
+            rows := db_query(db,"SELECT id FROM bluetooth_equipment WHERE 'bt-'||id=? AND revoked_at IS NULL",[sample["subject"]])
+            if failed(rows) {
+                return rows
+            }
+            return len(rows)==1
+        }
+    }
+    return false
+}
+
+export func change_asset_evidence(db,id,action,digest,reason) {
+    if !valid_identifier(id) || !contains(["link","unlink"],action) || type(digest)!="string" || !regex_match(digest,"^[a-f0-9]{64}$") || !valid_reason(reason) {
+        return "invalid"
+    }
+    if action=="unlink" {
+        changed := db_query(db,"UPDATE asset_evidence SET unlinked_at=unixepoch(),unlink_reason=? WHERE asset=? AND digest=? AND unlinked_at IS NULL RETURNING id",[trim(reason),id,digest])
+        if failed(changed) {
+            return "storage-error"
+        }
+        if len(changed)==0 {
+            return "missing"
+        }
+        return "updated"
+    }
+    if failed(db_begin_immediate(db)) {
+        return "storage-error"
+    }
+    assets := db_query(db,"SELECT a.*,r.profile FROM assets a JOIN asset_revisions r ON r.id=(SELECT id FROM asset_revisions WHERE asset=a.id ORDER BY id DESC LIMIT 1) WHERE a.id=? AND a.authorization!='revoked'",[id])
+    samples := db_query(db,"SELECT * FROM observations WHERE digest=?",[digest])
+    if failed(assets) || failed(samples) {
+        return abort_change(db,"storage-error")
+    }
+    if len(assets)==0 || len(samples)==0 {
+        return abort_change(db,"missing")
+    }
+    sample := samples[0]
+    qualified := linkable(db,assets[0],sample)
+    if failed(qualified) {
+        return abort_change(db,"storage-error")
+    }
+    if !qualified {
+        return abort_change(db,"ineligible-evidence")
+    }
+    changed := db_query(db,"INSERT INTO asset_evidence(asset,digest,source,module,sensor,subject,observed_at,linked_at,reason) SELECT ?,?,?,?,?,?,?,unixepoch(),? WHERE (SELECT count(*) FROM asset_evidence WHERE asset=?)<512 ON CONFLICT DO NOTHING RETURNING id",
+        [id,digest,sample["source"],sample["module"],sample["sensor"],sample["subject"],sample["ts"],trim(reason),id])
+    if failed(changed) {
+        return abort_change(db,"storage-error")
+    }
+    if len(changed)==0 {
+        return abort_change(db,"conflict")
+    }
+    return finish_change(db)
+}
+
+export func asset_list(db,scope,until,limit) {
+    sql := "SELECT a.id,a.scope,a.created,r.label,r.category,r.authorization,r.identity_confidence,r.id AS revision,(SELECT MAX(e.observed_at) FROM asset_evidence e WHERE e.asset=a.id AND e.linked_at<=? AND (e.unlinked_at IS NULL OR e.unlinked_at>?)) AS last_verified_observation FROM assets a JOIN asset_revisions r ON r.id=(SELECT id FROM asset_revisions WHERE asset=a.id AND recorded_at<=? ORDER BY recorded_at DESC,id DESC LIMIT 1) WHERE a.created<? AND (?='' OR a.scope=?) ORDER BY a.scope,a.id LIMIT ?"
+    return db_query(db,sql,[until,until,until,until+1,scope,scope,limit])
+}
+
+func asset_snapshot(db,id,until) {
+    sql := "SELECT a.id,a.scope,a.created,r.label,r.category,r.authorization,r.identity_confidence,r.id AS revision,r.recorded_at,r.profile FROM assets a JOIN asset_revisions r ON r.id=(SELECT id FROM asset_revisions WHERE asset=a.id AND recorded_at<=? ORDER BY recorded_at DESC,id DESC LIMIT 1) WHERE a.id=? AND a.created<?"
+    rows := db_query(db,sql,[until,id,until+1])
+    if failed(rows) {
+        return {"error":"storage-error"}
+    }
+    if len(rows)==0 {
+        return {"error":"missing"}
+    }
+    asset := rows[0]
+    asset["profile"] = parse_json(asset["profile"])
+    history := db_query(db,"SELECT id AS revision,recorded_at,label,category,authorization,identity_confidence,profile,reason FROM asset_revisions WHERE asset=? AND recorded_at<=? ORDER BY recorded_at DESC,id DESC LIMIT 256",[id,until])
+    evidence := db_query(db,"SELECT e.digest,e.source,e.module,e.sensor,e.subject,e.observed_at,e.linked_at,e.reason,CASE WHEN e.unlinked_at<=? THEN e.unlinked_at END AS unlinked_at,CASE WHEN e.unlinked_at<=? THEN e.unlink_reason END AS unlink_reason,EXISTS(SELECT 1 FROM observations o WHERE o.digest=e.digest) AS retained FROM asset_evidence e WHERE e.asset=? AND e.linked_at<=? ORDER BY (e.unlinked_at IS NOT NULL AND e.unlinked_at<=?),e.observed_at DESC,e.id DESC LIMIT 512",[until,until,id,until,until])
+    if failed(history) || failed(evidence) || type(asset["profile"])!="dict" {
+        return {"error":"storage-error"}
+    }
+    revisions := []
+    for row in history {
+        row["profile"] = parse_json(row["profile"])
+        revisions = append(revisions,row)
+    }
+    asset["history"] = revisions
+    asset["observation_links"] = evidence
+    asset["last_verified_observation"] = null
+    if len(evidence)>0 && type(evidence[0]["unlinked_at"])=="null" {
+        asset["last_verified_observation"] = evidence[0]["observed_at"]
+    }
+    return asset
+}
+
+export func asset_detail(db,id,until) {
+    if failed(db_begin(db)) {
+        return {"error":"storage-error"}
+    }
+    result := asset_snapshot(db,id,until)
+    if has_key(result,"error") {
+        db_rollback(db)
+        return result
+    }
+    if failed(db_commit(db)) {
+        db_rollback(db)
+        return {"error":"storage-error"}
+    }
+    return result
+}

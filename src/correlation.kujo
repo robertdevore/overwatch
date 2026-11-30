@@ -28,7 +28,7 @@ export func configure_dependency(db,dependent,upstream,action) {
         return "invalid"
     }
     # Reachability is used only when editing the registry. Correlation uses direct edges.
-    sql := "WITH RECURSIVE ancestors(id) AS (SELECT ? UNION SELECT d.upstream FROM asset_dependencies d JOIN ancestors a ON d.dependent=a.id) INSERT INTO asset_dependencies(dependent,upstream,created) SELECT a.id,b.id,unixepoch() FROM assets a JOIN assets b ON b.scope=a.scope WHERE a.id=? AND b.id=? AND NOT EXISTS(SELECT 1 FROM ancestors WHERE id=a.id) AND (SELECT count(*) FROM asset_dependencies WHERE dependent=a.id)<8 AND (SELECT count(*) FROM asset_dependencies WHERE upstream=b.id)<32 ON CONFLICT DO NOTHING RETURNING dependent"
+    sql := "WITH RECURSIVE ancestors(id) AS (SELECT ? UNION SELECT d.upstream FROM asset_dependencies d JOIN ancestors a ON d.dependent=a.id) INSERT INTO asset_dependencies(dependent,upstream,created) SELECT a.id,b.id,unixepoch() FROM assets a JOIN assets b ON b.scope=a.scope WHERE a.id=? AND b.id=? AND a.authorization!='revoked' AND b.authorization!='revoked' AND NOT EXISTS(SELECT 1 FROM ancestors WHERE id=a.id) AND (SELECT count(*) FROM asset_dependencies WHERE dependent=a.id)<8 AND (SELECT count(*) FROM asset_dependencies WHERE upstream=b.id)<32 ON CONFLICT DO NOTHING RETURNING dependent"
     args := [upstream,dependent,upstream]
     if action=="remove" {
         sql = "DELETE FROM asset_dependencies WHERE dependent=? AND upstream=? RETURNING dependent"
@@ -62,7 +62,7 @@ func recurring_pair(db,record,peer,seconds) {
 
 # Candidate subjects are limited to the same subject, direct parents, and peers
 # with an explicitly registered shared parent. The recorded snapshot is immutable.
-const neighborhood = "WITH neighborhood(subject,kind,upstream,weight) AS (SELECT subject,CASE WHEN EXISTS(SELECT 1 FROM assets WHERE id=subject) THEN 'authorized-asset' ELSE 'same-subject' END,NULL,2 FROM (SELECT ? AS subject) UNION ALL SELECT upstream,'direct-dependency',upstream,4 FROM asset_dependencies WHERE dependent=? UNION ALL SELECT b.dependent,'shared-upstream',a.upstream,3 FROM asset_dependencies a JOIN asset_dependencies b ON b.upstream=a.upstream WHERE a.dependent=? AND b.dependent!=a.dependent), candidates AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY subject ORDER BY weight DESC,upstream) AS preference FROM neighborhood) "
+const neighborhood = "WITH neighborhood(subject,kind,upstream,weight) AS (SELECT subject,CASE WHEN EXISTS(SELECT 1 FROM assets WHERE id=subject AND authorization!='revoked') THEN 'authorized-asset' ELSE 'same-subject' END,NULL,2 FROM (SELECT ? AS subject) UNION ALL SELECT upstream,'direct-dependency',upstream,4 FROM asset_dependencies WHERE dependent=? UNION ALL SELECT b.dependent,'shared-upstream',a.upstream,3 FROM asset_dependencies a JOIN asset_dependencies b ON b.upstream=a.upstream WHERE a.dependent=? AND b.dependent!=a.dependent), candidates AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY subject ORDER BY weight DESC,upstream) AS preference FROM neighborhood) "
 
 export func correlate(db,record,seq,delta) {
     policy := db_query(db,"SELECT COALESCE((SELECT window_seconds FROM correlation_policy WHERE source=?),120) AS seconds",[record["source"]])

@@ -6,7 +6,7 @@ The normalized observation includes `version`, `sensor`, `module`, `subject`, `m
 
 ## Loopback HTTP v1
 
-Requests must target `127.0.0.1:<port>`. Static UI files require the expected Host. Data routes also require `X-Overwatch-Key`. Requests with an Origin must have the exact loopback origin. POST requests use `application/json` and are preauthorized before spooling into private temporary storage. The hypothesis route allows 2 KiB. Other routes allow up to 1 KiB.
+Requests must target `127.0.0.1:<port>`. Static UI files require the expected Host. Data routes also require `X-Overwatch-Key`. Requests with an Origin must have the exact loopback origin. POST requests use `application/json` and are preauthorized before spooling into private temporary storage. Asset revisions allow 8 KiB and the hypothesis route allows 2 KiB. Other routes allow up to 1 KiB.
 
 | Method | Path | Details |
 |---|---|---|
@@ -16,7 +16,11 @@ Requests must target `127.0.0.1:<port>`. Static UI files require the expected Ho
 | GET | `/api/v1/alerts` | Most recent 250 alert groups for the requested source with priority rank and delivery status |
 | GET | `/api/v1/alert-history` | `source` and optional Unix `until`. Up to 250 decision events with priority, finding ID and delivery status. |
 | GET | `/api/v1/radio/replay` | Validated synthetic dBFS spectrum frames and bundled fixture SHA-256 |
-| GET | `/api/v1/assets` | Up to 250 manually registered assets |
+| GET | `/api/v1/assets` | Up to 250 local asset summaries with optional `scope` and Unix `until` |
+| POST | `/api/v1/assets` | Register an asset using `id`, `label`, `category` and `scope`. Current local registry only. |
+| GET | `/api/v1/asset` | Local `id` and optional `until`. Returns the profile, revisions and observation links. |
+| POST | `/api/v1/asset` | Local `id` with a [revision patch](registry.md). Current view only. Stale revisions return HTTP 409. |
+| POST | `/api/v1/asset-evidence` | Local `id` with `action` (link or unlink), `digest` and `reason`. Current view only. |
 | GET | `/api/v1/bluetooth-equipment` | Optional `until`. Returns the owner-declared registry without platform UUIDs. Pass `id` and optionally `since` to read up to 300 evidence-linked observations for one device. |
 | GET | `/api/v1/wifi` | `source`, `sensor`, `subject`, optional `since`, `until` and `band` (0, 2, 5 or 6). Returns up to 200 good associated-link samples, per-channel counts, comparison statistics, and configuration transitions with evidence digests. |
 | GET | `/api/v1/topology` | `view=registry` with optional authorized `scope`, or `view=router` with configured `router` and optional `snapshot` ID. Both accept `until`. Includes node health and evidence labels for relationships. |

@@ -45,7 +45,15 @@ def expect(base, path, status, key=None, data=None, headers=None):
         return content
 
 
+def drop_registry_schema(database):
+    database.executescript(
+        "DROP TRIGGER registry_initial_revision; DROP TABLE asset_evidence; DROP TABLE asset_revisions; "
+        "ALTER TABLE assets DROP COLUMN authorization;"
+    )
+
+
 def drop_availability_schema(database):
+    drop_registry_schema(database)
     database.executescript(
         "DROP TRIGGER availability_sensor_revoked; DROP TRIGGER availability_bluetooth_revoked; "
         "DROP TRIGGER availability_bluetooth_collection_changed; DROP TRIGGER availability_router_break; "
@@ -87,20 +95,32 @@ def main():
         run(equipment_env, APP, "init")
         assert "Overwatch Bluetooth availability checks passed" in run(equipment_env, "kujo", "run", "tests/availability.kujo")
 
+        registry_env = dict(env, OVERWATCH_STATE=str(root / "registry"))
+        run(registry_env, APP, "init")
+        assert "Overwatch registry checks passed" in run(registry_env, "kujo", "run", "tests/registry.kujo")
+
         legacy_alert_env = dict(env, OVERWATCH_STATE=str(root / "legacy-alerts"))
         run(legacy_alert_env, APP, "demo")
         legacy_alert_db = Path(legacy_alert_env["OVERWATCH_STATE"]) / "overwatch.sqlite"
         with sqlite3.connect(legacy_alert_db) as db:
             drop_alert_schema(db)
             db.execute("PRAGMA user_version=12")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 14
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 15
         migrated_alerts = json.loads(run(legacy_alert_env, APP, "alert-history", "synthetic"))
         assert len(migrated_alerts) == 3 and all(row["event"] == "checkpoint" for row in migrated_alerts)
         with sqlite3.connect(legacy_alert_db) as db:
             drop_availability_schema(db)
             db.execute("PRAGMA user_version=13")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 14
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 15
         assert json.loads(run(legacy_alert_env, APP, "alert-history", "synthetic")) == migrated_alerts
+        run(legacy_alert_env, APP, "register", "legacy-device", "Original label", "peripheral", "lab")
+        with sqlite3.connect(legacy_alert_db) as db:
+            drop_registry_schema(db)
+            db.execute("PRAGMA user_version=14")
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 15
+        legacy_asset = json.loads(run(legacy_alert_env, APP, "asset", "legacy-device"))
+        assert legacy_asset["history"][0]["reason"] == "legacy registration"
+        assert legacy_asset["created"] == legacy_asset["recorded_at"] and legacy_asset["label"] == "Original label"
 
         history_env = dict(env, OVERWATCH_STATE=str(root / "topology"))
         run(history_env, APP, "register", "head", "Head", "router", "lab")
@@ -110,6 +130,7 @@ def main():
         clock = int(time.time())
         with sqlite3.connect(history_database) as db:
             db.execute("UPDATE assets SET created=?", (clock - 120,))
+            db.execute("UPDATE asset_revisions SET recorded_at=?", (clock - 120,))
             db.execute("UPDATE topology_history SET started=?", (clock - 120,))
             db.execute("UPDATE asset_dependency_events SET recorded_at=?", (clock - 60,))
         run(history_env, APP, "dependency", "leaf", "head", "remove")
@@ -291,7 +312,7 @@ def main():
             database.executescript("DROP TABLE bluetooth_equipment; DROP TRIGGER topology_dependency_added; DROP TRIGGER topology_dependency_removed; DROP TABLE asset_dependency_events; DROP TABLE topology_history; DROP TABLE hypothesis_revisions; DROP TABLE correlation_policy; DROP TABLE asset_dependencies; DROP INDEX observation_correlation; DROP TABLE baseline_members; DROP TABLE baseline_versions; PRAGMA user_version=7;")
         v7_upgrade = dict(env, OVERWATCH_STATE=str(root / "v7-upgrade"))
         assert json.loads(run(v7_upgrade, APP, "restore", str(schema_seven))) == {"verified": 36}
-        assert json.loads(run(v7_upgrade, APP, "init"))["schema"] == 14
+        assert json.loads(run(v7_upgrade, APP, "init"))["schema"] == 15
         series = ["synthetic", "wifi", "local", "lab-gateway", "signal"]
         run(v7_upgrade, APP, "baseline-approve", *series, "0", "168", "6", "all")
         baseline = json.loads(run(v7_upgrade, APP, "baseline", *series, "1780000481"))
@@ -345,6 +366,29 @@ def main():
                     raise RuntimeError("dashboard did not start")
                 expect(base, "/api/v1/modules", 401)
                 expect(base, "/api/v1/reports", 401)
+                asset_path = "/api/v1/asset?id=fixture-ap"
+                expect(base, asset_path, 401)
+                expect(base, asset_path + "&source=synthetic", 400, key)
+                expect(base, asset_path + "&until=1", 404, key)
+                original = expect(base, asset_path, 200, key)
+                correction = json.dumps({"revision": original["revision"], "reason": "Correct equipment profile",
+                                         "profile": {"manufacturer": "Fixture Works", "sensors": ["fixture-sensor"],
+                                                     "network_identifiers": ["local-only-asset-id"]}}).encode()
+                expect(base, asset_path, 401, data=correction)
+                expect(base, asset_path + "&until=1", 400, key, correction)
+                expect(base, asset_path + "&until=", 400, key, correction)
+                expect(base, asset_path, 200, key, correction)
+                expect(base, asset_path, 409, key, correction)
+                current_asset = expect(base, asset_path, 200, key)
+                assert current_asset["profile"]["manufacturer"] == "Fixture Works" and len(current_asset["history"]) == 2
+                assert "local-only-asset-id" not in json.dumps(expect(base, "/api/v1/assets?scope=authorized-lab", 200, key))
+                new_asset = b'{"id":"api-test-asset","label":"API test asset","category":"camera","scope":"api-fixture"}'
+                expect(base, "/api/v1/assets", 401, data=new_asset)
+                expect(base, "/api/v1/assets", 201, key, new_asset)
+                expect(base, "/api/v1/assets", 409, key, new_asset)
+                evidence_change = json.dumps({"action": "link", "digest": "0" * 64, "reason": "Missing sample"}).encode()
+                expect(base, "/api/v1/asset-evidence?id=fixture-ap", 401, data=evidence_change)
+                expect(base, "/api/v1/asset-evidence?id=fixture-ap", 404, key, evidence_change)
                 baseline_path = "/api/v1/baseline?source=synthetic&module=wifi&sensor=local&subject=lab-gateway&metric=signal"
                 fixture_point = "&at=1780000481"
                 expect(base, baseline_path, 401)

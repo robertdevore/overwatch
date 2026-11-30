@@ -1,8 +1,9 @@
+from src.registry import asset_list, asset_detail, revise_asset, change_asset_evidence
 from src.store import connection, migrate, failed
 from src.observations import verify_record, valid_identifier
 from src.alerts import alert_list, update_alert_scoped, alert_history
 from src.correlation import valid_source
-from src.service import module_list, configure_module, observation_page, finding_page, history_filter, rollup_span, archived_measurements
+from src.service import module_list, configure_module, register_asset, observation_page, finding_page, history_filter, rollup_span, archived_measurements
 from src.reviews import add_review, review_entries
 from src.replay import replay_finding
 from src.timeline import timeline
@@ -387,7 +388,70 @@ server := server.route("GET", "/api/v1/assets", func(req) {
     if !authorized(req) {
         return denied()
     }
-    return deliver(db_query(db, "SELECT * FROM assets ORDER BY id LIMIT 250", []))
+    stamp := to_int(now())
+    until := to_int(param(req,"until",to_string(stamp)))
+    scope := param(req,"scope","")
+    if source_for(req)!="local" || failed(until) || until<0 || until>stamp || (scope!="" && !valid_identifier(scope)) {
+        return respond(400,{"error":"Invalid asset query"})
+    }
+    return deliver(asset_list(db,scope,until,250))
+})
+server := server.route_upload("POST", "/api/v1/assets", spool, 1024, authorize_write, func(req) {
+    if source_for(req)!="local" || has_key(req["query"],"until") {
+        return respond(400,{"error":"Registration requires the current local registry"})
+    }
+    data := body(req)
+    if len(data)!=4 || !(has_key(data,"id") && has_key(data,"label") && has_key(data,"category") && has_key(data,"scope")) {
+        return respond(400,{"error":"Expected id, label, category and scope"})
+    }
+    status := register_asset(db,data["id"],data["label"],data["category"],data["scope"])
+    if status=="registered" {
+        return respond(201,{"status":status})
+    }
+    if status=="duplicate" {
+        return respond(409,{"error":"Asset ID already registered"})
+    }
+    return write_result(status)
+})
+server := server.route("GET", "/api/v1/asset", func(req) {
+    if !authorized(req) {
+        return denied()
+    }
+    stamp := to_int(now())
+    until := to_int(param(req,"until",to_string(stamp)))
+    id := param(req,"id","")
+    if source_for(req)!="local" || failed(until) || until<0 || until>stamp || !valid_identifier(id) {
+        return respond(400,{"error":"Invalid asset query"})
+    }
+    result := asset_detail(db,id,until)
+    if has_key(result,"error") {
+        return write_result(result["error"])
+    }
+    return respond(200,result)
+})
+server := server.route_upload("POST", "/api/v1/asset", spool, 8192, authorize_write, func(req) {
+    if source_for(req)!="local" || has_key(req["query"],"until") {
+        return respond(400,{"error":"Asset revisions require the current local registry"})
+    }
+    status := revise_asset(db,param(req,"id",""),decode_body(req,8192))
+    if status=="conflict" {
+        return respond(409,{"error":"Asset revision changed. Refresh the asset."})
+    }
+    return write_result(status)
+})
+server := server.route_upload("POST", "/api/v1/asset-evidence", spool, 1024, authorize_write, func(req) {
+    if source_for(req)!="local" || has_key(req["query"],"until") {
+        return respond(400,{"error":"Evidence changes require the current local registry"})
+    }
+    data := body(req)
+    if len(data)!=3 || !(has_key(data,"action") && has_key(data,"digest") && has_key(data,"reason")) {
+        return respond(400,{"error":"Expected action, digest and reason"})
+    }
+    status := change_asset_evidence(db,param(req,"id",""),data["action"],data["digest"],data["reason"])
+    if status=="conflict" {
+        return respond(409,{"error":"Observation already linked or link limit reached"})
+    }
+    return write_result(status)
 })
 func query_filters(req) {
     after := to_int(param(req,"after","0"))

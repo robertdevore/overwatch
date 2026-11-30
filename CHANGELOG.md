@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Authorized asset profiles, revision history, manual evidence links, revocation, and cutoff-aware dashboard and topology views.
+
 - In-app availability alerts for opt-in Bluetooth equipment, enrolled sensor contact and configured router gateways, with evidence-linked recovery.
 
 - Source-scoped alert history, numeric thresholds with hysteresis, processing-time maintenance windows and group escalation.

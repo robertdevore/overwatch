@@ -23,21 +23,21 @@ export func connection() {
 
 export func migrate(db) {
     version := db_query(db, "PRAGMA user_version", [])
-    if failed(version) || version[0]["user_version"] > 14 {
+    if failed(version) || version[0]["user_version"] > 15 {
         return false
     }
-    if version[0]["user_version"] == 14 {
+    if version[0]["user_version"] == 15 {
         return true
     }
     if failed(db_begin_immediate(db)) {
         return false
     }
     current := db_query(db, "PRAGMA user_version", [])
-    if failed(current) || current[0]["user_version"] > 14 {
+    if failed(current) || current[0]["user_version"] > 15 {
         db_rollback(db)
         return false
     }
-    if current[0]["user_version"] == 14 {
+    if current[0]["user_version"] == 15 {
         return !failed(db_commit(db))
     }
     statements := [
@@ -217,14 +217,32 @@ export func migrate(db) {
             statements = append(statements,sql)
         }
     }
+    if current[0]["user_version"] < 14 {
+        for sql in [
+            "CREATE TABLE availability_rules (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL CHECK(kind IN('bluetooth','sensor','gateway')), sensor TEXT NOT NULL, subject TEXT NOT NULL, required INTEGER NOT NULL CHECK(required BETWEEN 1 AND 86400), priority INTEGER NOT NULL CHECK(priority BETWEEN 0 AND 4), starts_after INTEGER NOT NULL, ends_after INTEGER, last_ts INTEGER, confirmed INTEGER NOT NULL DEFAULT 0, lost INTEGER NOT NULL DEFAULT 0, pending TEXT NOT NULL DEFAULT '[]')",
+            "CREATE UNIQUE INDEX availability_rule_active ON availability_rules(kind,sensor,subject) WHERE ends_after IS NULL",
+            "CREATE TRIGGER availability_sensor_revoked AFTER UPDATE OF revoked_at ON sensors WHEN old.revoked_at IS NULL AND new.revoked_at IS NOT NULL BEGIN UPDATE availability_rules SET ends_after=COALESCE((SELECT seq FROM sqlite_sequence WHERE name='observations'),0) WHERE kind='sensor' AND sensor=new.id AND ends_after IS NULL; END",
+            "CREATE TRIGGER availability_bluetooth_revoked AFTER UPDATE OF revoked_at ON bluetooth_equipment WHEN old.revoked_at IS NULL AND new.revoked_at IS NOT NULL BEGIN UPDATE availability_rules SET ends_after=COALESCE((SELECT seq FROM sqlite_sequence WHERE name='observations'),0) WHERE kind='bluetooth' AND subject='bt-'||new.id AND ends_after IS NULL; END",
+            "CREATE TRIGGER availability_bluetooth_collection_changed AFTER UPDATE OF enabled ON modules WHEN new.id='bluetooth' AND new.enabled!=old.enabled BEGIN UPDATE availability_rules SET pending='[]' WHERE kind='bluetooth' AND ends_after IS NULL; END",
+            "CREATE TRIGGER availability_router_break AFTER UPDATE OF enabled,status ON router_profiles WHEN (new.enabled=0 AND old.enabled=1) OR new.status='poll-failed' BEGIN UPDATE availability_rules SET pending='[]' WHERE kind='gateway' AND sensor=new.id AND ends_after IS NULL; END",
+            "PRAGMA user_version=14"
+        ] {
+            statements = append(statements,sql)
+        }
+    }
     for sql in [
-        "CREATE TABLE availability_rules (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL CHECK(kind IN('bluetooth','sensor','gateway')), sensor TEXT NOT NULL, subject TEXT NOT NULL, required INTEGER NOT NULL CHECK(required BETWEEN 1 AND 86400), priority INTEGER NOT NULL CHECK(priority BETWEEN 0 AND 4), starts_after INTEGER NOT NULL, ends_after INTEGER, last_ts INTEGER, confirmed INTEGER NOT NULL DEFAULT 0, lost INTEGER NOT NULL DEFAULT 0, pending TEXT NOT NULL DEFAULT '[]')",
-        "CREATE UNIQUE INDEX availability_rule_active ON availability_rules(kind,sensor,subject) WHERE ends_after IS NULL",
-        "CREATE TRIGGER availability_sensor_revoked AFTER UPDATE OF revoked_at ON sensors WHEN old.revoked_at IS NULL AND new.revoked_at IS NOT NULL BEGIN UPDATE availability_rules SET ends_after=COALESCE((SELECT seq FROM sqlite_sequence WHERE name='observations'),0) WHERE kind='sensor' AND sensor=new.id AND ends_after IS NULL; END",
-        "CREATE TRIGGER availability_bluetooth_revoked AFTER UPDATE OF revoked_at ON bluetooth_equipment WHEN old.revoked_at IS NULL AND new.revoked_at IS NOT NULL BEGIN UPDATE availability_rules SET ends_after=COALESCE((SELECT seq FROM sqlite_sequence WHERE name='observations'),0) WHERE kind='bluetooth' AND subject='bt-'||new.id AND ends_after IS NULL; END",
-        "CREATE TRIGGER availability_bluetooth_collection_changed AFTER UPDATE OF enabled ON modules WHEN new.id='bluetooth' AND new.enabled!=old.enabled BEGIN UPDATE availability_rules SET pending='[]' WHERE kind='bluetooth' AND ends_after IS NULL; END",
-        "CREATE TRIGGER availability_router_break AFTER UPDATE OF enabled,status ON router_profiles WHEN (new.enabled=0 AND old.enabled=1) OR new.status='poll-failed' BEGIN UPDATE availability_rules SET pending='[]' WHERE kind='gateway' AND sensor=new.id AND ends_after IS NULL; END",
-        "PRAGMA user_version=14"
+        "ALTER TABLE assets ADD COLUMN authorization TEXT NOT NULL DEFAULT 'authorized' CHECK(authorization IN('authorized','owned','revoked'))",
+        "CREATE TABLE asset_revisions (id INTEGER PRIMARY KEY AUTOINCREMENT, asset TEXT NOT NULL REFERENCES assets(id), recorded_at INTEGER NOT NULL, label TEXT NOT NULL, category TEXT NOT NULL, authorization TEXT NOT NULL, identity_confidence TEXT NOT NULL, profile TEXT NOT NULL, reason TEXT NOT NULL)",
+        "CREATE INDEX asset_revisions_by_time ON asset_revisions(asset,recorded_at DESC,id DESC)",
+        "INSERT INTO asset_revisions(asset,recorded_at,label,category,authorization,identity_confidence,profile,reason) SELECT id,CAST(created AS INTEGER),label,category,authorization,'declared','{}','legacy registration' FROM assets",
+        "CREATE TRIGGER registry_initial_revision AFTER INSERT ON assets BEGIN INSERT INTO asset_revisions(asset,recorded_at,label,category,authorization,identity_confidence,profile,reason) VALUES(new.id,CAST(new.created AS INTEGER),new.label,new.category,new.authorization,'declared','{}','registration'); END",
+        "CREATE TABLE asset_evidence (id INTEGER PRIMARY KEY AUTOINCREMENT, asset TEXT NOT NULL REFERENCES assets(id), digest TEXT NOT NULL, source TEXT NOT NULL, module TEXT NOT NULL, sensor TEXT NOT NULL, subject TEXT NOT NULL, observed_at INTEGER NOT NULL, linked_at INTEGER NOT NULL, unlinked_at INTEGER, reason TEXT NOT NULL, unlink_reason TEXT)",
+        "CREATE UNIQUE INDEX asset_active_digest ON asset_evidence(digest) WHERE unlinked_at IS NULL",
+        "CREATE INDEX asset_evidence_history ON asset_evidence(asset,linked_at,observed_at DESC,id DESC)",
+        "CREATE TRIGGER registry_revision_audit AFTER INSERT ON asset_revisions WHEN EXISTS(SELECT 1 FROM asset_revisions WHERE asset=new.asset AND id<new.id) BEGIN INSERT INTO audit(ts,action,subject) VALUES(new.recorded_at,'asset-revised',new.asset); END",
+        "CREATE TRIGGER registry_evidence_linked AFTER INSERT ON asset_evidence BEGIN INSERT INTO audit(ts,action,subject) VALUES(new.linked_at,'asset-evidence-linked',new.asset); END",
+        "CREATE TRIGGER registry_evidence_unlinked AFTER UPDATE OF unlinked_at ON asset_evidence WHEN old.unlinked_at IS NULL AND new.unlinked_at IS NOT NULL BEGIN INSERT INTO audit(ts,action,subject) VALUES(new.unlinked_at,'asset-evidence-unlinked',new.asset); END",
+        "PRAGMA user_version=15"
     ] {
         statements = append(statements,sql)
     }

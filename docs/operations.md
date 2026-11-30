@@ -33,6 +33,7 @@ The collector takes an SQLite claim for each scheduled sample, calls the fixed a
 | `demo` | Load deterministic synthetic replay into the selected state database |
 | `report`, `synthetic-report` | Generate JSON aggregates and evidence-linked findings |
 | `alert-history SOURCE [UNTIL]` | List recorded alert decisions at an optional cutoff |
+| `asset ID [UNTIL]`, `asset-revise ID PATCH.json`, `asset-evidence ID ACTION DIGEST REASON` | Inspect or correct the [asset registry and its evidence](registry.md) |
 | `alerts SOURCE`, `alert ID STATE` | List in-app alert groups and acknowledge or resolve them |
 | `alert-policy [MODULE enable\|disable COOLDOWN_SECONDS]` | List alert policy or update one module policy |
 | `finding ID STATE` | Set open, acknowledged, resolved, dismissed or false-positive disposition |

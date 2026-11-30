@@ -1,10 +1,11 @@
+from src.registry import asset_list
 from src.store import failed
 from src.routers import router_snapshot_at
 from src.inventory import scope_for, address_number
 from src.observations import valid_identifier
 
 func registry_snapshot(db,scope,until) {
-    inventory := db_query(db,"SELECT id,label,category,scope,CAST(created AS INTEGER) AS created FROM assets WHERE created<? AND (?='' OR scope=?) ORDER BY scope,id LIMIT 129",[until+1,scope,scope])
+    inventory := asset_list(db,scope,until,129)
     sensors := db_query(db,"SELECT s.id,s.label,s.scope,s.enrolled_at,s.revoked_at,CASE WHEN s.last_seen<=? THEN s.last_seen ELSE (SELECT CAST(MAX(o.ingested) AS INTEGER) FROM observations o WHERE o.source='sensor' AND o.subject=s.id AND o.sensor=s.id AND o.ts<=? AND o.ingested<?) END AS seen FROM sensors s WHERE s.enrolled_at<=? AND (?='' OR s.scope=?) ORDER BY s.scope,s.id",[until,until,until+1,until,scope,scope])
     history := db_query(db,"SELECT started FROM topology_history",[])
     if failed(inventory) || failed(sensors) || failed(history) {
@@ -17,8 +18,17 @@ func registry_snapshot(db,scope,until) {
         if len(nodes)==128 {
             break
         }
-        selected[asset["id"]] = true
-        nodes = append(nodes,{"id":"asset:"+asset["id"],"label":asset["label"],"key":asset["id"],"kind":asset["category"],"scope":asset["scope"],"health":"unverified","registered_at":asset["created"],"origin":"authorized registry"})
+        health := "unverified"
+        if asset["authorization"]=="revoked" {
+            health = "revoked"
+        } else {
+            selected[asset["id"]] = true
+            if type(asset["last_verified_observation"])!="null" {
+                health = "evidence-linked"
+            }
+        }
+        nodes = append(nodes,{"id":"asset:"+asset["id"],"label":asset["label"],"key":asset["id"],"kind":asset["category"],"scope":asset["scope"],"health":health,"registered_at":asset["created"],
+            "authorization":asset["authorization"],"identity_confidence":asset["identity_confidence"],"last_verified_observation":asset["last_verified_observation"],"origin":"authorized registry"})
     }
     for sensor in sensors {
         health := "awaiting-contact"

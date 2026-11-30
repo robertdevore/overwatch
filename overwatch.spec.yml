@@ -28,6 +28,7 @@ acceptance_criteria:
   - "Authorized topology distinguishes operator-confirmed dependencies, router-reported targets and inferred cache relationships, with cutoff-aware inspection."
   - "Threshold rules scope matching to authorized series and reproduce retained comparisons. Alert decisions record suppression, escalation and operator actions within a bounded source history."
   - "Opt-in availability monitoring uses authorized Bluetooth scans, authenticated sensor contact and validated gateway state. Recovery and retained evidence remain source-scoped."
+  - "The authorized registry preserves profile corrections and observation provenance. Revoked identities cannot acquire new links or dependencies, and detail fields stay out of summary exports."
   - "Release notes identify all unverified hardware and platform capabilities."
 eval_requirements:
   - description: "Run the core and API suite"

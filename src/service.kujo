@@ -2,6 +2,7 @@ from src.metric_fields import numeric_metric_sql
 from src.store import failed
 from src.observations import valid_identifier
 from src.reviews import add_review
+from src.registry import valid_asset_category
 
 export func module_list(db) {
     return db_query(db, "SELECT id,enabled,interval_s,last_attempt,CASE WHEN enabled=1 AND last_attempt IS NOT NULL AND last_attempt+MAX(interval_s*2,30)<? THEN 'stale' ELSE health END AS health FROM modules ORDER BY id", [now()])
@@ -22,7 +23,7 @@ export func configure_module(db, id, enabled, interval) {
 }
 
 export func register_asset(db, id, label, category, scope) {
-    if !valid_identifier(id) || !valid_identifier(scope) || len(trim(label)) < 1 || len(label) > 120 || (!contains(["computer", "router", "access-point", "sensor", "peripheral", "receiver", "other"], category)) {
+    if !valid_identifier(id) || !valid_identifier(scope) || type(label)!="string" || len(trim(label)) < 1 || len(label) > 120 || !valid_asset_category(category) {
         return "invalid"
     }
     result := db_query(db, "INSERT INTO assets(id,label,category,scope,created) VALUES(?,?,?,?,?) ON CONFLICT(id) DO NOTHING RETURNING id", [id, label, category, scope, now()])

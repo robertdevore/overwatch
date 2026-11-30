@@ -1,3 +1,4 @@
+from src.registry import asset_list, asset_detail, revise_asset, change_asset_evidence
 from src.store import connection, migrate, failed, retain
 from src.service import module_list, configure_module, register_asset, update_finding, history, findings, rollup_span, archived_measurements
 from src.demo import demo
@@ -55,6 +56,7 @@ if command == "help" {
     print("Overwatch 0.1.0")
     print("init | start | dashboard | collect [once] | demo | status | observations [module] | report | synthetic-report")
     print("module ID enable|disable INTERVAL_SECONDS | assets | register ID LABEL CATEGORY SCOPE")
+    print("asset ID [UNTIL] | asset-revise ID PATCH.json | asset-evidence ID link|unlink DIGEST REASON")
     print("finding ID open|acknowledged|resolved|dismissed|false-positive | evidence DIGEST | verify | retain DAYS | backup PATH | restore PATH")
     print("finding-note ID TEXT | finding-link ID DIGEST | finding-reviews ID | finding-replay ID")
     print("ai-models [PORT] | ai-preview MODEL TASK SOURCE SINCE UNTIL QUESTION_FILE [PORT [SECONDS [MAX_RECORDS]]]")
@@ -133,7 +135,7 @@ if failed(db) || !migrate(db) {
 }
 
 if command == "init" {
-    output({"status":"ready","schema":14})
+    output({"status":"ready","schema":15})
 } else if command == "status" || command == "doctor" {
     output({"version":"0.1.0","modules":module_list(db),"database":db_query(db,"PRAGMA quick_check",[]),"radio":"synthetic only","external_services":"disabled"})
 } else if command == "demo" && len(argv) == 1 {
@@ -216,7 +218,32 @@ if command == "init" {
 } else if command == "alert" && len(argv) == 3 {
     mutation(update_alert(db,to_int(argv[1]),argv[2]), "updated")
 } else if command == "assets" && len(argv) == 1 {
-    output(db_query(db, "SELECT * FROM assets ORDER BY id LIMIT 250", []))
+    output(asset_list(db,"",to_int(now()),250))
+} else if command=="asset" && contains([2,3],len(argv)) && valid_identifier(argv[1]) {
+    until := to_int(now())
+    if len(argv)==3 {
+        until = to_int(argv[2])
+    }
+    if failed(until) || until<0 || until>to_int(now()) {
+        abort("Invalid asset cutoff")
+    }
+    result := asset_detail(db,argv[1],until)
+    if has_key(result,"error") {
+        abort(result["error"])
+    }
+    output(result)
+} else if command=="asset-revise" && len(argv)==3 {
+    size := file_size(argv[2])
+    if failed(size) || size<2 || size>8192 {
+        abort("Invalid asset revision file")
+    }
+    data := read_file(argv[2])
+    if failed(data) || len(data)>8192 {
+        abort("Invalid asset revision file")
+    }
+    mutation(revise_asset(db,argv[1],parse_json(data)),"updated")
+} else if command=="asset-evidence" && len(argv)==5 {
+    mutation(change_asset_evidence(db,argv[1],argv[2],argv[3],argv[4]),"updated")
 } else if command == "register" && len(argv) == 5 {
     mutation(register_asset(db, argv[1], argv[2], argv[3], argv[4]), "registered")
 } else if command == "finding" && len(argv) == 3 {

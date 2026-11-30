@@ -10,7 +10,7 @@ Use **Router snapshots** to choose a configured router and a retained snapshot. 
 | Reported | The router listed a gateway or identified an interface in the selected snapshot. |
 | Inferred | A scoped IPv4 address appeared under an interface in the router's neighbor cache. Cache presence can outlast a connection. |
 
-Registry-only equipment has unverified availability. For enrolled sensors, the graph distinguishes recent or stale authenticated contact, pending contact evidence, and revocation. This is collector contact status. Router health derives from the selected snapshot and carries its timestamp.
+The registry shows revoked assets, assets with an approved observation link and assets with unverified availability. The topology projects the registry and dependency history at the selected cutoff. For enrolled sensors, the graph distinguishes recent or stale authenticated contact, pending contact evidence, and revocation. This is collector contact status. Router health derives from the selected snapshot and carries its timestamp.
 
 The playback cutoff applies to both graphs. Registry dependency history begins when schema 10 is created. On upgrade, existing dependencies are recorded at that point. Additions and removals after that point support historical playback, and earlier views show the coverage start. Router playback uses retained snapshots at or before the cutoff. It never triggers new traffic.
 
