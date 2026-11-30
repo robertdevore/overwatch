@@ -38,7 +38,7 @@ Requests must target `127.0.0.1:<port>`. Static UI files require the expected Ho
 | POST | `/api/v1/baseline` | Same series query fields. JSON action `approve`, `freeze` or `reset` and current `version`. Approval also requires integers `hours`, `minimum` and string `calendar`. Stale versions return HTTP 409. |
 | GET | `/api/v1/hypotheses` | `source`, finding `id`, and optional `until`. Returns the recorded correlation, competing explanations, and their revision history at the cutoff. |
 | POST | `/api/v1/hypotheses` | `source` and finding `id` with a [hypothesis revision body](correlation.md). Current view only. Stale revisions return HTTP 409. |
-| GET | `/api/v1/finding-replay` | `source`, finding `id`, and optional `until`. Recompute the detector against retained observations and the applicable baseline, threshold or availability rule. |
+| GET | `/api/v1/finding-replay` | `source`, finding `id`, and optional `until`. Recompute the detector against retained observations and the applicable baseline, threshold or availability rule. Use `samples=1` to include the verified target and baseline points for a successfully reproduced rolling-deviation finding. |
 | GET | `/api/v1/evidence` | `digest`, `source`, and optional `until` |
 | POST | `/api/v1/modules` | Body with `id`, integer `enabled` (0 or 1) and integer `interval_s` |
 | POST | `/api/v1/alerts` | Body with integer `id` and `state` (acknowledged or resolved). An optional `source` query parameter scopes the update. Requires a current view. |

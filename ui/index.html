@@ -15,6 +15,7 @@
 <script defer src="/activity.js"></script>
 <script defer src="/availability-matrix.js"></script>
 <script defer src="/measurement-history.js"></script>
+<script defer src="/finding-visuals.js"></script>
 <script defer src="/overwatch.js"></script>
 </head>
 <body>
@@ -262,10 +263,24 @@
   <p id="review-status" aria-live="polite"></p>
   <ul id="review-entries"></ul>
   <button class="secondary" id="replay-finding" type="button">Reproduce analysis</button>
+  <section id="finding-baseline" hidden>
+    <h3>Baseline deviation</h3>
+    <p id="finding-baseline-legend"></p>
+    <canvas id="finding-baseline-chart" role="img" aria-describedby="finding-baseline-legend"></canvas>
+    <p id="finding-baseline-tooltip" hidden></p>
+    <div class="scroll"><table><thead><tr><th scope="col">Evidence</th><th scope="col">Time</th><th scope="col">Reading</th><th scope="col">Deviation</th><th scope="col">Quality</th></tr></thead><tbody id="finding-baseline-rows"></tbody></table></div>
+  </section>
   <pre id="replay-output" hidden></pre>
   <details id="finding-hypotheses">
     <summary>Correlated findings and hypotheses</summary>
     <p id="hypothesis-status" role="status"></p>
+    <section id="finding-correlation" hidden>
+      <h3>Correlation timeline</h3>
+      <p id="finding-correlation-legend"></p>
+      <canvas id="finding-correlation-chart" role="img" aria-describedby="finding-correlation-legend"></canvas>
+      <p id="finding-correlation-tooltip" hidden></p>
+      <button class="secondary" id="finding-correlation-anchor" type="button">Inspect finding observation</button>
+    </section>
     <ul id="correlation-links"></ul>
     <div id="hypothesis-list"></div>
     <button type="button" id="new-hypothesis" class="secondary" hidden>New hypothesis</button>

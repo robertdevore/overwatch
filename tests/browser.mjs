@@ -221,6 +221,8 @@ try {
   await until(() => evaluate('document.getElementById("review").open'));
   await evaluate('document.querySelector("#finding-hypotheses summary").click()');
   await until(() => evaluate('document.getElementById("correlation-links").textContent.includes("weight") && !document.getElementById("new-hypothesis").hidden'));
+  assert.match(await evaluate('document.getElementById("finding-correlation-chart").getAttribute("aria-label")'), /recorded 120s lookback/);
+  assert.equal(await evaluate('document.getElementById("finding-correlation").hidden'), false);
   await evaluate('document.querySelector("#correlation-links button").click()');
   await until(() => evaluate('document.getElementById("evidence").open'));
   assert.equal(await evaluate('JSON.parse(document.getElementById("evidence-body").textContent).verified'), true);
@@ -229,6 +231,14 @@ try {
   await until(() => evaluate('document.getElementById("hypothesis-list").textContent.includes("A separate workload change")'));
   await evaluate('document.getElementById("replay-finding").click()');
   await until(() => evaluate('document.getElementById("replay-output").textContent.includes("reproduced")'));
+  assert.match(await evaluate('document.getElementById("finding-baseline-chart").getAttribute("aria-label")'), /reproduced mean.*dBm.*Dashed bounds/);
+  assert.ok(await evaluate('document.querySelectorAll("#finding-baseline-rows tr").length >= 6'));
+  await until(() => evaluate('["finding-baseline-chart", "finding-correlation-chart"].every(id => { const chart = document.getElementById(id); return chart.width > 0 && chart.getContext("2d").getImageData(0, 0, chart.width, chart.height).data.some((value, i) => i % 4 === 3 && value > 0); })'));
+  await evaluate('document.querySelector("#finding-baseline-rows button").focus()');
+  await call("Input.dispatchKeyEvent", { type: "keyDown", key: " ", code: "Space", windowsVirtualKeyCode: 32 });
+  await call("Input.dispatchKeyEvent", { type: "keyUp", key: " ", code: "Space", windowsVirtualKeyCode: 32 });
+  await until(() => evaluate('document.getElementById("evidence").open && JSON.parse(document.getElementById("evidence-body").textContent).verified'));
+  await evaluate('document.getElementById("evidence").close()');
   await evaluate('const action = document.getElementById("review-action"); action.value = "note"; action.dispatchEvent(new Event("change")); document.getElementById("review-value").value = "Synthetic analyst note"; document.getElementById("add-review").requestSubmit();');
   await until(() => evaluate('document.getElementById("review-entries").textContent.includes("Synthetic analyst note")'));
   await evaluate('document.getElementById("review").close()');
@@ -246,6 +256,9 @@ try {
   assert.equal(await evaluate('document.getElementById("add-review").hidden'), true);
   await evaluate('document.querySelector("#finding-hypotheses summary").click()');
   await until(() => evaluate('document.getElementById("hypothesis-list").textContent.includes("shared-change")'));
+  assert.match(await evaluate('document.getElementById("finding-correlation-legend").textContent'), /Synthetic replay playback/);
+  await evaluate('document.getElementById("replay-finding").click()');
+  await until(() => evaluate('document.getElementById("finding-baseline-legend").textContent.includes("Synthetic replay playback")'));
   assert.equal(await evaluate('document.getElementById("new-hypothesis").hidden'), true);
   assert.equal(await evaluate('document.getElementById("hypothesis-list").textContent.includes("test-context")'), false);
   await evaluate('document.getElementById("review").close(); document.getElementById("return-live").click()');
@@ -322,6 +335,8 @@ try {
   assert.equal(await evaluate('document.getElementById("evidence-body").textContent'), "");
   assert.equal(await evaluate('document.getElementById("activity-rows").textContent'), "");
   assert.equal(await evaluate('document.getElementById("activity-chart").width'), 0);
+  assert.equal(await evaluate('document.getElementById("finding-baseline-rows").children.length'), 0);
+  assert.equal(await evaluate('document.getElementById("finding-correlation-chart").width'), 0);
   assert.equal(await evaluate('document.getElementById("history-reading").options.length'), 0);
   assert.equal(await evaluate('document.getElementById("chart").width'), 0);
   assert.equal(await evaluate('document.getElementById("availability-table").tBodies[0].textContent'), "");

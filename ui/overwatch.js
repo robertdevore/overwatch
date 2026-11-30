@@ -616,8 +616,10 @@ function reviewFields() {
 }
 
 let editableHypothesis;
+const findingVisuals = createFindingVisuals({ time, inspect: viewEvidence });
 
 function clearHypotheses() {
+  findingVisuals.clearCorrelation();
   editableHypothesis = undefined;
   byId("finding-hypotheses").open = false;
   for (const id of ["hypothesis-list", "correlation-links", "hypothesis-status"]) byId(id).replaceChildren();
@@ -667,11 +669,19 @@ async function reviewHypotheses(context) {
   if (activeReview !== context) return;
   const historical = context.params.has("until");
   const correlation = result.correlation;
+  const links = correlation?.links ?? [];
+  const counterevidence = correlation?.contradictions ?? [];
+  findingVisuals.setCorrelation(correlation, historical);
   byId("hypothesis-status").textContent = correlation ?
     `Related events within ${correlation.window_seconds}s. Shared timing can support several explanations.` : "No recorded correlation for this finding.";
-  list(byId("correlation-links"), correlation?.links ?? [], link => {
-    const item = element("li", `${link.subject} · ${link.metric} · ${link.relationship} · ${link.lag_seconds}s earlier · weight ${link.weight}`);
-    item.append(" ", button("Inspect observation", () => viewEvidence(link.digest, true)));
+  const related = [...links, ...counterevidence];
+  list(byId("correlation-links"), related, link => {
+    const caption = link.reason ?
+      `Counterevidence · ${link.subject} · ${link.reason} · ${time(link.ts)}` :
+      `${link.subject} · ${link.metric} · ${link.relationship} · ${link.lag_seconds}s earlier · weight ${link.weight}`;
+    const item = element("li", caption);
+    if (link.available) item.append(" ", button("Inspect observation", () => viewEvidence(link.digest, true, correlation.observation.source)));
+    else item.append(" · Observation unavailable");
     return item;
   }, "No linked findings.");
   list(byId("hypothesis-list"), result.hypotheses, hypothesis => {
@@ -739,6 +749,7 @@ async function openReview(finding) {
   byId("review-entries").replaceChildren();
   byId("replay-output").hidden = true;
   byId("replay-output").replaceChildren();
+  findingVisuals.clearBaseline();
   byId("add-review").hidden = params.has("until");
   byId("add-review").reset();
   byId("review-state").value = finding.state;
@@ -752,7 +763,12 @@ async function openReview(finding) {
 }
 
 byId("review-action").addEventListener("change", reviewFields);
-byId("review").addEventListener("close", () => { activeReview = undefined; });
+byId("review").addEventListener("close", () => {
+  if (byId("review").open) return;
+  activeReview = undefined;
+  findingVisuals.clearBaseline();
+  findingVisuals.clearCorrelation();
+});
 byId("add-review").addEventListener("submit", async event => {
   event.preventDefault();
   const context = activeReview;
@@ -781,8 +797,14 @@ byId("replay-finding").addEventListener("click", async () => {
   try {
     target.textContent = "Reproducing analysis…";
     target.hidden = false;
-    const result = await api("finding-replay?" + context.params);
-    if (activeReview === context) target.textContent = JSON.stringify(result, null, 2);
+    findingVisuals.clearBaseline();
+    const params = new URLSearchParams(context.params);
+    params.set("samples", "1");
+    const { samples, ...summary } = await api("finding-replay?" + params);
+    if (activeReview === context) {
+      target.textContent = JSON.stringify(summary, null, 2);
+      findingVisuals.setBaseline(samples, summary.recomputed, params.has("until"));
+    }
   } catch (error) {
     if (activeReview === context) target.textContent = error.message;
   }
@@ -1133,6 +1155,7 @@ byId("lock").addEventListener("click", () => {
   clearAsset();
   activeReview = undefined;
   clearHypotheses();
+  findingVisuals.clearBaseline();
   byId("review-entries").replaceChildren();
   byId("replay-output").replaceChildren();
   byId("evidence-body").replaceChildren();

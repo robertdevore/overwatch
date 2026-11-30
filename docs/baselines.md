@@ -23,3 +23,9 @@ The CLI accepts the same series identity and the last observed version ID. Use v
 Consult the returned version for `baseline-freeze` or `baseline-reset`, which take the same series identity followed by that version. An optional Unix observation timestamp on `baseline` evaluates the current and previous policy against that timestamp. The API also accepts a policy cutoff for historical comparison.
 
 The finding records the policy version and selected observation digests. Reproduction checks the policy active at the observation sequence and recomputes the same detector. Retention can make evidence unavailable later. Early readings can include abnormal conditions before a series matures. Review initial samples and reset the baseline after a confirmed environmental change.
+
+## Finding deviation plot
+
+Open a rolling-deviation finding for review and select **Reproduce analysis**. The plot shows the original baseline observations and the finding observation against a zero line at the reproduced mean. Dashed lines show the detector's positive and negative trigger bounds. The horizontal axis uses measurement time and the vertical axis expresses deviation in the series unit. Hover on a point or select a reading from the evidence table to inspect the underlying observation.
+
+The plot is available after the retained inputs and detector result verify. Expired or inconsistent evidence leaves the reproduction result visible in the finding review. Historical playback uses the same source and cutoff as the opened finding. The plot reuses the detector's persisted sample membership and threshold across later baseline policy edits.

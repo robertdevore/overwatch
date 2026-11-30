@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Finding review plots verified baseline deviation and correlation timing, with evidence links and retained-evidence availability at playback cutoffs.
+
 - Measurement history area, distribution, paired scatter and heatmap views with quality filters, time zoom and evidence inspection.
 
 - Source-scoped availability history for registered Bluetooth equipment, enrolled sensors and monitored gateways, with time buckets and inspectable evidence.

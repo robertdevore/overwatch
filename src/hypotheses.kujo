@@ -1,7 +1,7 @@
 from src.store import failed
 
 func finding_at(db,id,source,until) {
-    return db_query(db,"SELECT f.evidence,o.digest,o.source,o.ts,o.ingested FROM findings f JOIN observations o ON o.seq=f.id WHERE f.id=? AND (?='' OR o.source=?) AND o.ts<=? AND (o.source='synthetic' OR CAST(o.ingested AS INTEGER)<=?)",[id,source,source,until,until])
+    return db_query(db,"SELECT f.evidence,o.digest,o.source,o.ts,o.ingested,o.module,o.sensor,o.subject,o.metric FROM findings f JOIN observations o ON o.seq=f.id WHERE f.id=? AND (?='' OR o.source=?) AND o.ts<=? AND (o.source='synthetic' OR CAST(o.ingested AS INTEGER)<=?)",[id,source,source,until,until])
 }
 
 func proposals(target) {
@@ -80,6 +80,33 @@ func describe_revision(db,row,source,until) {
     return row
 }
 
+func correlation_snapshot(db,evidence,target,until) {
+    if has_key(evidence,"correlation")==0 {
+        return null
+    }
+    correlation := evidence["correlation"]
+    for key in ["links","contradictions"] {
+        digests := []
+        for entry in correlation[key] {
+            digests = append(digests,entry["digest"])
+        }
+        presence := evidence_refs(db,digests,target["source"],until)
+        if failed(presence) {
+            return presence
+        }
+        entries := []
+        for index in range(0,len(correlation[key])) {
+            entry := correlation[key][index]
+            entry["available"] = presence["refs"][index]["available"]
+            entries = append(entries,entry)
+        }
+        correlation[key] = entries
+    }
+    correlation["observation"] = {"digest":target["digest"],"source":target["source"],"ts":target["ts"],
+        "module":target["module"],"sensor":target["sensor"],"subject":target["subject"],"metric":target["metric"]}
+    return correlation
+}
+
 func hypothesis_snapshot(db,id,source,until) {
     found := finding_at(db,id,source,until)
     if failed(found) || len(found)!=1 {
@@ -120,9 +147,9 @@ func hypothesis_snapshot(db,id,source,until) {
         threads = append(threads,{"name":name,"created_at":history[0]["recorded_at"],"current":history[len(history)-1],"revisions":history})
     }
     evidence := parse_json(target["evidence"])
-    correlation := null
-    if has_key(evidence,"correlation") {
-        correlation = evidence["correlation"]
+    correlation := correlation_snapshot(db,evidence,target,until)
+    if failed(correlation) {
+        return {"error":"storage-error"}
     }
     return {"finding_id":id,"hypotheses":threads,"correlation":correlation}
 }

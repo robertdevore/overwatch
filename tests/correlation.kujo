@@ -97,6 +97,11 @@ assert(has_key(replayed,"hypotheses")==1,"replayed snapshot: "+to_json(replayed)
 assert(len(replayed["hypotheses"][0]["revisions"])==1,"hide the later analyst revision during playback")
 assert(!failed(db_execute(db,"DELETE FROM observations WHERE digest=?",[input["contradicting"][0]])),"expire contradictory evidence")
 aged := inspect_hypotheses(db,middle["id"],"router",to_int(now()))
+assert(!aged["correlation"]["contradictions"][0]["available"],"correlation marks expired counterevidence unavailable")
+assert(aged["correlation"]["observation"]["source"]=="router","scope the anchor to the requested source")
+for link in aged["correlation"]["links"] {
+    assert(link["available"]==(link["digest"]!=input["contradicting"][0]),"mark expired observation consistently in both evidence roles")
+}
 assert(has_key(aged,"hypotheses")==1,"aged snapshot: "+to_json(aged))
 assert(!aged["hypotheses"][0]["current"]["contradicting"][0]["available"],"show when retention removed linked evidence")
 assert(configure_dependency(db,"branch-a","gateway","remove")=="updated","revoke relationship")

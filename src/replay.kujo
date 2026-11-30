@@ -85,6 +85,18 @@ func replay_availability(db,target,until) {
 }
 
 export func replay_finding(db, id, source, until) {
+    return reproduce_finding(db,id,source,until,false)
+}
+
+export func replay_finding_with_samples(db,id,source,until) {
+    return reproduce_finding(db,id,source,until,true)
+}
+
+func plot_sample(sample) {
+    return {"ts":sample["ts"],"value":sample["value"],"quality":sample["quality"],"digest":sample["digest"]}
+}
+
+func reproduce_finding(db,id,source,until,include_samples) {
     rows := db_query(db, "SELECT o.*, f.method, f.evidence FROM findings f JOIN observations o ON o.seq=f.id WHERE f.id=? AND (?='' OR o.source=?) AND o.ts<=? AND (o.source='synthetic' OR CAST(o.ingested AS INTEGER)<=?)", [id,source,source,until,until])
     if failed(rows) {
         return {"status":"storage-error"}
@@ -152,5 +164,14 @@ export func replay_finding(db, id, source, until) {
     if !matches {
         return {"status":"analysis-mismatch","finding_id":id,"recomputed":result}
     }
-    return {"status":"reproduced","finding_id":id,"method":target["method"],"baseline_policy_id":policy["id"],"observation_digest":target["digest"],"baseline_digests":seen,"recomputed":result}
+    response := {"status":"reproduced","finding_id":id,"method":target["method"],"baseline_policy_id":policy["id"],"observation_digest":target["digest"],"baseline_digests":seen,"recomputed":result}
+    if include_samples {
+        samples := []
+        for sample in baseline {
+            samples = append(samples,plot_sample(sample))
+        }
+        response["samples"] = {"source":target["source"],"module":target["module"],"sensor":target["sensor"],"subject":target["subject"],
+            "metric":target["metric"],"unit":target["unit"],"target":plot_sample(target),"baseline":samples}
+    }
+    return response
 }

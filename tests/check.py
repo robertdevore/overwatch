@@ -566,7 +566,18 @@ def main():
                 selected = findings[0]["id"]
                 scoped = f"source=synthetic&id={selected}"
                 expect(base, f"/api/v1/finding-replay?id={selected}", 404, key)
-                assert expect(base, f"/api/v1/finding-replay?{scoped}", 200, key)["status"] == "reproduced"
+                expect(base, f"/api/v1/finding-replay?{scoped}&samples=1", 401)
+                expect(base, f"/api/v1/finding-replay?{scoped}&samples=2", 400, key)
+                expect(base, f"/api/v1/finding-replay?{scoped}&samples=1&until=1780000300", 404, key)
+                replay = expect(base, f"/api/v1/finding-replay?{scoped}", 200, key)
+                assert replay["status"] == "reproduced" and "samples" not in replay
+                plotted = expect(base, f"/api/v1/finding-replay?{scoped}&samples=1", 200, key)["samples"]
+                assert plotted["source"] == "synthetic" and plotted["target"]["digest"] == replay["observation_digest"]
+                inputs = plotted["baseline"]
+                assert [row["digest"] for row in inputs] == replay["baseline_digests"]
+                assert all(row["quality"] == "good" and row["ts"] < plotted["target"]["ts"] for row in inputs)
+                assert sum(row["value"] for row in inputs)/len(inputs) == replay["recomputed"]["mean"]
+                assert plotted["target"]["value"] - replay["recomputed"]["mean"] == replay["recomputed"]["delta"]
                 assert expect(base, f"/api/v1/finding-reviews?{scoped}&until=1780000300", 200, key) == []
                 related_id = next(row["id"] for row in findings if json.loads(row["evidence"])["correlation"]["links"])
                 hypothesis_path = f"/api/v1/hypotheses?source=synthetic&id={related_id}"
@@ -574,6 +585,10 @@ def main():
                 expect(base, f"/api/v1/hypotheses?source=local&id={related_id}", 404, key)
                 hypotheses = expect(base, hypothesis_path, 200, key)
                 assert len(hypotheses["hypotheses"]) == 2 and hypotheses["correlation"]["links"]
+                correlation = hypotheses["correlation"]
+                assert correlation["observation"]["source"] == "synthetic"
+                assert all(link["available"] and correlation["observation"]["ts"]-link["ts"] == link["lag_seconds"]
+                           for link in correlation["links"])
                 proposal = hypotheses["hypotheses"][0]["current"]
                 change = {field: proposal[field] for field in ("name", "statement", "missing", "validation", "resolution")}
                 change.update(revision=0, supporting=[ref["digest"] for ref in proposal["supporting"]], contradicting=[])

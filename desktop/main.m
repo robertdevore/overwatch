@@ -223,8 +223,14 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
          " const activity = document.querySelector('#activity-view'); if (!activity.open) activity.open = true;"
          " const kind = document.querySelector('#history-chart-type');"
          " if (kind.value !== 'area') { kind.value = 'area'; kind.dispatchEvent(new Event('change')); }"
-         " return !document.querySelector('#activity-summary').hidden && document.querySelectorAll('#activity-rows tr').length === 4"
-         " && document.querySelector('#history-legend').textContent.includes('Area'); })()"
+         " if (document.querySelector('#activity-summary').hidden || document.querySelectorAll('#activity-rows tr').length !== 4"
+         " || !document.querySelector('#history-legend').textContent.includes('Area')) return false;"
+         " const review = document.querySelector('#review');"
+         " if (!review.open) { const row = Array.from(document.querySelectorAll('#findings .row')).find(item => item.textContent.includes('signal departed from its baseline'));"
+         " if (!row) return false; row.querySelector('button:last-child').click(); }"
+         " if (!document.querySelector('#finding-hypotheses').open) document.querySelector('#finding-hypotheses').open = true;"
+         " if (document.querySelector('#replay-output').hidden) document.querySelector('#replay-finding').click();"
+         " return !document.querySelector('#finding-baseline').hidden && !document.querySelector('#finding-correlation').hidden; })()"
         : @"(() => { if (document.querySelector('#workspace').hidden) return false; const source = document.querySelector('#source'); source.value = 'synthetic'; source.dispatchEvent(new Event('change')); return true; })()";
     if (self.emptySmoke) {
         script = @"(() => { if (document.querySelector('#workspace').hidden || document.querySelector('#observation-count').textContent !== '0') return false;"
@@ -235,7 +241,7 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
         BOOL success = !error && [value isEqual:@YES];
         if (success && (selected || self.emptySmoke)) {
             puts(self.emptySmoke ? "Desktop WebKit rendered a fresh private workstation and empty availability matrix" :
-                "Desktop WebKit rendered the authenticated 36-sample synthetic replay, activity summary and area chart");
+                "Desktop WebKit rendered the authenticated 36-sample synthetic replay and finding evidence plots");
             self.exitStatus = 0;
             [NSApp terminate:nil];
         } else {

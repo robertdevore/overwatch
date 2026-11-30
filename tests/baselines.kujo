@@ -1,7 +1,7 @@
 from src.store import connection, migrate, failed
 from src.observations import ingest
 from src.baselines import baseline_series, baseline_comparison, change_baseline
-from src.replay import replay_finding
+from src.replay import replay_finding, replay_finding_with_samples
 
 db := connection()
 assert(!failed(db) && migrate(db),"initialize schema for baseline tests")
@@ -66,5 +66,6 @@ assert(replay_finding(db,target,"synthetic",to_int(now()))["status"] == "reprodu
 assert(!failed(db_execute(db,"DELETE FROM observations WHERE subject='baseline-lab' AND ts<?",[hour])),"expire frozen evidence")
 after_expiry := baseline_comparison(db,series,hour+120,to_int(now()))
 assert(after_expiry["previous"]["maturity"] == "insufficient-data" && after_expiry["previous"]["sample_count"] == 5,"expired frozen samples are not replaced")
-assert(replay_finding(db,target,"synthetic",to_int(now()))["status"] == "baseline-unavailable","replay distinguishes retention from mismatched evidence")
+expired := replay_finding_with_samples(db,target,"synthetic",to_int(now()))
+assert(expired["status"]=="baseline-unavailable" && has_key(expired,"samples")==0,"retention omits unreproducible chart samples")
 print("Overwatch approved baseline lifecycle checks passed")

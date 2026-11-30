@@ -9,7 +9,7 @@ from src.alerts import alert_list, update_alert_scoped, alert_history
 from src.correlation import valid_source
 from src.service import module_list, configure_module, register_asset, observation_page, finding_page, history_filter, rollup_span, archived_measurements
 from src.reviews import add_review, review_entries
-from src.replay import replay_finding
+from src.replay import replay_finding, replay_finding_with_samples
 from src.timeline import timeline
 from src.sensors import list_sensors
 from src.reporting import report_catalog, generate_report
@@ -172,6 +172,7 @@ server := server.route("GET", "/topology.js", func(req) { return static_file(req
 server := server.route("GET", "/spectrum.js", func(req) { return static_file(req, "ui/spectrum.js", "text/javascript; charset=utf-8") })
 server := server.route("GET", "/diagnostics.js", func(req) { return static_file(req, "ui/diagnostics.js", "text/javascript; charset=utf-8") })
 server := server.route("GET", "/availability-matrix.js", func(req) { return static_file(req, "ui/availability-matrix.js", "text/javascript; charset=utf-8") })
+server := server.route("GET", "/finding-visuals.js", func(req) { return static_file(req, "ui/finding-visuals.js", "text/javascript; charset=utf-8") })
 server := server.route("GET", "/measurement-history.js", func(req) { return static_file(req, "ui/measurement-history.js", "text/javascript; charset=utf-8") })
 server := server.route("GET", "/activity.js", func(req) { return static_file(req, "ui/activity.js", "text/javascript; charset=utf-8") })
 server := server.route("GET", "/dashboard-layout.js", func(req) { return static_file(req, "ui/dashboard-layout.js", "text/javascript; charset=utf-8") })
@@ -654,10 +655,15 @@ server := server.route("GET", "/api/v1/finding-replay", func(req) {
     }
     id := to_int(param(req,"id","0"))
     filter := query_filters(req)
-    if failed(id) || id < 1 || len(filter) == 0 {
+    samples := param(req,"samples","0")
+    if failed(id) || id < 1 || len(filter) == 0 || !contains(["0","1"],samples) {
         return respond(400, {"error":"Invalid replay query"})
     }
-    result := replay_finding(db,id,source_for(req),filter["until"])
+    reproduce := replay_finding
+    if samples=="1" {
+        reproduce = replay_finding_with_samples
+    }
+    result := reproduce(db,id,source_for(req),filter["until"])
     if result["status"] == "missing" || result["status"] == "storage-error" {
         return write_result(result["status"])
     }

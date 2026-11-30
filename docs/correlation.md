@@ -1,6 +1,6 @@
 # Event correlation and hypotheses
 
-Open a finding's **Review** dialog and expand **Correlated findings and hypotheses**. The panel shows related observation evidence, alternative explanations, and analyst revisions at the selected cutoff. Timeline events identify analyst revisions. Reports cite observation digests and count related findings and recorded counterevidence.
+Open a finding's **Review** dialog and expand **Correlated findings and hypotheses**. The panel plots the finding, linked detections and counterevidence on separate lanes across the recorded lookback, with the finding at zero seconds. Related evidence rows show the stored relationship and weight. Hollow markers and an unavailable label indicate observations that cannot be inspected at the selected cutoff. Use the evidence buttons to open the retained observations. The panel also shows alternative explanations and analyst revisions at the selected cutoff. Timeline events identify analyst revisions. Reports cite observation digests and count related findings and recorded counterevidence.
 
 ## Authorized dependencies
 
