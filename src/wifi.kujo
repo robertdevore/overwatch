@@ -1,0 +1,146 @@
+from src.store import failed
+
+export func primary_frequency(band,channel) {
+    if type(band)=="null" || type(channel)=="null" {
+        return null
+    }
+    if band==2 && channel<=14 {
+        if channel==14 {
+            return 2484
+        }
+        return 2407+5*channel
+    }
+    if band==5 && channel>=32 && channel<=177 {
+        return 5000+5*channel
+    }
+    if band==5 && channel>=182 && channel<=196 {
+        return 4000+5*channel
+    }
+    if band==6 {
+        if channel==2 {
+            return 5935
+        }
+        return 5950+5*channel
+    }
+    return null
+}
+
+func window_samples(db,source,sensor,subject,since,until,known) {
+    # Read up to 201 timestamps from the indexed signal series, then pivot the
+    # last good reading per metric and timestamp. Older or incomplete batches
+    # are kept as partial observations with missing fields.
+    sql := "WITH selected AS (SELECT DISTINCT ts FROM observations WHERE module='wifi' AND sensor=? AND subject=? AND metric='signal' AND source=? AND quality='good' AND ts BETWEEN ? AND ? AND (source='synthetic' OR ingested<?) ORDER BY ts DESC LIMIT 201), ranked AS (SELECT o.ts,o.metric,o.value,o.digest,ROW_NUMBER() OVER(PARTITION BY o.ts,o.metric ORDER BY o.seq DESC) AS precedence FROM selected s JOIN observations o ON o.ts=s.ts WHERE o.module='wifi' AND o.sensor=? AND o.subject=? AND o.source=? AND o.quality='good' AND (o.source='synthetic' OR o.ingested<?)) SELECT ts,json_group_object(metric,digest) AS evidence,MAX(CASE WHEN metric='signal' THEN digest END) AS signal_digest,MAX(CASE WHEN metric='signal' THEN value END) AS signal,MAX(CASE WHEN metric='noise' THEN value END) AS noise,MAX(CASE WHEN metric='link_rate' THEN value END) AS link_rate,MAX(CASE WHEN metric='channel' THEN value END) AS channel,MAX(CASE WHEN metric='channel_band' THEN value END) AS band,MAX(CASE WHEN metric='channel_width' THEN value END) AS width,MAX(CASE WHEN metric='phy_mode' THEN value END) AS phy,MAX(CASE WHEN metric='security_mode' THEN value END) AS security FROM ranked WHERE precedence=1 GROUP BY ts ORDER BY ts DESC"
+    return db_query(db,sql,[sensor,subject,source,since,until,known+1,sensor,subject,source,known+1])
+}
+
+func summarize(samples,band) {
+    rows := []
+    total := 0.0
+    coverage := []
+    indexes := {}
+    changes := []
+    prior := {}
+    fields := {"band":"channel_band","channel":"channel","width":"channel_width","phy":"phy_mode","security":"security_mode"}
+    for row in reverse(samples) {
+        if band!=0 && row["band"]!=band {
+            continue
+        }
+        total = total+row["signal"]
+        row["evidence"] = parse_json(row["evidence"])
+        row["frequency_mhz"] = primary_frequency(row["band"],row["channel"])
+        row["snr_db"] = null
+        if type(row["noise"])!="null" && row["signal"]>=row["noise"] {
+            row["snr_db"] = row["signal"]-row["noise"]
+        }
+        if len(prior)>0 {
+            for key in ["band","channel","width","phy","security"] {
+                if type(prior[key])!="null" && type(row[key])!="null" && prior[key]!=row[key] {
+                    changes = append(changes,{"field":key,"before":prior[key],"after":row[key],"before_ts":prior["ts"],"after_ts":row["ts"],"before_band":prior["band"],"after_band":row["band"],"before_digest":prior["evidence"][fields[key]],"after_digest":row["evidence"][fields[key]]})
+                }
+            }
+        }
+        prior = row
+        rows = append(rows,row)
+        if type(row["channel"])!="null" {
+            key := to_json([row["band"],row["channel"]])
+            if has_key(indexes,key) {
+                index := indexes[key]
+                bucket := coverage[index]
+                bucket["samples"] = bucket["samples"]+1
+                coverage[index] = bucket
+            } else {
+                indexes[key] = len(coverage)
+                coverage = append(coverage,{"band":row["band"],"channel":row["channel"],"frequency_mhz":row["frequency_mhz"],"samples":1})
+            }
+        }
+    }
+    mean := null
+    if len(rows)>0 {
+        mean = total/len(rows)
+    }
+    return {"samples":rows,"mean_signal":mean,"channels":coverage,"changes":changes}
+}
+
+func select_latest(rows) {
+    if len(rows)<=200 {
+        return rows
+    }
+    return slice(rows,0,200)
+}
+
+func wifi_snapshot(db,source,sensor,subject,since,until,band) {
+    if since<0 {
+        anchor := until
+        if source=="synthetic" {
+            latest := db_query(db,"SELECT MAX(ts) AS ts FROM observations WHERE module='wifi' AND source=? AND sensor=? AND subject=? AND metric='signal' AND ts<=?",[source,sensor,subject,until])
+            if failed(latest) {
+                return {"error":"storage-error"}
+            }
+            if type(latest[0]["ts"])!="null" {
+                anchor = latest[0]["ts"]
+            }
+        }
+        until = anchor
+        since = to_int(max(0,anchor-86399))
+    }
+    duration := until-since+1
+    current := window_samples(db,source,sensor,subject,since,until,until)
+    previous := window_samples(db,source,sensor,subject,to_int(max(0,since-duration)),since-1,until)
+    if failed(current) || failed(previous) {
+        return {"error":"storage-error"}
+    }
+    # Compare consecutive source samples before filtering by band so a
+    # selected-band history does not bridge a visit to a different band.
+    all := summarize(select_latest(current),0)
+    selected := all
+    if band!=0 {
+        selected = summarize(select_latest(current),band)
+    }
+    before := summarize(select_latest(previous),band)
+    changes := []
+    for change in all["changes"] {
+        if band==0 || (change["before_band"]==band || change["after_band"]==band) {
+            changes = append(changes,change)
+        }
+    }
+    return {"source":source,"sensor":sensor,"subject":subject,"band":band,"since":since,"until":until,"samples":selected["samples"],"channels":selected["channels"],"changes":changes,"mean_signal":selected["mean_signal"],"previous_samples":len(before["samples"]),"previous_mean_signal":before["mean_signal"],"truncated":(len(current)>200 || len(previous)>200)}
+}
+
+export func wifi_overview(db,source,sensor,subject,since,until,band) {
+    if !contains(["local","sensor","synthetic"],source) || !contains([0,2,5,6],band) || since < -1 || until<0 || since>until || (since>=0 && until-since>=2678400) {
+        return {"error":"invalid"}
+    }
+    if failed(db_begin(db)) {
+        return {"error":"storage-error"}
+    }
+    result := wifi_snapshot(db,source,sensor,subject,since,until,band)
+    if has_key(result,"error") {
+        db_rollback(db)
+        return result
+    }
+    if failed(db_commit(db)) {
+        db_rollback(db)
+        return {"error":"storage-error"}
+    }
+    return result
+}

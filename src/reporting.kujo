@@ -1,3 +1,4 @@
+from src.wifi_fields import numeric_metric_sql, wifi_categorical
 from src.store import failed
 from src.service import finding_page, history_filter
 from src.timeline import timeline
@@ -32,14 +33,14 @@ export func report_definition(id) {
 }
 
 func measurements(db, source, module, wireless, since, until) {
-    return db_query(db, "SELECT module,metric,unit,COUNT(*) AS samples,MIN(value) AS low,MAX(value) AS high,CASE WHEN metric!='channel' THEN AVG(value) END AS mean,MIN(ts) AS first_ts,MAX(ts) AS last_ts FROM observations WHERE source=? AND ts>=? AND ts<? AND (source='synthetic' OR CAST(ingested AS INTEGER)<=?) AND (?='' OR module=? OR (? AND module='bluetooth')) GROUP BY module,metric,unit ORDER BY module,metric,unit", [source,since,until,until,module,module,wireless])
+    return db_query(db, "SELECT module,metric,unit,COUNT(*) AS samples,MIN(value) AS low,MAX(value) AS high,CASE WHEN "+numeric_metric_sql()+" THEN AVG(value) END AS mean,MIN(ts) AS first_ts,MAX(ts) AS last_ts FROM observations WHERE source=? AND ts>=? AND ts<? AND (source='synthetic' OR CAST(ingested AS INTEGER)<=?) AND (?='' OR module=? OR (? AND module='bluetooth')) GROUP BY module,metric,unit ORDER BY module,metric,unit", [source,since,until,until,module,module,wireless])
 }
 
 func comparisons(current, prior) {
     output := []
     for row in current {
         for old in prior {
-            if row["module"] == old["module"] && row["metric"] == old["metric"] && row["unit"] == old["unit"] && row["metric"] != "channel" {
+            if row["module"] == old["module"] && row["metric"] == old["metric"] && row["unit"] == old["unit"] && !wifi_categorical(row["metric"]) {
                 output = append(output,{"module":row["module"],"metric":row["metric"],"unit":row["unit"],"samples":row["samples"],"previous_samples":old["samples"],"mean":row["mean"],"previous_mean":old["mean"],"delta":row["mean"]-old["mean"]})
             }
         }
@@ -117,7 +118,7 @@ func report_snapshot(db, spec, source, since, until) {
     if contains(["measurements","wireless"],mode) {
         current_data = measurements(db,source,spec["module"],mode=="wireless",since,until)
         previous_data = measurements(db,source,spec["module"],mode=="wireless",prior_since,since)
-        archived = db_query(db,"SELECT module,metric,unit,SUM(samples) AS samples,MIN(low) AS low,MAX(high) AS high,CASE WHEN metric!='channel' THEN SUM(value_sum)/SUM(samples) END AS mean,MIN(first_ts) AS first_ts,MAX(last_ts) AS last_ts,SUM(finding_count) AS finding_count FROM observation_rollups WHERE source=? AND span=86400 AND bucket>=? AND bucket+span<=? AND (?='' OR module=? OR (? AND module='bluetooth')) GROUP BY module,metric,unit ORDER BY module,metric,unit",[source,since,until,spec["module"],spec["module"],mode=="wireless"])
+        archived = db_query(db,"SELECT module,metric,unit,SUM(samples) AS samples,MIN(low) AS low,MAX(high) AS high,CASE WHEN "+numeric_metric_sql()+" THEN SUM(value_sum)/SUM(samples) END AS mean,MIN(first_ts) AS first_ts,MAX(last_ts) AS last_ts,SUM(finding_count) AS finding_count FROM observation_rollups WHERE source=? AND span=86400 AND bucket>=? AND bucket+span<=? AND (?='' OR module=? OR (? AND module='bluetooth')) GROUP BY module,metric,unit ORDER BY module,metric,unit",[source,since,until,spec["module"],spec["module"],mode=="wireless"])
     }
     if mode == "events" {
         events = timeline(db,source,"",since,until-1)

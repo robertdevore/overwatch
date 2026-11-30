@@ -1,5 +1,5 @@
 from src.store import connection, migrate, failed, retain
-from src.observations import ingest
+from src.observations import ingest_poll
 from src.jobs import run_due_job, prune_backups
 
 db := connection()
@@ -27,19 +27,11 @@ func poll(db) {
             result := spawn_process(["./.build/workstation", id], {"timeout_ms": 7000, "max_output_bytes": 4096, "inherit_env": false})
             if !failed(result) && result.success && !result.stdout_truncated {
                 envelope := parse_json(result.stdout)
-                if type(envelope) == "dict" && has_key(envelope, "rows") && has_key(envelope, "status") && type(envelope["rows"]) == "array" && len(envelope["rows"]) <= 4 {
-                    if contains(["ready","interface-query-failed","wifi-unavailable","associated-signal-unavailable","bluetooth-unavailable-or-permission-required"], envelope["status"]) {
+                if type(envelope)=="dict" && has_key(envelope,"rows") && has_key(envelope,"status") {
+                    if envelope["status"]=="ready" {
+                        health = ingest_poll(db,id,envelope["rows"])
+                    } else if contains(["interface-query-failed","wifi-unavailable","associated-signal-unavailable","bluetooth-unavailable-or-permission-required"],envelope["status"]) {
                         health = envelope["status"]
-                    }
-                    for observation in envelope["rows"] {
-                        if type(observation) != "dict" || (has_key(observation, "module") == 0) || observation["module"] != id || health != "ready" {
-                            health = "invalid-adapter-reading"
-                        } else {
-                            accepted := ingest(db, observation, "local")
-                            if accepted != "stored" && accepted != "duplicate" {
-                                health = accepted
-                            }
-                        }
                     }
                 }
             }

@@ -1,0 +1,47 @@
+from src.store import connection, migrate, failed
+from src.observations import ingest_poll, ingest, valid_record
+from src.service import configure_module
+from src.wifi import primary_frequency, wifi_overview
+from src.exchange import summary_bundle, inspect_bundle
+
+db := connection()
+assert(!failed(db) && migrate(db),"initialize Wi-Fi fixture")
+assert(configure_module(db,"wifi",1,15)=="updated","enable authorized collection")
+clock := to_int(now())
+start := clock-300
+func reading(metric,unit,value,ts) {
+    return {"module":"wifi","subject":"workstation","metric":metric,"unit":unit,"ts":ts,"value":value,"quality":"good"}
+}
+func poll(ts,signal,band,channel,security) {
+    return [reading("signal","dBm",signal,ts),reading("noise","dBm",-95,ts),reading("channel_band","band",band,ts),reading("channel","channel",channel,ts),reading("channel_width","MHz",20,ts),reading("phy_mode","corewlan-phy",5,ts),reading("security_mode","corewlan-security",security,ts)]
+}
+assert(ingest_poll(db,"wifi",poll(start-30,-61,2,1,4))=="ready","record preceding window")
+assert(ingest_poll(db,"wifi",poll(start,-60,2,1,4))=="ready","store a coherent first poll")
+assert(ingest_poll(db,"wifi",poll(start,-60,2,1,4))=="ready","deduplicate a retried poll")
+assert(ingest_poll(db,"wifi",poll(start+15,-65,2,2,4))=="ready","record an in-band change")
+assert(ingest_poll(db,"wifi",poll(start+30,-57,5,36,11))=="ready","record a band and security change")
+assert(ingest_poll(db,"wifi",[reading("signal","dBm",-59,start+45),reading("channel_band","band",3,start+45)])=="invalid-adapter-reading","reject whole invalid poll")
+assert(ingest_poll(db,"wifi",[reading("signal","dBm",-58,start+50),reading("noise","dBm",-85,start+51)])=="invalid-adapter-reading","reject mixed timestamps")
+assert(ingest_poll(db,"wifi",[reading("signal","dBm",-58,start+50),reading("signal","dBm",-54,start+50)])=="invalid-adapter-reading","reject duplicate metric in poll")
+assert(!valid_record(reading("channel_band","band",5,start),"sensor"),"preserve legacy remote sensor batch contract")
+assert(ingest(db,reading("signal","dBm",-53,start+60),"synthetic")=="stored","insert isolated legacy replay data")
+assert(ingest_poll(db,"wifi",[reading("signal","dBm",-57,start+60)])=="ready","accept legacy associated readings without inventing channel metadata")
+
+assert(!failed(db_execute(db,"UPDATE observations SET ingested=ts WHERE source='local'",[])),"model observations that were available at the playback cutoff")
+result := wifi_overview(db,"local","local","workstation",start,start+75,0)
+rows := result["samples"]
+assert(len(rows)==4 && result["previous_samples"]==1 && result["previous_mean_signal"]==-61,"preserve source, time and previous-period boundaries")
+assert(rows[0]["frequency_mhz"]==2412 && rows[0]["snr_db"]==35 && rows[2]["frequency_mhz"]==5180,"derive primary frequencies and SNR from matching samples")
+assert(rows[2]["security"]==11 && type(rows[3]["band"])=="null" && type(rows[3]["frequency_mhz"])=="null","retain optional metadata and unknown old bands")
+assert(len(result["channels"])==3,"count the three observed channels separately")
+assert(len(result["changes"])==4,"record two channel changes, band change and security change")
+change := result["changes"][3]
+assert(change["field"]=="security" && change["before_digest"]==rows[1]["evidence"]["security_mode"],"follow the exact changed metric")
+filtered := wifi_overview(db,"local","local","workstation",start,start+75,2)
+assert(len(filtered["samples"])==2 && len(filtered["changes"])==4,"band filter retains overlapping transition boundaries")
+assert(len(wifi_overview(db,"synthetic","local","workstation",start,start+75,0)["samples"])==1,"keep replay source isolated")
+assert(primary_frequency(2,14)==2484 && primary_frequency(6,2)==5935 && primary_frequency(6,1)==5955,"handle primary channel exceptions")
+assert(configure_module(db,"wifi",0,15)=="updated","disable collection")
+assert(ingest_poll(db,"wifi",poll(start+90,-65,5,40,11))=="disabled","never retain batch after disable")
+assert(inspect_bundle(to_json(summary_bundle(db,"local")))["verified"],"retain older redacted summary export contract")
+print("Overwatch associated Wi-Fi diagnostics checks passed")

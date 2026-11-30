@@ -1,3 +1,4 @@
+from src.wifi_fields import numeric_metric_sql
 from src.store import failed
 from src.observations import valid_identifier
 from src.reviews import add_review
@@ -88,5 +89,5 @@ export func rollup_span(tier) {
 }
 
 export func archived_measurements(db,source,span,since,until,module) {
-    return db_query(db,"SELECT source,span,bucket,module,metric,unit,samples,low,high,CASE WHEN metric!='channel' THEN value_sum/samples END AS mean,first_ts,last_ts,finding_count FROM observation_rollups WHERE source=? AND span=? AND bucket>=? AND bucket<? AND (?='' OR module=?) ORDER BY bucket DESC,module,metric,unit LIMIT 250",[source,span,since,until,module,module])
+    return db_query(db,"SELECT source,span,bucket,module,metric,unit,samples,low,high,CASE WHEN "+numeric_metric_sql()+" THEN value_sum/samples END AS mean,first_ts,last_ts,finding_count FROM observation_rollups WHERE source=? AND span=? AND bucket>=? AND bucket<? AND (?='' OR module=?) ORDER BY bucket DESC,module,metric,unit LIMIT 250",[source,span,since,until,module,module])
 }

@@ -6,11 +6,19 @@
 #include <net/if.h>
 #include <sys/socket.h>
 
-static NSDictionary *reading(NSString *module, NSString *metric, NSString *unit, NSInteger value) {
+static NSDictionary *readingAt(NSString *module, NSString *metric, NSString *unit, NSInteger value, long long timestamp) {
     return @{
         @"module": module, @"subject": @"workstation", @"metric": metric, @"unit": unit,
-        @"ts": @((long long)NSDate.date.timeIntervalSince1970), @"value": @(value), @"quality": @"good",
+        @"ts": @(timestamp), @"value": @(value), @"quality": @"good",
     };
+}
+
+static NSDictionary *reading(NSString *module, NSString *metric, NSString *unit, NSInteger value) {
+    return readingAt(module, metric, unit, value, (long long)NSDate.date.timeIntervalSince1970);
+}
+
+static void appendWifi(NSMutableArray *rows, NSString *metric, NSString *unit, NSInteger value, long long timestamp) {
+    [rows addObject:readingAt(@"wifi", metric, unit, value, timestamp)];
 }
 
 @interface BluetoothCounter : NSObject <CBCentralManagerDelegate>
@@ -58,18 +66,41 @@ static NSDictionary *wifi(void) {
     if (rssi >= 0 || rssi < -127) {
         return @{@"status": @"associated-signal-unavailable", @"rows": @[]};
     }
-    NSMutableArray *rows = [NSMutableArray arrayWithObject:reading(@"wifi", @"signal", @"dBm", rssi)];
+    long long stamp = (long long)NSDate.date.timeIntervalSince1970;
+    NSMutableArray *rows = [NSMutableArray array];
+    appendWifi(rows, @"signal", @"dBm", rssi, stamp);
     NSInteger noise = interface.noiseMeasurement;
     if (noise >= -127 && noise < 0) {
-        [rows addObject:reading(@"wifi", @"noise", @"dBm", noise)];
+        appendWifi(rows, @"noise", @"dBm", noise, stamp);
     }
     CWChannel *channel = interface.wlanChannel;
-    if (channel.channelNumber > 0) {
-        [rows addObject:reading(@"wifi", @"channel", @"channel", channel.channelNumber)];
+    if (channel.channelNumber > 0 && channel.channelNumber <= 233) {
+        appendWifi(rows, @"channel", @"channel", channel.channelNumber, stamp);
+        switch (channel.channelBand) {
+            case kCWChannelBand2GHz: appendWifi(rows, @"channel_band", @"band", 2, stamp); break;
+            case kCWChannelBand5GHz: appendWifi(rows, @"channel_band", @"band", 5, stamp); break;
+            case kCWChannelBand6GHz: appendWifi(rows, @"channel_band", @"band", 6, stamp); break;
+            default: break;
+        }
+        switch (channel.channelWidth) {
+            case kCWChannelWidth20MHz: appendWifi(rows, @"channel_width", @"MHz", 20, stamp); break;
+            case kCWChannelWidth40MHz: appendWifi(rows, @"channel_width", @"MHz", 40, stamp); break;
+            case kCWChannelWidth80MHz: appendWifi(rows, @"channel_width", @"MHz", 80, stamp); break;
+            case kCWChannelWidth160MHz: appendWifi(rows, @"channel_width", @"MHz", 160, stamp); break;
+            default: break;
+        }
     }
     double rate = interface.transmitRate;
     if (rate > 0 && rate <= 100000) {
-        [rows addObject:reading(@"wifi", @"link_rate", @"Mbps", lround(rate))];
+        appendWifi(rows, @"link_rate", @"Mbps", lround(rate), stamp);
+    }
+    CWPHYMode mode = interface.activePHYMode;
+    if (mode >= kCWPHYMode11a && mode <= kCWPHYMode11ax) {
+        appendWifi(rows, @"phy_mode", @"corewlan-phy", mode, stamp);
+    }
+    CWSecurity security = interface.security;
+    if (security >= kCWSecurityNone && security <= kCWSecurityOWETransition) {
+        appendWifi(rows, @"security_mode", @"corewlan-security", security, stamp);
     }
     return @{@"status": @"ready", @"rows": rows};
 }

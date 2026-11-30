@@ -18,6 +18,8 @@ from src.exchange import summary_bundle, inspect_bundle
 from src.correlation import valid_source, dependencies, configure_dependency, correlation_policies, configure_correlation
 from src.hypotheses import inspect_hypotheses, revise_hypothesis
 from src.topology import registry_topology, router_topology
+from src.wifi import wifi_overview
+from src.wifi_fields import numeric_metric_sql
 
 func abort(message) {
     print(to_json({"error": message}))
@@ -63,6 +65,7 @@ if command == "help" {
     print("baseline SOURCE MODULE SENSOR SUBJECT METRIC [AT_UNIX_SECONDS]")
     print("baseline-approve SOURCE MODULE SENSOR SUBJECT METRIC EXPECTED_VERSION HOURS MIN_SAMPLES all|hour|weekday")
     print("baseline-freeze|baseline-reset SOURCE MODULE SENSOR SUBJECT METRIC EXPECTED_VERSION")
+    print("wifi SOURCE SENSOR SUBJECT [SINCE UNTIL [BAND]]")
     print("topology registry [SCOPE [UNTIL]] | topology router ID [SNAPSHOT_ID [UNTIL]]")
     print("dependencies | dependency DEPENDENT UPSTREAM add|remove | correlation-policy [SOURCE SECONDS]")
     print("hypotheses SOURCE FINDING_ID [UNTIL] | hypothesis-revise SOURCE FINDING_ID JSON_FILE")
@@ -218,6 +221,26 @@ if command == "init" {
         calendar = argv[9]
     }
     mutation(change_baseline(db,series,action,to_int(argv[6]),hours,minimum,calendar),"updated")
+} else if command=="wifi" && contains([4,6,7],len(argv)) {
+    clock := to_int(now())
+    since := -1
+    until := clock
+    band := 0
+    if len(argv)>=6 {
+        since = to_int(argv[4])
+        until = to_int(argv[5])
+    }
+    if len(argv)==7 {
+        band = to_int(argv[6])
+    }
+    if failed(since) || failed(until) || failed(band) || until>clock || !valid_identifier(argv[2]) || !valid_identifier(argv[3]) {
+        abort("Invalid Wi-Fi query")
+    }
+    result := wifi_overview(db,argv[1],argv[2],argv[3],since,until,band)
+    if has_key(result,"error") {
+        abort(result["error"])
+    }
+    output(result)
 } else if command == "topology" && len(argv)>=2 && len(argv)<=5 {
     clock := to_int(now())
     result := {}
@@ -369,7 +392,7 @@ if command == "init" {
     if command == "synthetic-report" {
         source = "synthetic"
     }
-    rows := db_query(db, "SELECT module,metric,unit,COUNT(*) AS samples,MIN(value) AS low,MAX(value) AS high,AVG(value) AS mean,MIN(ts) AS first,MAX(ts) AS last FROM observations WHERE source=? GROUP BY module,metric,unit ORDER BY module,metric", [source])
+    rows := db_query(db, "SELECT module,metric,unit,COUNT(*) AS samples,MIN(value) AS low,MAX(value) AS high,CASE WHEN "+numeric_metric_sql()+" THEN AVG(value) END AS mean,MIN(ts) AS first,MAX(ts) AS last FROM observations WHERE source=? GROUP BY module,metric,unit ORDER BY module,metric", [source])
     deviations := findings(db, source, 0, now())
     if failed(rows) || failed(deviations) {
         abort("Report generation failed")

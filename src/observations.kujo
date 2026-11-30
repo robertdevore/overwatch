@@ -44,6 +44,20 @@ export func valid_record(row, source) {
     if module == "wifi" && metric == "link_rate" {
         return unit == "Mbps" && value >= 0 && value <= 100000
     }
+    if module=="wifi" && contains(["local","synthetic"],source) && type(value)=="int" {
+        if metric=="channel_band" {
+            return unit=="band" && contains([2,5,6],value)
+        }
+        if metric=="channel_width" {
+            return unit=="MHz" && contains([20,40,80,160],value)
+        }
+        if metric=="phy_mode" {
+            return unit=="corewlan-phy" && value>=1 && value<=6
+        }
+        if metric=="security_mode" {
+            return unit=="corewlan-security" && value>=0 && value<=15
+        }
+    }
     if metric == "advertisements" && module == "bluetooth" {
         return unit == "count" && value >= 0 && type(value) == "int"
     }
@@ -118,6 +132,49 @@ export func ingest(db, row, source) {
         return "storage-error"
     }
     return "stored"
+}
+
+# The collector validates each poll before taking the write lock. An overlapping
+# disable is checked by the existing store primitive inside the same transaction.
+export func ingest_poll(db,module,rows) {
+    limit := 1
+    if module=="wifi" {
+        limit = 8
+    }
+    if type(rows)!="array" || len(rows)==0 || len(rows)>limit {
+        return "invalid-adapter-reading"
+    }
+    seen := []
+    stamp := 0
+    clock := to_int(now())
+    for row in rows {
+        if !valid_record(row,"local") || row["module"]!=module || row["subject"]!="workstation" || row["ts"]>clock+120 || contains(seen,row["metric"]) {
+            return "invalid-adapter-reading"
+        }
+        if stamp!=0 && row["ts"]!=stamp {
+            return "invalid-adapter-reading"
+        }
+        stamp = row["ts"]
+        seen = append(seen,row["metric"])
+    }
+    if module=="wifi" && !contains(seen,"signal") {
+        return "invalid-adapter-reading"
+    }
+    if failed(db_begin_immediate(db)) {
+        return "storage-error"
+    }
+    for row in rows {
+        accepted := store_measurement(db,row,"local","local")
+        if !contains(["stored","duplicate"],accepted) {
+            db_rollback(db)
+            return accepted
+        }
+    }
+    if failed(db_commit(db)) {
+        db_rollback(db)
+        return "storage-error"
+    }
+    return "ready"
 }
 
 export func verify_record(row) {

@@ -22,8 +22,17 @@ def main():
         for module, required in expected.items():
             assert required in metrics[module], (module, health[module])
             assert health[module] == "ready", (module, health[module])
+        wi_fi = json.loads(run(env, APP, "wifi", "local", "local", "workstation"))
+        assert len(wi_fi["samples"]) == 1, wi_fi
+        reading = wi_fi["samples"][0]
+        assert reading["signal"] < 0
+        assert len({row["ts"] for row in rows if row["module"] == "wifi"}) == 1
+        if "noise" in metrics["wifi"] and reading["signal"] >= reading["noise"]:
+            assert reading["snr_db"] == reading["signal"] - reading["noise"]
+        if "channel_band" in metrics["wifi"]:
+            assert reading["band"] in (2, 5, 6)
         assert json.loads(run(env, APP, "verify"))["verified"] == len(rows)
-        receipt = {"live_metrics": metrics, "health": health, "radio": json.loads(run(env, APP, "radio"))}
+        receipt = {"live_metrics": metrics, "wifi_band_ghz": reading["band"], "health": health, "radio": json.loads(run(env, APP, "radio"))}
         print(json.dumps(receipt))
 
 

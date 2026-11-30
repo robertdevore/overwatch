@@ -1,3 +1,4 @@
+from src.wifi_fields import numeric_metric_sql, wifi_categorical
 from src.store import failed
 
 export func baseline_default() {
@@ -12,7 +13,7 @@ export func baseline_series(source,module,sensor,subject,metric) {
     if !contains(["local","synthetic","sensor","router"],source) || !contains(["wifi","bluetooth","network","radio"],module) {
         return {}
     }
-    if metric == "channel" {
+    if wifi_categorical(metric) {
         return {}
     }
     for value in [sensor,subject,metric] {
@@ -217,7 +218,7 @@ export func baseline_comparison(db,series,ts,as_of) {
 
 # Report generation already holds a read transaction.
 export func baseline_report(db,source,since,until) {
-    series := db_query(db,"SELECT source,module,sensor,subject,metric,unit,MAX(ts) AS last_ts FROM observations WHERE source=? AND ts>=? AND ts<? AND (source='synthetic' OR CAST(ingested AS INTEGER)<?) AND metric!='channel' GROUP BY source,module,sensor,subject,metric,unit ORDER BY last_ts DESC,module,sensor,subject,metric LIMIT 12",[source,since,until,until])
+    series := db_query(db,"SELECT source,module,sensor,subject,metric,unit,MAX(ts) AS last_ts FROM observations WHERE source=? AND ts>=? AND ts<? AND (source='synthetic' OR CAST(ingested AS INTEGER)<?) AND "+numeric_metric_sql()+" GROUP BY source,module,sensor,subject,metric,unit ORDER BY last_ts DESC,module,sensor,subject,metric LIMIT 12",[source,since,until,until])
     if failed(series) {
         return series
     }

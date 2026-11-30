@@ -82,7 +82,7 @@ func collect(db) {
             continue
         }
         adapter := parse_json(run.stdout)
-        if type(adapter)!="dict" || has_key(adapter,"status")==0 || adapter["status"]!="ready" || has_key(adapter,"rows")==0 || type(adapter["rows"])!="array" || len(adapter["rows"])>4 {
+        if type(adapter)!="dict" || has_key(adapter,"status")==0 || adapter["status"]!="ready" || has_key(adapter,"rows")==0 || type(adapter["rows"])!="array" || len(adapter["rows"])>8 {
             continue
         }
         rows := []
