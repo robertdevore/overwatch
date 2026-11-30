@@ -103,6 +103,13 @@ try {
   await evaluate('const form = document.querySelector("#asset-content form"); form.parentElement.open = true; form.elements.model.value = "Browser fixture"; form.elements.reason.value = "Confirm UI correction"; form.requestSubmit();');
   await until(() => evaluate('document.querySelector("#asset-content dl")?.textContent.includes("Browser fixture") && document.getElementById("asset-content").textContent.includes("Confirm UI correction")'));
   await evaluate('document.getElementById("asset-inspector").close()');
+  await evaluate('document.querySelector("#wifi-tools summary").click()');
+  await until(() => evaluate('Array.from(document.getElementById("wifi-link").options).some(option => option.value === "asset:wifi-east")'));
+  await evaluate('const link = document.getElementById("wifi-link"); link.value = "asset:wifi-east"; link.dispatchEvent(new Event("change"))');
+  await until(() => evaluate('document.querySelector("#wifi-diagnostics canvas")?.getAttribute("aria-label")?.includes("2 plotted readings")'));
+  await evaluate('const peer = document.getElementById("wifi-compare"); peer.value = "wifi-west"; peer.dispatchEvent(new Event("change"))');
+  await until(() => evaluate('document.getElementById("wifi-diagnostics").textContent.includes("Both authorized access points reported the same network name")'));
+  await evaluate('document.querySelector("#wifi-tools summary").click()');
   await evaluate('const sensorSource = document.getElementById("source"); sensorSource.value = "sensor"; sensorSource.dispatchEvent(new Event("change"));');
   await until(() => evaluate('!document.getElementById("sensor-panel").hidden && document.getElementById("sensor-list").textContent.includes("Fixture sensor")'));
   assert.equal(await evaluate('document.getElementById("source-status").textContent'), "Enrolled sensors");

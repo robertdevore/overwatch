@@ -254,6 +254,7 @@ byId("bluetooth-refresh").addEventListener("click", () => bluetoothPanel.load(qu
 const wifiPanel = createWifiPanel();
 byId("wifi-tools").addEventListener("toggle", () => wifiPanel.load(rows, query()));
 byId("wifi-link").addEventListener("change", () => wifiPanel.load(rows, query()));
+byId("wifi-compare").addEventListener("change", () => wifiPanel.load(rows, query()));
 byId("wifi-band").addEventListener("change", () => wifiPanel.load(rows, query()));
 
 const registryTopology = createTopologyView(byId("registry-topology"));

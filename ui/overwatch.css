@@ -126,3 +126,5 @@ button.topology-node { display: block; width: 100%; text-align: left; background
   #asset-content dl { display: block }
   #asset-content dd { margin: .25rem 0 .6rem }
 }
+
+.wifi-signal-history { width: 100%; height: auto; display: block }

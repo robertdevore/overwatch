@@ -73,6 +73,44 @@ function wifiObservations(samples) {
   return section;
 }
 
+function wifiSignalHistory(samples) {
+  const section = element("section");
+  section.append(element("h3", "Access point signal history"));
+  const chart = element("canvas");
+  chart.width = 840;
+  chart.height = 176;
+  chart.className = "wifi-signal-history";
+  chart.setAttribute("role", "img");
+  chart.setAttribute("aria-label", `Signal history with ${samples.length} plotted readings. Exact values are in Link observations.`);
+  const context = chart.getContext("2d");
+  const left = 65;
+  const right = 815;
+  const bottom = 150;
+  const signalY = value => bottom - ((value + 127) / 127) * 130;
+  const elapsed = Math.max(1, samples.at(-1).ts - samples[0].ts);
+  context.font = "13px monospace";
+  context.lineWidth = 1;
+  for (const signal of [-120, -90, -60, -30, 0]) {
+    const y = signalY(signal);
+    context.fillStyle = "#b4c0ba";
+    context.fillText(`${signal} dBm`, 0, y);
+    context.strokeStyle = "#33423d";
+    context.beginPath();
+    context.moveTo(left, y);
+    context.lineTo(right, y);
+    context.stroke();
+  }
+  context.fillStyle = "#84d5a6";
+  for (const sample of samples) {
+    const x = left + ((sample.ts - samples[0].ts) / elapsed) * (right - left);
+    context.beginPath();
+    context.arc(x, signalY(sample.signal), 3, 0, Math.PI * 2);
+    context.fill();
+  }
+  section.append(chart);
+  return section;
+}
+
 function createWifiPanel() {
   let generation = 0;
   let lastQuery = "";
@@ -81,16 +119,19 @@ function createWifiPanel() {
     generation++;
     lastQuery = "";
     byId("wifi-status").textContent = "";
+    byId("wifi-identity-status").hidden = true;
+    byId("wifi-compare-label").hidden = true;
     byId("wifi-diagnostics").replaceChildren();
   }
 
-  function draw(result) {
+  function draw(result, selected, comparisonResult, comparisonLabel) {
     const { samples, channels, changes } = result;
     const content = byId("wifi-diagnostics");
     content.replaceChildren();
     const period = `${time(result.since)} to ${time(result.until)}`;
     const cap = result.truncated ? " · latest 200 samples per window" : "";
     byId("wifi-status").textContent = `${samples.length} associated-link observations · ${period}${cap}`;
+    if (selected) content.append(element("h3", selected.label));
     if (!samples.length) return;
 
     const latest = samples.at(-1);
@@ -107,15 +148,28 @@ function createWifiPanel() {
       const difference = result.mean_signal - result.previous_mean_signal;
       comparison.append(element("p", `Previous mean ${result.previous_mean_signal.toFixed(1)} dBm · change ${difference.toFixed(1)} dB`));
     }
+    if (selected) {
+      comparison.append(element("p", [latest.network_name, latest.interface].filter(Boolean).join(" · ") || "Network name and interface unavailable"));
+    }
+    if (comparisonResult) {
+      const other = comparisonResult.samples.at(-1);
+      const value = other ? `${comparisonResult.mean_signal.toFixed(1)} dBm mean · ${comparisonResult.samples.length} samples` : "No samples in this window";
+      comparison.append(element("p", `${comparisonLabel} · ${value}`));
+      if (other?.network_name && other.network_name === latest.network_name) {
+        comparison.append(element("p", "Both authorized access points reported the same network name."));
+      }
+    }
     comparison.append(element("p", "The signal arc spans −90 to −40 dBm."));
     summary.append(gauge, comparison);
-    content.append(summary, wifiDistribution(channels), wifiObservations(samples));
+    content.append(summary);
+    if (selected) content.append(wifiSignalHistory(samples));
+    content.append(wifiDistribution(channels), wifiObservations(samples));
 
     const timeline = element("section");
     timeline.append(element("h3", "Observed configuration changes"));
     const list = element("ul");
     for (const change of [...changes].reverse().slice(0, 20)) {
-      const item = element("li", `${time(change.before_ts)}–${time(change.after_ts)} · ${change.field} · ${wifiValue(change.field, change.before)} → ${wifiValue(change.field, change.after)}`);
+      const item = element("li", `${time(change.before_ts)}–${time(change.after_ts)} · ${change.field === "network_name" ? "network name" : change.field} · ${wifiValue(change.field, change.before)} → ${wifiValue(change.field, change.after)}`);
       item.append(button("Inspect earlier", () => viewEvidence(change.before_digest, true)),
         button("Inspect later", () => viewEvidence(change.after_digest, true)));
       list.append(item);
@@ -129,47 +183,96 @@ function createWifiPanel() {
       clear();
       return;
     }
-    const links = byId("wifi-link");
-    const selected = links.value;
-    const series = new Map();
-    for (const row of readings) {
-      if (row.module === "wifi" && row.metric === "signal" && row.source === filters.get("source")) {
-        series.set(JSON.stringify([row.sensor, row.subject]), row);
-      }
-    }
-    if (JSON.stringify([...series.keys()]) !== JSON.stringify([...links.options].map(option => option.value))) {
-      links.replaceChildren(...[...series].map(([key, reading]) => {
-        const option = element("option", `${reading.sensor} · ${reading.subject}`);
-        option.value = key;
-        return option;
-      }));
-      if (series.has(selected)) links.value = selected;
-    }
-    const chosen = series.get(links.value);
+    const ticket = ++generation;
+    const source = filters.get("source");
     const request = new URLSearchParams();
     for (const field of ["source", "since", "until"]) {
       if (filters.has(field)) request.set(field, filters.get(field));
     }
-    if (chosen) {
-      request.set("sensor", chosen.sensor);
-      request.set("subject", chosen.subject);
-    }
-    request.set("band", byId("wifi-band").value);
-    const fingerprint = request.toString() + (chosen?.seq ?? "");
-    if (lastQuery === fingerprint) return;
-    lastQuery = fingerprint;
-    const ticket = ++generation;
-    byId("wifi-diagnostics").replaceChildren();
-    if (!chosen) {
-      byId("wifi-status").textContent = "No associated-link observations for this source.";
-      return;
-    }
-    byId("wifi-status").textContent = "Loading Wi-Fi diagnostics…";
+    const identityLabel = byId("wifi-identity-status");
+    identityLabel.hidden = true;
+    let accessPoints = [];
     try {
-      const result = await api("wifi?" + request);
-      if (ticket === generation) draw(result);
+      if (source === "local") {
+        const identity = await api("wifi-access-points?" + request);
+        if (ticket !== generation) return;
+        accessPoints = identity.access_points;
+        if (identity.capture.status && identity.capture.status !== "no-active-bindings") {
+          const state = {
+            matched: "Authorized association matched",
+            "identifier-unavailable": "CoreWLAN association identifier unavailable",
+            unregistered: "Association is outside the configured access point list",
+            disabled: "Wi-Fi collection is disabled",
+            stale: "Association status has expired or collection is unavailable",
+            "awaiting-poll": "Waiting for the first authorized association poll",
+          };
+          identityLabel.textContent = state[identity.capture.status] ?? "";
+          identityLabel.hidden = !identityLabel.textContent;
+        }
+      }
+      const links = byId("wifi-link");
+      const selected = links.value;
+      const series = new Map();
+      for (const row of readings) {
+        if (row.module === "wifi" && row.metric === "signal" && row.source === source) {
+          series.set(JSON.stringify([row.sensor, row.subject]), row);
+        }
+      }
+      for (const point of accessPoints) series.set(`asset:${point.id}`, point);
+      const choices = [...series].map(([key, item]) => [key, item.asset ?? item.label ?? `${item.sensor} · ${item.subject}`]);
+      const shown = [...links.options].map(option => [option.value, option.text]);
+      if (JSON.stringify(choices) !== JSON.stringify(shown)) {
+        links.replaceChildren(...choices.map(([key, label]) => {
+          const option = element("option", label);
+          option.value = key;
+          return option;
+        }));
+        if (series.has(selected)) links.value = selected;
+      }
+      const chosen = series.get(links.value);
+      const point = links.value.startsWith("asset:") ? chosen : undefined;
+      const compare = byId("wifi-compare");
+      const previousComparison = compare.value;
+      const peers = point ? accessPoints.filter(item => item.id !== point.id) : [];
+      byId("wifi-compare-label").hidden = peers.length === 0;
+      const comparisonChoices = [["", "None"], ...peers.map(peer => [peer.id, peer.label])];
+      if (JSON.stringify(comparisonChoices) !== JSON.stringify([...compare.options].map(option => [option.value, option.text]))) {
+        compare.replaceChildren(...comparisonChoices.map(([id, label]) => {
+          const option = element("option", label);
+          option.value = id;
+          return option;
+        }));
+        if (peers.some(peer => peer.id === previousComparison)) compare.value = previousComparison;
+      }
+      const comparison = peers.find(peer => peer.id === compare.value);
+      if (point) {
+        request.set("asset", point.id);
+      } else if (chosen) {
+        request.set("sensor", chosen.sensor);
+        request.set("subject", chosen.subject);
+      }
+      request.set("band", byId("wifi-band").value);
+      const fingerprint = JSON.stringify([request.toString(), chosen?.seq ?? point?.last_sample, point?.label, comparison?.id, comparison?.label, comparison?.last_sample]);
+      if (lastQuery === fingerprint) return;
+      byId("wifi-diagnostics").replaceChildren();
+      if (!chosen) {
+        lastQuery = fingerprint;
+        byId("wifi-status").textContent = "No associated-link observations for this source.";
+        return;
+      }
+      byId("wifi-status").textContent = "Loading Wi-Fi diagnostics…";
+      const other = new URLSearchParams(request);
+      if (comparison) other.set("asset", comparison.id);
+      const [result, compared] = await Promise.all([api("wifi?" + request), comparison ? api("wifi?" + other) : null]);
+      if (ticket === generation) {
+        draw(result, point, compared, comparison?.label);
+        lastQuery = fingerprint;
+      }
     } catch (error) {
-      if (ticket === generation) byId("wifi-status").textContent = error.message;
+      if (ticket === generation) {
+        lastQuery = "";
+        byId("wifi-status").textContent = error.message;
+      }
     }
   }
 
