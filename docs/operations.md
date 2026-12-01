@@ -93,6 +93,8 @@ On Linux x86-64 or ARM64, install Kujo 1.10.0, a C compiler, Python 3 for qualif
 
 Run `scripts/package-linux PATH.tar.gz` with a native Kujo runtime on `PATH` and `readelf` from binutils. Packaging checks that the runtime and adapter match the host ELF target and that the runtime uses standard dynamic library lookup. Set `OVERWATCH_PACKAGE_KUJO_NOTICES` to the directory containing the runtime's `LICENSE` and `THIRD_PARTY_NOTICES.md` when they are stored separately. Include `OPENSSL-LICENSE` and `DBUS-LICENSE` for source-built runtimes containing those components. Verify the archive's SHA-256 against its build receipt before extracting it. Use `python3 tests/linux_install.py EXTRACTED_DIRECTORY --stream` to require live events through a stream-capable installed package.
 
+The optimized stream-enabled x86-64 headless bundle was qualified on Debian 12. Its bundled Kujo runtime uses the system OpenSSL 3 and zlib libraries. See the [Linux package qualification receipt](../artifacts/linux-stream-package.json) for the runtime and archive hashes and the checks performed.
+
 Extract the archive for your architecture and run the included installer with your regular user account. It uses GNU coreutils and prints the installed command path. The default application directory is `$XDG_DATA_HOME/overwatch` or `$HOME/.local/share/overwatch`. Pass a destination as an optional argument to choose another directory.
 
 ```sh

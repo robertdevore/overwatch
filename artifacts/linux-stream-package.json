@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-01",
+  "application_commit": "5101d4c8d5ae9db3e81a5e77f05aceaf771e3953",
+  "runtime_commit": "d10dcac0a6d54dbef78c562fd548fe9d13ed639d",
+  "platform": {
+    "architecture": "x86_64",
+    "distribution": "Debian 12.12",
+    "container": "read-only root, uid 65534, isolated loopback"
+  },
+  "archive": {
+    "name": "Overwatch-linux-x64-stream-5101d4c.tar.gz",
+    "bytes": 11454425,
+    "sha256": "be500900ed809792598e085509ab3452fc094faf6525b1c4230ecd9b02803575"
+  },
+  "runtime": {
+    "version": "1.10.0",
+    "compiler": "rustc 1.96.0 (ac68faa20)",
+    "profile": "optimized release, LTO disabled, eight codegen units",
+    "build": "OPENSSL_NO_VENDOR=1 OPENSSL_STATIC=1 CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=8 cargo build --offline --locked --release --no-default-features --features runtime-network,runtime-db --bin kujo",
+    "openssl": "Debian 3.0.17, shared libssl and libcrypto verified by ELF inspection",
+    "highest_referenced_glibc_symbol_version": "2.34",
+    "dynamic_dependencies": ["libz.so.1", "libssl.so.3", "libcrypto.so.3", "libgcc_s.so.1", "libm.so.6", "libc.so.6", "ld-linux-x86-64.so.2"],
+    "sha256": "f89f02f7447f60793b3898a1fd043d5454b66e1415cdfdc60e0e5d96ddc62de2"
+  },
+  "checks": [
+    "The packager rejected an ELF runtime with an embedded library search path and rejected an ELF fixture whose declared machine did not match the host.",
+    "Every extracted package entry matched install.sha256.",
+    "tests/linux_install.py --stream passed per-user install, upgrade, rollback, interrupted rollback recovery, private state preservation and 36 verified replay observations. The installed dashboard delivered an authenticated persistent event after rollback.",
+    "tests/event_feed.py passed with OVERWATCH_REQUIRE_LIVE_EVENTS=1 using the same runtime, including authorization, cursor resumption, redaction and bounded replay.",
+    "An isolated Linux archive rebuilt with the released Kujo 1.10.0 runtime passed install, upgrade, rollback and authenticated replay with the stream requirement disabled."
+  ],
+  "hosted": {
+    "linux_run": 46678086032,
+    "apple_silicon_run": 46678085997,
+    "windows_prior_source_run": 46674252316,
+    "status": "GitHub blocked these jobs before execution due to account payments or spending limits."
+  },
+  "remaining": ["GTK and WebKitGTK desktop streaming", "Stream-enabled packages on Linux ARM64, Apple Silicon and Windows", "Verification on physical platforms and additional Linux distributions"]
+}
