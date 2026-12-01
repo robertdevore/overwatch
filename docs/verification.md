@@ -389,3 +389,9 @@ Host contention caused several checks to time out on the first run. The retry wa
 The native Intel adapter produced a missing-interface observation for a name absent from its enumeration, then a present-interface observation for a known selected interface. Evidence verification passed. Fixtures exercised inactive, active, absent, and reappearing states, rejection of a stale claim and mismatched adapter scope, throughput reseeding after disappearance, and one history sample per poll when both the old count and explicit state are retained. Physical removal and reattachment remain unqualified.
 
 All 13 Eval checks passed, including Chromium. The Intel desktop install and WebKit passed in 31.43 seconds. The extracted signed archive matched all 84 entries and its CLI exposed the new metric. See the [selected interface state receipt](../artifacts/interface-state.json).
+
+## Experimental Linux passive network checkpoint
+
+The Ubuntu 24.04.5 x86-64 runner built the native adapter and verified local interface enumeration, prefixes, scoped state and throughput, evidence digests, and the authenticated loopback dashboard. The same checks passed against the extracted archive using its bundled Kujo executable. The archive checksum matched the build log, and the archive held no local state. The local Debian VM did not reach SSH, so qualification used the hosted Ubuntu runner. Physical Linux hardware and the capabilities listed as unsupported remain open. [Linux qualification run](https://github.com/robertdevore/overwatch/actions/runs/46553436782)
+
+All 13 Intel macOS Eval checks passed, including Chromium. Intel desktop installation and WebKit passed in 34.11 seconds, and the local preview returned the macOS capability registry over authenticated HTTP. See the [Linux network and macOS regression receipt](../artifacts/linux-network.json).

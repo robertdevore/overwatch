@@ -1,0 +1,39 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "6e6bdd5f25ba0a79727229cffb6953947f5bb058",
+  "implementation_commit": "2e8e766568612f0032900703e996793e40e1a8df",
+  "kujo": "1.10.0",
+  "linux": {
+    "host": "GitHub-hosted Ubuntu 24.04.5 x86_64 VM, image 20261122.23.1",
+    "status": "experimental",
+    "run_id": 46553436782,
+    "url": "https://github.com/robertdevore/overwatch/actions/runs/46553436782",
+    "artifact_id": 15442451116,
+    "checks": {
+      "native_interface_names_prefixes_flags_and_kernel_counters": "pass",
+      "selected_interface_state_throughput_and_evidence_integrity": "pass",
+      "source_and_packaged_headless_launcher": "pass",
+      "authenticated_loopback_capability_registry": "pass",
+      "unsupported_native_modes_are_explicit": "pass",
+      "archive_matches_packaged_sources_and_contains_no_state": "pass"
+    },
+    "archive": {
+      "name": "Overwatch-linux-x64.tar.gz",
+      "bytes": 21281583,
+      "sha256": "06d8b48c5c92fd180e474f779001c0d32e513ce31d015ab7257ec66b41ee8679",
+      "entries": 92
+    }
+  },
+  "macos": {
+    "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+    "capabilities_endpoint": "pass",
+    "desktop_install_and_webkit": "pass",
+    "desktop_install_wall_seconds": 34.11,
+    "eval": {
+      "run_id": "eval-e812884d-277e-4abc-996b-a4a0d2e70da2",
+      "passed": 13,
+      "failed": 0,
+      "verdict": "pass"
+    }
+  }
+}
