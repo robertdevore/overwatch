@@ -255,6 +255,8 @@ The RAM-backed extended run completed its 80-minute checkpoint before an authent
 
 A later run with persistent evidence recorded a Bluetooth degradation after 25 minutes. The module reported ready again after 31 seconds, and all four observation series continued advancing. The adapter grouped controller availability and permission states in its status, so the cause remains open. The warning precludes a pass under the zero-warning gate. [Bluetooth degradation evidence](../artifacts/mixed-soak-bluetooth-degradation.json)
 
+The replacement Bluetooth adapter allows a bounded readiness wait, measures four uninterrupted seconds, and reports specific CoreBluetooth outcomes without emitting partial observations. The Intel mixed-workload smoke passed. The disqualified extended run stopped after its 41-minute checkpoint, and a fresh 48-hour trial started with pinned adapter and runtime binaries. [Bluetooth readiness checks](../artifacts/bluetooth-readiness.json)
+
 ## Observation activity checkpoint
 
 Chromium rendered the rings with data, opened measurement evidence from the keyboard and inspected a linked registry asset. It also checked source isolation, playback, module selection, the five-minute window, the mobile layout and clearing data on lock. The full integration run took 35.31 seconds. A separate Chromium DevTools probe counted 53 canvas paints with motion enabled and 1 paint with reduced motion. The animated view stopped repainting after the pulse.

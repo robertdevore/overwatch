@@ -1,0 +1,63 @@
+{
+  "date": "2026-12-01",
+  "qualification_commit": "3e31cfd91f50fd9f28166b34ead9d051d2e3f454",
+  "related_failure_evidence": "artifacts/mixed-soak-bluetooth-degradation.json",
+  "checks": [
+    "A resetting manager can become ready within the two-second initialization budget and still receive a full four-second observation window.",
+    "Loss of readiness after observation starts rejects partial data even if the manager recovers within that poll.",
+    "Monotonic timing enforces both budgets and bounds callbacks to the selected observation window.",
+    "The isolated collector accepts known native status outcomes and rejects a failure payload with partial readings.",
+    "The existing generic macOS failure outcome remains readable for older installed adapters.",
+    "An unknown controller state after observation starts is reported separately from a startup timeout. This changes the diagnostic label, while the observation and qualification gates stay the same."
+  ],
+  "native_intel_probe": {
+    "elapsed_seconds": 4.342,
+    "status": "ready",
+    "metrics": [
+      "advertisements"
+    ],
+    "commit": "de06ff6695a261ad5aa45e2352bb2cf629b3b941"
+  },
+  "native_mixed_workload": {
+    "duration_seconds": 90.003,
+    "requests": 108,
+    "verified_restored_observations": 77,
+    "warning_codes": [],
+    "commit": "de06ff6695a261ad5aa45e2352bb2cf629b3b941"
+  },
+  "extended_retry": {
+    "started_at_utc": "2026-12-01T12:30:17.572060+00:00",
+    "target_seconds": 172800,
+    "pinned_adapter_sha256": "c7c3bda43b53569fd90dde680ca68d6eb2f1ac6f6a1656557d4684128dcc0392",
+    "pinned_runtime_sha256": "276e678fe15eb58b6c7f9c08a352395988dfbc6bf839fd9d31269384f1265110",
+    "previous_last_checkpoint_seconds": 2460.37,
+    "zero_warning_gate": "unchanged",
+    "first_healthy_checkpoint_seconds": 60.13,
+    "qualification_pending": true,
+    "runtime_commit": "de06ff6695a261ad5aa45e2352bb2cf629b3b941"
+  },
+  "intel_adapter_build": {
+    "minimum_macos": "13.0",
+    "warnings_as_errors": true
+  },
+  "windows_initial_attempt": {
+    "run_id": 46647395914,
+    "attempt": 1,
+    "failed_step": "Package and qualify the Windows archive",
+    "failure": "WinError 32 while cleaning the temporary WebView2 profile after the native desktop host exited"
+  },
+  "hosted_runs": {
+    "apple_silicon": {
+      "id": 46647395959,
+      "passed_attempt": 1
+    },
+    "linux_x64_and_arm64": {
+      "id": 46647396419,
+      "passed_attempt": 1
+    },
+    "windows_x64": {
+      "id": 46647395914,
+      "passed_attempt": 2
+    }
+  }
+}
