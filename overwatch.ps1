@@ -9,16 +9,16 @@ $cliCommands = @('version', 'capabilities', 'init', 'status', 'demo', 'observati
     'diagnostics', 'radio-replay', 'timeline', 'synthetic-report', 'network-configuration', 'network-routes', 'dns-configuration', 'module-interfaces', 'module', 'module-interface')
 if ($command -eq 'help') {
     'Overwatch Windows headless preview'
-    'auth-init | dashboard | init | demo | status | verify | capabilities | diagnostics | version'
+    'auth-init | start | dashboard | init | demo | status | verify | capabilities | diagnostics | version'
     'observations [module] | timeline SOURCE [SINCE UNTIL] | radio-replay | synthetic-report'
     'network-configuration | network-routes | dns-configuration | module-interfaces network'
     'module network enable|disable SECONDS | module-interface network auto|if-INDEX | collect [once]'
     exit 0
 }
-if ($command -notin (@('auth-init', 'dashboard', 'collect') + $cliCommands)) {
+if ($command -notin (@('auth-init', 'start', 'dashboard', 'collect') + $cliCommands)) {
     throw 'Run .\overwatch.ps1 help for the Windows preview commands.'
 }
-if ($command -in @('auth-init', 'dashboard') -and $args.Count -ne 1) {
+if ($command -in @('auth-init', 'start', 'dashboard') -and $args.Count -ne 1) {
     throw "$command takes no arguments."
 }
 
@@ -117,7 +117,11 @@ if ($command -eq 'auth-init') {
 }
 
 $boot = $null
-if ($command -eq 'collect') {
+if ($command -in @('start', 'dashboard')) {
+    if (!(Test-Path -LiteralPath $key -PathType Leaf)) { throw 'Run .\overwatch.ps1 auth-init first.' }
+    $null = Initialize-PrivateDirectory (Join-Path $state 'request-spool')
+}
+if ($command -in @('start', 'collect')) {
     try {
         $system = Get-CimInstance -ClassName Win32_OperatingSystem -Property LastBootUpTime -OperationTimeoutSec 3
         $boot = $system.LastBootUpTime.ToUniversalTime().Ticks.ToString([Globalization.CultureInfo]::InvariantCulture)
@@ -142,15 +146,21 @@ foreach ($name in $settings.Keys) {
 Push-Location -LiteralPath $project
 try {
     $permissions = @('--untrusted', '--allow-clock', '--allow-env-read', '--allow-database', '--allow-fs-read', '--allow-process-exec')
-    if ($command -eq 'dashboard') {
-        if (!(Test-Path -LiteralPath $key -PathType Leaf)) { throw 'Run .\overwatch.ps1 auth-init first.' }
-        $null = Initialize-PrivateDirectory (Join-Path $state 'request-spool')
-        & $runtime run --scheduler-no-timeout @permissions --allow-fs-write --allow-fs-delete --allow-net-server src/server.kujo --
+    $dashboardArguments = @('run', '--scheduler-no-timeout') + $permissions +
+        @('--allow-fs-write', '--allow-fs-delete', '--allow-net-server', 'src/server.kujo', '--')
+    $collectorArguments = @('run', '--scheduler-no-timeout') + $permissions + @('src/collector.kujo', '--')
+    if ($command -eq 'start') {
+        $supervisor = Join-Path $project '.build/supervisor.exe'
+        if (!(Test-Path -LiteralPath $supervisor -PathType Leaf)) { throw 'Run scripts/build-windows.ps1 first.' }
+        $stop = Join-Path $state ".collector-$([Guid]::NewGuid().ToString('N')).stop"
+        & $supervisor $runtime $stop ($dashboardArguments -join ' ') ($collectorArguments -join ' ')
+    } elseif ($command -eq 'dashboard') {
+        & $runtime @dashboardArguments
     } elseif ($command -eq 'collect') {
         if ($args.Count -eq 2) {
-            & $runtime run --scheduler-no-timeout @permissions src/collector.kujo -- once
+            & $runtime @collectorArguments once
         } else {
-            & $runtime run --scheduler-no-timeout @permissions src/collector.kujo --
+            & $runtime @collectorArguments
         }
     } else {
         & $runtime run @permissions src/cli.kujo -- @args

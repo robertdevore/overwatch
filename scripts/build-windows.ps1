@@ -18,6 +18,8 @@ try {
     $null = [IO.Directory]::CreateDirectory((Join-Path $project '.build'))
     & cl.exe /nologo /std:c11 /W4 /WX /O2 /MT /Fo.build/windows-adapter.obj /Fe.build/workstation.exe adapters/windows.c iphlpapi.lib ws2_32.lib
     if ($LASTEXITCODE -ne 0) { throw 'Windows adapter compilation failed.' }
+    & cl.exe /nologo /std:c11 /W4 /WX /O2 /MT /Fo.build/windows-supervisor.obj /Fe.build/supervisor.exe adapters/windows_supervisor.c
+    if ($LASTEXITCODE -ne 0) { throw 'Windows supervisor compilation failed.' }
 } finally {
     Pop-Location
 }

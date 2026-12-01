@@ -1,0 +1,162 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <wchar.h>
+
+static HANDLE stop_event;
+
+static BOOL WINAPI console_stop(DWORD signal)
+{
+    if (signal != CTRL_C_EVENT && signal != CTRL_BREAK_EVENT) {
+        return FALSE;
+    }
+    return SetEvent(stop_event);
+}
+
+static void report_error(const wchar_t *operation)
+{
+    DWORD error = GetLastError();
+    fwprintf(stderr, L"Overwatch: %ls failed (Windows error %lu).\n", operation, error);
+}
+
+static HANDLE start_child(HANDLE job, const wchar_t *runtime, const wchar_t *arguments)
+{
+    size_t length = wcslen(runtime) + wcslen(arguments) + 4;
+    wchar_t *command = calloc(length, sizeof(*command));
+    if (!command) {
+        fputws(L"Overwatch: could not allocate a child command line.\n", stderr);
+        return NULL;
+    }
+    swprintf_s(command, length, L"\"%ls\" %ls", runtime, arguments);
+
+    STARTUPINFOEXW startup = {0};
+    PROCESS_INFORMATION child = {0};
+    startup.StartupInfo.cb = sizeof(startup);
+    startup.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+    startup.StartupInfo.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
+    startup.StartupInfo.hStdOutput = GetStdHandle(STD_OUTPUT_HANDLE);
+    startup.StartupInfo.hStdError = GetStdHandle(STD_ERROR_HANDLE);
+
+    SIZE_T capacity = 0;
+    InitializeProcThreadAttributeList(NULL, 1, 0, &capacity);
+    startup.lpAttributeList = malloc(capacity);
+    if (!startup.lpAttributeList ||
+        !InitializeProcThreadAttributeList(startup.lpAttributeList, 1, 0, &capacity)) {
+        report_error(L"preparing Kujo process attributes");
+        free(startup.lpAttributeList);
+        free(command);
+        return NULL;
+    }
+
+    // Attach at creation so closing the job also stops descendants.
+    if (!UpdateProcThreadAttribute(startup.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_JOB_LIST,
+                                   &job, sizeof(job), NULL, NULL) ||
+        !CreateProcessW(runtime, command, NULL, NULL, TRUE,
+                        EXTENDED_STARTUPINFO_PRESENT | CREATE_NO_WINDOW,
+                        NULL, NULL, &startup.StartupInfo, &child)) {
+        report_error(L"starting Kujo in the supervisor job");
+    }
+    DeleteProcThreadAttributeList(startup.lpAttributeList);
+    free(startup.lpAttributeList);
+    free(command);
+    if (child.hThread) {
+        CloseHandle(child.hThread);
+    }
+    return child.hProcess;
+}
+
+static BOOL stop_collector(HANDLE collector, const wchar_t *path)
+{
+    HANDLE signal = CreateFileW(path, GENERIC_WRITE, 0, NULL, CREATE_NEW,
+                                FILE_ATTRIBUTE_NORMAL, NULL);
+    if (signal == INVALID_HANDLE_VALUE) {
+        report_error(L"signaling the collector");
+        return FALSE;
+    }
+    CloseHandle(signal);
+    DWORD exit_code = 1;
+    BOOL stopped = WaitForSingleObject(collector, 10000) == WAIT_OBJECT_0 &&
+                   GetExitCodeProcess(collector, &exit_code) && exit_code == 0;
+    DeleteFileW(path);
+    if (!stopped) {
+        fputws(L"Overwatch: collector did not shut down cleanly.\n", stderr);
+    }
+    return stopped;
+}
+
+int wmain(int argc, wchar_t **argv)
+{
+    if (argc != 5) {
+        fputws(L"Run overwatch.ps1 start to start the Windows supervisor.\n", stderr);
+        return 1;
+    }
+    stop_event = CreateEventW(NULL, TRUE, FALSE, NULL);
+    if (!stop_event || !SetConsoleCtrlHandler(console_stop, TRUE)) {
+        report_error(L"initializing console shutdown");
+        return 1;
+    }
+    HANDLE job = CreateJobObjectW(NULL, NULL);
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits = {0};
+    limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    if (!job || !SetInformationJobObject(job, JobObjectExtendedLimitInformation,
+                                         &limits, sizeof(limits))) {
+        report_error(L"creating the supervisor job");
+        return 1;
+    }
+
+    int status = 1;
+    wchar_t *external_stop = NULL;
+    size_t external_length = 0;
+    HANDLE dashboard = NULL;
+    HANDLE collector = NULL;
+    if (_wdupenv_s(&external_stop, &external_length, L"OVERWATCH_STOP_FILE") != 0 ||
+        !SetEnvironmentVariableW(L"OVERWATCH_STOP_FILE", argv[2])) {
+        fputws(L"Overwatch: could not configure the collector stop file.\n", stderr);
+        goto cleanup;
+    }
+    dashboard = start_child(job, argv[1], argv[3]);
+    if (!dashboard) {
+        goto cleanup;
+    }
+    collector = start_child(job, argv[1], argv[4]);
+    if (!collector) {
+        goto cleanup;
+    }
+
+    HANDLE watched[] = {stop_event, dashboard, collector};
+    for (;;) {
+        DWORD result = WaitForMultipleObjects(3, watched, FALSE, external_length > 1 ? 200 : INFINITE);
+        if (result == WAIT_OBJECT_0 ||
+            (result == WAIT_TIMEOUT && GetFileAttributesW(external_stop) != INVALID_FILE_ATTRIBUTES)) {
+            status = stop_collector(collector, argv[2]) ? 0 : 1;
+            break;
+        }
+        if (result == WAIT_OBJECT_0 + 1) {
+            fputws(L"Overwatch: the dashboard exited. Stopping the collector.\n", stderr);
+            stop_collector(collector, argv[2]);
+            break;
+        }
+        if (result == WAIT_OBJECT_0 + 2) {
+            fputws(L"Overwatch: the collector exited. Stopping the dashboard.\n", stderr);
+            break;
+        }
+        if (result != WAIT_TIMEOUT) {
+            report_error(L"waiting for the supervised processes");
+            break;
+        }
+    }
+
+cleanup:
+    free(external_stop);
+    CloseHandle(job);
+    if (dashboard) {
+        WaitForSingleObject(dashboard, 5000);
+        CloseHandle(dashboard);
+    }
+    if (collector) {
+        WaitForSingleObject(collector, 5000);
+        CloseHandle(collector);
+    }
+    return status;
+}

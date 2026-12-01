@@ -41,6 +41,7 @@ def verify(launcher):
                 "requirement": "Windows IP Helper adapter"} in capability["features"]
         assert {feature["status"] for feature in capability["features"]} == {"experimental", "unsupported"}
         key_path = state / "dashboard-key"
+        assert "auth-init first" in cli("start", success=False)[1]
         reported, stderr = cli("auth-init")
         assert key_path.is_file() and Path(reported).is_file(), (reported, str(key_path), stderr)
         assert Path(reported).samefile(key_path)
@@ -171,6 +172,11 @@ def verify(launcher):
                 payload = response.read()
                 return json.loads(payload) if response.headers.get_content_type() == "application/json" else payload
 
+        def stop_count():
+            with closing(sqlite3.connect(state / "overwatch.sqlite")) as db:
+                return db.execute("SELECT coalesce(sum(occurrences), 0) FROM operational_log "
+                                  "WHERE code='OW-COLLECTOR-STOPPED'").fetchone()[0]
+
         log = root / "dashboard.log"
         with log.open("w+b") as output, subprocess.Popen([*command, "dashboard"], cwd=root, env=env,
                                                           stdout=output, stderr=output) as server:
@@ -253,6 +259,47 @@ def verify(launcher):
                 subprocess.run(["taskkill", "/PID", str(server.pid), "/T", "/F"], stdout=subprocess.DEVNULL,
                                stderr=subprocess.DEVNULL, timeout=10)
                 server.wait(timeout=10)
+
+        def listener_closed():
+            with socket.socket() as probe:
+                probe.settimeout(1)
+                return probe.connect_ex(("127.0.0.1", port)) == 10061  # WSAECONNREFUSED
+
+        wait_until(listener_closed)
+        stopped_before = stop_count()
+        stop = state / "supervisor-stop"
+        log = root / "supervisor.log"
+        with log.open("w+b") as output, subprocess.Popen(
+                [*command, "start"], cwd=root, env=dict(env, OVERWATCH_STOP_FILE=str(stop)),
+                stdout=output, stderr=output) as supervisor:
+            try:
+                def combined_ready():
+                    if supervisor.poll() is not None:
+                        raise AssertionError(log.read_text(errors="replace"))
+                    if not request("api/v1/observations?source=local", 200, authorized=True):
+                        return False
+                    with closing(sqlite3.connect(state / "overwatch.sqlite")) as db:
+                        return db.execute("SELECT coalesce(sum(occurrences), 0) FROM operational_log "
+                                          "WHERE code='OW-COLLECTOR-STARTED'").fetchone()[0] >= 2
+
+                wait_until(combined_ready, timeout=20)
+                stop.touch()
+                assert supervisor.wait(timeout=17) == 0, log.read_text(errors="replace")
+            finally:
+                if supervisor.poll() is None:
+                    subprocess.run(["taskkill", "/PID", str(supervisor.pid), "/T", "/F"],
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+                    supervisor.wait(timeout=10)
+        assert stop_count() == stopped_before + 1
+        assert not list(state.glob(".collector-*.stop"))
+        wait_until(listener_closed)
+        print("Windows combined dashboard and collector stopped cooperatively")
+
+        failure, errors = cli("start", success=False, settings=dict(env, OVERWATCH_RETENTION_DAYS="0"))
+        assert "collector exited" in failure + errors
+        wait_until(listener_closed)
+        assert not list(state.glob(".collector-*.stop"))
+        print("Windows supervisor stopped the dashboard after a collector configuration failure")
     print("Overwatch Windows headless CLI, private state, and dashboard checks passed")
 
 
