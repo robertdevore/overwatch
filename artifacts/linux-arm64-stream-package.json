@@ -20,7 +20,14 @@
     "profile": "optimized release, LTO disabled, eight codegen units",
     "highest_referenced_glibc_symbol_version": "2.34",
     "openssl": "Debian 3.0.22, shared libssl and libcrypto",
-    "dynamic_dependencies": ["libssl.so.3", "libcrypto.so.3", "libgcc_s.so.1", "libm.so.6", "libc.so.6", "ld-linux-aarch64.so.1"],
+    "dynamic_dependencies": [
+      "libssl.so.3",
+      "libcrypto.so.3",
+      "libgcc_s.so.1",
+      "libm.so.6",
+      "libc.so.6",
+      "ld-linux-aarch64.so.1"
+    ],
     "sha256": "57d5843ec2bb813d3e3bb116ecbe7b0b26692ea4d1f1a7261b0847da97d9c272"
   },
   "passed": [
@@ -32,5 +39,13 @@
     "The initial installer test stopped at auth-init because the minimal Debian image lacked the openssl command. OpenSSL 3.0.22 was added and its command verified independently.",
     "Colima filesystem I/O errors prevented the installer and event tests from rerunning and prevented archive export.",
     "Upgrade, rollback, replay, authenticated persistent events, GTK delivery and physical ARM64 qualification remain unverified for this archive."
-  ]
+  ],
+  "rebuild_preflight": {
+    "application_commit": "402a3facdaa8c388691c507ce3de8dd7e24e33e9",
+    "builder": "Debian 12 x86-64 with GNU AArch64 cross linker, ARM64 OpenSSL 3.0.22 and Rust 1.96.0",
+    "execution_image": "debian:bookworm-slim at sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e",
+    "execution_probe": "ARM64 Debian booted under Docker Desktop emulation and uname -m returned aarch64.",
+    "outcome": "No rebuilt runtime or package was produced. Cargo stopped before compilation because the staged source omitted a manifest-listed benchmark. The missing directory was staged from the same pinned revision. A rerun was deferred after free host storage fell to 120 MiB during preparation.",
+    "resume": "Build with adequate storage. Export the runtime and archive to persistent storage before repeating the unprivileged installer and authenticated live-event tests."
+  }
 }
