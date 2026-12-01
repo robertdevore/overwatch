@@ -478,8 +478,8 @@ dashboard: try {
   assert.equal(frame.value.value, 18);
   assert.match(frame.description.value, /^Frame 18 of 18 · 2026-.*Z ·/);
   await evaluate('document.querySelector("#radio-bin-values summary").focus()');
-  await call("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
-  await call("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+  await call("Input.dispatchKeyEvent", { type: "keyDown", key: " ", code: "Space", windowsVirtualKeyCode: 32 });
+  await call("Input.dispatchKeyEvent", { type: "keyUp", key: " ", code: "Space", windowsVirtualKeyCode: 32 });
   await until(() => evaluate('document.querySelector("#radio-bin-table tbody").rows.length === 48'));
   assert.equal((await accessibleNode("#radio-bin-table")).role.value, "table");
   assert.equal((await accessibleNode("#radio-bin-table tbody th")).role.value, "rowheader");
