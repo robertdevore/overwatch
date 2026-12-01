@@ -423,3 +423,11 @@ On Ubuntu x86-64 and ARM64, the unprivileged native adapter reported IPv4 and IP
 An isolated mount fixture verified ordered DNS addresses, a loopback stub, scoped IPv6, search-list precedence, malformed input, and bounded output. The source checkout and extracted Linux bundles passed CLI and authenticated current-view API checks. These reads initialized no database and left retained observations unchanged. [Linux qualification run](https://github.com/robertdevore/overwatch/actions/runs/46557693926)
 
 All 13 Intel macOS Eval checks passed, including Chromium. Intel desktop install and embedded WebKit passed in 45.05 seconds. Hosted Apple Silicon desktop qualification also passed. See the [Linux gateway and DNS receipt](../artifacts/linux-gateway-dns.json). [Apple Silicon qualification run](https://github.com/robertdevore/overwatch/actions/runs/46557693460)
+
+## Linux DNS and ICMP health checkpoint
+
+The Ubuntu x86-64 and ARM64 runners verified explicitly authorized BIND queries against controlled IPv4 and IPv6 loopback resolvers. The suites exercised successful resolution, aliases, unrelated records, negative and empty responses, refusal, silence, observation policy, and in-flight revocation.
+
+An unprivileged collector in a disposable network namespace received IPv4 and IPv6 echo replies and observed complete loss at one filtered loopback address. Two consecutive lost batches opened one interruption alert. Parser fixtures distinguished partial reply loss from unsent requests and local failures. Both probe suites ran through the source and extracted package launchers. [Linux qualification run](https://github.com/robertdevore/overwatch/actions/runs/46559028008)
+
+All 13 Intel macOS Eval checks passed, including Chromium. The Intel desktop install and embedded WebKit smoke passed in 52.72 seconds. The Apple Silicon desktop build passed with the same probe code. See the [Linux network health receipt](../artifacts/linux-network-health.json). [Apple Silicon qualification run](https://github.com/robertdevore/overwatch/actions/runs/46558835193)

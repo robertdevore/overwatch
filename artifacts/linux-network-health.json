@@ -1,0 +1,51 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "7db9261f2de0b2d5cb6cfd2d6dab6391e7366d0b",
+  "implementation_commit": "ac3057de55c2f40d899ca05c8cff2b78899cab73",
+  "kujo": "1.10.0",
+  "schema": 32,
+  "linux": {
+    "host": "GitHub-hosted Ubuntu 24.04.5, x86-64 and ARM64",
+    "run_id": 46559028008,
+    "checks": [
+      "IPv4 and IPv6 controlled loopback resolvers, reply classification, policy and in-flight revocation",
+      "unprivileged iputils IPv4 and IPv6 replies in private loopback namespace",
+      "full echo loss with local drop fixture and two-sample interruption threshold",
+      "partial-loss parsing and rejection of local failures or incomplete sends",
+      "private target addresses omitted from retained observation evidence and audit",
+      "source and extracted bundle qualification, native ELF architectures and SHA-256"
+    ],
+    "archives": [
+      {
+        "artifact_id": 15444931930,
+        "filename": "Overwatch-linux-arm64.tar.gz",
+        "local_filename": "Overwatch-linux-arm64-network-health.tar.gz",
+        "sha256": "6185bfd2ed394714b1389a7e1cd5bc5f00496876411327e983dff93b0a62fd19",
+        "bytes": 20499758,
+        "transport_digest": "sha256:49476fbeffd05ee8577ba71248426a32a184cb108532f0d0e9d17d20236091e6"
+      },
+      {
+        "artifact_id": 15444662414,
+        "filename": "Overwatch-linux-x64.tar.gz",
+        "local_filename": "Overwatch-linux-x64-network-health.tar.gz",
+        "sha256": "367ee04db2d26703f3e3321d7530a0d3b251b68fbf787a871376fdd1ec9194c8",
+        "bytes": 21287779,
+        "transport_digest": "sha256:f0b6d7d9144d96eeeaab99d8481eb835001cd105a6daaf0a57e89ec281f7a37f"
+      }
+    ]
+  },
+  "macos": {
+    "intel_desktop_install_and_webkit": "pass",
+    "intel_desktop_wall_seconds": 52.72,
+    "arm64_desktop_run_id": 46558835193,
+    "arm64_desktop_verdict": "pass",
+    "eval": {
+      "run_id": "eval-aa69ed6c-d6e3-4547-9369-bc030308755c",
+      "total": 13,
+      "passed": 13,
+      "failed": 0,
+      "verdict": "pass",
+      "chromium_dashboard": "pass"
+    }
+  }
+}
