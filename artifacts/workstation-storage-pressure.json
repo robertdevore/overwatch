@@ -1,0 +1,53 @@
+{
+  "date": "2026-12-01",
+  "qualification_commit": "ded0bb4e2d26b655fdefc18f324b1d085674ea48",
+  "runtime": "Kujo 1.10.0",
+  "baseline": {
+    "source_commit": "1b20a4ae41f77d5aa7110b8e0231878062d3bb2f",
+    "observation": "The collector exited on SQLite disk-full and the supervisor shut down the dashboard."
+  },
+  "intel_macos_x64": {
+    "state_volume": "Dedicated 16 MiB HFS+ RAM disk",
+    "pressure_seconds": 65,
+    "free_bytes_at_enospc": 0,
+    "dashboard_checks": ["Authenticated read of modules", "Authenticated verification of existing evidence"],
+    "resumed_same_workstation": true,
+    "first_local_sequence": 37,
+    "recovered_local_sequence": 38,
+    "verified_observations": 38,
+    "completed_workflows": 1,
+    "sqlite_integrity_check": "ok"
+  },
+  "linux_x64": {
+    "environment": "Unprivileged offline Debian 12 container with native Linux x64 Kujo and workstation adapter",
+    "state_volume": "Dedicated 16 MiB tmpfs",
+    "pressure_seconds": 65,
+    "free_bytes_at_enospc": 0,
+    "resumed_same_workstation": true,
+    "first_local_sequence": 37,
+    "recovered_local_sequence": 38,
+    "verified_observations": 38,
+    "completed_workflows": 1,
+    "sqlite_integrity_check": "ok",
+    "process_exit_code": 0
+  },
+  "runtime_probe": {
+    "commit_at_capacity": "database or disk is full",
+    "rollback_after_space_returned": "cannot rollback - no transaction is active",
+    "next_begin_on_same_handle": "Transaction already in progress. Commit or rollback first.",
+    "next_begin_on_reopened_handle": "Succeeded. Only the new row was committed."
+  },
+  "regression_checks": [
+    "Intel macOS Kujo CLI and collector source validation, core evidence, structured operational logs and diagnostics",
+    "Backup verification under the restricted CLI, backup and compaction, interrupted restore, managed backup interruption, and scheduled retention",
+    "Authenticated Citadel exchange and bounded supervised recovery",
+    "Offline Linux x64 CLI and collector source validation, core evidence and structured operational logs",
+    "Spec validation"
+  ],
+  "hosted_runs": {
+    "windows_x64": 46660494630,
+    "linux_x64_and_arm64": 46660494856,
+    "apple_silicon": 46660494780,
+    "status": "GitHub blocked every job before execution due to account payments or spending limits."
+  }
+}
