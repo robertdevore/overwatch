@@ -555,3 +555,9 @@ See the [dashboard control accessibility receipt](../artifacts/dashboard-control
 Hosted Ubuntu x86-64 and ARM64 installed the extracted archives into per-user paths containing spaces, using the bundled runtime on a system-only PATH. The tests rejected a changed file, an extra file, a symlink, a competing installation lock and paths overlapping private state. They staged an upgrade, restored the previous application, recovered a missing current directory, and verified all 36 synthetic records over the installed dashboard's authenticated loopback API. [Linux qualification run](https://github.com/robertdevore/overwatch/actions/runs/46582425052)
 
 A separate GNU shell simulation injected a failure while publishing an upgrade and verified restoration of the old application tree. The downloaded archives matched the transport and package digests, and all manifest entries were independently recalculated. See the [Linux installer receipt](../artifacts/linux-per-user-installer.json).
+
+## Linux GTK desktop checkpoint
+
+Hosted Ubuntu x86-64 and ARM64 opened the GTK window under Xvfb from the checkout and the extracted archive. WebKitGTK completed private dashboard authentication, focused the command center, and switched to the synthetic view with 36 observations. Closing the window left no collector stop marker or ordinary dashboard key file, and the listener closed. [Linux desktop qualification](https://github.com/robertdevore/overwatch/actions/runs/46583730352)
+
+A local loopback fixture verified the HMAC proof and rejected a wrong key and a redirect. The downloaded archives matched their transport and package hashes, and the desktop host matched the checked-in source. See the [Linux GTK desktop receipt](../artifacts/linux-gtk-desktop.json). Linux desktop-menu integration, physical workstation qualification, and manual accessibility checks remain open.

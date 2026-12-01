@@ -6,7 +6,7 @@ This checkout is a workstation preview. Review [platform coverage](docs/compatib
 
 ## Install and start
 
-See [macOS desktop installation](docs/desktop.md) to build and install the AppKit and WebKit bundle. See the [Windows x64 desktop preview](docs/desktop.md#windows-x64-desktop-preview), [Windows headless setup](docs/operations.md#windows-headless-preview), and [Linux headless installation](docs/operations.md#linux-headless-preview) for platform-specific setup. The macOS source and browser workflow follows.
+See the [macOS desktop installation](docs/desktop.md), [Windows x64 desktop preview](docs/desktop.md#windows-x64-desktop-preview), and [Linux GTK desktop preview](docs/desktop.md#linux-gtk-desktop-preview) for native window setup. Headless installation is documented for [Windows](docs/operations.md#windows-headless-preview) and [Linux](docs/operations.md#linux-headless-preview). The macOS source and browser workflow follows.
 
 On Intel macOS, put Kujo 1.10.0 on PATH, install Apple Command Line Tools, and check out this repository. Run these commands from the checkout.
 

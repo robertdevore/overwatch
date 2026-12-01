@@ -1,0 +1,50 @@
+{
+  "date": "2026-12-01",
+  "baseline_commit": "7e483374985e82a360f834f605d3dbda5cfcc006",
+  "qualification_commit": "c02ba49af4f370745d8d5a627b5d3ee6aaedfe8e",
+  "kujo": "1.10.0",
+  "linux": {
+    "host": "GitHub-hosted Ubuntu 24.04 x86-64 and ARM64 with Xvfb",
+    "run_id": 46583730352,
+    "checks": [
+      "GTK 3 and WebKitGTK 4.1 launched in a graphical session",
+      "native window unlocked the writable dashboard and focused the destination control",
+      "WebKit rendered all 36 synthetic replay observations",
+      "normal close shut down the loopback listener and collector without leaving an ordinary key file",
+      "the host and launcher shipped in both independently verified archive manifests"
+    ],
+    "archives": {
+      "x64": {
+        "artifact_id": 15455926866,
+        "filename": "Overwatch-linux-x64.tar.gz",
+        "sha256": "be26edc295279c39c7ae66d4c8e4610816d7090446f07147bd044cf5d2316c81",
+        "bytes": 21300742,
+        "transport_digest": "sha256:e164eab205a3917c24a7c81926ebd9507faf2f2eb3e78c60eb88dc341f450ac7",
+        "manifest_files": 86
+      },
+      "arm64": {
+        "artifact_id": 15456187199,
+        "filename": "Overwatch-linux-arm64.tar.gz",
+        "sha256": "8b41c76a7761c35d478e5bf88b900ad4836ffebf8367cca6c6fb117a36b160b0",
+        "bytes": 20509092,
+        "transport_digest": "sha256:3df7e569f6dde979e84f1a3646b7e3c53a3259b30ab0ebf693b647bd54d43780",
+        "manifest_files": 86
+      }
+    }
+  },
+  "loopback_proof_fixture": {
+    "correct_hmac": "accepted",
+    "wrong_key": "rejected",
+    "http_redirect": "rejected"
+  },
+  "regressions": {
+    "hosted_apple_silicon_run_id": 46583730319,
+    "hosted_apple_silicon": "pass",
+    "spec": "pass"
+  },
+  "remaining": [
+    "desktop-menu integration",
+    "physical Linux workstations",
+    "manual accessibility review"
+  ]
+}

@@ -97,6 +97,8 @@ app="${XDG_DATA_HOME:-$HOME/.local/share}/overwatch/bin/overwatch"
 
 Open the loopback URL and use the key from the path printed by `auth-init`. Run `"$app" demo` to load the synthetic replay. The packaged launcher keeps private state at `$XDG_STATE_HOME/overwatch` or `$HOME/.local/state/overwatch` by default. You can also run `overwatch-linux/bin/overwatch` directly from the extracted archive.
 
+For a graphical session, close the headless service and launch the [GTK desktop preview](desktop.md#linux-gtk-desktop-preview) from the same bundle.
+
 Stop Overwatch before changing versions. From the new archive, run `./overwatch-linux/install.sh --upgrade` with the same optional destination. Upgrade verifies and stages the bundle, then retains the old application in the sibling directory ending in `.previous`. `./overwatch-linux/install.sh --rollback` restores that copy. Check schema compatibility before rolling back an application after a database migration. Move the previous copy out of the way before the next upgrade. To uninstall, stop Overwatch and remove the application directory and any `.previous` copy you no longer need. Keep the separate state directory to preserve your history and configuration.
 
 If a forced termination leaves the empty `.install-lock` sibling directory, confirm the installer has stopped before removing that directory with `rmdir`. Keep any retained `.overwatch-install.*` directories until you have verified that the current and previous applications are recoverable.

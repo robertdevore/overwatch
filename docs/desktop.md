@@ -58,3 +58,9 @@ For a source build, install the Visual Studio x64 C++ tools and Windows SDK, and
 To upgrade, close the application and its services, extract the new ZIP, and run `.\install-windows.ps1 -Upgrade` from the new folder. The installer checks the package file manifest before switching application folders and retains the prior build as `Overwatch.previous`. Run `.\install-windows.ps1 -Rollback` to switch back. Move the retained build aside before another upgrade. Use `-Destination` consistently if you installed to a custom folder.
 
 Verify the ZIP checksum in the release receipt before running its installer. The preview ZIP is unsigned. Private state stays in its own directory through installation, upgrades and rollback. If an older build requires a different database schema, use a compatible state backup. To uninstall, close the app and remove the application folder, any retained application copy, and the sibling `Overwatch.install.lock` file after the installer exits.
+
+## Linux GTK desktop preview
+
+Use the Linux x86-64 or ARM64 bundle in a graphical session. On Ubuntu 24.04, the desktop launcher uses `python3-gi`, `gir1.2-gtk-3.0`, and `gir1.2-webkit2-4.1`. Run `overwatch-linux/bin/overwatch-desktop` from the extracted bundle, or run the installer and open `overwatch-desktop` from the installed `bin` directory. [Ubuntu WebKitGTK package](https://packages.ubuntu.com/noble/gir1.2-webkit2-4.1) · [Linux installation](operations.md#linux-headless-preview)
+
+The window opens the writable command center in nonpersistent WebKitGTK. It verifies its private IPv4 loopback service before unlocking with a fresh session key. Closing the window stops the local service and collector. State defaults to `$XDG_STATE_HOME/overwatch` or `$HOME/.local/state/overwatch`. If you lock the dashboard, reopen the window to begin a new desktop session. For source development, build the native adapter, put Kujo on PATH, and run `/usr/bin/python3 desktop/linux.py`.
