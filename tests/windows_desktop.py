@@ -1,5 +1,5 @@
 """Qualify the private Windows desktop service session and its lifecycle."""
-from contextlib import closing
+from contextlib import closing, contextmanager
 import ctypes
 from ctypes import wintypes
 import hashlib
@@ -13,10 +13,29 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.request
 
 from recovery import wait_until
+
+
+@contextmanager
+def native_desktop_directory():
+    directory = tempfile.TemporaryDirectory(prefix="Overwatch native desktop ")
+    try:
+        yield directory.name
+    finally:
+        # WebView2 can finish closing its profile after the desktop host exits.
+        deadline = time.monotonic() + 5
+        while True:
+            try:
+                directory.cleanup()
+                break
+            except OSError as error:
+                if error.winerror not in (32, 145) or time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.1)
 
 
 def qualify(launcher):
@@ -129,7 +148,7 @@ if __name__ == "__main__":
     qualify(Path(sys.argv[1]).resolve(strict=True))
     if len(sys.argv) == 3:
         executable = Path(sys.argv[2]).resolve(strict=True)
-        with tempfile.TemporaryDirectory(prefix="Overwatch native desktop ") as folder:
+        with native_desktop_directory() as folder:
             state = Path(folder) / "private state"
             env = dict(os.environ, OVERWATCH_STATE=str(state),
                        WEBVIEW2_BROWSER_EXECUTABLE_FOLDER=str(Path(folder) / "ignored"))
