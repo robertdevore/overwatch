@@ -11,6 +11,7 @@ OVERWATCH_BROWSER='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 python3 tests/native.py
 python3 tests/soak.py
 python3 tests/mixed_soak.py --seconds 600
+python3 tests/idle_benchmark.py
 ./scripts/benchmark
 ```
 
