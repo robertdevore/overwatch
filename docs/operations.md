@@ -94,20 +94,19 @@ Use PowerShell 7.2 or newer on Windows x64. Extract the Windows preview ZIP and 
 ```powershell
 .\overwatch.ps1 auth-init
 .\overwatch.ps1 demo
-.\overwatch.ps1 dashboard
+.\overwatch.ps1 start
 ```
 
 Open the loopback URL printed by the dashboard and enter the key from the path printed by `auth-init`. The default state directory is `%LOCALAPPDATA%\Overwatch`. To use another directory, set `OVERWATCH_STATE` to a new or owner-only folder on a local drive and create its parent first. Overwatch applies a private ACL to new state directories and rejects reparse points. Use `.\overwatch.ps1 help` for the supported local commands.
 
-The preview includes a read-only local dashboard, synthetic replay and evidence verification. Dashboard changes need Windows routed request-body support in Kujo. Run `.\overwatch.ps1 demo` from PowerShell to load the synthetic fixture. The Network view and `.\overwatch.ps1 network-configuration` read current interface state, IPv4 and IPv6 addresses and prefixes. Windows labels interfaces by their current OS index, such as `if-12`. Use `.\overwatch.ps1 network-routes` or **Routing table** to read current Windows IPv4 and IPv6 routes. The network configuration summary also shows default gateways and DNS settings. Use `.\overwatch.ps1 dns-configuration` or **DNS resolvers** for per-interface server and suffix lists. The Network module supports passive collection in a second PowerShell window. It starts disabled. Enable it and start the foreground collector with these commands.
+The preview includes a read-only local dashboard, synthetic replay and evidence verification. Dashboard changes need Windows routed request-body support in Kujo. Run `.\overwatch.ps1 demo` from PowerShell to load the synthetic fixture. The Network view and `.\overwatch.ps1 network-configuration` read current interface state, IPv4 and IPv6 addresses and prefixes. Windows labels interfaces by their current OS index, such as `if-12`. Use `.\overwatch.ps1 network-routes` or **Routing table** to read current Windows IPv4 and IPv6 routes. The network configuration summary also shows default gateways and DNS settings. Use `.\overwatch.ps1 dns-configuration` or **DNS resolvers** for per-interface server and suffix lists. Passive Network collection starts disabled. Enable it from another PowerShell window.
 
 ```powershell
 .\overwatch.ps1 module network enable 15
-.\overwatch.ps1 collect
 ```
 
-Use `.\overwatch.ps1 collect once` for a single due poll. Use `.\overwatch.ps1 module-interface network auto` for all eligible interfaces, or replace `auto` with a current label from `module-interfaces network`. Stop the foreground collector with Ctrl+C. An operator can also set `OVERWATCH_STOP_FILE` to an absolute path inside the private state directory before launch and create that file to request cooperative shutdown.
+`start` runs the dashboard and collector together. Press Ctrl+C to stop both. The collector gets up to ten seconds to finish its current work. If either process exits early, the supervisor stops the other and returns an error. For unattended shutdown, set `OVERWATCH_STOP_FILE` to a fresh absolute path inside the private state directory before launch and create that file to stop both processes. [Windows job objects](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects)
 
-Windows health probes, wireless and resource collection, the combined supervisor, and native desktop packaging remain open.
+Use `.\overwatch.ps1 dashboard` or `.\overwatch.ps1 collect` to run either service by itself, and `.\overwatch.ps1 collect once` for a single due poll. Use `.\overwatch.ps1 module-interface network auto` for all eligible interfaces, or replace `auto` with a current label from `module-interfaces network`. Windows health probes, wireless and resource collection, and native desktop packaging remain open.
 
-To build the ZIP, compile the adapter with `scripts/build-windows.ps1`, then run `scripts/package-windows.ps1` with a new ZIP path, the Kujo executable and the directory containing its release notices.
+To build the ZIP, compile the adapter and supervisor with `scripts/build-windows.ps1`, then run `scripts/package-windows.ps1` with a new ZIP path, the Kujo executable and the directory containing its release notices.

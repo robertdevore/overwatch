@@ -469,3 +469,9 @@ The downloaded ZIP matched the transport and package checksums and contained bot
 Windows Server 2025 x64 ran a single due poll and a continuous collector through both the checkout and the extracted headless bundle. The selected interface recorded active state and then receive and transmit rates through an ordinary scheduled poll. The collector stopped cooperatively. The missing-interface and automatic-selection checks exercised evidence and scope changes. The regression fixture verified that interface identity changes remain distinguishable above the floating-point precision boundary. [Windows qualification run](https://github.com/robertdevore/overwatch/actions/runs/46567996823)
 
 The downloaded ZIP matched both CI checksums. Hosted Linux and Apple Silicon qualification, the Intel macOS throughput fixture, and Spec validation passed. See the [Windows collection receipt](../artifacts/windows-network-collector.json).
+
+## Windows combined supervisor checkpoint
+
+The Windows Server 2025 x64 tests started the authenticated dashboard and passive collector together from the checkout and extracted ZIP. A stop file requested shutdown. The collector recorded its clean exit, the supervisor removed its private stop marker, and the TCP table confirmed that the dashboard listener closed. An invalid collector retention setting forced a separate startup failure, and the supervisor stopped the dashboard and returned an error. [Windows qualification run](https://github.com/robertdevore/overwatch/actions/runs/46569353224)
+
+The ZIP matched its transport and package checksums and contained three x64 executables. The shutdown check used the stop-file interface on the hosted runner. See the [Windows supervisor receipt](../artifacts/windows-supervisor.json).

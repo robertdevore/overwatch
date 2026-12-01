@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Windows x64 can start the dashboard and opt-in passive Network collector together and stop them from the same terminal.
 - Windows x64 supports opt-in passive interface state and throughput collection.
 
 - Windows x64 shows preferred default gateways and per-interface DNS settings in the local Network view and CLI.

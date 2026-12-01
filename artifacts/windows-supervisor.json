@@ -1,0 +1,45 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "2a0ae8396f3f7dc797f9b29b097186d0d946d36a",
+  "qualification_commit": "e5629da1abad2ecb2e9b16ca5407b1727be9d3f5",
+  "kujo": "1.10.0",
+  "schema": 32,
+  "windows": {
+    "host": "GitHub-hosted Windows Server 2025 x64",
+    "run_id": 46569353224,
+    "checks": [
+      "source checkout and extracted Windows ZIP",
+      "existing dashboard key required for combined startup",
+      "authenticated loopback dashboard and passive collector running together",
+      "external stop file and recorded cooperative collector exit",
+      "private stop marker removal and listener closure confirmed in the Windows TCP table",
+      "collector startup failure propagates an error and closes the dashboard",
+      "transport and package checksums and all three Windows x64 PE headers"
+    ],
+    "archive": {
+      "artifact_id": 15448619162,
+      "filename": "Overwatch-windows-x64.zip",
+      "sha256": "d3a311c5ab7e539ce7ba121398a8b10b3e108c49a3302d6ff29d8d2e18be0676",
+      "bytes": 21797631,
+      "transport_digest": "sha256:6e4225459ae2ac279d820a4bd9f0d1dbb2c4414ae6c7622097ca7e5d79de3bc3",
+      "local_filename": "Overwatch-windows-x64-supervisor.zip"
+    }
+  },
+  "regression": {
+    "apple_silicon": {
+      "run_id": 46568873567,
+      "source_commit": "e2e2659",
+      "verdict": "pass"
+    },
+    "linux": {
+      "run_id": 46569353216,
+      "targets": [
+        "x86-64",
+        "ARM64"
+      ],
+      "verdict": "pass"
+    },
+    "spec": "pass",
+    "local_intel_macos_preview": "HTTP 200"
+  }
+}
