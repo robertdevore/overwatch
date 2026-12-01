@@ -12,6 +12,8 @@ on:
       - 'scripts/**'
       - 'src/**'
       - 'tests/desktop.py'
+      - 'tests/macos_sensor_service.py'
+      - 'tests/sensors.py'
       - 'ui/**'
   workflow_dispatch:
 
@@ -50,6 +52,7 @@ jobs:
           ditto -c -k --keepParent "$app" "$archive"
           ditto -x -k "$archive" "$RUNNER_TEMP/extracted"
           python3 tests/desktop.py "$RUNNER_TEMP/extracted/Overwatch.app" --install
+          python3 tests/macos_sensor_service.py "$RUNNER_TEMP/extracted/Overwatch.app"
           shasum -a 256 "$archive"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

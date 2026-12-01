@@ -1,0 +1,126 @@
+#!/bin/sh
+set -eu
+umask 077
+LC_ALL=C
+export LC_ALL
+
+fail() { printf '%s\n' "$*" >&2; exit 1; }
+usage() {
+    fail 'Usage: sensor-service [--state DIRECTORY] [--directory LAUNCH_AGENTS] agent ID HOST PORT CA PIN TOKEN MODULES SECONDS
+       sensor-service [--state DIRECTORY] [--directory LAUNCH_AGENTS] receiver ID BIND PORT CERT KEY'
+}
+
+state=
+directory="$HOME/Library/LaunchAgents"
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --state) [ "$#" -ge 2 ] && [ -n "$2" ] || usage; state=$2; shift 2 ;;
+        --directory) [ "$#" -ge 2 ] && [ -n "$2" ] || usage; directory=$2; shift 2 ;;
+        *) break ;;
+    esac
+done
+role=${1:-}
+case "$role:$#" in agent:9|receiver:6) ;; *) usage ;; esac
+id=$2
+case "$id" in ''|*[!A-Za-z0-9_.-]*|.|..|local|synthetic|workstation) fail 'Specify a valid sensor or receiver identifier.' ;; esac
+[ "${#id}" -le 64 ] || fail 'Specify a valid sensor or receiver identifier.'
+
+check_path() {
+    case "$1" in *[[:cntrl:]]*) fail 'Use paths without control characters.' ;; esac
+}
+canonical_path() {
+    check_path "$1"
+    /bin/zsh -fc 'print -r -- ${1:A}' zsh "$1"
+}
+absolute_file() {
+    check_path "$1"
+    case "$1" in /*) path=$1 ;; *) path="$PWD/$1" ;; esac
+    [ -f "$path" ] || fail 'TLS certificate and credential paths must refer to regular files.'
+    if [ "$2" = private ]; then
+        [ ! -L "$path" ] && [ -O "$path" ] || fail 'Use an owner-only regular credential file.'
+        case "$(/usr/bin/stat -f %Lp "$path")" in 400|600) ;; *) fail 'Use an owner-only regular credential file with mode 400 or 600.' ;; esac
+    fi
+    printf '%s\n' "$path"
+}
+
+resources=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+cli="$resources/cli"
+[ -x "$cli" ] || fail 'Run this command from the Overwatch desktop bundle.'
+bundle=$(canonical_path "$resources/../../..")
+workstation_state="$HOME/Library/Application Support/Overwatch"
+sensor_states="$HOME/Library/Application Support/Overwatch Sensors"
+directory=$(canonical_path "$directory")
+case "$directory/" in "$bundle/"*) fail 'Install the LaunchAgent outside the application bundle.' ;; esac
+
+port=$4
+[ "$port" -ge 1024 ] 2>/dev/null && [ "$port" -le 65535 ] || fail 'Specify a nonprivileged port between 1024 and 65535.'
+case "$role" in
+    agent)
+        host=$3
+        case "$host" in ''|*[!A-Za-z0-9_.-]*) fail 'Specify a valid receiver host.' ;; esac
+        [ "${#host}" -le 64 ] || fail 'Specify a valid receiver host.'
+        ca=$(absolute_file "$5" public)
+        pin=$6
+        case "$pin" in ''|*[!a-f0-9]*) fail 'Specify a lowercase SHA-256 receiver fingerprint.' ;; esac
+        [ "${#pin}" -eq 64 ] || fail 'Specify a lowercase SHA-256 receiver fingerprint.'
+        token=$(absolute_file "$7" private)
+        modules=$8
+        /usr/bin/awk -v modules="$modules" 'BEGIN {
+            n=split(modules,m,","); if(n<1 || n>3) exit 1
+            for(i=1;i<=n;i++) if((m[i]!="network" && m[i]!="wifi" && m[i]!="bluetooth") || seen[m[i]]++) exit 1
+        }' || fail 'Select distinct modules from network, wifi and bluetooth.'
+        seconds=$9
+        [ "$seconds" -ge 15 ] 2>/dev/null && [ "$seconds" -le 120 ] || fail 'Specify a collection interval between 15 and 120 seconds.'
+        state=${state:-"$sensor_states/$id"}
+        other_state=$workstation_state
+        label="local.overwatch.sensor.$id"
+        set -- sensor-agent "$id" "$host" "$port" "$ca" "$pin" "$token" "$modules" "$seconds"
+        ;;
+    receiver)
+        bind=$3
+        if [ "$bind" != 127.0.0.1 ]; then
+            printf '%s\n' "$bind" | /usr/bin/awk -F. 'NR != 1 || NF != 4 {exit 1}
+                { for(i=1;i<=4;i++) if ($i !~ /^[0-9]+$/ || $i>255) exit 1
+                  exit !($1==10 || ($1==172 && $2>=16 && $2<=31) || ($1==192 && $2==168)) }' ||
+                fail 'Specify loopback or an explicit private IPv4 bind.'
+        fi
+        cert=$(absolute_file "$5" public)
+        key=$(absolute_file "$6" private)
+        state=${state:-"$workstation_state"}
+        other_state=$sensor_states
+        label="local.overwatch.receiver.$id"
+        set -- sensor-listen "$bind" "$port" "$cert" "$key"
+        ;;
+esac
+
+state=$(canonical_path "$state")
+other_state=$(canonical_path "$other_state")
+for protected in "$bundle" "$other_state" "$directory"; do
+    case "${state%/}/" in "${protected%/}/"*) fail 'Use a state directory separate from the bundle, other sensor role and LaunchAgents.' ;; esac
+    case "${protected%/}/" in "${state%/}/"*) fail 'Use a state directory separate from the bundle, other sensor role and LaunchAgents.' ;; esac
+done
+
+mkdir -p "$directory"
+stage=$(mktemp -d "$directory/.overwatch-sensor.XXXXXXXX")
+temporary="$stage/$label.plist"
+trap 'rm -f "$temporary"; rmdir "$stage"' EXIT
+trap 'exit 1' HUP INT TERM
+target="$directory/$label.plist"
+plutil=/usr/bin/plutil
+"$plutil" -create xml1 "$temporary"
+"$plutil" -insert Label -string "$label" "$temporary"
+"$plutil" -insert ProgramArguments -array "$temporary"
+for argument in "$cli" "$@"; do
+    "$plutil" -insert ProgramArguments -string "$argument" -append "$temporary"
+done
+"$plutil" -insert EnvironmentVariables -dictionary "$temporary"
+"$plutil" -insert EnvironmentVariables.OVERWATCH_STATE -string "$state" "$temporary"
+"$plutil" -insert RunAtLoad -bool true "$temporary"
+"$plutil" -insert ExitTimeOut -integer 20 "$temporary"
+"$plutil" -lint -s "$temporary"
+chmod 600 "$temporary"
+if ! ln -h "$temporary" "$directory/" 2>/dev/null; then
+    [ ! -L "$target" ] && [ -f "$target" ] && cmp -s "$temporary" "$target" ||
+        fail 'A different LaunchAgent already exists. Move it aside before installing the new configuration.'
+fi
+printf '%s\n' "$target"
