@@ -7,6 +7,8 @@ import math
 import os
 from pathlib import Path
 import secrets
+import shutil
+import signal
 import socket
 import sqlite3
 import ssl
@@ -20,6 +22,7 @@ from sensors import CERTIFICATE_CONF
 
 MODULES = ("wifi", "bluetooth", "network")
 WORKFLOWS = ("mixed-report", "mixed-verify", "mixed-backup")
+SERIES = {("local", module) for module in MODULES} | {("sensor", "network")}
 
 
 def free_port():
@@ -85,12 +88,41 @@ def size(path):
     return path.stat().st_size if path.exists() else 0
 
 
+def capture_checkpoint(database, timestamp, coverage, workflows):
+    with sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True) as connection:
+        for source, module, first, last in connection.execute(
+            "SELECT source,module,min(ts),max(ts) FROM observations GROUP BY source,module"
+        ):
+            key = (source, module)
+            coverage[key] = (min(coverage.get(key, (first, last))[0], first), last)
+        for run_id, name, status in connection.execute("SELECT id,name,status FROM job_runs"):
+            workflows[name][run_id] = status
+        archived = connection.execute("SELECT COALESCE(SUM(samples),0) FROM observation_rollups WHERE span=3600").fetchone()[0]
+    return {
+        "latest_observation_age_seconds": {f"{source}/{module}": round(timestamp - last, 2)
+                                           for (source, module), (_, last) in sorted(coverage.items())},
+        "hourly_archived_observations": archived,
+        "workflow_completions": {name: sum(status == "completed" for status in runs.values())
+                                 for name, runs in workflows.items()},
+    }
+
+
+def cancel(_signal, _frame):
+    raise SystemExit("Mixed workload cancelled")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seconds", type=int, default=600)
+    parser.add_argument("--progress-file", type=Path)
     args = parser.parse_args()
-    if not 90 <= args.seconds <= 86400:
-        parser.error("seconds must be between 90 and 86400")
+    if not 90 <= args.seconds <= 172800:
+        parser.error("seconds must be between 90 and 172800")
+    extended = args.seconds > 86400
+    signal.signal(signal.SIGTERM, cancel)
+    if args.progress_file:
+        descriptor = os.open(args.progress_file, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        os.close(descriptor)
 
     with tempfile.TemporaryDirectory(prefix="overwatch-mixed-soak-") as temp:
         root = Path(temp)
@@ -101,6 +133,8 @@ def main():
             receiver_port = free_port()
         env = dict(os.environ, OVERWATCH_STATE=str(state), OVERWATCH_PORT=str(port),
                    OVERWATCH_DB_MAX_PAGES="4096", OVERWATCH_LOG_LEVEL="info")
+        if extended:
+            env.update(OVERWATCH_DB_MAX_PAGES="8192", OVERWATCH_RAW_MAX_ROWS="8000", OVERWATCH_RETENTION_DAYS="1")
         client = dict(env, OVERWATCH_STATE=str(root / "agent"))
         base = f"http://127.0.0.1:{port}"
         run(env, APP, "init")
@@ -115,7 +149,7 @@ def main():
         config, cert, private, token = (root / filename for filename in ("openssl.cnf", "ca.pem", "key.pem", "token"))
         config.write_text(CERTIFICATE_CONF)
         run(env, "openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
-            "-days", "2", "-config", config, "-keyout", private, "-out", cert)
+            "-days", "3", "-config", config, "-keyout", private, "-out", cert)
         private.chmod(0o600)
         token.write_text(secrets.token_hex(32))
         token.chmod(0o600)
@@ -135,6 +169,9 @@ def main():
         resources = {}
         highest_file_bytes = initial_file_bytes
         highest_wal_bytes = 0
+        coverage = {}
+        workflow_runs = {name: {} for name in WORKFLOWS}
+        warnings = set()
         start = time.monotonic()
         with ExitStack() as services:
             parent = services.enter_context(service(env, "start"))
@@ -146,6 +183,7 @@ def main():
                                                    str(receiver_port), cert, pin, token, "network", "15"))
             measurement_start = time.monotonic()
             next_tick = measurement_start
+            next_checkpoint = measurement_start
             while time.monotonic() - measurement_start < args.seconds:
                 assert all(process.poll() is None for process in (parent, receiver, agent))
                 for name, path in routes.items():
@@ -164,12 +202,28 @@ def main():
                             resources[point["recorded_at"]] = point["metrics"]
                 highest_file_bytes = max(highest_file_bytes, size(database))
                 highest_wal_bytes = max(highest_wal_bytes, size(Path(str(database) + "-wal")))
+                tick = time.monotonic()
+                if tick >= next_checkpoint:
+                    assert tick - next_checkpoint < 90, "checkpoint cadence was interrupted"
+                    if extended:
+                        assert shutil.disk_usage(state).free >= 128 * 1024 * 1024, "test volume has less than 128 MiB free"
+                    checkpoint = capture_checkpoint(database, time.time(), coverage, workflow_runs)
+                    logs = expect(base, "/api/v1/diagnostic-events?level=warn", 200, key)
+                    warnings.update(row["code"] for row in logs["events"])
+                    if args.progress_file:
+                        with args.progress_file.open("a") as progress:
+                            print(json.dumps(dict(checkpoint, elapsed_seconds=round(tick - measurement_start, 2),
+                                                  sqlite_bytes=size(database), warning_codes=sorted(warnings))), file=progress)
+                    if tick - measurement_start >= 60:
+                        assert SERIES <= coverage.keys(), "an expected observation series never started"
+                        assert all(age <= 90 for age in checkpoint["latest_observation_age_seconds"].values()), "an observation series stopped advancing"
+                    next_checkpoint += 60
                 next_tick += 5
                 time.sleep(max(0, next_tick - time.monotonic()))
             observed_seconds = round(time.monotonic() - measurement_start, 3)
             latest = expect(base, "/api/v1/modules", 200, key)
-            histories = {name: json.loads(run(env, APP, "job-runs", name)) for name in WORKFLOWS}
             logs = expect(base, "/api/v1/diagnostic-events?level=warn", 200, key)
+            warnings.update(row["code"] for row in logs["events"])
         shutdown_seconds = round(time.monotonic() - measurement_start - observed_seconds, 3)
         for listener in (port, receiver_port):
             try:
@@ -180,6 +234,7 @@ def main():
                 raise AssertionError("a loopback listener survived shutdown")
         assert not list(state.glob(".collector.*")) and not list(Path(client["OVERWATCH_STATE"]).glob(".collector.*"))
         rows = retained(database)
+        checkpoint = capture_checkpoint(database, time.time(), coverage, workflow_runs)
         total = sum(row[2] for row in rows)
         verified = json.loads(run(env, APP, "verify"))["verified"]
         assert verified == total
@@ -200,7 +255,8 @@ def main():
                 for source, module, count, first, last in rows
             ],
             "module_health": {row["id"]: row["health"] for row in latest},
-            "workflows": {name: [row["status"] for row in history] for name, history in histories.items()},
+            "workflows": {name: list(reversed(runs.values())) for name, runs in workflow_runs.items()},
+            "hourly_archived_observations": checkpoint["hourly_archived_observations"],
             "resource_samples": len(resources),
             "collector_cpu_intervals": len(useful_cpu),
             "collector_cpu_mean_percent_of_core": statistics.mean(
@@ -218,19 +274,18 @@ def main():
             "peak_observed_sqlite_bytes": highest_file_bytes,
             "peak_observed_wal_bytes": highest_wal_bytes,
             "verified_restored_observations": verified,
-            "warning_codes": sorted({row["code"] for row in logs["events"]}),
+            "warning_codes": sorted(warnings),
             "shutdown_seconds": shutdown_seconds,
         }
         print(json.dumps(payload), flush=True)
         assert useful_cpu, "resource probes did not produce a CPU interval"
         assert all(payload["module_health"][module] == "ready" for module in MODULES)
-        assert all(any(source == "local" and seen == module and count >= 4 and span >= args.seconds - 55
-                       for source, seen, count, first, last in rows for span in [last - first])
-                   for module in MODULES), "native observation coverage did not span the run"
-        assert any(source == "sensor" and count >= 4 and last - first >= args.seconds - 55
-                   for source, _, count, first, last in rows), "TLS sensor observations did not span the run"
-        assert all(history and all(row["status"] == "completed" for row in history)
-                   for history in histories.values()), "scheduled workflow did not complete"
+        assert SERIES <= {(source, module) for source, module, count, _, _ in rows if count >= 4}
+        assert SERIES <= coverage.keys() and all(coverage[key][1] - coverage[key][0] >= args.seconds - 55
+                                                 for key in SERIES), "observation coverage did not span the run"
+        assert all(runs and all(status == "completed" for status in runs.values())
+                   for runs in workflow_runs.values()), "scheduled workflow did not complete"
+        assert not extended or payload["hourly_archived_observations"] > 0, "retention did not produce hourly rollups"
         assert not payload["warning_codes"], "supervised workload reported warnings"
 
 

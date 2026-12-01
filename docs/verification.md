@@ -235,6 +235,8 @@ The mixed run completed 600.005 seconds with 720 successful authenticated reques
 
 The [mixed workload receipt](../artifacts/mixed-soak.json) records each route, the archive verification and the separate synthetic benchmark. All nine Eval checks passed after the workload. The workload exercised aggregate Bluetooth and associated Wi-Fi without device identity. The sensor ran on the same host as the receiver.
 
+Run the same workload for up to 48 hours on the development Mac with `python3 tests/mixed_soak.py --seconds 172800 --progress-file .build/mixed-48h.jsonl`. Use a new progress path for each run. The harness writes one private JSON record per minute with observed SQLite size, observation freshness, completed workflows, archive counts and warning codes. The final result checks the full observation span across retention passes and restores a new backup. Runs longer than one day use an 8,000-sequence detail limit and a one-day raw retention window to exercise rollups. They stop if sampled free disk space drops below 128 MiB. The loopback fixture uses its own ports and state.
+
 ## Observation activity checkpoint
 
 Chromium rendered the rings with data, opened measurement evidence from the keyboard and inspected a linked registry asset. It also checked source isolation, playback, module selection, the five-minute window, the mobile layout and clearing data on lock. The full integration run took 35.31 seconds. A separate Chromium DevTools probe counted 53 canvas paints with motion enabled and 1 paint with reduced motion. The animated view stopped repainting after the pulse.
