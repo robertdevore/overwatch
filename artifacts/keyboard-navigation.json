@@ -1,0 +1,46 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "0c5b13f9ba635bce532831f44b2846172b1cb96f",
+  "qualification_commit": "78a663a2d7053f09edccd64b2b55d21a5bee9e23",
+  "kujo": "1.10.0",
+  "checks": [
+    "failed sign-in clears and refocuses the key field",
+    "successful sign-in transfers focus to dashboard navigation",
+    "reverse Tab exposes the skip link and Enter focuses the filters without changing the URL",
+    "Tab advances from the filters to the observation source control",
+    "Go to Command Center focuses the main heading",
+    "writable flow exposes the dialog name in Chromium accessibility data and Escape restores opener focus",
+    "revealing a hidden panel focuses its heading without adding it to sequential navigation"
+  ],
+  "intel_macos": {
+    "integration": "pass",
+    "writable_chromium": "pass",
+    "spec": "pass"
+  },
+  "windows": {
+    "host": "GitHub-hosted Windows Server 2025 x64",
+    "run_id": 46578912215,
+    "read_only_chromium_checkout_and_extracted_bundle": "pass",
+    "native_webview2_launch_checkout_and_extracted_bundle": "pass",
+    "archive": {
+      "artifact_id": 15453843747,
+      "filename": "Overwatch-windows-x64.zip",
+      "sha256": "5ecbd5160c2d812b631ac28645174923c1a3343a823845808b99dcbda86e0ec4",
+      "bytes": 21938142,
+      "transport_digest": "sha256:7efdd9d7da6b925606abc5ad73b0db4cd28f63307e616bda31a8dffe4e884222",
+      "local_filename": "Overwatch-windows-x64-keyboard.zip"
+    }
+  },
+  "apple_silicon": {
+    "run_id": 46578912104,
+    "native_webkit_desktop_regression": "pass"
+  },
+  "linux": {
+    "run_id": 46578912189,
+    "x86_64_and_arm64_network_regression": "pass"
+  },
+  "remaining_qualification": [
+    "full native desktop keyboard navigation",
+    "manual screen-reader review"
+  ]
+}

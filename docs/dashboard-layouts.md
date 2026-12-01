@@ -4,6 +4,8 @@ Use **Go to** to reach a module, evidence, reports, or collection diagnostics. T
 
 Open **Layout settings** to choose a display density and motion preference. Use the keyboard or the on-screen arrows to move a panel. **Show**, **Full width** and **Expand** control visibility, width and the initial expanded state. At small window widths, all panels use a single column. From the navigation menu you can open a panel for the current visit, even if the applied layout hides or collapses it. The selected source and playback time still determine which panels have data.
 
+Unlocking moves keyboard focus to **Go to**. Press Shift+Tab to reach **Skip to observation filters**, then Enter to jump to the filters and Tab to reach **Source**. **Go** moves focus to the selected panel heading or disclosure. Escape closes an evidence record and returns focus to its opener when it is still present.
+
 Six layouts are built in.
 
 | Layout | Focus |

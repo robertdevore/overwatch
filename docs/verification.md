@@ -517,3 +517,11 @@ See the [Windows desktop receipt](../artifacts/windows-desktop.json). Windows cl
 Hosted Windows Server 2025 x64 installed the extracted desktop bundle into a per-user test directory. It rejected a modified source file and a destination inside private state. A staged upgrade retained the previous build, and rollback recovered both a normal upgrade and an interrupted layout with no current application folder. The native window opened from the installed application before and after upgrade. Synthetic records remained verifiable in the separate state directory. [Windows qualification run](https://github.com/robertdevore/overwatch/actions/runs/46577934811)
 
 See the [Windows desktop installer receipt](../artifacts/windows-desktop-installer.json).
+
+## Keyboard navigation checkpoint
+
+Chromium exercised failed and successful sign-in, reverse Tab to the skip link, Enter to focus the observation filters, and Tab onward to the source filter. The Go control moved focus to the Command Center heading. In the writable dashboard, the Evidence record dialog exposed an accessible name, Escape restored focus to the opener, and revealing a hidden panel focused its heading without adding a Tab stop. [WCAG focus order](https://www.w3.org/WAI/WCAG22/Understanding/focus-order) · [WCAG bypass blocks](https://www.w3.org/WAI/WCAG22/Understanding/bypass-blocks)
+
+The Intel macOS integration suite used the writable dashboard. The hosted Windows source and extracted ZIP used the read-only dashboard and also passed native WebView2 launch checks. The Linux x86-64, Linux ARM64 and Apple Silicon regression runs passed. [Windows run](https://github.com/robertdevore/overwatch/actions/runs/46578912215) · [Linux run](https://github.com/robertdevore/overwatch/actions/runs/46578912189) · [Apple Silicon run](https://github.com/robertdevore/overwatch/actions/runs/46578912104)
+
+See the [keyboard navigation receipt](../artifacts/keyboard-navigation.json). Screen-reader testing and desktop keyboard navigation across every view remain open.

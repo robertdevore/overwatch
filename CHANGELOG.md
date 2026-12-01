@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Keyboard focus follows dashboard unlock and panel navigation. A skip link reaches the observation filters, and the evidence dialog has an accessible name.
 - Windows x64 supports per-user desktop installation, upgrade and rollback with package checksum verification.
 - Windows x64 can open the read-only command center in a native WebView2 window.
 
