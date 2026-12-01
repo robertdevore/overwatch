@@ -45,7 +45,7 @@ Move the application bundle to Trash to uninstall it. State and backups are sepa
 
 ## Qualification
 
-Run `python3 tests/desktop.py` after building. It verifies the code seal, uses the bundled CLI with system-only PATH, opens the authenticated synthetic replay through AppKit and WebKit, and checks service cleanup. Add `--install` to exercise copying and preserving an older installation in isolated temporary state. Add `--stream` to require an authenticated persistent event page in WebKit when qualifying a stream-capable runtime. A logged-in macOS session is required for the WebKit test.
+Run `python3 tests/desktop.py` after building. It verifies the code seal, uses the bundled CLI with system-only PATH, opens the authenticated synthetic replay through AppKit and WebKit, and checks service cleanup. Add `--install` to exercise copying and preserving an older installation in isolated temporary state. Add `--stream` to require an authenticated persistent event page in WebKit when qualifying a stream-capable runtime. WebKit requires a logged-in macOS session. The stream test also requires a visible window in an unlocked session because the dashboard pauses delivery when the page becomes hidden.
 
 To qualify streaming on the hosted Apple Silicon runner, choose **Run workflow** in **Apple Silicon desktop qualification** and enable **stream**. That mode builds the pinned Kujo source with the locked dependencies and requires persistent event delivery in the API and in the installed WebKit app. A successful run produces `Overwatch-macos-arm64-stream.zip`.
 
