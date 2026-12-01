@@ -299,7 +299,7 @@ try {
             $env:OVERWATCH_DESKTOP_KEY = $desktopKey
         } else {
             $workstationTicket = Join-Path $state ".workstation-run.$([Guid]::NewGuid().ToString('N'))"
-            [IO.Directory]::CreateDirectory($workstationTicket) | Out-Null
+            Initialize-PrivateDirectory $workstationTicket | Out-Null
             $owner = @{pid=$PID;birthTicks=(Get-Process -Id $PID).StartTime.ToUniversalTime().Ticks}
             [IO.File]::WriteAllText((Join-Path $workstationTicket '.owner.json'), ($owner | ConvertTo-Json -Compress))
             [IO.File]::Move((Join-Path $workstationTicket '.owner.json'), (Join-Path $workstationTicket 'owner.json'))

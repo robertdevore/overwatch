@@ -86,10 +86,11 @@ def verify(launcher, state):
     assert not list(state.glob(".workstation-run.*"))
     assert not list(state.glob(".collector*"))
     stale = state / ".workstation-run.stale"
-    stale.mkdir(mode=0o700)
     if windows:
+        cli("stop", base=dict(env, OVERWATCH_STATE=str(stale)))
         (stale / "owner.json").write_text(json.dumps({"pid": os.getpid(), "birthTicks": 1}))
     else:
+        stale.mkdir(mode=0o700)
         (stale / "owner").write_text(f"{os.getpid()}\nwrong-process-start-time\n")
     assert json.loads(cli("stop")) == {"status": "not-running"}
     assert not (stale / "stop-request").exists()
