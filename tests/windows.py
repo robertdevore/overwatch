@@ -35,7 +35,9 @@ def verify(launcher):
         assert capability["native_adapter"] == "adapter-unavailable"
         assert {feature["status"] for feature in capability["features"]} == {"experimental", "unsupported"}
         key_path = state / "dashboard-key"
-        assert Path(cli("auth-init")[0]) == key_path
+        reported, stderr = cli("auth-init")
+        assert key_path.is_file() and Path(reported).is_file(), (reported, str(key_path), stderr)
+        assert Path(reported).samefile(key_path)
         key = key_path.read_text().strip()
         assert len(key) == 64 and set(key) <= set("0123456789abcdef")
         cli("auth-init", success=False)
@@ -83,7 +85,9 @@ def verify(launcher):
                 request("api/v1/diagnostics", 401)
                 assert request("api/v1/diagnostics", 200, authorized=True)["platform"] == capability
                 assert request("api/v1/observations?source=synthetic", 200, authorized=True)
-                request("api/v1/modules", 401, body=b'{}')
+                request("api/v1/dashboard-layouts", 401, body=b'{}')
+                request("api/v1/dashboard-layouts", 400, authorized=True, body=b'{}')
+                assert request("api/v1/dashboard-layouts", 200, authorized=True) == {"revision": 0, "preferences": None}
             finally:
                 subprocess.run(["taskkill", "/PID", str(server.pid), "/T", "/F"], stdout=subprocess.DEVNULL,
                                stderr=subprocess.DEVNULL, timeout=10)
