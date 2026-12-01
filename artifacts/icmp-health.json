@@ -1,0 +1,36 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "5a608d736c7f8c804d283d56d39069550942d4a5",
+  "implementation_commit": "fdfdaaedb7ece007de8d25e37facc9c04ea590a7",
+  "qualified_commit": "3b318d4b7aa7d5e3b69f4dc0848ecef2a0404557",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "kujo": "1.10.0",
+  "schema": 31,
+  "checks": {
+    "default_off_and_authenticated_current_local_settings": "pass",
+    "ipv4_ipv6_loopback_with_zero_loss_and_latency": "pass",
+    "silent_ipv4_loopback_reports_loss_without_latency": "pass",
+    "partial_loss_and_malformed_summary_fixture": "pass",
+    "scoped_ipv6_configuration_with_collection_paused": "pass",
+    "target_specific_series_redacted_audit_and_valid_digests": "pass",
+    "schema_30_migration_retains_dns_settings": "pass",
+    "backup_restore_preserves_private_settings_and_paused_state": "pass",
+    "chromium_authorize_disable_flow": "pass",
+    "intel_desktop_install_webkit_and_signed_archive": "pass"
+  },
+  "chromium_integration_wall_seconds": 72.977,
+  "isolated_icmp_fixture_wall_seconds": 15.853,
+  "desktop_install_wall_seconds": 28.99,
+  "local_archive": {
+    "name": "Overwatch-macOS-x86_64-icmp-health.tar.gz",
+    "bytes": 20649767,
+    "sha256": "73ba6222b5378debc4661ea640343cdf8afb9d989dc74aa56493c787e9348fa5",
+    "verified_files": 84
+  },
+  "eval": {
+    "run_id": "eval-9742bf63-eaa4-473e-88ce-409822615360",
+    "passed": 13,
+    "failed": 0,
+    "verdict": "pass"
+  }
+}
