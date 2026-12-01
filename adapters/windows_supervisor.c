@@ -33,10 +33,13 @@ static HANDLE start_child(HANDLE job, const wchar_t *runtime, const wchar_t *arg
     STARTUPINFOEXW startup = {0};
     PROCESS_INFORMATION child = {0};
     startup.StartupInfo.cb = sizeof(startup);
-    startup.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
     startup.StartupInfo.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
     startup.StartupInfo.hStdOutput = GetStdHandle(STD_OUTPUT_HANDLE);
     startup.StartupInfo.hStdError = GetStdHandle(STD_ERROR_HANDLE);
+    BOOL inherit_handles = startup.StartupInfo.hStdInput && startup.StartupInfo.hStdInput != INVALID_HANDLE_VALUE &&
+                           startup.StartupInfo.hStdOutput && startup.StartupInfo.hStdOutput != INVALID_HANDLE_VALUE &&
+                           startup.StartupInfo.hStdError && startup.StartupInfo.hStdError != INVALID_HANDLE_VALUE;
+    if (inherit_handles) startup.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
 
     SIZE_T capacity = 0;
     InitializeProcThreadAttributeList(NULL, 1, 0, &capacity);
@@ -52,7 +55,7 @@ static HANDLE start_child(HANDLE job, const wchar_t *runtime, const wchar_t *arg
     // Attach at creation so closing the job also stops descendants.
     if (!UpdateProcThreadAttribute(startup.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_JOB_LIST,
                                    &job, sizeof(job), NULL, NULL) ||
-        !CreateProcessW(runtime, command, NULL, NULL, TRUE,
+        !CreateProcessW(runtime, command, NULL, NULL, inherit_handles,
                         EXTENDED_STARTUPINFO_PRESENT | CREATE_NO_WINDOW,
                         NULL, NULL, &startup.StartupInfo, &child)) {
         report_error(L"starting Kujo in the supervisor job");
@@ -85,8 +88,38 @@ static BOOL stop_collector(HANDLE collector, const wchar_t *path)
     return stopped;
 }
 
+static HANDLE create_child_job(void)
+{
+    HANDLE job = CreateJobObjectW(NULL, NULL);
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits = {0};
+    limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    if (!job || !SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits))) {
+        report_error(L"creating the supervisor job");
+        if (job) CloseHandle(job);
+        return NULL;
+    }
+    return job;
+}
+
+static int run_sensor_task(const wchar_t *program, const wchar_t *arguments)
+{
+    HANDLE job = create_child_job();
+    if (!job) return 1;
+    HANDLE child = start_child(job, program, arguments);
+    DWORD status = 1;
+    if (child && WaitForSingleObject(child, INFINITE) == WAIT_OBJECT_0 && !GetExitCodeProcess(child, &status)) {
+        status = 1;
+    }
+    CloseHandle(job);
+    if (child) CloseHandle(child);
+    return (int)status;
+}
+
 int wmain(int argc, wchar_t **argv)
 {
+    if (argc == 4 && wcscmp(argv[1], L"--sensor-task") == 0) {
+        return run_sensor_task(argv[2], argv[3]);
+    }
     if (argc != 5) {
         fputws(L"Run overwatch.ps1 start to start the Windows supervisor.\n", stderr);
         return 1;
@@ -119,14 +152,8 @@ int wmain(int argc, wchar_t **argv)
             return 1;
         }
     }
-    HANDLE job = CreateJobObjectW(NULL, NULL);
-    JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits = {0};
-    limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-    if (!job || !SetInformationJobObject(job, JobObjectExtendedLimitInformation,
-                                         &limits, sizeof(limits))) {
-        report_error(L"creating the supervisor job");
-        return 1;
-    }
+    HANDLE job = create_child_job();
+    if (!job) return 1;
 
     int status = 1;
     wchar_t *external_stop = NULL;

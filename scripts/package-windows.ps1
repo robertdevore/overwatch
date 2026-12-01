@@ -45,6 +45,7 @@ try {
     foreach ($name in @('overwatch.ps1', 'LICENSE')) {
         Copy-Item -LiteralPath (Join-Path $project $name) -Destination $bundle
     }
+    Copy-Item -LiteralPath (Join-Path $project 'scripts/install-windows-sensor-task.ps1') -Destination (Join-Path $bundle 'install-sensor-task.ps1')
     Copy-Item -Path (Join-Path $project 'src/*.kujo') -Destination (Join-Path $bundle 'src')
     foreach ($pattern in @('*.html', '*.css', '*.js')) {
         Copy-Item -Path (Join-Path $project "ui/$pattern") -Destination (Join-Path $bundle 'ui')
