@@ -5,16 +5,16 @@
     "CSS": 220,
     "HTML": 424,
     "JavaScript": 4516,
-    "Kujo": 10430,
+    "Kujo": 10491,
     "Objective-C": 936,
-    "POSIX shell": 1022,
-    "PowerShell": 654,
+    "POSIX shell": 1027,
+    "PowerShell": 669,
     "Python": 478
   },
   "verification": {
     "JavaScript": 679,
     "Kujo": 1222,
     "POSIX shell": 106,
-    "Python": 6214
+    "Python": 6282
   }
 }

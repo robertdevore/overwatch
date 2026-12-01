@@ -122,7 +122,7 @@ if command == "help" {
     print("topology registry [SCOPE [UNTIL]] | topology router ID [SNAPSHOT_ID [UNTIL]]")
     print("dependencies | dependency DEPENDENT UPSTREAM add|remove | correlation-policy [SOURCE SECONDS]")
     print("hypotheses SOURCE FINDING_ID [UNTIL] | hypothesis-revise SOURCE FINDING_ID JSON_FILE")
-    print("capabilities")
+    print("capabilities | config-validate")
     print("diagnostics [local|sensor|router] | diagnostic-events [debug|info|warn|error]")
     print("timeline local|synthetic|sensor|router [SINCE UNTIL] | auth-init | radio | radio-replay | doctor | version")
     print("radio-capture RTL_POWER DEVICE LOW_HZ HIGH_HZ MAX_BIN_HZ [auto|GAIN_DB] | radio-capture-clear")

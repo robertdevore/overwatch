@@ -17,6 +17,7 @@ on:
       - 'tests/browser.mjs'
       - 'tests/event_feed.mjs'
       - 'tests/check.py'
+      - 'tests/config_validation.py'
       - 'tests/radio_receiver.py'
       - 'tests/radio_monitor.py'
       - 'tests/fixtures/rtl_power'
@@ -52,6 +53,7 @@ jobs:
           printf '%s\n' "$runtime" >> "$GITHUB_PATH"
       - name: Qualify backup and restore
         run: |
+          python3 tests/config_validation.py
           python3 tests/maintenance.py
           python3 tests/backup_recovery.py
           python3 tests/alert_webhook.py

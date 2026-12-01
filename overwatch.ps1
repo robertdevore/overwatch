@@ -5,13 +5,13 @@ $ErrorActionPreference = 'Stop'
 if (!$IsWindows) { throw 'Use ./overwatch on this platform.' }
 
 $command = if ($args.Count) { $args[0] } else { 'help' }
-$cliCommands = @('version', 'capabilities', 'init', 'status', 'demo', 'observations', 'verify',
+$cliCommands = @('version', 'capabilities', 'config-validate', 'init', 'status', 'demo', 'observations', 'verify',
     'diagnostics', 'radio-replay', 'timeline', 'synthetic-report', 'network-configuration', 'network-routes',
     'dns-configuration', 'module-interfaces', 'module', 'module-interface', 'icmp-health', 'dns-health', 'availability', 'availability-disable',
     'sensors', 'sensor-enroll', 'sensor-rotate', 'sensor-revoke', 'sensor-readings')
 if ($command -eq 'help') {
     'Overwatch Windows headless preview'
-    'auth-init | start | dashboard | init | demo | status | verify | capabilities | diagnostics | version'
+    'auth-init | start | dashboard | init | demo | status | verify | capabilities | diagnostics | config-validate | version'
     'observations [module] | timeline SOURCE [SINCE UNTIL] | radio-replay | synthetic-report'
     'network-configuration | network-routes | dns-configuration | module-interfaces network'
     'module network enable|disable SECONDS | module-interface network auto|if-INDEX | collect [once]'
@@ -75,6 +75,21 @@ if (!(Test-Path -LiteralPath $runtime -PathType Leaf)) {
 }
 if ((& $runtime --version) -cne 'kujo 1.10.0' -or $LASTEXITCODE -ne 0) {
     throw 'The Windows preview requires Kujo 1.10.0.'
+}
+
+if ($command -eq 'config-validate') {
+    $previousModulePath = $env:KUJO_MODULE_PATH
+    $env:KUJO_MODULE_PATH = $project
+    Push-Location -LiteralPath $project
+    try {
+        $validationArguments = @($args | Select-Object -Skip 1)
+        & $runtime run --untrusted --allow-env-read src/config_validate.kujo -- config-validate @validationArguments
+        $status = $LASTEXITCODE
+    } finally {
+        Pop-Location
+        $env:KUJO_MODULE_PATH = $previousModulePath
+    }
+    exit $status
 }
 
 $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent().User

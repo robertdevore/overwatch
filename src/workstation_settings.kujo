@@ -1,0 +1,28 @@
+export const numeric_settings = {
+    "OVERWATCH_PORT": {"default":8754,"min":1024,"max":65535},
+    "OVERWATCH_DB_MAX_PAGES": {"default":16384,"min":1024,"max":65536},
+    "OVERWATCH_RETENTION_DAYS": {"default":30,"min":1,"max":365},
+    "OVERWATCH_RAW_MAX_ROWS": {"default":100000,"min":1000,"max":100000},
+    "OVERWATCH_HOURLY_DAYS": {"default":90,"min":0,"max":180},
+    "OVERWATCH_DAILY_DAYS": {"default":365,"min":0,"max":1095},
+}
+
+export func read_numeric_setting(name) {
+    rule := numeric_settings[name]
+    raw := env(name)
+    value := rule["default"]
+    if name=="OVERWATCH_RETENTION_DAYS" {
+        raw = trim(raw)
+        if raw!="" {
+            if !regex_match(raw,"^[0-9]{1,3}$") { return null }
+            value = to_int(raw)
+        }
+    } else if raw!="" {
+        if !regex_match(raw,"^[+-]?[0-9]{1,18}$") { return null }
+        value = to_int(raw)
+    }
+    if type(value)!="int" || value<rule["min"] || value>rule["max"] {
+        return null
+    }
+    return value
+}

@@ -38,7 +38,13 @@ from src.wifi_identity import list_wifi_aps, wifi_ap_status
 from src.bluetooth import valid_equipment_id, equipment_list, equipment_history
 from src.jobs import jobs, job_history, job_result
 
-port := env_int("OVERWATCH_PORT", 8754)
+from src.workstation_settings import read_numeric_setting
+
+port := read_numeric_setting("OVERWATCH_PORT")
+if port==null {
+    print("Invalid OVERWATCH_PORT. Run overwatch config-validate.")
+    exit(1)
+}
 db := connection()
 desktop_key := env("OVERWATCH_DESKTOP_KEY")
 token := desktop_key
@@ -48,7 +54,7 @@ if token=="" {
         token = trim(token_file)
     }
 }
-if failed(db) || !migrate(db) || failed(port) || port < 1024 || port > 65535 || len(token)!=64 || (desktop_key!="" && !regex_match(token,"^[a-f0-9]{64}$")) {
+if failed(db) || !migrate(db) || len(token)!=64 || (desktop_key!="" && !regex_match(token,"^[a-f0-9]{64}$")) {
     print("Dashboard initialization failed. Run overwatch auth-init and check OVERWATCH_PORT.")
     exit(1)
 }

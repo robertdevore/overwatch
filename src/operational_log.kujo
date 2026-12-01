@@ -3,7 +3,7 @@ from src.store import failed
 const levels = {"debug":0,"info":1,"warn":2,"error":3}
 const events = {
     "OW-STORAGE-STARTUP":["collector","error","Collection storage did not initialize","Check the private state directory and run doctor."],
-    "OW-RETENTION-CONFIG":["collector","error","Retention setting is outside the supported range","Set OVERWATCH_RETENTION_DAYS to an integer from 1 to 365."],
+    "OW-RETENTION-CONFIG":["collector","error","Retention setting is outside the supported range","Run overwatch config-validate and correct the workstation retention settings."],
     "OW-COLLECTOR-STARTED":["collector","info","Collection service started","Review module status if expected readings do not arrive."],
     "OW-COLLECTOR-STOPPED":["collector","info","Collection service shut down","Start collection when ready to resume measurements."],
     "OW-COLLECTOR-RETRY":["supervisor","warn","Collection service ended on a signal; restart scheduled","Check recent module and storage health if the service exits again."],

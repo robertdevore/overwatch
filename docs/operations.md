@@ -9,6 +9,7 @@ Use Kujo 1.10.0, a POSIX shell, OpenSSL for the dashboard key, SQLite CLI for re
 | `OVERWATCH_STATE` | `.state` in the checkout | Separate owner-only directory with mode 700. Relative paths resolve from the invoking directory. Put persistent state outside the checkout before upgrading. |
 | `OVERWATCH_PORT` | `8754` | TCP port 1024–65535. Listener always uses IPv4 loopback. |
 | `OVERWATCH_RETENTION_DAYS` | `30` | Age since ingestion, 1–365 days. The collector applies it on start and about hourly. |
+| `OVERWATCH_LOG_LEVEL` | `info` | Workstation diagnostic severity floor. Use `debug`, `info`, `warn` or `error`. |
 
 Use separate state directories for real operations and demos when practical. Replay measurements also carry a distinct source in a shared database. A module starts collecting on its next due cycle once enabled. Once disabled, no new runs are initiated and in-flight adapter results are rejected at ingest. A running adapter has a seven-second time limit. Module failure and missing observations appear as separate health states.
 
@@ -25,6 +26,7 @@ The collector takes an SQLite claim for each scheduled sample, calls the fixed a
 | `start` | Run dashboard and collector in the foreground with coordinated shutdown |
 | `dashboard`, `collect [once]` | Run one service or a single due collection pass |
 | `status`, `doctor` | Show module and database status |
+| `config-validate` | Check workstation port, storage, retention and logging environment settings without opening state |
 | `module ID enable\|disable SECONDS` | Configure a writable module and interval of 15–3,600 seconds |
 | `radio` | Inspect known RTL USB candidates without opening a receiver |
 | `inventory AUTHORIZED_PRIVATE_IPV4_CIDR` | Read OS-cached neighbors in the supplied RFC 1918 prefix, with prefix lengths 16–32. No discovery packets are sent and results are not stored. |
@@ -46,6 +48,8 @@ The collector takes an SQLite claim for each scheduled sample, calls the fixed a
 | `exchange SOURCE`, `exchange-verify PATH` | Create a redacted summary envelope or inspect its integrity and schema |
 
 Successful data commands emit JSON. Failed validation, rejected mutations and storage errors return nonzero. Asset categories are computer, router, access-point, sensor, peripheral, receiver and other. An assigned asset ID or scope label records the operator's declaration. The inventory command has its own explicit network boundary and does not match assets to cached entries.
+
+Run `./overwatch config-validate` before starting with changed environment settings. On Windows, use `pwsh -File ./overwatch.ps1 config-validate`. Success reports the effective values and defaults as `overwatch.config-validation/v1`. Failure returns a nonzero exit code with setting names and supported ranges or choices. Rejected values are omitted. The check works without an initialized state directory or dashboard key. The dashboard rejects invalid ports before opening the database, and the collector reports invalid retention configuration before its first collection pass. See the [storage limits](storage.md#retention-and-archival) for defaults and permitted ranges.
 
 Use `./overwatch network-configuration` to view current macOS or Linux link flags, addresses, prefix lengths, configured defaults, and the primary DNS settings. The command can run before database initialization. In the dashboard, open **Network**, then **Local network configuration**.
 

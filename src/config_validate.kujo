@@ -1,0 +1,31 @@
+from src.operational_log import valid_log_level
+from src.workstation_settings import numeric_settings, read_numeric_setting
+
+if len(args())!=1 || args()[0]!="config-validate" {
+    print(to_json({"schema":"overwatch.config-validation/v1","status":"invalid","error":"config-validate takes no arguments"}))
+    exit(1)
+}
+
+values := {}
+errors := []
+for name in keys(numeric_settings) {
+    value := read_numeric_setting(name)
+    if value==null {
+        rule := numeric_settings[name]
+        errors = append(errors,{"setting":name,"minimum":rule["min"],"maximum":rule["max"]})
+    } else {
+        values[name] = value
+    }
+}
+
+level := env("OVERWATCH_LOG_LEVEL")
+if level=="" { level = "info" }
+if !valid_log_level(level) {
+    errors = append(errors,{"setting":"OVERWATCH_LOG_LEVEL","allowed":["debug","info","warn","error"]})
+}
+if len(errors)>0 {
+    print(to_json({"schema":"overwatch.config-validation/v1","status":"invalid","errors":errors}))
+    exit(1)
+}
+values["OVERWATCH_LOG_LEVEL"] = level
+print(to_json({"schema":"overwatch.config-validation/v1","status":"valid","settings":values}))
