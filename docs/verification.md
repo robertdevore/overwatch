@@ -263,6 +263,8 @@ The running Intel preview has since moved to schema 41. The isolated preflight p
 
 The replacement trial reported a Bluetooth initialization timeout and recovered on the next poll, 19 seconds later. The two Bluetooth warnings occurred at nearly the same time relative to their respective supervisor starts. The macOS log recorded rescan timer resets near both transitions. Overwatch’s audit confirms the startup timeout. The cause and the relationship to those timer resets remain unconfirmed. [Bluetooth initialization evidence](../artifacts/mixed-soak-bluetooth-initialization.json)
 
+A subsequent trial used the one-retry Bluetooth adapter. It recorded a successful startup retry before two initialization timeouts appeared around 85 minutes. Bluetooth returned to ready after 52 and 34 seconds, and all four observation series advanced at the next measured checkpoint. The trial continues to collect endurance evidence. It has already failed the zero-warning gate. [Bluetooth retry recurrence receipt](../artifacts/mixed-soak-bluetooth-retry-recurrence.json)
+
 ## Observation activity checkpoint
 
 Chromium rendered the rings with data, opened measurement evidence from the keyboard and inspected a linked registry asset. It also checked source isolation, playback, module selection, the five-minute window, the mobile layout and clearing data on lock. The full integration run took 35.31 seconds. A separate Chromium DevTools probe counted 53 canvas paints with motion enabled and 1 paint with reduced motion. The animated view stopped repainting after the pulse.
