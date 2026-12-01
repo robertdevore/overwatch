@@ -51,6 +51,10 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y --no-install-recommends sqlite3 bind9-dnsutils iputils-ping iptables
           fi
+      - name: Prepare the GTK desktop smoke environment
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 xvfb xauth
       - name: Build and qualify the source checkout
         run: |
           ./scripts/build-native
@@ -60,12 +64,14 @@ jobs:
           python3 tests/dns_health.py
           sudo unshare --net sh tests/linux_icmp_namespace.sh "$PATH" ./overwatch
           sudo unshare --mount --net --propagation private sh tests/linux_network_link.sh "$PATH" ./overwatch
+          xvfb-run -a /usr/bin/python3 tests/linux_desktop.py /usr/bin/python3 desktop/linux.py
       - name: Package and qualify the Linux archive
         run: |
           archive="$RUNNER_TEMP/Overwatch-linux-${{ matrix.arch }}.tar.gz"
           ./scripts/package-linux "$archive"
           tar -xzf "$archive" -C "$RUNNER_TEMP"
           python3 tests/linux_install.py "$RUNNER_TEMP/overwatch-linux"
+          xvfb-run -a /usr/bin/python3 tests/linux_desktop.py "$RUNNER_TEMP/overwatch-linux/bin/overwatch-desktop"
           python3 tests/linux.py "$RUNNER_TEMP/overwatch-linux"
           python3 tests/dns_health.py "$RUNNER_TEMP/overwatch-linux/bin/overwatch"
           sudo unshare --net sh tests/linux_icmp_namespace.sh /usr/bin:/bin:/usr/sbin:/sbin "$RUNNER_TEMP/overwatch-linux/bin/overwatch"
