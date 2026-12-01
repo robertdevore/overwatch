@@ -80,9 +80,9 @@ jobs:
           "OVERWATCH_BROWSER=$browser" >> $env:GITHUB_ENV
       - name: Qualify the Windows source checkout
         run: |
-          python tests/windows.py ./overwatch.ps1
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/windows_sensors.py ./overwatch.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/windows.py ./overwatch.ps1
       - name: Package and qualify the Windows archive
         run: |
           $archive = Join-Path $env:RUNNER_TEMP 'Overwatch-windows-x64.zip'

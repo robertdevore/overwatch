@@ -43,8 +43,12 @@ def verify(launcher):
                         child.wait(timeout=10)
                     assert token not in log.read_text(errors="replace")
 
-        token_file = Path(cli("auth-init", settings=dict(central, OVERWATCH_STATE=str(root / "credentials"))))
+        credentials = dict(central, OVERWATCH_STATE=str(root / "credentials"))
+        token_file = Path(cli("sensor-token-init", settings=credentials))
         token = token_file.read_text().strip()
+        assert token_file.name == "sensor-token" and not token_file.with_name("dashboard-key").exists()
+        cli("sensor-token-init", settings=credentials, ok=False)
+        assert token_file.read_text().strip() == token
         ca = token_file.parent / "receiver certificate.pem"
         key = token_file.parent / "receiver key.pem"
         subprocess.run([openssl, "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",

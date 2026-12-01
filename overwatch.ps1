@@ -19,10 +19,11 @@ if ($command -eq 'help') {
     'dns-health | dns-health authorize RESOLVER_IP PORT ABSOLUTE_NAME A|AAAA | dns-health disable'
     'availability | availability icmp SERIES COUNT RANK | availability-disable icmp SERIES'
     'sensors | sensor-readings MODULE | sensor-enroll ID LABEL SCOPE MODULES TOKEN_FILE | sensor-rotate ID TOKEN_FILE | sensor-revoke ID'
+    'sensor-token-init creates an owner-only sensor-token file in the selected state directory'
     'sensor-listen PRIVATE_BIND PORT CERT_PEM KEY_PEM | sensor-agent ID HOST PORT CA_PEM CERT_SHA256 TOKEN_FILE network SECONDS [once]'
     exit 0
 }
-if ($command -notin (@('auth-init', 'start', 'dashboard', 'collect', 'desktop-session', 'sensor-agent', 'sensor-listen') + $cliCommands)) {
+if ($command -notin (@('auth-init', 'sensor-token-init', 'start', 'dashboard', 'collect', 'desktop-session', 'sensor-agent', 'sensor-listen') + $cliCommands)) {
     throw 'Run .\overwatch.ps1 help for the Windows preview commands.'
 }
 $sensorCounts = @{'sensors' = 1; 'sensor-readings' = 2; 'sensor-enroll' = 6; 'sensor-rotate' = 3; 'sensor-revoke' = 2; 'sensor-listen' = 5}
@@ -32,7 +33,7 @@ if ($sensorCounts.ContainsKey($command) -and $args.Count -ne $sensorCounts[$comm
 if ($command -eq 'sensor-agent' -and ($args.Count -notin @(9, 10) -or ($args.Count -eq 10 -and $args[9] -cne 'once'))) {
     throw 'Run .\overwatch.ps1 help for the sensor-agent arguments.'
 }
-if ($command -in @('auth-init', 'start', 'dashboard', 'desktop-session') -and $args.Count -ne 1) {
+if ($command -in @('auth-init', 'sensor-token-init', 'start', 'dashboard', 'desktop-session') -and $args.Count -ne 1) {
     throw "$command takes no arguments."
 }
 
@@ -159,18 +160,19 @@ switch ($command) {
     }
 }
 $key = Join-Path $state 'dashboard-key'
-if ($command -eq 'auth-init') {
+if ($command -in @('auth-init', 'sensor-token-init')) {
+    $destination = if ($command -eq 'auth-init') { $key } else { Join-Path $state 'sensor-token' }
     $text = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLowerInvariant()
     $bytes = [Text.Encoding]::ASCII.GetBytes($text + "`n")
     $temporary = Join-Path $state ".key-$([Guid]::NewGuid().ToString('N'))"
     try {
         $file = [IO.File]::Open($temporary, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
         try { $file.Write($bytes, 0, $bytes.Length) } finally { $file.Dispose() }
-        [IO.File]::Move($temporary, $key)
+        [IO.File]::Move($temporary, $destination)
     } finally {
         [IO.File]::Delete($temporary)
     }
-    Write-Output $key
+    Write-Output $destination
     exit 0
 }
 
