@@ -1,4 +1,5 @@
 """Qualify the private Windows desktop service session and its lifecycle."""
+import argparse
 from contextlib import closing, contextmanager
 import ctypes
 from ctypes import wintypes
@@ -17,6 +18,7 @@ import time
 import urllib.error
 import urllib.request
 
+from event_feed import read_stream_page
 from recovery import wait_until
 
 
@@ -38,7 +40,7 @@ def native_desktop_directory():
                 time.sleep(0.1)
 
 
-def qualify(launcher):
+def qualify(launcher, check_stream=False):
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel.CreateEventW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.BOOL, wintypes.LPCWSTR]
     kernel.CreateEventW.restype = wintypes.HANDLE
@@ -112,6 +114,12 @@ def qualify(launcher):
                             request(route, 401, host=f"localhost:{port}")
                             request("modules", 401, key=last_key)
                             assert request("modules", key=key)
+                            if check_stream:
+                                path = request("capabilities", key=key)["events"]["stream_path"]
+                                assert path == "/api/v1/events/stream"
+                                stream = urllib.request.Request(base + "events/stream", headers={"X-Overwatch-Key": key})
+                                with urllib.request.urlopen(stream, timeout=7) as response:
+                                    assert response.chunked and read_stream_page(response)[-1][0] == "checkpoint"
                             wait_until(lambda: occurrences("OW-COLLECTOR-STARTED") == number)
                             assert not (state / "dashboard-key").exists()
                             if close_owner:
@@ -145,14 +153,20 @@ def qualify(launcher):
 
 if __name__ == "__main__":
     assert sys.platform == "win32"
-    qualify(Path(sys.argv[1]).resolve(strict=True))
-    if len(sys.argv) == 3:
-        executable = Path(sys.argv[2]).resolve(strict=True)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("launcher", type=Path)
+    parser.add_argument("executable", type=Path, nargs="?")
+    parser.add_argument("--stream", action="store_true")
+    args = parser.parse_args()
+    qualify(args.launcher.resolve(strict=True), args.stream)
+    if args.executable:
+        executable = args.executable.resolve(strict=True)
         with native_desktop_directory() as folder:
             state = Path(folder) / "private state"
             env = dict(os.environ, OVERWATCH_STATE=str(state),
                        WEBVIEW2_BROWSER_EXECUTABLE_FOLDER=str(Path(folder) / "ignored"))
-            result = subprocess.run([executable, "--smoke"], cwd=folder, env=env,
+            smoke_mode = "--smoke-stream" if args.stream else "--smoke"
+            result = subprocess.run([executable, smoke_mode], cwd=folder, env=env,
                                     capture_output=True, text=True, timeout=52)
             assert result.returncode == 0, (result.returncode, result.stdout, result.stderr)
             assert not (state / "dashboard-key").exists()
@@ -160,3 +174,5 @@ if __name__ == "__main__":
                 codes = {row[0] for row in db.execute("SELECT code FROM operational_log")}
             assert {"OW-COLLECTOR-STARTED", "OW-COLLECTOR-STOPPED"} <= codes, codes
         print("Windows native WebView2 command center unlocked, checked dashboard focus and stopped its private service")
+        if args.stream:
+            print("Windows WebView2 received an authenticated persistent event page")

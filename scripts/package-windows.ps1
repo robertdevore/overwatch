@@ -56,6 +56,10 @@ try {
     foreach ($name in @('LICENSE', 'THIRD_PARTY_NOTICES.md')) {
         Copy-Item -LiteralPath (Join-Path $noticePath $name) -Destination (Join-Path $bundle 'kujo-runtime-notices')
     }
+    $opensslNotice = Join-Path $noticePath 'OPENSSL-LICENSE'
+    if (Test-Path -LiteralPath $opensslNotice -PathType Leaf) {
+        Copy-Item -LiteralPath $opensslNotice -Destination (Join-Path $bundle 'kujo-runtime-notices')
+    }
     if ($Desktop) {
         Copy-Item -LiteralPath (Join-Path $project 'scripts/install-windows.ps1') -Destination $bundle
         $hashes = [ordered]@{}

@@ -28,12 +28,18 @@ on:
       - 'tests/workstation_stop.py'
       - 'tests/windows_desktop.py'
       - 'tests/windows_install.py'
+      - 'tests/event_feed.py'
       - 'tests/windows_sensors.py'
       - 'tests/windows_sensor_tasks.py'
       - 'tests/browser.mjs'
       - 'tests/dns_health.py'
       - 'ui/**'
   workflow_dispatch:
+    inputs:
+      stream:
+        description: Build the pinned Kujo runtime and require persistent event delivery
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -41,7 +47,10 @@ permissions:
 jobs:
   windows-x64:
     runs-on: windows-2025
-    timeout-minutes: 12
+    timeout-minutes: ${{ inputs.stream && 45 || 12 }}
+    env:
+      STREAM_QUALIFICATION: ${{ inputs.stream }}
+      ARCHIVE_NAME: Overwatch-windows-x64${{ inputs.stream && '-stream' || '' }}
     defaults:
       run:
         shell: pwsh
@@ -49,7 +58,8 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Verify Kujo 1.10.0 Windows x64 runtime
+      - name: Verify the released Kujo 1.10.0 Windows x64 runtime
+        if: ${{ !inputs.stream }}
         run: |
           if ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64') { throw 'Expected native x64.' }
           $release = 'https://github.com/kujolang/kujo/releases/download/v1.10.0'
@@ -78,6 +88,46 @@ jobs:
           "OVERWATCH_WINDOWS_KUJO=$($exe[0].FullName)" >> $env:GITHUB_ENV
           "OVERWATCH_WINDOWS_NOTICES=$runtime" >> $env:GITHUB_ENV
           $exe[0].DirectoryName >> $env:GITHUB_PATH
+      - name: Build the pinned stream-capable Kujo runtime
+        if: ${{ inputs.stream }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64') { throw 'Expected native x64.' }
+          Get-Command perl.exe, cmake.exe | Out-Null
+          $source = Join-Path $env:RUNNER_TEMP 'kujo-source'
+          $runtime = Join-Path $env:RUNNER_TEMP 'overwatch-kujo'
+          $revision = 'd10dcac0a6d54dbef78c562fd548fe9d13ed639d'
+          New-Item -ItemType Directory -Path $source, $runtime | Out-Null
+          git -C $source init --quiet
+          git -C $source fetch --depth=1 https://github.com/kujolang/kujo $revision
+          git -C $source checkout --quiet --detach FETCH_HEAD
+          if ((git -C $source rev-parse HEAD) -cne $revision) { throw 'Kujo source revision mismatch.' }
+          $nasmArchive = Join-Path $env:RUNNER_TEMP 'nasm-2.16.03-win64.zip'
+          $nasm = Join-Path $env:RUNNER_TEMP 'nasm'
+          Invoke-WebRequest 'https://www.nasm.us/pub/nasm/releasebuilds/2.16.03/win64/nasm-2.16.03-win64.zip' -OutFile $nasmArchive
+          if ((Get-FileHash -LiteralPath $nasmArchive -Algorithm SHA256).Hash -ne '3ee4782247bcb874378d02f7eab4e294a84d3d15f3f6ee2de2f47a46aa7226e6') {
+            throw 'NASM archive checksum mismatch.'
+          }
+          Expand-Archive -LiteralPath $nasmArchive -DestinationPath $nasm
+          $assembler = @(Get-ChildItem -LiteralPath $nasm -Recurse -Filter nasm.exe -File)
+          if ($assembler.Count -ne 1) { throw 'Invalid NASM archive.' }
+          $env:PATH = "$($assembler[0].DirectoryName);$env:PATH"
+          $env:OPENSSL_NO_VENDOR = '0'
+          $env:OPENSSL_STATIC = '1'
+          $env:CARGO_PROFILE_RELEASE_LTO = 'false'
+          $env:CARGO_PROFILE_RELEASE_CODEGEN_UNITS = '8'
+          rustup toolchain install 1.96.0 --profile minimal
+          Set-Location $source
+          rustup run 1.96.0 cargo build --locked --release --no-default-features --features runtime-network,runtime-db --bin kujo
+          $exe = Join-Path $runtime 'kujo.exe'
+          Copy-Item -LiteralPath 'target/release/kujo.exe' -Destination $exe
+          Copy-Item -LiteralPath 'LICENSE', 'THIRD_PARTY_NOTICES.md' -Destination $runtime
+          Copy-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE 'desktop/kujo-runtime-notices/OPENSSL-LICENSE') -Destination $runtime
+          if ((& $exe --version) -cne 'kujo 1.10.0') { throw 'Invalid Kujo executable.' }
+          "OVERWATCH_WINDOWS_KUJO=$exe" >> $env:GITHUB_ENV
+          "OVERWATCH_WINDOWS_NOTICES=$runtime" >> $env:GITHUB_ENV
+          $runtime >> $env:GITHUB_PATH
       - name: Build the Windows desktop and native services
         run: ./scripts/build-windows.ps1 -Desktop
       - name: Open the source command center in WebView2
@@ -108,7 +158,7 @@ jobs:
           python tests/windows.py ./overwatch.ps1
       - name: Package and qualify the Windows archive
         run: |
-          $archive = Join-Path $env:RUNNER_TEMP 'Overwatch-windows-x64.zip'
+          $archive = Join-Path $env:RUNNER_TEMP "$($env:ARCHIVE_NAME).zip"
           ./scripts/package-windows.ps1 $archive $env:OVERWATCH_WINDOWS_KUJO $env:OVERWATCH_WINDOWS_NOTICES -Desktop
           $extract = Join-Path $env:RUNNER_TEMP 'overwatch-win-extracted'
           Expand-Archive -LiteralPath $archive -DestinationPath $extract
@@ -135,11 +185,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/windows_sensors.py (Join-Path $extract 'overwatch-windows/overwatch.ps1')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python tests/windows_desktop.py (Join-Path $extract 'overwatch-windows/overwatch.ps1') (Join-Path $extract 'overwatch-windows/Overwatch.exe')
+          $desktopChecks = @()
+          if ($env:STREAM_QUALIFICATION -eq 'true') { $desktopChecks += '--stream' }
+          python tests/windows_desktop.py (Join-Path $extract 'overwatch-windows/overwatch.ps1') (Join-Path $extract 'overwatch-windows/Overwatch.exe') @desktopChecks
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-FileHash -LiteralPath $archive -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Overwatch-windows-x64
-          path: ${{ runner.temp }}/Overwatch-windows-x64.zip
+          name: ${{ env.ARCHIVE_NAME }}
+          path: ${{ runner.temp }}/${{ env.ARCHIVE_NAME }}.zip
           if-no-files-found: error

@@ -133,6 +133,7 @@ class Desktop {
 public:
     HWND window = nullptr;
     bool smoke = false;
+    bool stream_smoke = false;
     int status = 1;
 
     void start() {
@@ -196,6 +197,9 @@ public:
                 L" document.querySelector('#connection')?.textContent !== 'Connected' ||"
                 L" document.documentElement.dataset.dashboardAccess !== 'read-only') return false;";
             if (smoke) {
+                if (stream_smoke) {
+                    script += L"if (document.querySelector('#diagnostics-events')?.dataset.delivery !== 'stream') return false;";
+                }
                 script += L"if (document.activeElement.id !== 'dashboard-destination') return false;"
                     L" const url = location.href; const skip = document.querySelector('#skip-to-filters'); skip.focus(); skip.click();"
                     L" return document.activeElement.id === 'view-filters' && location.href === url;";
@@ -399,7 +403,8 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR arguments, int show) {
     if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) return 1;
     Desktop app;
-    app.smoke = wcscmp(arguments, L"--smoke") == 0;
+    app.stream_smoke = wcscmp(arguments, L"--smoke-stream") == 0;
+    app.smoke = app.stream_smoke || wcscmp(arguments, L"--smoke") == 0;
     clear_webview_overrides();
     WNDCLASSW type{};
     type.lpfnWndProc = window_proc;
