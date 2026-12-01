@@ -167,7 +167,8 @@ def verify(launcher):
             assert any(address.version == family for _, address, _ in seen)
         assert json.loads(cli("init")[0]) == {"status": "ready", "schema": 40}
         cli("schedule", "fixture-notification", "notification-digest", "local", "5", success=False)
-        assert json.loads(cli("schedule", "fixture-arp", "inventory-scan", "192.168.222.99/32", "5", success=False)[0]) == {"error": "inventory-platform-unavailable"}
+        stdout, stderr = cli("schedule", "fixture-arp", "inventory-scan", "192.168.222.99/32", "5", success=False)
+        assert not stdout and "supported workflow types" in stderr
         discovery = json.loads(cli("module-interfaces", "network")[0])
         assert discovery["status"] == "ready" and set(discovery["interfaces"]) == native_interfaces
         print("Windows IP Helper address families independently matched:", ",".join(map(str, sorted({
