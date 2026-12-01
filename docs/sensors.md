@@ -35,7 +35,9 @@ New Linux batches identify the adapter as `linux-host-v1`. Previously queued bat
 
 Provide the new credential to the agent before restarting it after rotation. To renew the TLS certificate, supply the approved replacement CA and pin. Agent state is bound to the enrolled ID, receiver host and port, and module selection. Changes to those fields require a distinct queue state and, when necessary, an explicit new sensor enrollment. Status, sample quality counts, heartbeat time, reported queue depth and clock offset are available through the CLI and authenticated dashboard. A sensor is considered offline after 180 seconds without a new accepted envelope.
 
-In the dashboard, choose **Enrolled sensors** and open a sensor to see its authorized scope, current contact state, reported modules, software, adapter version, clock offset, queue depth, and cumulative measurement quality. The disclosure shows up to six of that sensor's latest retained observations. Use **Inspect evidence** on a reading to open its original normalized record and digest. Use **Refresh observations** to update the list while the disclosure stays open.
+## Inspect sensors in the dashboard
+
+Choose **Enrolled sensors** and open a sensor to see its authorized scope, current contact state, reported modules, software, adapter version, clock offset, queue depth, and cumulative measurement quality. The disclosure shows up to six of that sensor's latest retained observations. Use **Inspect evidence** on a reading to open its original normalized record and digest. Use **Refresh observations** to update the list while the disclosure stays open. [Dashboard inspection verification](../artifacts/sensor-dashboard-inspection.json)
 
 ## Install macOS sensor and receiver LaunchAgents
 

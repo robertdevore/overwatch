@@ -1,0 +1,21 @@
+{
+  "date": "2026-12-01",
+  "qualification_commit": "d4cc923777337172a7e248dbda08b57ade3ef4d1",
+  "fixture": "Enrolled sensor with overdue contact evidence and supplied metadata; second authorized sensor awaiting its first contact",
+  "checks": [
+    "a keyboard disclosure shows authorized scope, reported modules, contact, clock direction, queue, versions and quality totals",
+    "recent observations are requested through the authenticated v1 API under the selected sensor ID",
+    "evidence inspection opens the selected sensor's normalized record",
+    "live updates preserve the open disclosure and keyboard focus",
+    "an enrolled sensor with no retained observations has an explicit empty state",
+    "switching to synthetic replay clears enrolled sensor cards"
+  ],
+  "verification": {
+    "intel_macos": ["focused Chromium sensor inspection", "full Chromium integration", "Spec validation"],
+    "hosted_runs": {
+      "apple_silicon": 46616829204,
+      "linux_x64_and_arm64": 46616829302,
+      "windows_x64_dashboard_regression": 46616690407
+    }
+  }
+}
