@@ -15,9 +15,9 @@ from recovery import wait_until
 
 def main():
     launcher = Path(sys.argv[1]).resolve(strict=True) if len(sys.argv) == 2 else APP
-    isolated_drop = os.environ.get("OVERWATCH_TEST_LINUX_ICMP_LOSS") == "1"
+    isolated_drop = os.environ.get("OVERWATCH_TEST_LINUX_ICMP_NAMESPACE")
     if isolated_drop:
-        assert os.readlink("/proc/self/ns/net") != os.readlink("/proc/1/ns/net")
+        assert os.readlink("/proc/self/ns/net") == isolated_drop
     with tempfile.TemporaryDirectory(prefix="overwatch-icmp-health-") as temp, socket.socket() as reserve:
         reserve.bind(("127.0.0.1", 0))
         port = reserve.getsockname()[1]
