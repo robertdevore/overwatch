@@ -138,6 +138,9 @@ func read_native_dns_configuration() {
 }
 
 export func read_dns_configuration() {
+    if env("OVERWATCH_NATIVE_PLATFORM")=="windows-x64-preview" {
+        return {"status":"resolver-state-unavailable"}
+    }
     result := null
     try {
         result = spawn_process(["/usr/sbin/scutil","--dns"],{"timeout_ms":2500,"max_output_bytes":65536,"inherit_env":false})

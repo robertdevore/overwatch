@@ -116,6 +116,7 @@ def verify(launcher):
                 request("api/v1/network-configuration", 401)
                 assert request("api/v1/network-configuration", 200, authorized=True) == snapshot
                 request("api/v1/network-configuration?source=synthetic", 400, authorized=True)
+                assert request("api/v1/dns-configuration", 200, authorized=True) == {"status": "resolver-state-unavailable"}
                 request("api/v1/dashboard-layouts", 401, body=b'{}')
                 assert request("api/v1/dashboard-layouts", 405, authorized=True, body=b'{}') == {
                     "error": "The Windows preview dashboard is read-only."
