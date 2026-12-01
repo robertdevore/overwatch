@@ -186,6 +186,20 @@
         </form>
         <p id="radio-feedback" role="status"></p>
         <p id="radio-summary"></p>
+        <details id="radio-bin-values">
+          <summary>Spectrum bin values</summary>
+          <div class="scroll" tabindex="0" role="region" aria-label="Spectrum bin values">
+            <table id="radio-bin-table">
+              <caption></caption>
+              <thead><tr>
+                <th scope="col">Frequency (MHz)</th><th scope="col" id="radio-bin-power"></th>
+                <th scope="col" id="radio-bin-reference" hidden></th>
+                <th scope="col" id="radio-bin-occupancy" hidden>Occupancy (%)</th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </details>
         <canvas id="spectrum" role="img"></canvas>
         <canvas id="waterfall" role="img" data-replay-only></canvas>
         <p id="radio-legend"></p>

@@ -8,6 +8,8 @@ Values are relative dBFS. Set an occupancy threshold to count bins at or above i
 
 **Export PNG** pauses playback and locally downloads the current spectrum, waterfall, occupancy and noise-floor charts. The header includes the synthetic label, selected frame timestamp, frequency range, intensity scale, threshold and fixture digest. The waterfall displays up to 60 visible frames, newest first. Graphics calculations stay in the browser.
 
+Open **Spectrum bin values** to read the plotted power at each frequency in the selected band and frame. The table includes the reference frame when comparison is active and the percentage of visible frames at or above the occupancy threshold when history is available. Its caption identifies the active source and UTC timestamp.
+
 ```sh
 ./overwatch radio-replay
 ./overwatch radio

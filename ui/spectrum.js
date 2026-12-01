@@ -14,6 +14,8 @@ const radioReplay = (() => {
   const brightInput = get("radio-bright");
   const replayOnly = panel.querySelectorAll("[data-replay-only]");
   const thresholdInput = get("radio-threshold");
+  const binValues = get("radio-bin-values");
+  const binTable = get("radio-bin-table");
   let data;
   let frames = [];
   let rawRange = [];
@@ -22,6 +24,7 @@ const radioReplay = (() => {
   let timer;
   let frameStart;
   let frameEnd;
+  let binTableState;
 
   const receiverMode = () => data?.source === "local";
   const hasTimeline = () => !receiverMode() || !!data.recorded;
@@ -154,16 +157,15 @@ const radioReplay = (() => {
     }));
   }
 
-  function drawOccupancy(selected, from, until) {
+  function drawOccupancy(occupancy, from, until) {
     const view = boundaries(canvases[2]);
     const { context, left, right, top, bottom } = view;
     const y = percent => bottom - percent * (bottom - top) / 100;
     drawGrid(view, [0, 50, 100], y);
-    const width = (right - left) / selected[0].length;
-    const counts = selected[0].map((_, bin) => selected.reduce((count, row) => count + (row[bin] >= activeThreshold ? 1 : 0), 0));
+    const width = (right - left) / occupancy.length;
     context.fillStyle = "#bcef87";
-    for (const [index, count] of counts.entries()) {
-      const top = y(100 * count / selected.length);
+    for (const [index, percent] of occupancy.entries()) {
+      const top = y(percent);
       context.fillRect(left + index * width, top, Math.max(1, width - 1), bottom - top);
     }
     context.fillStyle = "#adb9b1";
@@ -189,6 +191,34 @@ const radioReplay = (() => {
     return values.at(-1);
   }
 
+  function updateBinTable(from, timestamp, values, compare, referenceTimestamp, occupancy, sampleCount) {
+    if (!binValues.open) return;
+    const view = [data, from, timestamp, values.length, referenceTimestamp, activeThreshold, sampleCount];
+    if (binTableState?.every((value, i) => value === view[i])) return;
+    binTableState = view;
+    const unit = powerUnit();
+    const source = receiverMode() ? "Uncalibrated RTL-SDR receiver power" : "Synthetic spectrum";
+    const threshold = occupancy ? ` · Occupancy at or above ${activeThreshold} ${unit} across ${sampleCount} ${sampleCount === 1 ? "frame" : "frames"}` : "";
+    binTable.caption.textContent = `${source} · ${timestamp}${threshold}`;
+    get("radio-bin-power").textContent = `Power (${unit})`;
+    const reference = get("radio-bin-reference");
+    reference.hidden = !compare;
+    reference.textContent = compare ? `Reference (${unit}) · ${referenceTimestamp}` : "";
+    get("radio-bin-occupancy").hidden = !occupancy;
+    const rows = values.map((power, index) => {
+      const row = document.createElement("tr");
+      const frequency = document.createElement("th");
+      frequency.scope = "row";
+      frequency.textContent = displayMHz(from + index);
+      row.append(frequency);
+      row.insertCell().textContent = power;
+      if (compare) row.insertCell().textContent = compare[index];
+      if (occupancy) row.insertCell().textContent = occupancy[index].toFixed(1);
+      return row;
+    });
+    binTable.tBodies[0].replaceChildren(...rows);
+  }
+
   function draw() {
     if (!data || !frames.length || panel.hidden) return;
     const index = slider.valueAsNumber - 1;
@@ -204,11 +234,13 @@ const radioReplay = (() => {
     const receiver = receiverMode();
     const unit = powerUnit();
     const timeline = hasTimeline();
+    const occupancy = timeline ? values.map((_, bin) => 100 * selection.reduce(
+      (count, row) => count + (row[bin] >= activeThreshold ? 1 : 0), 0) / selection.length) : null;
     const floor = timeline ? drawNoise(selection, index) : estimateNoise(values);
     drawSpectrum(values, compare, from, until);
     if (timeline) {
       drawWaterfall(selection);
-      drawOccupancy(selection, from, until);
+      drawOccupancy(occupancy, from, until);
     }
 
     const bounds = `${displayMHz(from)}–${displayMHz(until)} MHz`;
@@ -221,8 +253,10 @@ const radioReplay = (() => {
       const cleared = values.filter((power, i) => power < activeThreshold && prior[i] >= activeThreshold).length;
       label += ` · Threshold crossings since previous frame ${appeared} above, ${cleared} below`;
     }
-    if (compare) label += ` · Compared with ${frameTime(frames[otherIndex].ts)} (dashed) · Occupancy change ${(occupied - activeFraction(compare) * 100).toFixed(1)} percentage points · Noise change ${(floor - estimateNoise(compare)).toFixed(1)} dB`;
+    const referenceTimestamp = compare ? frameTime(frames[otherIndex].ts) : "";
+    if (compare) label += ` · Compared with ${referenceTimestamp} (dashed) · Occupancy change ${(occupied - activeFraction(compare) * 100).toFixed(1)} percentage points · Noise change ${(floor - estimateNoise(compare)).toFixed(1)} dB`;
     summary.textContent = timeline ? `Frame ${index + 1} of ${frames.length} · ${label}` : label;
+    updateBinTable(from, timestamp, values, compare, referenceTimestamp, occupancy, selection.length);
     if (receiver) {
       legend.textContent = `Uncalibrated receiver power · Scale ${displayScale[0]} to ${displayScale[1]} relative dB · Threshold ${activeThreshold} relative dB`;
       canvases[0].setAttribute("aria-label", `RTL-SDR receiver spectrum. ${label}. ${peaks.length} marked local peaks.`);
@@ -344,6 +378,16 @@ const radioReplay = (() => {
     }, "image/png");
   });
 
+  function clearBinTable() {
+    binTableState = undefined;
+    binTable.caption.textContent = "";
+    binTable.tBodies[0].replaceChildren();
+  }
+
+  binValues.addEventListener("toggle", () => {
+    if (binValues.open) draw();
+    else clearBinTable();
+  });
   slider.addEventListener("input", draw);
   for (const id of ["radio-band", "radio-compare", "radio-palette"]) get(id).addEventListener("change", draw);
   new ResizeObserver(draw).observe(panel);
@@ -402,6 +446,8 @@ const radioReplay = (() => {
     },
     hide(clear = false) {
       panel.hidden = true;
+      binValues.open = false;
+      clearBinTable();
       pause();
       if (clear) {
         data = undefined;
