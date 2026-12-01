@@ -21,7 +21,7 @@ The continuous collector samples workstation resources approximately once per mi
 | Collector memory | Resident bytes and physical footprint reported for the collector process |
 | Host memory | Physical, available, wired, and compressed bytes where the operating system reports them |
 | State volume | Capacity and bytes available to the workstation process for writes |
-| Database growth | SQLite allocated and reusable pages against the configured page limit |
+| Database growth | SQLite allocated and reusable pages against the configured page limit. Write headroom includes reusable pages and unallocated pages below the ceiling. |
 
 CPU percentages need two samples. The collector reports CPU time for its process. Host CPU also reflects activity from the dashboard, adapter subprocesses, and other software. Process restarts or invalid counter intervals suppress the affected deltas. The database page count covers the logical database. The native volume counters cover the state filesystem. See Apple's [process resource usage fields](https://developer.apple.com/documentation/kernel/rusage_info_v2) and [Mach host counters](https://github.com/apple-oss-distributions/xnu/blob/main/osfmk/mach/host_info.h).
 
@@ -29,7 +29,14 @@ Linux reads aggregate CPU ticks and physical and available memory from the kerne
 
 Windows reports physical and available memory, state-volume capacity and writable space, and the collector’s working set and interval CPU. Host CPU uses user and non-idle kernel time. Windows with more than one processor group leaves host CPU unavailable because the API reads one group. Wired memory, compressed memory and collector physical footprint are unavailable. [Windows CPU counters](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-getsystemtimes) · [Windows process memory](https://learn.microsoft.com/en-us/windows/win32/psapi/process-memory-usage-information)
 
-The workstation summary shows current sensor contact and the most recent reported queue depths of connected sensors. Workflow counts include active runs within their deadline and failures or interruptions in the last day. The browser tracks event-feed states independently of the data API. Use `doctor` for SQLite's explicit integrity check. The diagnostics report includes the latest retained resource sample and its timestamp. It reflects the state at report generation.
+The workstation summary shows current sensor contact and the most recent reported queue depths of connected sensors. Workflow counts include active runs within their deadline and failures or interruptions in the last day. The browser tracks event-feed states independently of the data API. The diagnostics report includes the latest retained resource sample and its timestamp. It reflects the state at report generation.
+
+
+## Check database integrity
+
+Run `overwatch doctor` on a workstation database, or `pwsh -File ./overwatch.ps1 doctor` on Windows. It opens the existing database in SQLite read-only mode, includes committed WAL pages, and runs `PRAGMA quick_check(1)`. It reports the observed schema, when available, and returns zero when the check and current schema pass. For an older supported schema it returns `upgrade-required` without migrating. Other nonzero outcomes distinguish missing, unreadable, unsupported, or structurally invalid storage. The report omits raw SQLite errors and internal details from failed checks.
+
+The dashboard and diagnostics reports use inexpensive page counters. Free space on the state volume is a separate resource measurement. Run `verify` to validate normalized evidence digests and indexed values.
 
 ## Health history and recovery
 

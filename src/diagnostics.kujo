@@ -82,7 +82,11 @@ export func summarize_resources(sample,previous) {
 }
 
 export func storage_diagnostics(db) {
-    return db_query(db,"SELECT 'storage' AS id,(SELECT page_count FROM pragma_page_count()) AS pages,(SELECT page_size FROM pragma_page_size()) AS bytes_per_page,(SELECT freelist_count FROM pragma_freelist_count()) AS reusable_pages,(SELECT max_page_count FROM pragma_max_page_count()) AS page_limit",[])
+    sql := "WITH budget AS (SELECT 'storage' AS id,(SELECT page_count FROM pragma_page_count()) AS pages,"+
+        "(SELECT page_size FROM pragma_page_size()) AS bytes_per_page,(SELECT freelist_count FROM pragma_freelist_count()) AS reusable_pages,"+
+        "(SELECT max_page_count FROM pragma_max_page_count()) AS page_limit) "+
+        "SELECT *,MAX(0,page_limit-pages+reusable_pages) AS write_headroom_pages FROM budget"
+    return db_query(db,sql,[])
 }
 
 func observation_diagnostics(db,source,module,stamp) {

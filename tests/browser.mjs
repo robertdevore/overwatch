@@ -173,6 +173,7 @@ dashboard: try {
   await until(() => evaluate('!document.getElementById("observation-rate-tile").hidden && document.getElementById("observation-rate").textContent !== "Unavailable"'));
   await evaluate('document.querySelector("#operational-diagnostics summary").click()');
   await until(() => evaluate('document.getElementById("diagnostics-content").textContent.includes("Collector resident memory") && document.getElementById("diagnostics-events").textContent.includes("receiving updates")'));
+  assert.match(await evaluate('document.getElementById("diagnostics-content").textContent'), /SQLite page headroom[\d,]+ pages including reusable pages/);
   await evaluate('document.querySelector("#diagnostic-history summary").click()');
   await until(() => evaluate('document.getElementById("diagnostic-log").textContent.includes("OW-COLLECTOR-RETRY")'));
   await evaluate('const level = document.getElementById("diagnostic-level"); level.value = "error"; level.dispatchEvent(new Event("change"))');

@@ -11,7 +11,8 @@ from src.module_retention import module_retention, configure_module_retention
 from src.operational_log import operational_events, record_operational_event, valid_supervisor_event, configure_module_log_level
 from src.diagnostics import diagnostics_source, operational_diagnostics
 from src.registry import asset_list, asset_detail, revise_asset, change_asset_evidence
-from src.store import connection, migrate, failed, retain
+from src.store import connection, migrate, failed, retain, current_schema_version
+from src.storage_health import open_storage_for_check, check_storage
 from src.service import module_list, configure_module, configure_module_intelligence, register_asset, update_finding, history, findings, rollup_span, archived_measurements, configure_module_identity_policy
 from src.demo import demo
 from src.reviews import add_review, review_entries
@@ -201,6 +202,44 @@ if command=="capabilities" && len(argv)==1 {
     exit(0)
 }
 
+func report_storage_health(health,modules) {
+    output({"version":"0.1.0","modules":modules,"database":health["database"],"database_status":health["status"],
+        "schema":health["schema"],"current_schema":current_schema_version,
+        "radio":"synthetic replay and explicit RTL-SDR capture on macOS and Linux","external_services":"disabled"})
+    if health["status"]!="ok" { exit(1) }
+}
+
+func report_database_health(db) {
+    health := check_storage(db)
+    modules := []
+    if health["status"]=="ok" {
+        try {
+            modules = module_list(db)
+        } except err {
+            modules = null
+        }
+        if modules==null || failed(modules) {
+            health["status"] = "unavailable"
+            modules = []
+        }
+    }
+    report_storage_health(health,modules)
+}
+
+if command=="doctor" {
+    if len(argv)!=1 { abort("doctor takes no arguments") }
+    path := env("OVERWATCH_STATE")+"/overwatch.sqlite"
+    if !file_exists(path) {
+        report_storage_health({"status":"missing","database":[],"schema":null},[])
+    }
+    inspection := open_storage_for_check(path)
+    if inspection==null || failed(inspection) {
+        report_storage_health({"status":"unavailable","database":[],"schema":null},[])
+    }
+    report_database_health(inspection)
+    exit(0)
+}
+
 db := connection()
 if failed(db) || !migrate(db) {
     abort("Storage initialization failed")
@@ -235,8 +274,8 @@ if command == "init" {
         abort(result["error"])
     }
     output(result)
-} else if command == "status" || command == "doctor" {
-    output({"version":"0.1.0","modules":module_list(db),"database":db_query(db,"PRAGMA quick_check",[]),"radio":"synthetic replay and explicit RTL-SDR capture on macOS and Linux","external_services":"disabled"})
+} else if command == "status" {
+    report_database_health(db)
 } else if command == "demo" && len(argv) == 1 {
     if !demo(db) {
         abort("Replay failed")

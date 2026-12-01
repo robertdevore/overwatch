@@ -115,6 +115,8 @@ function createDiagnosticsPanel(api) {
       ["Unsuccessful workflows · last day", workflows.unsuccessful_last_day],
       ["SQLite allocated pages", `${storage.pages.toLocaleString()} of ${storage.page_limit.toLocaleString()}`],
       ["SQLite reusable pages", storage.reusable_pages.toLocaleString()],
+      ["SQLite page headroom", storage.write_headroom_pages == null ? "Unavailable" :
+        `${storage.write_headroom_pages.toLocaleString()} pages including reusable pages`],
     ]));
   }
 

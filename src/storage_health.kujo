@@ -1,0 +1,43 @@
+from src.store import failed, current_schema_version
+
+export func check_storage(db) {
+    try {
+        checked := db_query(db,"PRAGMA quick_check(1)",[])
+        if failed(checked) {
+            return {"status":"unavailable","database":[],"schema":null}
+        }
+        if len(checked)!=1 || checked[0]["quick_check"]!="ok" {
+            return {"status":"integrity-error","database":[],"schema":null}
+        }
+        versions := db_query(db,"PRAGMA user_version",[])
+        tables := db_query(db,"SELECT count(*) AS present FROM sqlite_schema WHERE type='table' AND name IN ('modules','observations')",[])
+        if failed(versions) || failed(tables) {
+            return {"status":"unavailable","database":[],"schema":null}
+        }
+        version := versions[0]["user_version"]
+        status := "ok"
+        if version<1 || version>current_schema_version || tables[0]["present"]!=2 {
+            status = "unsupported-schema"
+        } else if version<current_schema_version {
+            status = "upgrade-required"
+        }
+        return {"status":status,"database":checked,"schema":version}
+    } except err {
+        return {"status":"unavailable","database":[],"schema":null}
+    }
+}
+
+export func open_storage_for_check(path) {
+    # Omit immutable mode so SQLite reads committed pages in a live WAL.
+    if env("OVERWATCH_NATIVE_PLATFORM")=="windows-x64-preview" {
+        path = replace(path,"\\","/")
+    } else {
+        path = regex_replace(path,"^/+","/")
+    }
+    path = replace(replace(replace(path,"%","%25"),"?","%3F"),"#","%23")
+    try {
+        return db_connect("sqlite","file:"+path+"?mode=ro")
+    } except err {
+        return null
+    }
+}

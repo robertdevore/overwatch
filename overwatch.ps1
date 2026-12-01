@@ -5,13 +5,13 @@ $ErrorActionPreference = 'Stop'
 if (!$IsWindows) { throw 'Use ./overwatch on this platform.' }
 
 $command = if ($args.Count) { $args[0] } else { 'help' }
-$cliCommands = @('version', 'capabilities', 'config-validate', 'init', 'status', 'demo', 'observations', 'verify',
+$cliCommands = @('version', 'capabilities', 'config-validate', 'init', 'status', 'doctor', 'demo', 'observations', 'verify',
     'diagnostics', 'radio-replay', 'timeline', 'synthetic-report', 'network-configuration', 'network-routes',
     'dns-configuration', 'module-interfaces', 'module', 'module-interface', 'icmp-health', 'dns-health', 'availability', 'availability-disable',
     'sensors', 'sensor-enroll', 'sensor-rotate', 'sensor-revoke', 'sensor-readings')
 if ($command -eq 'help') {
     'Overwatch Windows headless preview'
-    'auth-init | start | dashboard | init | demo | status | verify | capabilities | diagnostics | config-validate | version'
+    'auth-init | start | dashboard | init | demo | status | doctor | verify | capabilities | diagnostics | config-validate | version'
     'observations [module] | timeline SOURCE [SINCE UNTIL] | radio-replay | synthetic-report'
     'network-configuration | network-routes | dns-configuration | module-interfaces network'
     'module network enable|disable SECONDS | module-interface network auto|if-INDEX | collect [once]'

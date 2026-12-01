@@ -42,7 +42,9 @@ assert(ingest(db,{"module":"network","subject":"workstation","metric":"interface
 assert(!failed(db_execute(db,"INSERT INTO resource_samples(recorded_at,measurement) VALUES(?,?)",[now_s-181,to_json(sample)])),"seed old measurement")
 result := operational_diagnostics(db,"local","network",now_s)
 assert(result["resources"]["status"]=="stale","label old resource samples")
-assert(result["storage"]["pages"]>0 && result["storage"]["page_limit"]>=result["storage"]["pages"],"return database page budget")
+storage := result["storage"]
+assert(storage["pages"]>0 && storage["page_limit"]>=storage["pages"],"return database page budget")
+assert(storage["write_headroom_pages"]==storage["page_limit"]-storage["pages"]+storage["reusable_pages"],"include reusable pages in logical write headroom")
 counts := result["observations"]
 assert(counts["accepted_last_minute"]==2 && counts["accepted_last_five_minutes"]==4,"scope ingress and honor window edges")
 assert(counts["modules"][0]["mean_nonnegative_ingestion_lag_seconds"]==3 && counts["modules"][0]["future_timestamps"]==1,"separate lag from clock discrepancy")

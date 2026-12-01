@@ -20,6 +20,7 @@ on:
       - 'src/**'
       - 'tests/windows.py'
       - 'tests/config_validation.py'
+      - 'tests/storage_health.py'
       - 'tests/windows_desktop.py'
       - 'tests/windows_install.py'
       - 'tests/windows_sensors.py'
@@ -86,6 +87,7 @@ jobs:
           python tests/windows_sensors.py ./overwatch.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/config_validation.py ./overwatch.ps1
+          python tests/storage_health.py ./overwatch.ps1
           python tests/windows.py ./overwatch.ps1
       - name: Package and qualify the Windows archive
         run: |
@@ -99,6 +101,7 @@ jobs:
           python tests/windows_install.py (Join-Path $extract 'overwatch-windows')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/config_validation.py (Join-Path $extract 'overwatch-windows/overwatch.ps1')
+          python tests/storage_health.py (Join-Path $extract 'overwatch-windows/overwatch.ps1')
           python tests/windows.py (Join-Path $extract 'overwatch-windows/overwatch.ps1')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/windows_sensors.py (Join-Path $extract 'overwatch-windows/overwatch.ps1')

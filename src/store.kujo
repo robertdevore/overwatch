@@ -1,5 +1,7 @@
 from src.workstation_settings import read_numeric_setting
 
+export const current_schema_version = 34
+
 const availability_table = "CREATE TABLE availability_rules (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL CHECK(kind IN('bluetooth','sensor','gateway')), sensor TEXT NOT NULL, subject TEXT NOT NULL, required INTEGER NOT NULL CHECK(required BETWEEN 1 AND 86400), priority INTEGER NOT NULL CHECK(priority BETWEEN 0 AND 4), starts_after INTEGER NOT NULL, ends_after INTEGER, last_ts INTEGER, confirmed INTEGER NOT NULL DEFAULT 0, lost INTEGER NOT NULL DEFAULT 0, pending TEXT NOT NULL DEFAULT '[]')"
 const availability_index = "CREATE UNIQUE INDEX availability_rule_active ON availability_rules(kind,sensor,subject) WHERE ends_after IS NULL"
 const sensor_revoked = "CREATE TRIGGER availability_sensor_revoked AFTER UPDATE OF revoked_at ON sensors WHEN old.revoked_at IS NULL AND new.revoked_at IS NOT NULL BEGIN UPDATE availability_rules SET ends_after=COALESCE((SELECT seq FROM sqlite_sequence WHERE name='observations'),0) WHERE kind='sensor' AND sensor=new.id AND ends_after IS NULL; END"
@@ -35,10 +37,10 @@ export func connection() {
 
 export func migrate(db) {
     version := db_query(db, "PRAGMA user_version", [])
-    if failed(version) || version[0]["user_version"] > 34 {
+    if failed(version) || version[0]["user_version"] > current_schema_version {
         return false
     }
-    if version[0]["user_version"] == 34 {
+    if version[0]["user_version"] == current_schema_version {
         return true
     }
     if failed(db_begin_immediate(db)) {
@@ -482,7 +484,7 @@ export func migrate(db) {
         "CREATE TRIGGER IF NOT EXISTS alert_delivery_history_insert AFTER INSERT ON alert_deliveries BEGIN INSERT INTO alert_delivery_history(delivery_id,status,attempts) VALUES(new.id,new.status,new.attempts); END",
         "CREATE TRIGGER IF NOT EXISTS alert_delivery_history_update AFTER UPDATE OF status,attempts ON alert_deliveries WHEN old.status!=new.status OR old.attempts!=new.attempts BEGIN INSERT INTO alert_delivery_history(delivery_id,status,attempts) VALUES(new.id,new.status,new.attempts); END",
         "CREATE TRIGGER IF NOT EXISTS stream_alert_delivery_update AFTER UPDATE OF status,attempts ON alert_deliveries WHEN old.status!=new.status OR old.attempts!=new.attempts BEGIN INSERT INTO event_log(source,kind,module) VALUES(new.source,'alert',new.module); END",
-        "PRAGMA user_version=34"
+        "PRAGMA user_version="+to_string(current_schema_version)
     ] {
         statements = append(statements,sql)
     }

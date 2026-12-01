@@ -25,7 +25,8 @@ The collector takes an SQLite claim for each scheduled sample, calls the fixed a
 | `auth-init` | Create a private dashboard key once and report its path |
 | `start` | Run dashboard and collector in the foreground with coordinated shutdown |
 | `dashboard`, `collect [once]` | Run one service or a single due collection pass |
-| `status`, `doctor` | Show module and database status |
+| `status` | Show current module and database status using the normal initialization path |
+| `doctor` | Check the existing SQLite database, including committed WAL pages, without migrating it |
 | `config-validate` | Check workstation port, storage, retention and logging environment settings without opening state |
 | `module ID enable\|disable SECONDS` | Configure a writable module and interval of 15–3,600 seconds |
 | `radio` | Inspect known RTL USB candidates without opening a receiver |
