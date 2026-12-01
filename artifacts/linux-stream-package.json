@@ -29,6 +29,19 @@
     "tests/event_feed.py passed with OVERWATCH_REQUIRE_LIVE_EVENTS=1 using the same runtime, including authorization, cursor resumption, redaction and bounded replay.",
     "An isolated Linux archive rebuilt with the released Kujo 1.10.0 runtime passed install, upgrade, rollback and authenticated replay with the stream requirement disabled."
   ],
+  "event_write_requalification": {
+    "application_commit": "402a3facdaa8c388691c507ce3de8dd7e24e33e9",
+    "archive": "Overwatch-linux-x64-stream-402a3fa.tar.gz",
+    "bytes": 11460657,
+    "sha256": "435bd7761049ebc524385b6a744b710473a5672b35aab72efb19d55c68e56653",
+    "bundled_kujo_sha256": "f89f02f7447f60793b3898a1fd043d5454b66e1415cdfdc60e0e5d96ddc62de2",
+    "platform": "Debian 12 x86-64 in Docker with a loopback-only network. Tests ran as UID 65534.",
+    "checks": [
+      "The rebuilt archive matched its extracted install.sha256 manifest.",
+      "The installed package passed upgrade, rollback, state preservation, digest verification for 36 replay observations, and authenticated persistent event delivery after rollback.",
+      "The extracted package passed the authenticated event suite with live events required, including an authenticated write after paged event reads, commit delivery and cursor resumption."
+    ]
+  },
   "hosted": {
     "linux_run": 46678086032,
     "apple_silicon_run": 46678085997,
