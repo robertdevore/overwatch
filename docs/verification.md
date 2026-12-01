@@ -259,6 +259,8 @@ The replacement Bluetooth adapter allows a bounded readiness wait, measures four
 
 The Intel local dashboard moved from schema 38 to 40 after verification on a separate loopback listener. The cutover preserved observation digests, policy, and the dashboard key, and retained a private rollback snapshot. [Local preview cutover](../artifacts/local-preview-schema40.json)
 
+The running Intel preview has since moved to schema 41. The isolated preflight preserved the complete database contents and verified a dashboard write after a paged event read. The live cutover preserved the existing key and 36 observations, passed SQLite integrity checks, and delivered three authenticated persistent checkpoints at the existing address. [Schema 41 cutover receipt](../artifacts/local-preview-schema41.json)
+
 The replacement trial reported a Bluetooth initialization timeout and recovered on the next poll, 19 seconds later. The two Bluetooth warnings occurred at nearly the same time relative to their respective supervisor starts. The macOS log recorded rescan timer resets near both transitions. Overwatch’s audit confirms the startup timeout. The cause and the relationship to those timer resets remain unconfirmed. [Bluetooth initialization evidence](../artifacts/mixed-soak-bluetooth-initialization.json)
 
 ## Observation activity checkpoint
