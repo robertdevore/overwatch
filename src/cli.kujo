@@ -235,7 +235,7 @@ if command == "init" {
     }
     output(result)
 } else if command == "status" || command == "doctor" {
-    output({"version":"0.1.0","modules":module_list(db),"database":db_query(db,"PRAGMA quick_check",[]),"radio":"synthetic only","external_services":"disabled"})
+    output({"version":"0.1.0","modules":module_list(db),"database":db_query(db,"PRAGMA quick_check",[]),"radio":"synthetic replay and explicit RTL-SDR capture on macOS and Linux","external_services":"disabled"})
 } else if command == "demo" && len(argv) == 1 {
     if !demo(db) {
         abort("Replay failed")
