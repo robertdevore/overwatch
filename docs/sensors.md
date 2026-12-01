@@ -4,7 +4,7 @@ The sensor receiver is an opt-in process separate from the HTTP dashboard. It li
 
 ## Enroll and connect
 
-Generate distinct owner-only credentials for each authorized device and transfer them through an approved secure channel. Native sensor collection uses the same macOS adapter as the workstation.
+Generate distinct owner-only credentials for each authorized device and transfer them through an approved secure channel. Sensor agents use the native workstation adapter. On Linux x86-64 and ARM64, use the installed `bin/overwatch` command for both the receiver and the Network sensor agent. [Linux installation](operations.md#linux-headless-preview)
 
 ```sh
 umask 077
@@ -20,9 +20,11 @@ OVERWATCH_STATE="$HOME/.overwatch-bench-sensor" ./overwatch sensor-agent \
   bench-one localhost 18725 receiver-ca.pem CERTIFICATE_SHA256 bench-sensor.token network 30
 ```
 
-The sensor verifies the server hostname and certificate chain and checks the explicit leaf fingerprint before sending credentials. Substitute a lowercase 64-character hex fingerprint for `CERTIFICATE_SHA256`. The sensor accepts explicit Wi-Fi, Bluetooth and network adapter scopes, and an interval of 15–120 seconds. Each configured module must have been enrolled on the receiver. A device can claim only itself as the observation subject. Label and scope are provided by the receiver operator.
+The sensor verifies the server hostname or IP address and certificate chain and checks the explicit leaf fingerprint before sending credentials. Substitute a lowercase 64-character hex fingerprint for `CERTIFICATE_SHA256`. macOS accepts explicit Wi-Fi, Bluetooth and Network scopes. Linux accepts the `network` scope. Both use a 15–120 second interval. Enroll each configured module on the receiver. A device can claim only itself as the observation subject. Label and scope are provided by the receiver operator.
 
 The agent spools up to 32 observation batches in its private state. It retries delivery with a bounded delay, resumes after a temporary outage or device restart, and pauses new measurements when the queue reaches capacity. Persistent authorization, certificate pin, or sequence errors stop the agent and leave the queue available for operator inspection. An appended `once` argument processes one sample cycle and one pending delivery. Receiver credential rotation preserves sensor sequence and identity. Revocation is terminal for that enrollment. Backups may contain older authorization state, so review sensor enrollments and rotations before restarting a restored receiver.
+
+New Linux batches identify the adapter as `linux-host-v1`. Previously queued batches retain their original payload across upgrades so the receiver can recognize retries.
 
 ```sh
 ./overwatch sensors
@@ -50,6 +52,6 @@ The payload identifies adapter and software versions, declares a subset of the e
 
 The receiver reports `accepted` or `duplicate` with the acknowledged sequence and authorized modules. A duplicate must repeat the last acknowledged sequence with the same payload. Update `sent_at` when retrying and preserve the payload. Out-of-order or changed retries return `sequence-conflict`. The receiver checks authorization inside the ingestion transaction, protects retries using the payload digest and atomically updates records and sequence. Batches that arrive faster than one new envelope per sensor per second return `busy`. The receiver rejects wall clock skew greater than 120 seconds and returns its current time on a `clock-skew` response. An `accepted` result reports the number of observations stored and expired.
 
-The receiver handles one connection at a time. Each stream uses 1.5-second read and write operation timeouts. Use network ACLs for trusted device subnets and keep the listener off public interfaces. This version qualifies macOS sender and receiver operation over local TLS. Raspberry Pi, ESP32, router integrations, dedicated appliances, SDR adapters and cross-host deployment still need hardware or network qualification.
+The receiver handles one connection at a time. Each stream uses 1.5-second read and write operation timeouts. Use network ACLs for trusted device subnets and keep the listener off public interfaces. The macOS suite qualifies local TLS. The Linux suite qualifies private IPv4 TLS across isolated network namespaces on x86-64 and ARM64. Physical multi-host deployments, Raspberry Pi hardware, ESP32, router integrations, dedicated appliances and SDR sensors still need qualification. [Linux sensor verification](verification.md#linux-sensor-transport-checkpoint)
 
 Use [availability rules](alerts.md#monitor-expected-availability) to receive an in-app alert when a previously contacted sensor misses its configured interval. Run a collector against the same receiver state directory so it can evaluate elapsed contact time.

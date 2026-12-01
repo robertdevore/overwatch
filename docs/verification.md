@@ -567,3 +567,9 @@ A local loopback fixture verified the HMAC proof and rejected a wrong key and a 
 On hosted Ubuntu x86-64 and ARM64, GIO found the registered Overwatch entry by its application ID in the isolated XDG data directory. `desktop-file-validate` accepted the registration, and GIO launched a test script at a path containing spaces, quotes, backslashes, a dollar sign, a backtick and a literal percent field-code sequence. The helper rejected conflicting entries and symlinks and removed its own entry. The installed GTK launcher passed its authenticated replay smoke. [Linux menu qualification](https://github.com/robertdevore/overwatch/actions/runs/46584531114)
 
 See the [Linux applications menu receipt](../artifacts/linux-applications-menu.json). Desktop-shell rendering may differ by environment.
+
+## Linux sensor transport checkpoint
+
+Hosted Ubuntu x86-64 and ARM64 ran the sensor agent and receiver as a regular user in separate network namespaces joined by a private IPv4 link. The agent sampled native interface state while the receiver was unavailable and kept sequence 1 queued. A mismatched certificate fingerprint left the queued payload intact. The approved TLS session delivered the observation under the enrolled sensor ID, reported `linux-host-v1`, and cleared the queue only after acknowledgement. [Linux sensor qualification](https://github.com/robertdevore/overwatch/actions/runs/46585295789)
+
+Revocation denied the next batch and retained the pending data for inspection. The receiver verified the stored evidence. Both the checkout and the installed archive ran the fixture. The Intel macOS native sensor suite also passed. See the [Linux sensor transport receipt](../artifacts/linux-sensor-transport.json). Physical multi-host deployment remains open.

@@ -1,0 +1,48 @@
+{
+  "date": "2026-12-01",
+  "baseline_commit": "bc25f6c4fa8cccc14b301afe9af04e0d408c87be",
+  "qualification_commit": "3d419b0c45fa5dacbb0555cd39eb8a7279021037",
+  "kujo": "1.10.0",
+  "linux": {
+    "host": "GitHub-hosted Ubuntu 24.04 x86-64 and ARM64",
+    "run_id": 46585295789,
+    "topology": "two isolated network namespaces with a private IPv4 veth link and no default routes",
+    "checks": [
+      "sender and receiver run under ordinary OS account",
+      "Linux refuses an unsupported Wi-Fi sensor scope",
+      "native Network observation enters durable outbox with linux-host-v1 provenance while receiver is offline",
+      "wrong TLS fingerprint preserves the exact queued payload",
+      "trusted TLS delivery is acknowledged, clears the outbox and binds retained evidence to the enrolled sensor",
+      "revoked sensor cannot deliver another batch and retains it for operator inspection",
+      "source checkout and installed headless archive both pass on x86-64 and ARM64"
+    ],
+    "archives": {
+      "x64": {
+        "artifact_id": 15456373153,
+        "filename": "Overwatch-linux-x64.tar.gz",
+        "sha256": "a7592c92fd34015d0bf075a17bf35dc04de2dd058f906b173aa25b1ba94e776e",
+        "bytes": 21300931,
+        "transport_digest": "sha256:b75b79360533e7cb77114435acb1a434c49108b70b6bfaf87fc7f2ed5c2d34d0",
+        "manifest_files": 87
+      },
+      "arm64": {
+        "artifact_id": 15455893876,
+        "filename": "Overwatch-linux-arm64.tar.gz",
+        "sha256": "a45fec02a9e0a35da0a1aab771fe7cb2ef0ab99362baf15eb21f020bd664fef8",
+        "bytes": 20509727,
+        "transport_digest": "sha256:6dfefc51f39a83e30e1c4849b5770143912aaefd0baf6f9d9a8211b3f7e92282",
+        "manifest_files": 87
+      }
+    }
+  },
+  "regressions": {
+    "intel_macos_native_sensor_suite": "pass",
+    "apple_silicon_desktop_run_id": 46585295711,
+    "windows_runtime_and_desktop_run_id": 46585295697,
+    "spec": "pass"
+  },
+  "remaining_qualification": [
+    "physical multi-host Linux deployment",
+    "non-Network Linux hardware and embedded sensor platforms"
+  ]
+}
