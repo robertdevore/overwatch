@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- macOS can replace an unresponsive Bluetooth manager once before sampling and records successful startup recoveries.
 - The collector and scheduler stay available through failed writes when the state volume fills, then resume as space returns.
 - New retained observations bind acquisition, authorization, privacy classification and ingestion-time retention settings into their evidence digest.
 - macOS Bluetooth records specific readiness failures and retains measurements only from a complete observation window.

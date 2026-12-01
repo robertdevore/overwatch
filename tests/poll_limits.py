@@ -6,6 +6,7 @@ import shutil
 import sqlite3
 import subprocess
 import tempfile
+import time
 
 from check import APP, ROOT
 
@@ -93,6 +94,18 @@ esac
             bluetooth = next(row for row in json.loads(run("status"))["modules"] if row["id"] == "bluetooth")
             assert bluetooth["health"] == expected
         assert all(row["module"] != "bluetooth" for row in json.loads(run("observations")))
+        ready_row = {"module": "bluetooth", "subject": "workstation", "metric": "advertisements",
+                     "unit": "count", "value": 0, "ts": int(time.time()), "quality": "good"}
+        for rows, recovered in ((["partial"], False), ([ready_row], True)):
+            payload = json.dumps({"status": "ready", "rows": rows, "matches": [], "startup_retried": True})
+            native.write_text(f"#!/bin/sh\nprintf '%s\\n' '{payload}'\n")
+            with sqlite3.connect(root / "state/overwatch.sqlite") as db:
+                db.execute("UPDATE modules SET last_attempt=NULL WHERE id='bluetooth'")
+            run("collect", "once")
+            info = json.loads(run("diagnostic-events", "info"))["events"]
+            assert any(row["code"] == "OW-BLUETOOTH-STARTUP-RECOVERED" for row in info) == recovered
+        assert any(row["module"] == "bluetooth" for row in json.loads(run("observations")))
+
     print("Overwatch isolated adapter poll limits and interface selection passed")
 
 
