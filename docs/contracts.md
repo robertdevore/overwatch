@@ -10,6 +10,8 @@ Requests must target `127.0.0.1:<port>`. Static UI files require the expected Ho
 
 The Windows preview serves the dashboard in read-only mode. Authenticated POST requests receive HTTP 405 before request spooling. The dashboard shows current settings and readings, and the PowerShell CLI handles supported Windows configuration.
 
+A desktop host starts a private dashboard session with a fresh key and an IPv4 loopback port. To identify the newly started server before delivering the key to the view, the host sends a fresh 64-digit lowercase hexadecimal challenge to `GET /api/v1/desktop-proof?challenge=…` and verifies the HMAC-SHA256 of `overwatch-desktop/v1/` followed by the challenge. The ordinary headless session uses the private dashboard key file. On Windows, the desktop session uses a host-owned stop event and also stops when that host process exits.
+
 | Method | Path | Details |
 |---|---|---|
 | GET | `/api/v1/capabilities` | Versioned local API and event feed capabilities |

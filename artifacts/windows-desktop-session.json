@@ -1,0 +1,32 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "411ae15b12b8a866e9d53d441d45ab0fbd438818",
+  "qualification_commit": "68f394590dc808531250d8cd4020c1df4c1fb076",
+  "kujo": "1.10.0",
+  "schema": 32,
+  "windows": {
+    "host": "GitHub-hosted Windows Server 2025 x64",
+    "run_id": 46575407079,
+    "checks": [
+      "fresh private state and a windowless desktop service from source and archive",
+      "loopback proof verified independently with HMAC-SHA256 and mismatched host and malformed challenge rejected",
+      "rotated session key authenticates and prior session key is rejected",
+      "no persisted dashboard key and no session key in subprocess logs",
+      "named stop event and host process exit each stop the collector cooperatively and release the listener",
+      "existing headless Chromium checks, transport digest, archive checksum and native x64 headers"
+    ],
+    "archive": {
+      "artifact_id": 15451994902,
+      "filename": "Overwatch-windows-x64.zip",
+      "sha256": "f3e0866106c89b751f98544bd4fb59747aed7aa17343158ca8df8419fdab03ca",
+      "bytes": 21806436,
+      "transport_digest": "sha256:31bfd3a0f9fe9599b8ff9978f69d0aa40739eb77f41c34682ff7436a9f70a136",
+      "local_filename": "Overwatch-windows-x64-desktop-session.zip"
+    }
+  },
+  "regression": {
+    "linux_run_id": 46575407070,
+    "linux_verdict": "pass for x64 and ARM64",
+    "spec": "pass"
+  }
+}

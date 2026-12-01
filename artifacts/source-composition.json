@@ -1,18 +1,18 @@
 {
   "production": {
-    "C": 1964,
+    "C": 1996,
     "CSS": 213,
     "HTML": 392,
     "JavaScript": 4285,
     "Kujo": 9864,
     "Objective-C": 931,
     "POSIX shell": 680,
-    "PowerShell": 266
+    "PowerShell": 287
   },
   "verification": {
     "JavaScript": 475,
     "Kujo": 1222,
     "POSIX shell": 98,
-    "Python": 4222
+    "Python": 4351
   }
 }

@@ -499,3 +499,9 @@ The continuous collector saved the authorized resolver’s state and latency und
 Hosted Windows Chromium opened the source and extracted Windows x64 ZIP, unlocked the dashboard, and verified its read-only notice. Module, observation and retention settings remained visible for inspection. DNS and ICMP results could be refreshed, and the ICMP interruption rule was visible. Controls that require writes were hidden. Raw API checks still returned HTTP 405 for authenticated POST requests. [Windows qualification run](https://github.com/robertdevore/overwatch/actions/runs/46574357664)
 
 The Intel macOS integration suite and writable Chromium flow passed. See the [dashboard access receipt](../artifacts/windows-dashboard-access.json).
+
+## Windows private desktop service checkpoint
+
+Hosted Windows x64 qualified the private service session from the checkout and extracted ZIP. A windowless host supplied the loopback port and ephemeral key. The test verified the challenge proof, authorized reads, old-key rejection, and cooperative teardown when the host signaled its event or exited. The service released its listener and left the ordinary dashboard key file uncreated. [Windows qualification run](https://github.com/robertdevore/overwatch/actions/runs/46575407079)
+
+The native Windows application window is still pending. See the [desktop session receipt](../artifacts/windows-desktop-session.json).
