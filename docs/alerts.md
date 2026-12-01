@@ -99,7 +99,7 @@ The receiver continues to get individually queued alert events through the exist
 
 The receiver gets `overwatch.alert-digest/v1` with `run_id`, `source`, `since`, `until_exclusive`, and `counts` for `opened`, `escalated`, and `resolved`. Each run makes at most one POST attempt, using the loopback-only destination, two-second request deadline, and 2xx success rule. A failed request appears in workflow history. The authenticated dashboard shows the result in **Reports and workflows**.
 
-Changing the endpoint, source, or minimum rank, or disabling the webhook, pauses associated digest schedules. To authorize the current configuration for a paused schedule with a matching source, run `./overwatch job-enable alert-digest on`. This starts a fresh history boundary. A POST already selected under the previous permission may finish at its original destination.
+Changing the endpoint, source, or minimum rank, or disabling the webhook, pauses associated digest schedules. To authorize the current configuration for a paused schedule with a matching source, run `./overwatch job-enable alert-digest on`. This starts a fresh history boundary. A POST already selected under the previous permission may finish at its original destination. [Notification digest verification](../artifacts/scheduled-notification-digest.json)
 
 ## Monitor an ICMP path
 

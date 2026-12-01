@@ -1,0 +1,35 @@
+{
+  "date": "2026-12-01",
+  "qualification_commit": "d98e71f6f7bd9ea6e0d179b0533cafc435d32238",
+  "schema": {
+    "before": 38,
+    "after": 39
+  },
+  "checks": [
+    "A schedule requires a separately authorized webhook with the same source and excludes prior alert history.",
+    "A loopback receiver confirmed a single aggregate POST under concurrent claims with opened, escalated, and resolved counts filtered by rank and source.",
+    "Identical settings preserve authorization. Destination changes and revocation pause delivery. Re-enablement applies a fresh history boundary.",
+    "An empty window makes no request. A rejected POST fails the run with no retry and previous receipts remain accessible.",
+    "A genuine schema 38 database retained its configured webhook and a byte-identical preexisting workflow receipt after migration.",
+    "A copy of the active preview passed the migration, database integrity, foreign-key, and workflow history checks without changing preview state.",
+    "The authenticated API and Chromium show the JSON receipt and the workflow permissions."
+  ],
+  "local": [
+    "Kujo source checks and Spec validation",
+    "alert webhook and notification loopback fixture",
+    "scheduled availability, baseline, sensor diagnostics, and retention suites",
+    "backup, compaction and legacy restore",
+    "authenticated API and Chromium interface"
+  ],
+  "schema_39_workload_smoke": {
+    "duration_seconds": 90.0,
+    "requests": 108,
+    "verified_restored_observations": 76,
+    "warning_codes": []
+  },
+  "hosted_runs": {
+    "apple_silicon": 46640560246,
+    "windows_x64_source_and_bundle": 46640560117,
+    "linux_x64_and_arm64": 46640560403
+  }
+}
