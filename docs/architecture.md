@@ -159,6 +159,8 @@ Open **Network → Local network configuration → DNS health** to authorize a p
 
 The probe accepts IPv4 unicast addresses and IPv6 loopback, unique-local, or global unicast addresses. Enter a test name with at least two labels and a trailing dot.
 
+Windows takes the authorization settings from PowerShell and sends a query directly to the configured resolver IP and port. A truncated UDP response triggers a TCP query to the same endpoint. The adapter checks the transaction and echoed question and uses the Windows DNS API to read answer records. [DNS transport and framing](https://www.rfc-editor.org/rfc/rfc1035.html#section-4.2) · [Windows DNS record extraction](https://learn.microsoft.com/en-us/windows/win32/api/windns/nf-windns-dnsextractrecordsfrommessage_utf8)
+
 The local measurement history records `dns_resolution` as 0 for no response, 1 for a resolved address, 2 for a nonexistent name, 3 for an answer without the requested address, or 4 for another resolver error. `dns_latency` records the resolver's round trip in milliseconds for replies. Both metrics follow the Network observation allowlist and retention settings. Disabling both suppresses the probe. Each target configuration has its own opaque series identifier. Settings are stored in the private workstation database and its backups. Observation payloads, audit events, reports, and exports contain no resolver IP, query name, or DNS answers from the probe.
 
 ## Latency and packet loss

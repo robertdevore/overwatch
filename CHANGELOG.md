@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Windows x64 can measure DNS resolution state and response time for one explicitly authorized resolver, port, name and record type.
 - Windows x64 can measure ICMP latency and loss for one explicitly authorized target and configure interruption alerts through the CLI.
 - Windows x64 workstation diagnostics show CPU, memory, and state-volume usage from the continuous collector.
 - Windows x64 can start the dashboard and opt-in passive Network collector together and stop them from the same terminal.

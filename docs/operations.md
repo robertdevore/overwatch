@@ -111,6 +111,8 @@ Use `.\overwatch.ps1 dashboard` or `.\overwatch.ps1 collect` to run either servi
 
 Run `.\overwatch.ps1 icmp-health authorize TARGET_IP REQUESTS` for one authorized literal IP and 3 to 5 echo requests. The enabled Network module sets the interval. A Windows link-local IPv6 target needs a numeric interface suffix such as `%12`, which corresponds to interface `if-12`. Use `.\overwatch.ps1 icmp-health` to read the current series and results. Configure an interruption alert with `.\overwatch.ps1 availability icmp SERIES COUNT RANK`, where count is 2 to 10 missed batches and rank is 0 to 4. Use `.\overwatch.ps1 availability-disable icmp SERIES` to remove the alert, or `.\overwatch.ps1 icmp-health disable` to stop the probe.
 
-Windows DNS health probes, wireless collection, and native desktop packaging remain open.
+Run `.\overwatch.ps1 dns-health authorize RESOLVER_IP PORT ABSOLUTE_NAME A` to measure one authorized DNS resolver. Use `AAAA` for an IPv6 address answer. Enter a name ending in a dot. The enabled Network module sets the interval. Use `.\overwatch.ps1 dns-health` to read the latest result and `.\overwatch.ps1 dns-health disable` to stop the probe.
+
+Windows wireless collection and native desktop packaging remain open.
 
 To build the ZIP, compile the adapter and supervisor with `scripts/build-windows.ps1`, then run `scripts/package-windows.ps1` with a new ZIP path, the Kujo executable and the directory containing its release notices.

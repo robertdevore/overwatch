@@ -1,0 +1,39 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "acf2668daf042f7109e4bfed083c5149c2ae38d4",
+  "qualification_commit": "806546a884699336368af74d86c342f451e5c2d6",
+  "kujo": "1.10.0",
+  "schema": 32,
+  "windows": {
+    "host": "GitHub-hosted Windows Server 2025 x64",
+    "run_id": 46573402078,
+    "checks": [
+      "direct IPv4 and IPv6 loopback resolver checks with A and AAAA at fixture-selected ports",
+      "CNAME-linked answers, unrelated answers, empty records, NXDOMAIN including a CNAME, refusal and no response",
+      "exact question checks and TCP retry to the same endpoint after a truncated UDP reply",
+      "Winsock transport from the cleared collector environment",
+      "scheduled collector stores scoped resolution and latency and the authenticated dashboard reads the result",
+      "no resolver address, query name or answer in retained observations",
+      "source and extracted ZIP, transport and archive checksums, and x64 executables with Windows DNS API imports"
+    ],
+    "unverified": [
+      "deployed managed resolvers and physical Windows workstations"
+    ],
+    "archive": {
+      "artifact_id": 15451715880,
+      "filename": "Overwatch-windows-x64.zip",
+      "sha256": "8d1787c4b8275d062f7c961d2f0ef136fd669f66af0b7716e044e1d5d5977f0e",
+      "bytes": 21804469,
+      "transport_digest": "sha256:11d6cb168323226620107ccc33e84a38471b02227c997a71181a3a62a2b9a417",
+      "local_filename": "Overwatch-windows-x64-dns-health.zip"
+    }
+  },
+  "regression": {
+    "apple_silicon_run_id": 46573402064,
+    "apple_silicon_verdict": "pass",
+    "linux_run_id": 46573402196,
+    "linux_verdict": "pass for x64 and ARM64",
+    "intel_macos_dns_integration": "pass",
+    "spec": "pass"
+  }
+}

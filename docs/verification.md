@@ -487,3 +487,9 @@ The Intel macOS diagnostic fixture and a separate continuous-collector smoke che
 The Windows Server 2025 x64 tests authorized IPv4 and IPv6 loopback targets through PowerShell. The continuous collector recorded loss and latency for each target under separate opaque series. The tests rejected multicast, invalid IPv6 scope suffixes, and a local IPv4 broadcast. They also configured and removed interruption rules through the CLI and checked authenticated access through the read-only dashboard. [Windows qualification run](https://github.com/robertdevore/overwatch/actions/runs/46571356190)
 
 Deterministic summary fixtures exercised partial and total loss, malformed output and local adapter errors. The native Windows end-to-end checks used successful loopback replies. Physical paths and live interrupted batches remain unverified on Windows. See the [Windows ICMP receipt](../artifacts/windows-icmp.json).
+
+## Windows authorized DNS checkpoint
+
+The hosted Windows x64 tests used controlled IPv4 and IPv6 loopback resolvers on their assigned ports. They matched the wire question, exercised A and AAAA answers, followed a CNAME, rejected an unrelated answer as evidence of resolution, and checked NXDOMAIN, an empty answer, refusal, and silence. They also rejected a response for a different question and confirmed that a truncated UDP reply retried the same question over TCP. [Windows qualification run](https://github.com/robertdevore/overwatch/actions/runs/46573402078)
+
+The continuous collector saved the authorized resolver’s state and latency under an opaque series. The authenticated dashboard read the result. The retained observations omitted the resolver address, query name and answer. The Intel macOS fixture passed. See the [Windows DNS receipt](../artifacts/windows-dns-health.json).
