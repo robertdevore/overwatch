@@ -401,3 +401,11 @@ All 13 Intel macOS Eval checks passed, including Chromium. Intel desktop install
 The hosted macOS 15.8.2 ARM64 runner built and extracted the ad-hoc signed bundle, verified native app, adapter and runtime architectures, and passed installation, upgrade, network configuration and route reads, CLI evidence verification, WebKit and shutdown. Physical hardware permissions and Developer ID distribution remain open. [Apple Silicon qualification run](https://github.com/robertdevore/overwatch/actions/runs/46554424709)
 
 The hosted Ubuntu 24.04.5 ARM64 and x86-64 runners passed the same passive interface, throughput, evidence, and authenticated loopback checks from source and their extracted bundles. Downloaded ARM64 artifact checksums matched the original build logs. The expanded desktop smoke also passed on Intel. See the [ARM64 platform receipt](../artifacts/arm64-platforms.json). [Linux qualification run](https://github.com/robertdevore/overwatch/actions/runs/46554424471)
+
+## Linux workstation resource diagnostics checkpoint
+
+Hosted Ubuntu 24.04.5 x86-64 and ARM64 runners measured CPU deltas, host physical and available memory, collector CPU and resident memory, and capacity for the configured state filesystem. The diagnostics fixture verified normalized samples from the native adapter. Both extracted headless bundles exposed sampled resources through the authenticated dashboard, alongside the existing passive network checks. The downloaded archives matched their build-log checksums and contained the expected native architectures. [Linux qualification run](https://github.com/robertdevore/overwatch/actions/runs/46555278603)
+
+The ad-hoc signed bundle passed installation and embedded WebKit on Intel macOS. Hosted Apple Silicon desktop qualification also passed. [Apple Silicon qualification run](https://github.com/robertdevore/overwatch/actions/runs/46555278650)
+
+All 13 Intel macOS Eval checks passed, including the Chromium dashboard flow. See the [workstation resource diagnostics receipt](../artifacts/linux-resources.json).

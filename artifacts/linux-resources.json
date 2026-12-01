@@ -1,0 +1,52 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "91487f89dbc5b0ee9fc7cfdeda3eed7d403d89a4",
+  "implementation_commit": "ea346137cd7791e1bc9bfe95a462264085027cf1",
+  "kujo": "1.10.0",
+  "schema": 32,
+  "linux": {
+    "host": "GitHub-hosted Ubuntu 24.04.5, x86-64 and ARM64",
+    "run_id": 46555278603,
+    "checks": [
+      "native host CPU utilization from counter deltas",
+      "physical and available host memory",
+      "collector CPU and resident memory",
+      "capacity and writable bytes on the scoped state filesystem",
+      "authenticated resource and passive interface diagnostics in source and extracted bundles",
+      "archive checksums and ELF architectures"
+    ],
+    "archives": [
+      {
+        "artifact_id": 15442843858,
+        "filename": "Overwatch-linux-x64.tar.gz",
+        "local_filename": "Overwatch-linux-x64-resources.tar.gz",
+        "sha256": "a3de8590984f3e7ae04b7f3b831d49cbc9b16452ae8564b44e64ab0f28f170f5",
+        "bytes": 21283816,
+        "transport_digest": "sha256:db2981c6e608ff38f8577e0fec14a12f5b0c49e4523946b455a25607225566c2"
+      },
+      {
+        "artifact_id": 15442083694,
+        "filename": "Overwatch-linux-arm64.tar.gz",
+        "local_filename": "Overwatch-linux-arm64-resources.tar.gz",
+        "sha256": "b9dc97d0ef4312f7fc42f3e1fb4f5e26ea392b9b3e6d07ac94e5b8903cae3218",
+        "bytes": 20494826,
+        "transport_digest": "sha256:1a9897c56d50829c6e3ea26b176f83034e411da2f04d3a2987687d242f95d1a1"
+      }
+    ]
+  },
+  "macos": {
+    "intel_host": "MacBookPro16,1 with macOS 26.6.2",
+    "intel_desktop_install_and_webkit": "pass",
+    "intel_desktop_wall_seconds": 32.39,
+    "arm64_desktop_run_id": 46555278650,
+    "arm64_desktop_verdict": "pass",
+    "eval": {
+      "run_id": "eval-bad65b10-81c8-4f36-b071-1c32e2eadadf",
+      "passed": 13,
+      "total": 13,
+      "failed": 0,
+      "verdict": "pass",
+      "chromium": "pass"
+    }
+  }
+}
