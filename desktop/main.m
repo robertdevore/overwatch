@@ -47,6 +47,7 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
 @property (nonatomic) BOOL smoke;
 @property (nonatomic) BOOL emptySmoke;
 @property (nonatomic) BOOL streamSmoke;
+@property (nonatomic) BOOL smokePageHidden;
 @property (nonatomic) int exitStatus;
 @end
 
@@ -218,7 +219,11 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
 - (void)checkSmoke:(BOOL)selected {
     if (self.terminating) return;
     if (NSProcessInfo.processInfo.systemUptime >= self.deadline) {
-        [self fail:self.streamSmoke ? @"The embedded command center did not receive the persistent event feed." : @"The embedded command center did not render the synthetic replay."];
+        if (self.streamSmoke && self.smokePageHidden) {
+            [self fail:@"The WebKit stream check requires a visible window in an unlocked desktop session."];
+        } else {
+            [self fail:self.streamSmoke ? @"The embedded command center did not receive the persistent event feed." : @"The embedded command center did not render the synthetic replay."];
+        }
         return;
     }
     NSString *script = selected
@@ -261,9 +266,10 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
           " && !document.querySelector('#observation-policy-form').hidden && document.querySelector('#observation-policy-module').options.length === 4; })()";
     }
     if (selected && self.streamSmoke) {
-        script = [NSString stringWithFormat:@"(%@) && document.querySelector('#diagnostics-events').dataset.delivery === 'stream'", script];
+        script = [NSString stringWithFormat:@"document.hidden ? 'hidden' : ((%@) && document.querySelector('#diagnostics-events').dataset.delivery === 'stream')", script];
     }
     [self.web evaluateJavaScript:script completionHandler:^(id value, NSError *error) {
+        if (selected && self.streamSmoke && !error) self.smokePageHidden = [value isEqual:@"hidden"];
         BOOL success = !error && [value isEqual:@YES];
         if (success && (selected || self.emptySmoke)) {
             puts(self.emptySmoke ? "Desktop WebKit rendered a fresh private workstation, availability matrix and module policy controls" :
