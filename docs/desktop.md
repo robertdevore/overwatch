@@ -47,6 +47,8 @@ Move the application bundle to Trash to uninstall it. State and backups are sepa
 
 Run `python3 tests/desktop.py` after building. It verifies the code seal, uses the bundled CLI with system-only PATH, opens the authenticated synthetic replay through AppKit and WebKit, and checks service cleanup. Add `--install` to exercise copying and preserving an older installation in isolated temporary state. Add `--stream` to require an authenticated persistent event page in WebKit when qualifying a stream-capable runtime. A logged-in macOS session is required for the WebKit test.
 
+To qualify streaming on the hosted Apple Silicon runner, choose **Run workflow** in **Apple Silicon desktop qualification** and enable **stream**. That mode builds the pinned Kujo source with the locked dependencies and requires persistent event delivery in the API and in the installed WebKit app. A successful run produces `Overwatch-macos-arm64-stream.zip`.
+
 After the native window unlocks, focus starts at the command center’s destination selector. The skip link moves focus to the observation filters. These focus targets work in the macOS WebKit and Windows WebView2 previews. [Desktop focus verification](verification.md#native-desktop-focus-checkpoint)
 
 Kennel can handle deterministic source and registry packages. The inspected Kennel workflow does not assemble native macOS bundles, embed a WebKit host, or sign Apple code. Overwatch uses a local platform build script for this native distribution step.

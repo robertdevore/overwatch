@@ -16,6 +16,7 @@ on:
       - 'tests/alert_webhook.py'
       - 'tests/browser.mjs'
       - 'tests/event_feed.mjs'
+      - 'tests/event_feed.py'
       - 'tests/check.py'
       - 'tests/config_validation.py'
       - 'tests/storage_health.py'
@@ -37,6 +38,11 @@ on:
       - 'tests/sensor_backlog.py'
       - 'ui/**'
   workflow_dispatch:
+    inputs:
+      stream:
+        description: Build the pinned Kujo runtime and require persistent event delivery
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -44,12 +50,16 @@ permissions:
 jobs:
   macos-arm64:
     runs-on: macos-15
-    timeout-minutes: 12
+    timeout-minutes: ${{ inputs.stream && 45 || 12 }}
+    env:
+      STREAM_QUALIFICATION: ${{ inputs.stream }}
+      ARCHIVE_NAME: Overwatch-macos-arm64${{ inputs.stream && '-stream' || '' }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Verify Kujo 1.10.0
+      - name: Verify the released Kujo 1.10.0 runtime
+        if: ${{ !inputs.stream }}
         run: |
           set -euo pipefail
           test "$(uname -m)" = arm64
@@ -60,6 +70,29 @@ jobs:
           printf '%s  %s\n' cd6b03b2b59e1396452b7210e9fb83b47107efd69afd3722d79ff33e4c181900 "$runtime/$archive" | shasum -a 256 -c -
           tar -xzf "$runtime/$archive" -C "$runtime"
           "$runtime/kujo" --version
+          printf 'OVERWATCH_PACKAGE_KUJO=%s\n' "$runtime/kujo" >> "$GITHUB_ENV"
+          printf '%s\n' "$runtime" >> "$GITHUB_PATH"
+      - name: Build the pinned stream-capable Kujo runtime
+        if: ${{ inputs.stream }}
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          source="$RUNNER_TEMP/kujo-source"
+          runtime="$RUNNER_TEMP/overwatch-kujo"
+          revision=d10dcac0a6d54dbef78c562fd548fe9d13ed639d
+          mkdir "$source" "$runtime"
+          git -C "$source" init --quiet
+          git -C "$source" fetch --depth=1 https://github.com/kujolang/kujo "$revision"
+          git -C "$source" checkout --quiet --detach FETCH_HEAD
+          test "$(git -C "$source" rev-parse HEAD)" = "$revision"
+          rustup toolchain install 1.96.0 --profile minimal
+          cd "$source"
+          MACOSX_DEPLOYMENT_TARGET=13.0 OPENSSL_STATIC=1 OPENSSL_NO_VENDOR=0 \
+            CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=8 \
+            rustup run 1.96.0 cargo build --locked --release --no-default-features \
+              --features runtime-network,runtime-db --bin kujo
+          install -m 755 target/release/kujo "$runtime/kujo"
+          test "$("$runtime/kujo" --version)" = "kujo 1.10.0"
           printf 'OVERWATCH_PACKAGE_KUJO=%s\n' "$runtime/kujo" >> "$GITHUB_ENV"
           printf '%s\n' "$runtime" >> "$GITHUB_PATH"
       - name: Qualify Bluetooth timing and poll outcomes
@@ -93,18 +126,23 @@ jobs:
         run: |
           set -euo pipefail
           app="$RUNNER_TEMP/Overwatch.app"
-          archive="$RUNNER_TEMP/Overwatch-macos-arm64.zip"
+          archive="$RUNNER_TEMP/$ARCHIVE_NAME.zip"
+          stream_args=()
+          if [[ "$STREAM_QUALIFICATION" == true ]]; then
+            stream_args+=(--stream)
+            OVERWATCH_REQUIRE_LIVE_EVENTS=1 python3 tests/event_feed.py
+          fi
           ./scripts/package-macos "$app"
           for binary in Contents/MacOS/Overwatch Contents/MacOS/kujo Contents/Resources/Overwatch/.build/workstation; do
             test "$(lipo -archs "$app/$binary")" = arm64
           done
           ditto -c -k --keepParent "$app" "$archive"
           ditto -x -k "$archive" "$RUNNER_TEMP/extracted"
-          python3 tests/desktop.py "$RUNNER_TEMP/extracted/Overwatch.app" --install
+          python3 tests/desktop.py "$RUNNER_TEMP/extracted/Overwatch.app" --install "${stream_args[@]}"
           python3 tests/macos_sensor_service.py "$RUNNER_TEMP/extracted/Overwatch.app"
           shasum -a 256 "$archive"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Overwatch-macos-arm64
-          path: ${{ runner.temp }}/Overwatch-macos-arm64.zip
+          name: ${{ env.ARCHIVE_NAME }}
+          path: ${{ runner.temp }}/${{ env.ARCHIVE_NAME }}.zip
           if-no-files-found: error
