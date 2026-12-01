@@ -451,3 +451,9 @@ The Intel macOS Eval run remained inconclusive after a SQLite I/O error and two 
 The Windows Server 2025 x64 runner compiled the IP Helper adapter and exercised it from the source checkout and extracted ZIP. At least one address row of each family matched the Windows `Get-NetIPAddress` interface index, address and prefix on both launch paths. The authenticated current-view API returned the same snapshot as the CLI. The CLI read it before SQLite initialization. Unauthenticated and synthetic-source requests were rejected, the resolver view reported unavailable, and no local observations were written. The downloaded archive matched both CI checksums and contained native x64 adapter and Kujo executables. [Windows qualification run](https://github.com/robertdevore/overwatch/actions/runs/46565123300)
 
 Intel macOS passed the targeted network configuration and resolver checks. Hosted Apple Silicon desktop and Linux x86-64 and ARM64 qualification passed. See the [Windows interface inspection receipt](../artifacts/windows-interface.json).
+
+## Windows routing-table checkpoint
+
+On Windows Server 2025 x64, the source launcher and extracted ZIP read IPv4 and IPv6 routes through IP Helper. The test matched route rows for both families against `Get-NetRoute -PolicyStore ActiveStore`, including an IP default gateway and an on-link route. The standalone command read routes before SQLite initialization. The authenticated current-view API matched the CLI snapshot and rejected requests without a key, synthetic-source requests, and historical queries. The downloaded archive matched both CI checksums and contained the native x64 Kujo and IP Helper adapter. [Windows qualification run](https://github.com/robertdevore/overwatch/actions/runs/46565745831)
+
+Hosted Apple Silicon desktop and Linux x86-64 and ARM64 qualification passed. See the [Windows routing-table receipt](../artifacts/windows-routes.json).

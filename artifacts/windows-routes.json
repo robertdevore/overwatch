@@ -1,0 +1,34 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "4990cd8840223328cef80283294a7818662ad7a9",
+  "implementation_commit": "dca1897d5683604a206e528f269dc08676eaa7bb",
+  "kujo": "1.10.0",
+  "schema": 32,
+  "windows": {
+    "host": "GitHub-hosted Windows Server 2025 x64",
+    "run_id": 46565745831,
+    "checks": [
+      "native Windows IP Helper routing table from source and extracted ZIP",
+      "IPv4 and IPv6 route matches, default gateway and on-link entries against ActiveStore",
+      "CLI read before database initialization and authenticated current-view API",
+      "unauthenticated, synthetic-source and time-filtered reads rejected",
+      "transport and ZIP SHA-256 and both x64 PE headers"
+    ],
+    "archive": {
+      "artifact_id": 15448235302,
+      "filename": "Overwatch-windows-x64.zip",
+      "sha256": "85a6fa0b8c03bd44609503a32604389270862a2b1b5f383d21aeedfd2d6ab146",
+      "bytes": 21711922,
+      "transport_digest": "sha256:1add2dff672d292f0269367ffb7ce988fafee0946474abd0117e662b48bfb64b",
+      "local_filename": "Overwatch-windows-x64-routes.zip"
+    }
+  },
+  "regression": {
+    "apple_silicon_run_id": 46565720753,
+    "apple_silicon_verdict": "pass",
+    "linux_run_id": 46565745851,
+    "linux_verdict": "pass",
+    "spec": "pass",
+    "intel_macos_capabilities": "pass"
+  }
+}

@@ -135,6 +135,8 @@ Open **Network → Local network configuration → Routing table** or run `./ove
 
 Linux reads conventional IPv4 and IPv6 routes in the current network namespace's main table with a read-only rtnetlink dump. It shows on-link routes, IP next hops, and kernel reject and blackhole states. Policy tables are outside this view. A main-table entry with multipath, a separate nexthop object, encapsulation, or another field outside the shared route model marks the snapshot incomplete.
 
+Windows reads the current IPv4 and IPv6 forwarding table through IP Helper. It reports route prefixes, next hops, and interface indexes using the same labels as interface inspection. On-link routes have no IP gateway. Route state reflects the entry's lifetime and the interface label carries any reported IPv6 scope. [Windows IP Helper route API](https://learn.microsoft.com/en-us/windows/win32/api/netioapi/nf-netioapi-getipforwardtable2)
+
 The adapters omit link-layer cache entries and protocol-cloned cache routes. The display includes up to 128 routes and says when it is truncated. The bounded, authenticated snapshot is available only in the current local view and stays outside storage, reports, replay, and exports. When configuration history is enabled, route additions, removals, and changes to the exposed route fields appear in the timeline as the `routes` change category. [Apple Darwin netstat routing source](https://github.com/apple-oss-distributions/network_cmds/blob/main/netstat.tproj/route.c) · [Linux route netlink specification](https://docs.kernel.org/netlink/specs/rt-route.html)
 
 ## Local DNS resolvers

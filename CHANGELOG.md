@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Windows x64 shows the current IPv4 and IPv6 routing table in the Network view and CLI.
+
 - Windows x64 now shows native interface state and IPv4 and IPv6 addresses in the local Network view.
 
 - Added an experimental Windows x64 headless package with private state, a read-only dashboard, and synthetic replay.
