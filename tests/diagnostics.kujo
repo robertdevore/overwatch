@@ -19,6 +19,14 @@ assert(type(summarize_resources(restart,prior)["host_cpu_percent"])=="null","rej
 restart["monotonic_ns"] = 300000000000
 assert(type(summarize_resources(restart,prior)["interval_seconds"])=="null","reject stale intervals")
 
+wide_before := {"monotonic_ns":1000000000,"host_cpu_ticks":[5000000000,100,0,9000000000]}
+wide_current := {"monotonic_ns":2000000000,"host_cpu_ticks":[5000000010,110,0,9000000080],
+    "host_memory_bytes":8000000000,"host_memory_available_bytes":2000000000}
+wide := summarize_resources(wide_current,wide_before)
+assert(wide["host_cpu_percent"]==20 && wide["host_memory_available_bytes"]==2000000000,"handle wide Linux tick counters and available memory")
+wide_current["host_memory_available_bytes"] = 9000000000
+assert(type(summarize_resources(wide_current,wide_before)["host_memory_available_bytes"])=="null","reject available memory above total")
+
 db := connection()
 assert(!failed(db) && migrate(db),"initialize diagnostics fixture")
 now_s := to_int(now())

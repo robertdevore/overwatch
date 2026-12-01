@@ -82,6 +82,7 @@ function createDiagnosticsPanel(api) {
       ["Collector resident memory", bytes(values?.collector_resident_bytes)],
       ["Collector physical footprint", bytes(values?.collector_footprint_bytes)],
       ["Host physical memory", bytes(values?.host_memory_bytes)],
+      ...(values?.host_memory_available_bytes == null ? [] : [["Host available memory", bytes(values.host_memory_available_bytes)]]),
       ["Host wired memory", bytes(values?.memory_wired_bytes)],
       ["Host compressed memory", bytes(values?.memory_compressed_bytes)],
       ["State volume free for writes", bytes(values?.volume_available_bytes)],

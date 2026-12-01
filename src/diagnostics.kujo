@@ -21,7 +21,7 @@ func cpu_ticks(record) {
         return []
     }
     for tick in record["host_cpu_ticks"] {
-        if type(tick)!="int" || tick<0 || tick>4294967295 {
+        if type(tick)!="int" || tick<0 || tick>3000000000000000 {
             return []
         }
     }
@@ -30,13 +30,17 @@ func cpu_ticks(record) {
 
 export func summarize_resources(sample,previous) {
     metrics := {}
-    for key in ["host_memory_bytes","memory_wired_bytes","memory_compressed_bytes","volume_bytes","volume_available_bytes",
+    for key in ["host_memory_bytes","host_memory_available_bytes","memory_wired_bytes","memory_compressed_bytes","volume_bytes","volume_available_bytes",
         "collector_resident_bytes","collector_footprint_bytes"] {
         metrics[key] = metric_number(sample,key)
     }
     if type(metrics["volume_available_bytes"])!="null" &&
         (type(metrics["volume_bytes"])=="null" || metrics["volume_available_bytes"]>metrics["volume_bytes"]) {
         metrics["volume_available_bytes"] = null
+    }
+    if type(metrics["host_memory_available_bytes"])!="null" &&
+        (type(metrics["host_memory_bytes"])=="null" || metrics["host_memory_available_bytes"]>metrics["host_memory_bytes"]) {
+        metrics["host_memory_available_bytes"] = null
     }
     metrics["host_cpu_percent"] = null
     metrics["collector_cpu_percent_of_core"] = null

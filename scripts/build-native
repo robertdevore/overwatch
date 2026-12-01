@@ -9,7 +9,7 @@ case "$(uname -s)" in
             -Wl,-sectcreate,__TEXT,__info_plist,adapters/Info.plist adapters/macos.m -o .build/workstation
         ;;
     Linux)
-        "${CC:-cc}" -std=c11 -O2 -Wall -Wextra -Werror adapters/linux.c -o .build/workstation
+        "${CC:-cc}" -std=c11 -O2 -Wall -Wextra -Werror adapters/linux.c adapters/linux_resources.c -o .build/workstation
         ;;
     *)
         echo "Native adapter unavailable for this platform" >&2

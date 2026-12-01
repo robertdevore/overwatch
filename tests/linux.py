@@ -17,18 +17,27 @@ def verify(root, launcher, native, env):
     def cli(*args):
         return json.loads(subprocess.check_output([launcher, *args], cwd=root, env=env))
 
-    def adapter(*args, expected=0):
-        result = subprocess.run([native, *args], capture_output=True, text=True, timeout=4)
+    def adapter(*args, expected=0, extra_env=None):
+        result = subprocess.run([native, *args], env=extra_env, capture_output=True, text=True, timeout=4)
         assert result.returncode == expected, result.stderr
         return json.loads(result.stdout) if expected == 0 else None
 
     caps = cli("capabilities")
     architecture = {"aarch64": "arm64", "x86_64": "x86_64"}[platform.machine()]
     assert caps["platform"] == "linux" and caps["architecture"] == architecture and caps["native_adapter"] == "ready"
-    assert [row["status"] for row in caps["features"]].count("experimental") == 1
-    assert all(row["status"] == "unsupported" for row in caps["features"][1:])
+    experimental = {row["label"] for row in caps["features"] if row["status"] == "experimental"}
+    assert experimental == {"Passive interface state and throughput", "Resource sampling"}
+    assert all(row["status"] == "unsupported" for row in caps["features"] if row["label"] not in experimental)
     state = Path(env["OVERWATCH_STATE"])
     assert not (state / "overwatch.sqlite").exists()
+    resources = adapter("resources", extra_env={"OVERWATCH_RESOURCE_STATE":str(state)})
+    volume = os.statvfs(state)
+    assert resources["volume_bytes"] == volume.f_blocks * volume.f_frsize
+    assert 0 <= resources["volume_available_bytes"] <= resources["volume_bytes"]
+    assert 0 <= resources["host_memory_available_bytes"] <= resources["host_memory_bytes"]
+    assert resources["collector_resident_bytes"] > 0 and resources["collector_cpu_ns"] >= 0
+    assert len(resources["host_cpu_ticks"]) == 4 and sum(resources["host_cpu_ticks"]) > 0
+    assert "volume_bytes" not in adapter("resources", extra_env={"OVERWATCH_RESOURCE_STATE":"relative-path"})
     discovery = cli("module-interfaces", "network")
     system_names = {label for _, label in socket.if_nameindex()} - {"lo"}
     assert discovery["status"] == "ready" and discovery["interfaces"]
@@ -78,8 +87,16 @@ def verify(root, launcher, native, env):
                 try:
                     with urllib.request.urlopen(req, timeout=3) as response:
                         assert response.headers["Cache-Control"] == "no-store"
-                        assert json.load(response)["platform"] == caps
-                    break
+                        diagnostics = json.load(response)
+                        assert diagnostics["platform"] == caps
+                        if diagnostics["resources"]["status"] == "sampled":
+                            metrics = diagnostics["resources"]["latest"]["metrics"]
+                            assert metrics["volume_bytes"] == volume.f_blocks * volume.f_frsize
+                            assert metrics["host_memory_bytes"] == resources["host_memory_bytes"]
+                            assert 0 <= metrics["host_memory_available_bytes"] <= metrics["host_memory_bytes"]
+                            assert metrics["collector_resident_bytes"] > 0 and "collector_started" not in metrics
+                            break
+                        time.sleep(.15)
                 except OSError:
                     if app.poll() is not None:
                         raise
@@ -109,7 +126,13 @@ def main():
         launcher = root / "overwatch"
         native = root / ".build/workstation"
         runtime_path = os.environ["PATH"]
-    with tempfile.TemporaryDirectory(prefix="overwatch-linux-") as directory:
+    if len(sys.argv) == 1:
+        with tempfile.TemporaryDirectory(prefix="overwatch-linux-resource-deltas-") as directory:
+            env = dict(os.environ, OVERWATCH_STATE=directory, KUJO_MODULE_PATH=str(root))
+            subprocess.run(["kujo", "run", "--untrusted", "--allow-clock", "--allow-env-read", "--allow-database",
+                            "--allow-fs-read", "--allow-process-exec", "tests/linux_resources.kujo"],
+                           cwd=root, env=env, check=True, timeout=15)
+    with tempfile.TemporaryDirectory(prefix="overwatch-linux state-") as directory:
         verify(root, launcher, native, dict(os.environ, OVERWATCH_STATE=directory, PATH=runtime_path))
     print("Overwatch Linux passive network and headless dashboard checks passed")
 

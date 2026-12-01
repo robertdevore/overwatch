@@ -14,6 +14,8 @@
 #include <string.h>
 #include <time.h>
 
+bool write_linux_resources(void);
+
 enum { max_interfaces = 32, max_addresses = 8 };
 
 struct address {
@@ -241,6 +243,7 @@ int main(int argc, char **argv) {
         printf("{\"version\":1,\"status\":\"ready\",\"rows\":[],\"platform\":\"linux\",\"architecture\":\"%s\"}\n", arch);
         return ferror(stdout) ? 1 : 0;
     }
+    if (strcmp(mode, "resources") == 0) return write_linux_resources() ? 0 : 1;
     if (!poll && !discovery && !configuration) return 64;
 
     struct inventory inventory = {0};

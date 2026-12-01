@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Linux diagnostics now report host and collector CPU, memory, and state filesystem capacity.
+
 - Added hosted Apple Silicon desktop and Linux ARM64 headless qualification with native distribution archives.
 
 - Added an experimental Linux x86-64 headless bundle with passive network monitoring and a workstation capability registry.
