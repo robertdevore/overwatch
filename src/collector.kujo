@@ -3,7 +3,7 @@ from src.dns_health import poll_dns_health
 from src.network_configuration_history import poll_configuration_history
 from src.adapter_poll import adapter_poll_options, run_selected_native_poll
 from src.store import connection, migrate, failed, retain
-from src.resource_collector import collect_resources
+from src.resource_collector import collect_resources, accumulate_poll_timings
 from src.operational_log import record_operational_event, emit_startup_error, emit_collection_storage_error
 from src.observations import ingest_network_poll
 from src.bluetooth import bluetooth_poll
@@ -22,6 +22,7 @@ if failed(db) || !migrate(db) {
 
 func poll(db,previous,continuous) {
     history := previous
+    timings := []
     if len(history)>0 {
         current := db_query(db,"SELECT configuration_epoch FROM modules WHERE id='network' AND enabled=1 AND configuration_history=1",[])
         if failed(current) || len(current)!=1 || current[0]["configuration_epoch"]!=history["epoch"] {
@@ -41,6 +42,7 @@ func poll(db,previous,continuous) {
         if len(claim) == 0 {
             continue
         }
+        started := performance_now()
         health := "adapter-unavailable"
         interface := claim[0]["adapter_interface"]
         if id=="bluetooth" {
@@ -77,6 +79,9 @@ func poll(db,previous,continuous) {
         if failed(updated) {
             return {"ok":false,"history":history}
         }
+        if continuous && len(updated)>0 && contains(["bluetooth","wifi","network"],id) {
+            timings = append(timings,{"module":id,"elapsed_ms":performance_now()-started})
+        }
         if len(updated)>0 && health!=row["health"] {
             code := "OW-ADAPTER-TRANSITION"
             if health=="ready" {
@@ -91,7 +96,7 @@ func poll(db,previous,continuous) {
             record_operational_event(db,code,id)
         }
     }
-    return {"ok":scan_sensor_contact(db,to_int(now())),"history":history}
+    return {"ok":scan_sensor_contact(db,to_int(now())),"history":history,"timings":timings}
 }
 
 func release_storage(db) {
@@ -113,6 +118,7 @@ if len(args()) > 0 && args()[0] == "once" {
 next_retention := 0
 next_resources := 0
 previous_resources := {}
+poll_timings := {}
 configuration_history := {}
 days := read_numeric_setting("OVERWATCH_RETENTION_DAYS")
 if days==null || read_numeric_setting("OVERWATCH_RAW_MAX_ROWS")==null ||
@@ -136,13 +142,17 @@ while stop_file == "" || !file_exists(stop_file) {
         cycle := poll(db,configuration_history,true)
         configuration_history = cycle["history"]
         recycle_storage = !cycle["ok"]
+        if cycle["ok"] {
+            poll_timings = accumulate_poll_timings(poll_timings,cycle["timings"])
+        }
         if recycle_storage && now()>=next_poll_log {
             record_operational_event(db,"OW-COLLECTOR-POLL","")
             next_poll_log = now()+60
         }
         if now()>=next_resources {
             next_resources = now()+60
-            previous_resources = collect_resources(db,previous_resources)
+            previous_resources = collect_resources(db,previous_resources,poll_timings)
+            poll_timings = {}
             if len(previous_resources)==0 {
                 record_operational_event(db,"OW-RESOURCES","")
             }

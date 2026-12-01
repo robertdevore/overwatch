@@ -91,6 +91,15 @@ function createDiagnosticsPanel(api) {
       ["State volume free for writes", bytes(values?.volume_available_bytes)],
       ["State volume capacity", bytes(values?.volume_bytes)],
     ]);
+    const pollTimings = Object.entries(values?.module_poll_timing ?? {});
+    if (pollTimings.length) {
+      const timings = element("ul");
+      for (const [module, timing] of pollTimings) {
+        const count = `${timing.count} ${timing.count === 1 ? "poll" : "polls"}`;
+        timings.append(element("li", `${names[module]} · ${count} · mean ${timing.mean_ms.toFixed(1)} ms · max ${timing.max_ms.toFixed(1)} ms`));
+      }
+      system.append(element("h4", "Module poll timings · latest sample"), timings);
+    }
     if (resources.history.length > 1) {
       const history = element("details");
       const list = element("ul");

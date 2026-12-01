@@ -1,14 +1,16 @@
-from src.resource_collector import collect_resources
+from src.resource_collector import collect_resources, accumulate_poll_timings
 from src.diagnostics import resource_diagnostics
 from src.store import connection, failed, migrate
 
 db := connection()
 assert(!failed(db) && migrate(db),"initialize Linux resources database")
-first := collect_resources(db,{})
+first := collect_resources(db,{},{})
 assert(len(first)>0 && len(first["host_cpu_ticks"])==4,"collect Linux CPU counters")
 assert(first["host_memory_bytes"]>0 && first["volume_bytes"]>0,"sample Linux host and state filesystem")
 sleep(1150)
-second := collect_resources(db,first)
+timings := accumulate_poll_timings({},[{"module":"network","elapsed_ms":12.0}])
+timings = accumulate_poll_timings(timings,[{"module":"network","elapsed_ms":18.0},{"module":"wifi","elapsed_ms":5.0}])
+second := collect_resources(db,first,timings)
 assert(second["monotonic_ns"]>first["monotonic_ns"] && second["collector_started"]==first["collector_started"],"sample one process over monotonic time")
 rows := resource_diagnostics(db,to_int(now()),2)
 assert(len(rows)==2,"retain both intervals")
@@ -16,4 +18,8 @@ metrics := rows[0]["metrics"]
 assert(metrics["host_cpu_percent"]>=0 && metrics["host_cpu_percent"]<=100,"derive host CPU percent")
 assert(metrics["collector_cpu_percent_of_core"]>=0 && metrics["interval_seconds"]>0,"derive collector CPU percent")
 assert(type(metrics["collector_footprint_bytes"])=="null" && has_key(metrics,"collector_started")==0,"omit unavailable fields and raw process identity")
+polls := metrics["module_poll_timing"]
+assert(polls["network"]=={"count":2,"mean_ms":15.0,"max_ms":18.0},"combine poll timing across cycles")
+assert(polls["wifi"]=={"count":1,"mean_ms":5.0,"max_ms":5.0},"keep timings independent by module")
+assert(rows[1]["metrics"]["module_poll_timing"]=={},"omit inactive module timings")
 print("Overwatch Linux native CPU and memory interval checks passed")

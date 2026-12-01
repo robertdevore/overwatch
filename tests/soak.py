@@ -49,6 +49,13 @@ def main():
                 metrics = resources["latest"]["metrics"]
                 assert 0 <= metrics["host_cpu_percent"] <= 100 and metrics["collector_cpu_percent_of_core"] >= 0
                 assert metrics["collector_resident_bytes"] > 0 and metrics["volume_bytes"] > 0
+                timings = metrics["module_poll_timing"]
+                if idle:
+                    assert timings == {}
+                else:
+                    assert set(timings) == {"network"}
+                    assert timings["network"]["count"] > 0
+                    assert 0 < timings["network"]["mean_ms"] <= timings["network"]["max_ms"]
             finally:
                 process.terminate()
                 try:

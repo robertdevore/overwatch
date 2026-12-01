@@ -21,7 +21,10 @@ The continuous collector samples workstation resources approximately once per mi
 | Collector memory | Resident bytes and physical footprint reported for the collector process |
 | Host memory | Physical, available, wired, and compressed bytes where the operating system reports them |
 | State volume | Capacity and bytes available to the workstation process for writes |
+| Module poll timing | Count, mean, and maximum elapsed milliseconds for local Wi-Fi, Bluetooth, and Network polls completed in the sample window |
 | Database growth | SQLite allocated and reusable pages against the configured page limit. Write headroom includes reusable pages and unallocated pages below the ceiling. |
+
+Poll timing uses a monotonic clock from a successful claim through its health update. It includes adapter work, observation processing and, for Network, any configured probes run during the poll. A poll that records an adapter failure still contributes its elapsed time. Empty sample windows omit module rows. These timings describe the workstation independently of the selected observation source.
 
 CPU percentages need two samples. The collector reports CPU time for its process. Host CPU also reflects activity from the dashboard, adapter subprocesses, and other software. Process restarts or invalid counter intervals suppress the affected deltas. The database page count covers the logical database. The native volume counters cover the state filesystem. See Apple's [process resource usage fields](https://developer.apple.com/documentation/kernel/rusage_info_v2) and [Mach host counters](https://github.com/apple-oss-distributions/xnu/blob/main/osfmk/mach/host_info.h).
 

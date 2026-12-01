@@ -82,5 +82,25 @@
     "failed": 0,
     "verdict": "pass"
   },
-  "runledger": "2026-11-30-codex-overwatch-operational-diagnostics-qualification-001"
+  "runledger": "2026-11-30-codex-overwatch-operational-diagnostics-qualification-001",
+  "module_poll_timing": {
+    "date": "2026-12-01",
+    "measurement": "Monotonic elapsed milliseconds from poll claim through module health update. Samples contain count, mean and maximum per local module.",
+    "macos_active_short_soak": {
+      "duration_seconds": 74.8,
+      "resource_samples": 2,
+      "authenticated_health_checks": 34,
+      "network_poll_count_in_latest_sample": 3,
+      "network_mean_ms": 40.11538833333361,
+      "network_max_ms": 41.507644999999684
+    },
+    "macos_idle_short_soak": {
+      "duration_seconds": 73.8,
+      "resource_samples": 2,
+      "authenticated_health_checks": 34,
+      "module_poll_timing": {}
+    },
+    "linux_x64_fixture": "Native resource collection persisted two module summaries and represented the inactive sampling interval with an empty map.",
+    "chromium": "The complete dashboard integration passed, including a known count, mean and maximum displayed in Workstation diagnostics."
+  }
 }

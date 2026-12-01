@@ -1074,6 +1074,12 @@ def main():
                     with sqlite3.connect(state / "overwatch.sqlite") as database:
                         timestamp = int(time.time())
                         database.execute(
+                            "INSERT INTO resource_samples(recorded_at,measurement) VALUES(?,?)",
+                            (timestamp, json.dumps({"module_poll_timing": {"network": {
+                                "count": 3, "mean_ms": 12.5, "max_ms": 23.4,
+                            }}})),
+                        )
+                        database.execute(
                             "INSERT INTO job_runs(name,kind,report_kind,source,started,deadline,finished,status,summary) "
                             "VALUES('verify-workstation','verify','','local',?,?,?,'failed','Fixture failure')",
                             (timestamp - 1, timestamp + 59, timestamp),
