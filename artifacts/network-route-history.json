@@ -1,0 +1,33 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "da9a6fb772259d6af7a37b3c3b9fac923b3f50f4",
+  "implementation_commit": "0519af4ac32183bdcb98830474f4f2aa52d09223",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "kujo": "1.10.0",
+  "schema": 29,
+  "checks": {
+    "opt_in_and_epoch_reseed": "pass",
+    "route_order_ignored_and_failed_or_truncated_reads_preserve_baseline": "pass",
+    "route_state_changes_and_removals": "pass",
+    "independent_interface_and_route_history": "pass",
+    "combined_changes_with_category_only_audit": "pass",
+    "synthetic_timeline_excludes_local_changes": "pass",
+    "chromium_timeline_and_intel_desktop_install": "pass",
+    "signed_archive_matches_verified_bundle": "pass"
+  },
+  "chromium_integration_wall_seconds": 119.385,
+  "isolated_api_fixture_wall_seconds": 24.351,
+  "desktop_install_wall_seconds": 38.21,
+  "local_archive": {
+    "name": "Overwatch-macOS-x86_64-route-history.tar.gz",
+    "bytes": 20643456,
+    "sha256": "246b604c2948f0fb0ab5fede4548707c76574a4ca1712c02202a8020822c69a7",
+    "verified_files": 81
+  },
+  "eval": {
+    "run_id": "eval-0c1a82e2-561f-4b3d-8677-31c54ba90b9f",
+    "passed": 11,
+    "failed": 0,
+    "verdict": "pass"
+  }
+}

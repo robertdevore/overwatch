@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Opt-in local network configuration history now records routing changes in the Network timeline.
+
 - Added a scoped view of the current default, supplemental, interface-scoped, and service-specific macOS DNS resolvers.
 
 - Added an authenticated on-demand IPv4 and IPv6 routing table for the local macOS workstation.

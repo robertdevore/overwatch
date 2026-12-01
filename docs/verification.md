@@ -359,3 +359,9 @@ The Intel CLI returned ten resolver records. An independent comparison matched o
 The fixtures exercised response caps, malformed DNS addresses and domains, unknown sections, authenticated current-view restrictions, and the absence of observation, audit, or event records. The dashboard view clears its data on collapse.
 
 All 11 Eval checks passed, including Chromium integration in 89.58 seconds. Intel installation and embedded WebKit passed in 25.98 seconds. The signed archive matched all 81 bundle entries and the extracted CLI read ten resolver records. The first archive copy encountered a full volume. The retry succeeded after an older expanded Radio build was matched to its archive and removed. See the [local DNS resolver receipt](../artifacts/dns-configuration.json).
+
+## Local routing change history checkpoint
+
+The supervised fixture verified that route history runs only after opt-in, ignores reordered route rows, preserves the previous comparison after failed or truncated reads, and detects a route state change and removal. Configuration and routes can each produce a change when the other read is unavailable. A complete poll can record both categories together. Opting out and back in reset both comparisons. The audit and authenticated timeline contain the category and time without raw route details. Synthetic views exclude these events.
+
+All 11 Eval checks passed, including the Chromium timeline in the 119.39-second workstation integration check. Intel desktop installation and WebKit checks passed in 38.21 seconds. The extracted signed archive matched all 81 bundle entries. See the [local routing change history receipt](../artifacts/network-route-history.json).
