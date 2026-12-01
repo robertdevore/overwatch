@@ -104,9 +104,16 @@ assert(complete["provenance"]["collection_method"]=="associated-link" &&
        complete["provenance"]["authorized_scope"]=="enabled-workstation-module" &&
        complete["provenance"]["privacy_classification"]=="private-workstation","retain scoped acquisition and privacy")
 assert(type(complete["provenance"]["retention_policy"]["raw_days"])=="int","capture the effective retention setting")
-assert(configure_module_retention(db,{"id":"wifi","raw_days":3,"raw_rows":1000,"hourly_days":0,"daily_days":0})=="updated","change current retention policy")
+assert(configure_module_retention(db,{"id":"wifi","raw_days":365,"raw_rows":2,"hourly_days":0,"daily_days":0})=="updated","change current retention policy")
 assert(ingest(db,complete,"local")=="duplicate","policy changes do not create duplicate evidence")
 assert(verify_record(sample),"prior provenance remains verifiable after policy changes")
+current := parse_json(sample["payload"])
+current["ts"] = current["ts"]-10
+assert(ingest(db,current,"local")=="stored","record a sample under the new policy")
+limited := db_query(db,"SELECT * FROM observations WHERE source='local' ORDER BY seq DESC LIMIT 1",[])[0]
+policy := parse_json(limited["payload"])["provenance"]["retention_policy"]
+assert(verify_record(limited) && policy["raw_rows"]==2 && policy["raw_days"]==complete["provenance"]["retention_policy"]["raw_days"],
+       "retain the stricter bounds from global and module policies")
 changed := parse_json(sample["payload"])
 changed["provenance"]["authorized_scope"] = "fixture"
 bad := sample

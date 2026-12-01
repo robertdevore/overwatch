@@ -1,6 +1,6 @@
 from src.store import failed
 
-const bounds = {"raw_days":[1,365],"raw_rows":[1,100000],"hourly_days":[0,180],"daily_days":[0,1095]}
+export const module_retention_bounds = {"raw_days":[1,365],"raw_rows":[1,100000],"hourly_days":[0,180],"daily_days":[0,1095]}
 
 export func module_retention(db) {
     return db_query(db,"SELECT m.id,p.raw_days,p.raw_rows,p.hourly_days,p.daily_days FROM modules m LEFT JOIN module_retention p ON p.id=m.id ORDER BY m.id",[])
@@ -17,7 +17,7 @@ export func configure_module_retention(db,request) {
         }
         value := request[field]
         if type(value)!="null" {
-            limit := bounds[field]
+            limit := module_retention_bounds[field]
             if type(value)!="int" || value<limit[0] || value>limit[1] {
                 return "invalid"
             }

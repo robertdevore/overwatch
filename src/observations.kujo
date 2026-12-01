@@ -3,7 +3,8 @@ from src.store import failed
 from src.network_throughput import valid_traffic_counters, advance_traffic_cursor
 from src.analysis import evaluate
 from src.wifi_identity import valid_wifi_identity, save_wifi_identity
-from src.workstation_settings import read_numeric_setting, numeric_settings
+from src.workstation_settings import read_numeric_setting
+from src.module_retention import module_retention_bounds
 
 export func valid_identifier(value) {
     if type(value) != "string" || len(value) < 1 || len(value) > 64 {
@@ -119,8 +120,11 @@ export func valid_record(row, source) {
     return false
 }
 
-const retention_settings = {"raw_days":"OVERWATCH_RETENTION_DAYS","raw_rows":"OVERWATCH_RAW_MAX_ROWS",
-    "hourly_days":"OVERWATCH_HOURLY_DAYS","daily_days":"OVERWATCH_DAILY_DAYS"}
+# Workstation defaults come from the process environment. Module overrides are
+# read inside the observation transaction because they can change at runtime.
+const retention_ceilings = {"raw_days":read_numeric_setting("OVERWATCH_RETENTION_DAYS"),
+    "raw_rows":read_numeric_setting("OVERWATCH_RAW_MAX_ROWS"),"hourly_days":read_numeric_setting("OVERWATCH_HOURLY_DAYS"),
+    "daily_days":read_numeric_setting("OVERWATCH_DAILY_DAYS")}
 
 func acquisition(record) {
     source := record["source"]
@@ -159,8 +163,8 @@ func observation_provenance(record,retention) {
 
 func retention_snapshot(policy) {
     retained := {}
-    for field in keys(retention_settings) {
-        ceiling := read_numeric_setting(retention_settings[field])
+    for field in keys(retention_ceilings) {
+        ceiling := retention_ceilings[field]
         value := policy[field]
         if type(ceiling)=="int" && type(value)=="int" {
             ceiling = to_int(min(ceiling,value))
@@ -182,13 +186,13 @@ func valid_provenance(record) {
     if type(retention)!="dict" || len(retention)!=4 {
         return false
     }
-    for field in keys(retention_settings) {
+    for field in keys(module_retention_bounds) {
         if has_key(retention,field)==0 {
             return false
         }
         value := retention[field]
-        limit := numeric_settings[retention_settings[field]]
-        if type(value)!="null" && (type(value)!="int" || value<limit["min"] || value>limit["max"]) {
+        limit := module_retention_bounds[field]
+        if type(value)!="null" && (type(value)!="int" || value<limit[0] || value>limit[1]) {
             return false
         }
     }
