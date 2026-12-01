@@ -33,14 +33,16 @@ $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
 $aclExtensions = [System.IO.FileSystemAclExtensions]
 $sections = [System.Security.AccessControl.AccessControlSections]'Owner,Access'
 $sidType = [System.Security.Principal.SecurityIdentifier]
-$administrators = [System.Security.Principal.SecurityIdentifier]::new('BuiltinAdministratorsSid', $null)
+$administrators = [System.Security.Principal.SecurityIdentifier]::new([System.Security.Principal.WellKnownSidType]::BuiltinAdministratorsSid, $null)
 $caller = (Get-Location).ProviderPath
 $state = if ($env:OVERWATCH_STATE) {
     [IO.Path]::GetFullPath($env:OVERWATCH_STATE, $caller)
 } else {
     Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Overwatch'
 }
-if ($state -notmatch '^[A-Za-z]:\\' -or [IO.Path]::GetPathRoot($state) -eq $state) {
+$driveRoot = [IO.Path]::GetPathRoot($state)
+if ($state -notmatch '^[A-Za-z]:\\' -or $driveRoot -eq $state -or
+    [IO.DriveInfo]::new($driveRoot).DriveType -eq [IO.DriveType]::Network) {
     throw 'Use a private state directory on a local Windows drive.'
 }
 
