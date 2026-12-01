@@ -263,7 +263,9 @@ The running Intel preview has since moved to schema 41. The isolated preflight p
 
 The replacement trial reported a Bluetooth initialization timeout and recovered on the next poll, 19 seconds later. The two Bluetooth warnings occurred at nearly the same time relative to their respective supervisor starts. The macOS log recorded rescan timer resets near both transitions. Overwatch’s audit confirms the startup timeout. The cause and the relationship to those timer resets remain unconfirmed. [Bluetooth initialization evidence](../artifacts/mixed-soak-bluetooth-initialization.json)
 
-A subsequent trial used the one-retry Bluetooth adapter. It recorded a successful startup retry before two initialization timeouts appeared around 85 minutes. Bluetooth returned to ready after 52 and 34 seconds, and all four observation series advanced at the next measured checkpoint. The trial continues to collect endurance evidence. It has already failed the zero-warning gate. [Bluetooth retry recurrence receipt](../artifacts/mixed-soak-bluetooth-retry-recurrence.json)
+A subsequent trial used the one-retry Bluetooth adapter. It recorded a successful startup retry before two initialization timeouts appeared around 85 minutes. Bluetooth returned to ready after 52 and 34 seconds, and all four observation series advanced at the next measured checkpoint. The trial failed the zero-warning gate. A verified snapshot preserves the failure evidence. [Bluetooth retry recurrence receipt](../artifacts/mixed-soak-bluetooth-retry-recurrence.json)
+
+The next adapter gives the replacement CoreBluetooth manager up to 1.25 seconds to become ready inside the 2.5-second startup limit. The existing four-second observation and seven-second process limit still apply. The boundary fixture and Intel native probe passed. A 90-second mixed workload completed 108 dashboard requests without warnings and restored 77 verified observations. A new 48-hour run started with pinned adapter and runtime hashes. [Bluetooth retry grace receipt](../artifacts/bluetooth-retry-grace.json)
 
 ## Observation activity checkpoint
 
