@@ -1,0 +1,28 @@
+{
+  "date": "2026-12-01",
+  "run": {
+    "pid": 51782,
+    "started_at_utc": "2026-12-01T07:02:54.761405+00:00",
+    "source_commit": "58ffa2f842d9281dba58d5158c8a2e9e66e6e7b6",
+    "target_seconds": 172800
+  },
+  "verdict": "stopped by local free-space guard",
+  "last_successful_checkpoint": {
+    "latest_observation_age_seconds": {
+      "local/bluetooth": 3.0,
+      "local/network": 15.0,
+      "local/wifi": 15.0,
+      "sensor/network": 16.0
+    },
+    "hourly_archived_observations": 0,
+    "workflow_completions": {
+      "mixed-report": 4,
+      "mixed-verify": 4,
+      "mixed-backup": 1
+    },
+    "elapsed_seconds": 1020.06,
+    "sqlite_bytes": 937984,
+    "warning_codes": []
+  },
+  "remaining": "48-hour duration, retention rollups and final restore remain unverified"
+}
