@@ -261,6 +261,8 @@ The Intel local dashboard moved from schema 38 to 40 after verification on a sep
 
 The replacement trial reported a Bluetooth initialization timeout and recovered on the next poll, 19 seconds later. The two Bluetooth warnings occurred at nearly the same time relative to their respective supervisor starts. The macOS log recorded rescan timer resets near both transitions. Overwatch’s audit confirms the startup timeout. The cause and the relationship to those timer resets remain unconfirmed. [Bluetooth initialization evidence](../artifacts/mixed-soak-bluetooth-initialization.json)
 
+The next adapter replaces an unknown CoreBluetooth manager once within its existing startup window and records a recovery only after a complete observation is stored. Deterministic timing and collector fixtures, an Intel mixed workload, and local Linux x86-64 checks passed. A fresh 48-hour trial is running with the same zero-warning requirement. GitHub rejected the candidate’s Windows, Linux, and Apple Silicon jobs before starting a runner. [Bluetooth startup retry evidence](../artifacts/bluetooth-startup-retry.json)
+
 ## Observation activity checkpoint
 
 Chromium rendered the rings with data, opened measurement evidence from the keyboard and inspected a linked registry asset. It also checked source isolation, playback, module selection, the five-minute window, the mobile layout and clearing data on lock. The full integration run took 35.31 seconds. A separate Chromium DevTools probe counted 53 canvas paints with motion enabled and 1 paint with reduced motion. The animated view stopped repainting after the pulse.

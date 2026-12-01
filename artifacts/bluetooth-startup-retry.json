@@ -1,0 +1,46 @@
+{
+  "date": "2026-12-01",
+  "runtime_commit": "6b070273f937087339491d20eba341b63cb226c0",
+  "readiness_policy": {
+    "maximum_initialization_seconds": 2,
+    "retry_after_seconds": 1.25,
+    "maximum_retries": 1,
+    "required_observation_seconds": 4
+  },
+  "checks": [
+    "State tests exercise a single retry, the unchanged deadline, rejection of late readiness, and full observations only.",
+    "The collector fixture produces a recovery event only after successfully validating and storing the Bluetooth sample.",
+    "The Intel macOS adapter compiled for macOS 13 with warnings treated as errors.",
+    "The existing Colima Linux x86-64 environment ran Kujo 1.10.0 CLI and collector checks and its Bluetooth equipment and structured operational-log tests, with container networking disabled.",
+    "The earlier disqualified run stopped with its progress and recurrence evidence preserved."
+  ],
+  "intel_native_probe": {
+    "status": "ready",
+    "elapsed_seconds": 4.216,
+    "startup_retried": false
+  },
+  "intel_mixed_workload": {
+    "duration_seconds": 90.009,
+    "dashboard_requests": 108,
+    "verified_restored_observations": 76,
+    "warning_codes": [],
+    "retained_bluetooth_startup_recoveries": 0
+  },
+  "extended_qualification": {
+    "started_at_utc": "2026-12-01T13:17:25.439156+00:00",
+    "duration_target_seconds": 172800,
+    "prior_last_checkpoint_seconds": 2760.14,
+    "native_sha256": "b4bc7991cc3980c92669cbca7f24a044afbf67c3e26beb929a15162f913978ab",
+    "kujo_sha256": "276e678fe15eb58b6c7f9c08a352395988dfbc6bf839fd9d31269384f1265110",
+    "last_observed_initial_checkpoint_seconds": 60.07,
+    "last_observed_warning_codes": [],
+    "qualification_pending": true,
+    "zero_warning_gate": "unchanged"
+  },
+  "hosted_jobs": {
+    "windows_x64": 46654346810,
+    "linux": 46654346663,
+    "apple_silicon": 46654346465,
+    "status": "blocked before runner start by GitHub account billing or spending limit"
+  }
+}
