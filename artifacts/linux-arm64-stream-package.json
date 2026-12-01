@@ -84,6 +84,18 @@
       "launchd_exit_code": 0,
       "checksum_verified_after_export": true
     },
-    "next_gate": "Signed Debian ARM64 bootstrap started for installed application and GTK qualification under emulation."
+    "qualification_attempt": {
+      "stage": "signed Debian ARM64 bootstrap",
+      "debian_release_signature_valid": true,
+      "bootstrap_exit_code": 126,
+      "launchd_exit_code": 1,
+      "observed_errors": [
+        "mountpoint and rmdir returned Input/output error",
+        "a later guest SSH probe failed while starting /bin/bash"
+      ],
+      "host_disk_pressure": "Git could not write its index lock and the host intermittently returned ENOSPC. The relationship to the guest I/O failure remains unverified.",
+      "application_archive_exported": false,
+      "runtime_retained_and_verified": true
+    }
   }
 }
