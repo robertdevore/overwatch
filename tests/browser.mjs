@@ -69,10 +69,19 @@ dashboard: try {
     return result.result.value;
   }
   async function accessibleNode(selector) {
-    const { root } = await call("DOM.getDocument");
-    const { nodeId } = await call("DOM.querySelector", { nodeId: root.nodeId, selector });
-    const { nodes: [node] } = await call("Accessibility.getPartialAXTree", { nodeId });
-    return node;
+    return until(async () => {
+      try {
+        const { root } = await call("DOM.getDocument");
+        const { nodeId } = await call("DOM.querySelector", { nodeId: root.nodeId, selector });
+        if (!nodeId) return null;
+        const { nodes: [node] } = await call("Accessibility.getPartialAXTree", { nodeId });
+        return node;
+      } catch (error) {
+        // A live dashboard refresh can replace the node between DevTools requests.
+        if (error.message !== "Could not find node with given id") throw error;
+        return null;
+      }
+    });
   }
   async function checkBoundary(selector, surface) {
     const [border, background] = await evaluate(`[
