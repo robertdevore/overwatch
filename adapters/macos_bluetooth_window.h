@@ -2,7 +2,7 @@
 
 #import <CoreBluetooth/CoreBluetooth.h>
 
-static const NSTimeInterval BluetoothStartupLimit = 2.0;
+static const NSTimeInterval BluetoothStartupLimit = 2.5;
 static const NSTimeInterval BluetoothStartupRetryDelay = 1.25;
 static const NSTimeInterval BluetoothObservationDuration = 4.0;
 

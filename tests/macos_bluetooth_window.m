@@ -15,15 +15,17 @@ int main(void) {
         assert(!bluetoothWindowRetryStartup(&retry, 21.24));
         assert(bluetoothWindowRetryStartup(&retry, 21.25));
         assert(!bluetoothWindowRetryStartup(&retry, 21.5));
-        assert(retry.deadline == 22.0);
-        assert(bluetoothWindowUpdate(&retry, CBManagerStatePoweredOn, 21.75));
-        assert(!bluetoothWindowRetryStartup(&retry, 22.0));
-        assert([bluetoothWindowStatus(retry, 25.75) isEqualToString:@"ready"]);
+        assert(retry.deadline == 22.5);
+        assert(bluetoothWindowUpdate(&retry, CBManagerStatePoweredOn, 22.25));
+        assert(!bluetoothWindowRetryStartup(&retry, 22.3));
+        assert(!bluetoothWindowAcceptsDiscovery(retry, 26.25));
+        assert(bluetoothWindowAcceptsDiscovery(retry, 26.24));
+        assert([bluetoothWindowStatus(retry, 26.25) isEqualToString:@"ready"]);
 
         BluetoothWindow expired = bluetoothWindow(30.0);
         assert(bluetoothWindowRetryStartup(&expired, 31.25));
-        assert(!bluetoothWindowUpdate(&expired, CBManagerStatePoweredOn, 32.0));
-        assert([bluetoothWindowStatus(expired, 32.0) isEqualToString:@"bluetooth-initialization-timeout"]);
+        assert(!bluetoothWindowUpdate(&expired, CBManagerStatePoweredOn, 32.5));
+        assert([bluetoothWindowStatus(expired, 32.5) isEqualToString:@"bluetooth-initialization-timeout"]);
 
         BluetoothWindow interrupted = bluetoothWindow(10.0);
         assert(bluetoothWindowUpdate(&interrupted, CBManagerStatePoweredOn, 10.25));
@@ -38,8 +40,8 @@ int main(void) {
         assert([bluetoothWindowStatus(lostState, 11.5) isEqualToString:@"bluetooth-controller-state-unknown"]);
 
         BluetoothWindow timeout = bluetoothWindow(10.0);
-        assert(!bluetoothWindowUpdate(&timeout, CBManagerStatePoweredOn, 12.0));
-        assert([bluetoothWindowStatus(timeout, 12.0) isEqualToString:@"bluetooth-initialization-timeout"]);
+        assert(!bluetoothWindowUpdate(&timeout, CBManagerStatePoweredOn, 12.5));
+        assert([bluetoothWindowStatus(timeout, 12.5) isEqualToString:@"bluetooth-initialization-timeout"]);
 
         BluetoothWindow unpowered = bluetoothWindow(10.0);
         assert(!bluetoothWindowUpdate(&unpowered, CBManagerStatePoweredOff, 10.1));
