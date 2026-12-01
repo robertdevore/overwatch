@@ -23,14 +23,20 @@
     "Spec validation"
   ],
   "hosted_runs": {
-    "apple_silicon": 46626615124,
-    "linux_x64_and_arm64": 46626615117,
-    "windows_x64_source_and_bundle": 46626615286
+    "apple_silicon": 46628158204,
+    "linux_x64_and_arm64": 46628158163,
+    "windows_x64_source_and_bundle": 46628158258
   },
   "schema_37_workload_smoke": {
     "duration_seconds": 90.004,
     "requests": 108,
     "verified_restored_observations": 76,
     "warning_codes": []
+  },
+  "browser_test_followup": {
+    "commit": "b3a34e2df1b8dafe047d7e56fa238eece36c7ca4",
+    "initial_windows_run": 46626615286,
+    "initial_result": "The packaged baseline qualification passed. The Chromium navigation test sampled focus before a pending refresh finished.",
+    "change": "Wait for the workspace heading to receive focus."
   }
 }
