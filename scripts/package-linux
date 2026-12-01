@@ -9,8 +9,20 @@ case "$destination" in *.tar.gz) ;; *) echo "Output must end in .tar.gz" >&2; ex
 [ ! -e "$destination" ] && [ ! -L "$destination" ] || { echo "Output already exists" >&2; exit 1; }
 
 cd "$(dirname "$0")/.."
+command -v readelf >/dev/null || { echo "Install binutils to verify the ELF runtime" >&2; exit 1; }
+elf_target() {
+    LC_ALL=C readelf -h "$1" | awk -F: '/^[[:space:]]*(Class|Machine):/ { sub(/^[[:space:]]+/, "", $2); print $2 }'
+}
 runtime=${OVERWATCH_PACKAGE_KUJO:-$(command -v kujo)}
 case "$runtime" in /*) ;; *) runtime="$caller/$runtime" ;; esac
+host_target=$(elf_target /bin/sh)
+[ -n "$host_target" ] && [ "$(elf_target "$runtime")" = "$host_target" ] ||
+    { echo "Kujo runtime ELF target must match the packaging host" >&2; exit 1; }
+dependencies=$(LC_ALL=C readelf -d "$runtime")
+if printf '%s\n' "$dependencies" | awk '/\((RPATH|RUNPATH)\)/ || (/\(NEEDED\)/ && /\[[^]]*\//) { print; found=1 } END { exit !found }' >&2; then
+    echo "Kujo runtime must not embed dynamic-library paths" >&2
+    exit 1
+fi
 [ -x "$runtime" ] && [ "$("$runtime" --version)" = 'kujo 1.10.0' ] ||
     { echo "Supply the native Kujo 1.10.0 release runtime" >&2; exit 1; }
 notices=${OVERWATCH_PACKAGE_KUJO_NOTICES:-$(dirname "$runtime")}
@@ -20,6 +32,8 @@ for file in LICENSE THIRD_PARTY_NOTICES.md; do
 done
 
 ./scripts/build-native
+[ "$(elf_target .build/workstation)" = "$host_target" ] ||
+    { echo "The native adapter ELF target must match the packaging host" >&2; exit 1; }
 parent=$(dirname "$destination")
 mkdir -p "$parent"
 stage=$(mktemp -d "$parent/.overwatch-package.XXXXXXXX")
@@ -30,6 +44,9 @@ assets="$bundle/lib/overwatch"
 mkdir -p "$bundle/bin" "$assets/src" "$assets/ui" "$assets/fixtures" "$assets/scripts" "$assets/.build" "$assets/kujo-runtime-notices"
 cp "$runtime" "$bundle/bin/kujo"
 cp "$notices/LICENSE" "$notices/THIRD_PARTY_NOTICES.md" "$assets/kujo-runtime-notices/"
+if [ -f "$notices/OPENSSL-LICENSE" ]; then
+    cp "$notices/OPENSSL-LICENSE" "$assets/kujo-runtime-notices/"
+fi
 cp overwatch LICENSE "$assets/"
 cp src/*.kujo "$assets/src/"
 cp ui/*.html ui/*.css ui/*.js "$assets/ui/"

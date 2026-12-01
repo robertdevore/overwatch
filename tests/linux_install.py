@@ -1,4 +1,5 @@
 """Exercise the extracted Linux installer and keep state across version changes."""
+import argparse
 import hashlib
 import json
 import os
@@ -12,8 +13,10 @@ import tempfile
 import time
 from urllib.request import Request, urlopen
 
+from event_feed import read_stream_page
 
-def verify(package):
+
+def verify(package, check_stream=False):
     with tempfile.TemporaryDirectory(prefix="Overwatch Linux install ") as directory:
         root = Path(directory)
         data = root / "User applications"
@@ -102,12 +105,30 @@ def verify(package):
                         time.sleep(0.1)
                 else:
                     raise AssertionError("The installed dashboard did not respond")
+                if check_stream:
+                    base = f"http://127.0.0.1:{port}"
+                    headers = {"X-Overwatch-Key": key_path.read_text().strip()}
+                    with urlopen(Request(base + "/api/v1/capabilities", headers=headers), timeout=5) as response:
+                        stream_path = json.load(response)["events"]["stream_path"]
+                    assert stream_path == "/api/v1/events/stream"
+                    with urlopen(Request(base + stream_path, headers=headers), timeout=7) as stream:
+                        assert stream.chunked and read_stream_page(stream)[0][0] == "checkpoint"
+                        run(launch, "register", "installed-stream", "Installed stream fixture", "computer", "linux-test")
+                        change, checkpoint = read_stream_page(stream)
+                        assert change[0] == "change" and change[2]["kind"] == "operational"
+                        assert checkpoint[0] == "checkpoint" and checkpoint[2]["sequence"] >= change[2]["sequence"]
             finally:
                 server.terminate()
                 server.wait(timeout=5)
     print("Linux install, manifest verification, upgrade, rollback and authenticated replay passed")
+    if check_stream:
+        print("Installed Linux dashboard delivered an authenticated live event after rollback")
 
 
 if __name__ == "__main__":
     assert sys.platform == "linux"
-    verify(Path(sys.argv[1]).resolve(strict=True))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("package", type=Path)
+    parser.add_argument("--stream", action="store_true")
+    args = parser.parse_args()
+    verify(args.package.resolve(strict=True), args.stream)
