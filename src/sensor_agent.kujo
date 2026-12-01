@@ -3,6 +3,7 @@ from src.observations import valid_identifier, valid_record
 from src.sensors import valid_modules, valid_token
 from src.sensor_wire import read_frame, send_frame
 from src.platform_capabilities import read_platform_capabilities
+from src.adapter_poll import run_native_poll
 
 func abort(message) {
     print(message)
@@ -25,11 +26,14 @@ if !valid_identifier(id) || !valid_identifier(host) || failed(port) || port<1024
     abort("Invalid sensor configuration")
 }
 platform := read_platform_capabilities()
-if platform["native_adapter"]!="ready" || !contains(["macos","linux"],platform["platform"]) {
+if platform["native_adapter"]!="ready" || !contains(["macos","linux","windows"],platform["platform"]) {
     abort("A supported native sensor adapter is required")
 }
 if platform["platform"]=="linux" && modules!=["network"] {
     abort("The Linux sensor adapter supports only the network module")
+}
+if platform["platform"]=="windows" && modules!=["network"] {
+    abort("The Windows sensor adapter supports only the network module")
 }
 adapter_name := platform["platform"]+"-host-v1"
 token := trim(secret)
@@ -86,12 +90,12 @@ func collect(db) {
     }
     stored := false
     for module in modules {
-        run := spawn_process(["./.build/workstation",module],{"timeout_ms":7000,"max_output_bytes":4096,"inherit_env":false})
-        if failed(run) || !run.success || run.stdout_truncated {
+        run := run_native_poll(module,{"timeout_ms":7000,"max_output_bytes":4096,"inherit_env":false})
+        if run["status"]!="ready" {
             continue
         }
-        adapter := parse_json(run.stdout)
-        if type(adapter)!="dict" || has_key(adapter,"status")==0 || adapter["status"]!="ready" || has_key(adapter,"rows")==0 || type(adapter["rows"])!="array" || len(adapter["rows"])>8 {
+        adapter := run["envelope"]
+        if adapter["status"]!="ready" || type(adapter["rows"])!="array" || len(adapter["rows"])>8 {
             continue
         }
         rows := []

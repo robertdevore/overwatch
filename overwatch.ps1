@@ -7,7 +7,8 @@ if (!$IsWindows) { throw 'Use ./overwatch on this platform.' }
 $command = if ($args.Count) { $args[0] } else { 'help' }
 $cliCommands = @('version', 'capabilities', 'init', 'status', 'demo', 'observations', 'verify',
     'diagnostics', 'radio-replay', 'timeline', 'synthetic-report', 'network-configuration', 'network-routes',
-    'dns-configuration', 'module-interfaces', 'module', 'module-interface', 'icmp-health', 'dns-health', 'availability', 'availability-disable')
+    'dns-configuration', 'module-interfaces', 'module', 'module-interface', 'icmp-health', 'dns-health', 'availability', 'availability-disable',
+    'sensors', 'sensor-enroll', 'sensor-rotate', 'sensor-revoke', 'sensor-readings')
 if ($command -eq 'help') {
     'Overwatch Windows headless preview'
     'auth-init | start | dashboard | init | demo | status | verify | capabilities | diagnostics | version'
@@ -17,10 +18,19 @@ if ($command -eq 'help') {
     'icmp-health | icmp-health authorize TARGET_IP REQUESTS | icmp-health disable'
     'dns-health | dns-health authorize RESOLVER_IP PORT ABSOLUTE_NAME A|AAAA | dns-health disable'
     'availability | availability icmp SERIES COUNT RANK | availability-disable icmp SERIES'
+    'sensors | sensor-readings MODULE | sensor-enroll ID LABEL SCOPE MODULES TOKEN_FILE | sensor-rotate ID TOKEN_FILE | sensor-revoke ID'
+    'sensor-listen PRIVATE_BIND PORT CERT_PEM KEY_PEM | sensor-agent ID HOST PORT CA_PEM CERT_SHA256 TOKEN_FILE network SECONDS [once]'
     exit 0
 }
-if ($command -notin (@('auth-init', 'start', 'dashboard', 'collect', 'desktop-session') + $cliCommands)) {
+if ($command -notin (@('auth-init', 'start', 'dashboard', 'collect', 'desktop-session', 'sensor-agent', 'sensor-listen') + $cliCommands)) {
     throw 'Run .\overwatch.ps1 help for the Windows preview commands.'
+}
+$sensorCounts = @{'sensors' = 1; 'sensor-readings' = 2; 'sensor-enroll' = 6; 'sensor-rotate' = 3; 'sensor-revoke' = 2; 'sensor-listen' = 5}
+if ($sensorCounts.ContainsKey($command) -and $args.Count -ne $sensorCounts[$command]) {
+    throw 'Run .\overwatch.ps1 help for the sensor arguments.'
+}
+if ($command -eq 'sensor-agent' -and ($args.Count -notin @(9, 10) -or ($args.Count -eq 10 -and $args[9] -cne 'once'))) {
+    throw 'Run .\overwatch.ps1 help for the sensor-agent arguments.'
 }
 if ($command -in @('auth-init', 'start', 'dashboard', 'desktop-session') -and $args.Count -ne 1) {
     throw "$command takes no arguments."
@@ -101,6 +111,16 @@ function Assert-OwnerOnly($Entry) {
     }
 }
 
+function Resolve-SensorFile([string] $Path, [switch] $Private) {
+    $entry = Get-Item -LiteralPath ([IO.Path]::GetFullPath($Path, $caller)) -Force
+    if ($entry -isnot [IO.FileInfo]) { throw 'Sensor credentials and TLS certificates must be regular files.' }
+    if ($Private) {
+        for ($parent = $entry.Directory; $null -ne $parent; $parent = $parent.Parent) { Assert-PlainPath $parent }
+        Assert-OwnerOnly $entry
+    }
+    return $entry.FullName
+}
+
 function Initialize-PrivateDirectory([string] $Path) {
     $directory = [IO.DirectoryInfo]::new($Path)
     for ($parent = $directory.Parent; $null -ne $parent; $parent = $parent.Parent) {
@@ -124,6 +144,19 @@ function Initialize-PrivateDirectory([string] $Path) {
 $directory = Initialize-PrivateDirectory $state
 foreach ($entry in $directory.EnumerateFileSystemInfos()) {
     Assert-OwnerOnly $entry
+}
+$arguments = @($args)
+switch ($command) {
+    'sensor-enroll' { $arguments[5] = Resolve-SensorFile $arguments[5] -Private }
+    'sensor-rotate' { $arguments[2] = Resolve-SensorFile $arguments[2] -Private }
+    'sensor-listen' {
+        $arguments[3] = Resolve-SensorFile $arguments[3]
+        $arguments[4] = Resolve-SensorFile $arguments[4] -Private
+    }
+    'sensor-agent' {
+        $arguments[4] = Resolve-SensorFile $arguments[4]
+        $arguments[6] = Resolve-SensorFile $arguments[6] -Private
+    }
 }
 $key = Join-Path $state 'dashboard-key'
 if ($command -eq 'auth-init') {
@@ -169,6 +202,9 @@ $settings = @{
     KUJO_HTTP_SERVER_READ_TIMEOUT_MS = '2500'
 }
 if ($desktopSession) { $settings['OVERWATCH_STOP_FILE'] = $null }
+if ($command -eq 'sensor-agent' -and !$env:KUJO_ALLOW_PRIVATE_NETWORK_DESTINATIONS) {
+    $settings['KUJO_ALLOW_PRIVATE_NETWORK_DESTINATIONS'] = '1'
+}
 $previous = @{}
 foreach ($name in $settings.Keys) {
     $previous[$name] = [Environment]::GetEnvironmentVariable($name)
@@ -197,8 +233,14 @@ try {
         } else {
             & $runtime @collectorArguments
         }
+    } elseif ($command -eq 'sensor-agent') {
+        $sensorArguments = $arguments[1..($arguments.Count - 1)]
+        & $runtime run --scheduler-no-timeout @permissions --allow-net-client src/sensor_agent.kujo -- @sensorArguments
+    } elseif ($command -eq 'sensor-listen') {
+        $sensorArguments = $arguments[1..($arguments.Count - 1)]
+        & $runtime run --scheduler-no-timeout @permissions --allow-net-server --allow-net-client src/sensor_receiver.kujo -- @sensorArguments
     } else {
-        & $runtime run @permissions src/cli.kujo -- @args
+        & $runtime run @permissions src/cli.kujo -- @arguments
     }
     $status = $LASTEXITCODE
 } finally {

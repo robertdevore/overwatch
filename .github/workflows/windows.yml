@@ -20,6 +20,7 @@ on:
       - 'tests/windows.py'
       - 'tests/windows_desktop.py'
       - 'tests/windows_install.py'
+      - 'tests/windows_sensors.py'
       - 'tests/browser.mjs'
       - 'tests/dns_health.py'
       - 'ui/**'
@@ -78,7 +79,10 @@ jobs:
           if (!(Test-Path -LiteralPath $browser -PathType Leaf)) { throw 'Chrome is unavailable.' }
           "OVERWATCH_BROWSER=$browser" >> $env:GITHUB_ENV
       - name: Qualify the Windows source checkout
-        run: python tests/windows.py ./overwatch.ps1
+        run: |
+          python tests/windows.py ./overwatch.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/windows_sensors.py ./overwatch.ps1
       - name: Package and qualify the Windows archive
         run: |
           $archive = Join-Path $env:RUNNER_TEMP 'Overwatch-windows-x64.zip'
@@ -89,6 +93,8 @@ jobs:
           python tests/windows_install.py (Join-Path $extract 'overwatch-windows')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/windows.py (Join-Path $extract 'overwatch-windows/overwatch.ps1')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/windows_sensors.py (Join-Path $extract 'overwatch-windows/overwatch.ps1')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/windows_desktop.py (Join-Path $extract 'overwatch-windows/overwatch.ps1') (Join-Path $extract 'overwatch-windows/Overwatch.exe')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
