@@ -44,8 +44,14 @@ def main():
                 db.execute("UPDATE modules SET last_attempt=NULL WHERE id='network'")
 
         def check_sample(loss, latency):
+            previous = settings()["results"]
+
+            def latest():
+                samples = settings()["results"]
+                return samples if samples != previous else None
+
             due()
-            results = wait_until(lambda: settings()["results"])
+            results = wait_until(latest)
             by_metric = {row["metric"]: row["value"] for row in results}
             assert len(by_metric) == len(results)
             assert by_metric["icmp_loss"] == loss, results
@@ -89,7 +95,17 @@ def main():
                 # Linux CI drops only this loopback destination inside a private namespace.
                 if isolated_drop:
                     put({**probe, "address": "127.0.0.2"})
+                    silent_series = settings()["probe"]["series"]
+                    rule = json.dumps({"series": silent_series, "required": 2, "priority": 3}).encode()
+                    expect(base, monitor, 200, key, rule)
                     check_sample(100, False)
+                    alerts_path = "/api/v1/alerts?source=local"
+                    assert not [row for row in expect(base, alerts_path, 200, key)
+                                if row["subject"] == silent_series]
+                    check_sample(100, False)
+                    alerts = [row for row in expect(base, alerts_path, 200, key)
+                              if row["subject"] == silent_series]
+                    assert len(alerts) == 1 and alerts[0]["state"] == "open"
                 else:
                     with socket.socket() as local:
                         try:
