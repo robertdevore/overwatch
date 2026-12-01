@@ -68,7 +68,8 @@ def verify(bundle):
         assert "owner-only" in run(install, "--directory", units, "--state", state, *agent, ok=False)
         token_file.chmod(0o600)
         assert "separate from the bundle" in run(install, "--directory", units, "--state", bundle / "state", *agent, ok=False)
-        assert "explicit private IPv4" in run(install, "--directory", units, "receiver", ident, "0.0.0.0", port, cert, key, ok=False)
+        for bind in ("0.0.0.0", "192.168.018.2", "10.2.4.1\n127.0.0.1"):
+            assert "explicit private IPv4" in run(install, "--directory", units, "receiver", ident, bind, port, cert, key, ok=False)
         agent_file = Path(run(install, "--directory", units, "--state", state, *agent))
         receiver_file = Path(run(install, "--directory", units, "--state", central["OVERWATCH_STATE"], *receiver))
         assert run(install, "--directory", units, "--state", state, *agent) == str(agent_file)
