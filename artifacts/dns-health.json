@@ -1,0 +1,36 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "2e49179a2a3c0c983efdb6cf53398a8b5fc2bcd7",
+  "implementation_commit": "e3bcee672e2771e902722c565344a4e8647cedd1",
+  "qualified_commit": "2392dbc8260c20613356293566d8daf99e64c7e5",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "kujo": "1.10.0",
+  "schema": 30,
+  "checks": {
+    "off_by_default_and_authenticated_current_local_settings": "pass",
+    "explicit_exact_ipv4_ipv6_loopback_targets": "pass",
+    "dns_address_alias_negative_empty_refused_and_silent_responses": "pass",
+    "separate_anonymous_series_and_numeric_latency": "pass",
+    "allowlist_skips_traffic_and_revocation_discards_inflight_result": "pass",
+    "redacted_audit_timeline_and_valid_evidence_digests": "pass",
+    "schema_29_upgrade_and_later_schema_rejection": "pass",
+    "private_settings_survive_backup_and_restore": "pass",
+    "chromium_authorization_and_disable_flow": "pass",
+    "intel_desktop_install_webkit_and_signed_archive": "pass"
+  },
+  "chromium_integration_wall_seconds": 91.607,
+  "isolated_dns_fixture_wall_seconds": 28.603,
+  "desktop_install_wall_seconds": 61.99,
+  "local_archive": {
+    "name": "Overwatch-macOS-x86_64-dns-health.tar.gz",
+    "bytes": 20647314,
+    "sha256": "58995c856bfe500510590bcb84b0f273997b7c276f85a1c525c0d39a4eab7b16",
+    "verified_files": 82
+  },
+  "eval": {
+    "run_id": "eval-d171321e-ec09-4cb8-b98e-0dde8e7fdf11",
+    "passed": 12,
+    "failed": 0,
+    "verdict": "pass"
+  }
+}
