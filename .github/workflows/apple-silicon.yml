@@ -26,6 +26,7 @@ on:
       - 'tests/maintenance.py'
       - 'tests/macos_sensor_service.py'
       - 'tests/sensors.py'
+      - 'tests/sensor_backlog.py'
       - 'ui/**'
   workflow_dispatch:
 
@@ -67,6 +68,8 @@ jobs:
         run: |
           node tests/event_feed.mjs
           ./scripts/build-native
+          python3 tests/sensors.py
+          python3 tests/sensor_backlog.py
           OVERWATCH_BROWSER='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' python3 tests/check.py
       - name: Build and qualify the extracted desktop bundle
         run: |

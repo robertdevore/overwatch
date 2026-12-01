@@ -119,11 +119,14 @@ def main():
                 assert json.loads(run(central, APP, "alerts", "sensor")) == []
                 receipt = message(context, port, frame, fragmented=True)
                 assert receipt["status"] == "accepted" and receipt["stored"] == 1 and receipt["modules"] == ["network"]
-                assert message(context, port, frame)["status"] == "duplicate"
+                assert receipt["accepts_pending_after_head"] is True
+                assert message(context, port, {**frame, "pending_after_head": 32})["status"] == "invalid"
+                assert message(context, port, {**frame, "other": 0})["status"] == "invalid"
+                assert message(context, port, {**frame, "pending_after_head": 7})["status"] == "duplicate"
                 assert message(context, port, {**frame, "payload": {**data, "observations": []}})["status"] == "sequence-conflict"
                 assert message(context, port, {**frame, "sequence": 3})["status"] == "sequence-conflict"
                 sensor = next(row for row in json.loads(run(central, APP, "sensors")) if row["id"] == "lab-one")
-                assert sensor["status"] == "online" and sensor["good_rows"] == 1 and "proof" not in sensor
+                assert sensor["status"] == "online" and sensor["good_rows"] == 1 and sensor["queue_depth"] == 1 and "proof" not in sensor
                 assert json.loads(run(central, APP, "observations", "network")) == []
                 assert len(json.loads(run(central, APP, "sensor-readings", "network"))) == 1
                 report = json.loads(run(central, APP, "brief", "sensor-health", "sensor", str(stamp-10), str(int(time.time())+1)))
@@ -148,7 +151,10 @@ def main():
                 run(central, APP, "sensor-rotate", "lab-one", rotated)
                 assert message(context, port, heartbeat)["status"] == "denied"
                 heartbeat["token"] = rotated_token
+                heartbeat["pending_after_head"] = 0
                 assert message(context, port, heartbeat)["status"] == "accepted"
+                contact = next(row for row in json.loads(run(central, APP, "sensors")) if row["id"] == "lab-one")
+                assert contact["queue_depth"] == 0
                 recovered, = json.loads(run(central, APP, "alerts", "sensor"))
                 assert recovered["id"] == incident["id"] and recovered["state"] == "resolved"
                 assert message(context, port, {**frame, "token": rotated_token})["status"] == "sequence-conflict"

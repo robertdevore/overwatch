@@ -113,63 +113,79 @@ func collect(db) {
     }
 }
 
-func deliver_head(db) {
-    queued := db_query(db,"SELECT seq,payload FROM outbox ORDER BY seq LIMIT 1",[])
-    if failed(queued) {
-        return "outbox-error"
-    }
-    if len(queued)==0 {
-        return "idle"
-    }
-    item := queued[0]
+func exchange_with_receiver(request) {
     socket := tcp_connect(host,port)
     if failed(socket) {
-        return "offline"
+        return {"status":"offline"}
     }
     tcp_set_timeouts(socket,1500,1500)
     stream := tls_upgrade_client(socket,host,{"min_version":"1.3","ca_pem":trust})
     if failed(stream) {
-        return "offline"
+        return {"status":"offline"}
     }
     peer := tls_info(stream)
     if failed(peer) || !peer["peer_verified"] || peer["peer_certificate_sha256"]!=pin {
         tls_close(stream)
-        return "untrusted-receiver"
+        return {"status":"untrusted-receiver"}
     }
-    request := {"version":1,"id":id,"token":token,"sequence":item["seq"],"sent_at":to_int(now()),"payload":parse_json(item["payload"])}
     if !send_frame(stream,request) {
         tls_close(stream)
-        return "offline"
+        return {"status":"offline"}
     }
     response := read_frame(stream)
     tls_close(stream)
     if len(response)==0 || has_key(response,"version")==0 || response["version"]!=1 || has_key(response,"status")==0 {
-        return "offline"
+        return {"status":"offline"}
+    }
+    return response
+}
+
+func delivery_frame(item) {
+    return {"version":1,"id":id,"token":token,"sequence":item["seq"],"sent_at":to_int(now()),"payload":parse_json(item["payload"])}
+}
+
+func deliver_head(db,report_pending) {
+    queued := db_query(db,"SELECT seq,payload,(SELECT count(*)-1 FROM outbox) AS pending FROM outbox ORDER BY seq LIMIT 1",[])
+    if failed(queued) {
+        return {"status":"outbox-error"}
+    }
+    if len(queued)==0 {
+        return {"status":"idle","report_pending":report_pending}
+    }
+    item := queued[0]
+    request := delivery_frame(item)
+    if report_pending {
+        request["pending_after_head"] = item["pending"]
+    }
+    response := exchange_with_receiver(request)
+    if report_pending && response["status"]=="invalid" {
+        # A reachable older receiver may have replaced one that supported reporting.
+        response = exchange_with_receiver(delivery_frame(item))
     }
     status := response["status"]
     if contains(["accepted","duplicate"],status) {
         if has_key(response,"sequence")==0 || response["sequence"]!=item["seq"] || failed(db_execute(db,"DELETE FROM outbox WHERE seq=?",[item["seq"]])) {
-            return "outbox-error"
+            return {"status":"outbox-error"}
         }
-        return "delivered"
+        return {"status":"delivered","report_pending":response["accepts_pending_after_head"]==true}
     }
-    if contains(["denied","scope-denied","observation-denied","sequence-conflict","clock-skew","invalid","retry","busy"],status) {
-        return status
+    if contains(["denied","scope-denied","observation-denied","sequence-conflict","clock-skew","invalid","retry","busy","untrusted-receiver"],status) {
+        return {"status":status}
     }
-    return "offline"
+    return {"status":"offline"}
 }
 
-func transmit(db) {
+func transmit(db,report_pending) {
     try {
-        return deliver_head(db)
+        return deliver_head(db,report_pending)
     } except err {
-        return "offline"
+        return {"status":"offline"}
     }
 }
 
 if len(argv)==9 {
     collect(db)
-    status := transmit(db)
+    status := transmit(db,false)["status"]
     print(to_json({"status":status}))
     if !contains(["delivered","idle"],status) {
         exit(1)
@@ -180,9 +196,12 @@ if len(argv)==9 {
 stop_file := env("OVERWATCH_STOP_FILE")
 delay := 2
 last_status := ""
+report_pending := false
 while stop_file=="" || !file_exists(stop_file) {
     collect(db)
-    status := transmit(db)
+    delivery := transmit(db,report_pending)
+    status := delivery["status"]
+    if has_key(delivery,"report_pending") { report_pending = delivery["report_pending"] }
     blocked := contains(["denied","scope-denied","sequence-conflict","observation-denied","invalid","untrusted-receiver"],status)
     level := env("OVERWATCH_LOG_LEVEL")
     if status!=last_status && !contains(["delivered","idle"],status) && (blocked || level!="error") {

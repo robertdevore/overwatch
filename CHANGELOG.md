@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Sensor agents and receivers negotiate delivery-time queue depth reporting while preserving queued payloads and legacy v1 compatibility.
 - Headless workstations can shut down cooperatively from a second terminal using `overwatch stop [PID]`.
 - Workstation configuration preflight reports effective numeric limits and logging settings, with redacted errors for invalid values.
 - macOS and Linux can acquire an explicit RTL-SDR spectrum snapshot and show uncalibrated receiver power in the local Radio view.

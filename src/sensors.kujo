@@ -86,8 +86,15 @@ func rejected(db,status) {
 }
 
 func validate_envelope(request) {
-    if type(request)!="dict" || len(request)!=6 {
+    if type(request)!="dict" || !contains([6,7],len(request)) {
         return false
+    }
+    if len(request)==7 {
+        if has_key(request,"pending_after_head")==0 { return false }
+        pending := request["pending_after_head"]
+        if type(pending)!="int" || pending<0 || pending>31 {
+            return false
+        }
     }
     for key in ["version","id","token","sequence","sent_at","payload"] {
         if has_key(request,key)==0 {
@@ -145,7 +152,7 @@ export func accept_sensor_message(db,request) {
     }
     if request["sequence"]==sensor["last_sequence"] && digest==sensor["last_digest"] {
         db_rollback(db)
-        return {"version":1,"status":"duplicate","sequence":request["sequence"],"modules":modules}
+        return {"version":1,"status":"duplicate","sequence":request["sequence"],"modules":modules,"accepts_pending_after_head":true}
     }
     if request["sequence"]!=sensor["last_sequence"]+1 {
         return rejected(db,"sequence-conflict")
@@ -188,9 +195,13 @@ export func accept_sensor_message(db,request) {
             }
         }
     }
-    saved := db_execute(db,"UPDATE sensors SET last_seen=?,last_sequence=?,last_digest=?,clock_offset=?,adapter=?,software=?,capabilities=?,queue_depth=?,good_rows=good_rows+?,limited_rows=limited_rows+? WHERE id=?",[stamp,request["sequence"],digest,offset,payload["adapter"],payload["software"],to_json(payload["modules"]),payload["queue_depth"],good,limited,id])
+    queue_depth := payload["queue_depth"]
+    if has_key(request,"pending_after_head") {
+        queue_depth = request["pending_after_head"]
+    }
+    saved := db_execute(db,"UPDATE sensors SET last_seen=?,last_sequence=?,last_digest=?,clock_offset=?,adapter=?,software=?,capabilities=?,queue_depth=?,good_rows=good_rows+?,limited_rows=limited_rows+? WHERE id=?",[stamp,request["sequence"],digest,offset,payload["adapter"],payload["software"],to_json(payload["modules"]),queue_depth,good,limited,id])
     if failed(saved) || !recover_sensor_contact(db,id,stamp) || failed(db_commit(db)) {
         return rejected(db,"retry")
     }
-    return {"version":1,"status":"accepted","sequence":request["sequence"],"modules":modules,"stored":good+limited,"expired":expired,"filtered":filtered}
+    return {"version":1,"status":"accepted","sequence":request["sequence"],"modules":modules,"stored":good+limited,"expired":expired,"filtered":filtered,"accepts_pending_after_head":true}
 }
