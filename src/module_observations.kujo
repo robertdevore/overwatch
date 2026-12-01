@@ -3,7 +3,7 @@ from src.store import failed
 const catalog = {
     "wifi":["signal","noise","channel","link_rate","channel_band","channel_width","phy_mode","security_mode"],
     "bluetooth":["advertisements","ble_seen","ble_rssi","ble_connectable"],
-    "network":["interfaces_up","receive_throughput","transmit_throughput","dns_resolution","dns_latency","icmp_latency","icmp_loss","sensor_contact_age","gateway_health","gateway_latency","gateway_loss","latency"],
+    "network":["interfaces_up","interface_state","receive_throughput","transmit_throughput","dns_resolution","dns_latency","icmp_latency","icmp_loss","sensor_contact_age","gateway_health","gateway_latency","gateway_loss","latency"],
     "radio":["power"]
 }
 

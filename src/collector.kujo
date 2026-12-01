@@ -52,9 +52,9 @@ func poll(db,previous,continuous) {
             health = result["status"]
             if health=="ready" {
                 envelope := result["envelope"]
-                if envelope["status"]=="ready" {
+                if contains(["ready","interface-selection-unavailable"],envelope["status"]) {
                     health = ingest_network_poll(db,envelope,interface,claim[0]["last_attempt"])
-                } else if contains(["interface-query-failed","interface-selection-unavailable"],envelope["status"]) {
+                } else if envelope["status"]=="interface-query-failed" {
                     health = envelope["status"]
                 } else {
                     health = "invalid-adapter-reading"

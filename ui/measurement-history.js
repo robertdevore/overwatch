@@ -2,7 +2,7 @@
 
 const historyCategoricalMetrics = new Set([
   "channel", "channel_band", "channel_width", "phy_mode", "security_mode",
-  "ble_seen", "ble_connectable", "gateway_health", "dns_resolution", "sensor_contact_age",
+  "ble_seen", "ble_connectable", "gateway_health", "interface_state", "dns_resolution", "sensor_contact_age",
 ]);
 
 function createMeasurementHistory({ seriesKey, time, inspect }) {

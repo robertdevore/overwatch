@@ -41,4 +41,6 @@ Open **Availability history** under Measurement history. Select **Live workstati
 
 Select **Live workstation** and the **Network** module to compare active-interface readings and ICMP reachability. Each cell also counts samples with no active interface or with some or all echo replies missing, so a recovery within the same time bucket leaves the earlier impairment visible. ICMP rows use opaque series labels.
 
+When a selected interface is missing, its matrix cell shows **Interface missing** and links to the retained observation. When an explicit state and an active-interface count describe the same poll, the matrix counts the state once. Older counts and counts collected with interface state disabled still contribute history.
+
 A Bluetooth miss means the registered device was not detected during that scan. Sensor contact reflects authenticated measurements or a recorded outage or recovery, so heartbeat-only traffic can leave a gap. Router cells report the configured gateway's monitored state. An empty cell means no sample was retained for that interval. Use alert history for policy-level availability decisions and recovery.

@@ -66,10 +66,13 @@ esac
             network = next(row for row in json.loads(run("status"))["modules"] if row["id"] == "network")
             assert network["health"] == health
         samples = json.loads(run("observations"))
-        assert {row["subject"] for row in samples} == {"workstation", "if-en7"} and len(samples) == 2
+        assert {row["subject"] for row in samples} == {"workstation", "if-en7", "if-en9"} and len(samples) == 4
+        states = {row["subject"]: row["value"] for row in samples if row["metric"] == "interface_state"}
+        assert states == {"if-en7": 2, "if-en9": 0}
+        assert all(row["metric"] == "interface_state" for row in samples if row["subject"] == "if-en9")
         run("module-interface", "network", "auto")
         run("collect", "once")
-        assert {row["subject"] for row in json.loads(run("observations"))} == {"workstation", "if-en7"}
+        assert {row["subject"] for row in json.loads(run("observations"))} == {"workstation", "if-en7", "if-en9"}
     print("Overwatch isolated adapter poll limits and interface selection passed")
 
 

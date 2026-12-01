@@ -183,7 +183,7 @@ button.topology-node { display: block; width: 100%; text-align: left; background
 #availability-table [data-state="interface-active"], #availability-table [data-state="echo-replied"],
 #availability-table [data-state="contact-observed"], #availability-table [data-state="contact-restored"] { border-color: var(--accent) }
 #availability-table [data-state="not-seen"], #availability-table [data-state="degraded"],
-#availability-table [data-state="interface-inactive"], #availability-table [data-state="no-echo"], #availability-table [data-state="echo-loss"],
+#availability-table [data-state="interface-missing"], #availability-table [data-state="interface-inactive"], #availability-table [data-state="no-echo"], #availability-table [data-state="echo-loss"],
 #availability-table [data-state="down"], #availability-table [data-state="contact-overdue"] { border-color: var(--warning) }
 
 .history-controls { align-items: end; margin-block: .4rem }

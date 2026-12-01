@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Network availability history distinguishes missing, inactive, and active selected interfaces.
+
 - Schema 32 adds optional ICMP interruption alerts with recovery and playback, plus a local network availability matrix.
 
 - Schema 31 adds opt-in IPv4 and IPv6 ICMP latency and packet-loss history for an explicitly authorized target.

@@ -75,6 +75,9 @@ export func valid_record(row, source) {
     if metric == "interfaces_up" && module == "network" {
         return unit == "count" && value >= 0 && type(value) == "int"
     }
+    if source=="local" && module=="network" && metric=="interface_state" {
+        return unit=="state" && type(value)=="int" && contains([0,1,2],value) && regex_match(row["subject"],"^if-[A-Za-z0-9_.-]{1,15}$")
+    }
     if source=="local" && module=="network" && contains(["receive_throughput","transmit_throughput"],metric) {
         return unit=="Mbps" && value>=0
     }
@@ -199,7 +202,19 @@ export func ingest_interface_poll(db,module,rows,identity,interface) {
 
 export func ingest_network_poll(db,envelope,interface,attempt) {
     rows := envelope["rows"]
-    if type(rows)!="array" || len(rows)!=1 || !valid_record(rows[0],"local") || rows[0]["metric"]!="interfaces_up" {
+    selected := type(interface)!="null"
+    if selected && !valid_interface_name(interface) {
+        return "invalid-adapter-reading"
+    }
+    if envelope["status"]=="interface-selection-unavailable" {
+        if !selected || envelope["version"]!=1 || envelope["interface"]!=interface ||
+            len(envelope)!=4 || type(rows)!="array" || len(rows)!=0 {
+            return "invalid-adapter-reading"
+        }
+        return save_poll(db,"network",[],null,interface,{"attempt":attempt,"counters":null,"state":0})
+    }
+    if envelope["status"]!="ready" || type(rows)!="array" || len(rows)!=1 || !valid_record(rows[0],"local") ||
+        rows[0]["metric"]!="interfaces_up" || (selected && rows[0]["value"]>1) {
         return "invalid-adapter-reading"
     }
     sample := null
@@ -209,7 +224,11 @@ export func ingest_network_poll(db,envelope,interface,attempt) {
             return "invalid-adapter-reading"
         }
     }
-    return save_poll(db,"network",rows,null,interface,{"attempt":attempt,"counters":sample})
+    state := null
+    if selected {
+        state = rows[0]["value"]+1
+    }
+    return save_poll(db,"network",rows,null,interface,{"attempt":attempt,"counters":sample,"state":state})
 }
 
 func save_poll(db,module,rows,identity,interface,network) {
@@ -217,7 +236,8 @@ func save_poll(db,module,rows,identity,interface,network) {
     if module=="wifi" {
         limit = 8
     }
-    if type(rows)!="array" || len(rows)==0 || len(rows)>limit {
+    missing_interface := type(network)!="null" && network["state"]==0
+    if type(rows)!="array" || (!missing_interface && len(rows)==0) || len(rows)>limit {
         return "invalid-adapter-reading"
     }
     seen := []
@@ -275,6 +295,17 @@ func save_poll(db,module,rows,identity,interface,network) {
             }
         }
     }
+    if type(network)!="null" && type(network["state"])=="int" {
+        if missing_interface {
+            stamp = to_int(network["attempt"])
+        }
+        state := {"module":"network","subject":subject,"metric":"interface_state","unit":"state","ts":stamp,
+            "quality":"good","value":network["state"]}
+        if !valid_record(state,"local") || !contains(["stored","duplicate","filtered"],store_measurement(db,state,"local","local")) {
+            db_rollback(db)
+            return "storage-error"
+        }
+    }
     if type(network)!="null" && configured[0]["retain_traffic"]==1 {
         rates := advance_traffic_cursor(db,network["counters"],configured[0]["interval_s"])
         if type(rates)=="null" {
@@ -299,6 +330,9 @@ func save_poll(db,module,rows,identity,interface,network) {
     if failed(db_commit(db)) {
         db_rollback(db)
         return "storage-error"
+    }
+    if missing_interface {
+        return "interface-selection-unavailable"
     }
     return "ready"
 }

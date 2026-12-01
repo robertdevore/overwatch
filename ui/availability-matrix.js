@@ -9,7 +9,7 @@ function createAvailabilityMatrix({ api, time, inspect }) {
   const body = table.tBodies[0];
   const sourceLabels = { local: "Registered Bluetooth", sensor: "Enrolled sensors", router: "Monitored gateways" };
   const stateLabels = {
-    "interface-active": "Interface active", "interface-inactive": "No active interface",
+    "interface-active": "Interface active", "interface-inactive": "No active interface", "interface-missing": "Interface missing",
     "echo-replied": "Echo replies", "echo-loss": "Partial echo loss", "no-echo": "No echo reply",
     seen: "Detected", "not-seen": "Not detected", online: "Online", degraded: "Degraded", down: "Down",
     "contact-observed": "Contact observed", "contact-restored": "Contact restored", "contact-overdue": "Contact overdue",

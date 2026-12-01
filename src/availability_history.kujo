@@ -10,8 +10,8 @@ export func availability_history(db,source,module,since,until,live,sensor,subjec
         "local":{"module":"bluetooth","condition":"o.metric='ble_seen' AND o.sensor='local'","clock":"o.ts",
             "state":"CASE o.value WHEN 1 THEN 'seen' ELSE 'not-seen' END",
             "registry":"SELECT 'local' AS sensor,'bt-'||id AS subject,label,revoked_at AS retired FROM bluetooth_equipment,bounds WHERE registered_at<=last AND (revoked_at IS NULL OR revoked_at>=first)"},
-        "local-network":{"module":"network","condition":"o.module='network' AND o.sensor='local' AND o.metric IN ('icmp_loss','interfaces_up')","clock":"o.ts",
-            "state":"CASE WHEN o.metric='interfaces_up' THEN CASE WHEN o.value>0 THEN 'interface-active' ELSE 'interface-inactive' END WHEN o.value=100 THEN 'no-echo' WHEN o.value>0 THEN 'echo-loss' ELSE 'echo-replied' END",
+        "local-network":{"module":"network","condition":"o.module='network' AND o.sensor='local' AND (o.metric IN ('icmp_loss','interface_state') OR (o.metric='interfaces_up' AND (o.subject='workstation' OR NOT EXISTS(SELECT 1 FROM observations i WHERE i.source=o.source AND i.module=o.module AND i.sensor=o.sensor AND i.subject=o.subject AND i.metric='interface_state' AND i.ts=o.ts AND i.ingested<last+1))))","clock":"o.ts",
+            "state":"CASE WHEN o.metric='interface_state' THEN CASE o.value WHEN 0 THEN 'interface-missing' WHEN 1 THEN 'interface-inactive' ELSE 'interface-active' END WHEN o.metric='interfaces_up' THEN CASE WHEN o.value>0 THEN 'interface-active' ELSE 'interface-inactive' END WHEN o.value=100 THEN 'no-echo' WHEN o.value>0 THEN 'echo-loss' ELSE 'echo-replied' END",
             "registry":"SELECT 'local' AS sensor,'icmp-'||generation AS subject,'ICMP path '||substr(generation,1,8) AS label,NULL AS retired FROM icmp_health,bounds WHERE live=1 UNION SELECT sensor,subject,CASE WHEN substr(subject,1,5)='icmp-' THEN 'ICMP path '||substr(subject,6,8) WHEN subject='workstation' THEN 'Workstation interfaces' ELSE 'Interface '||substr(subject,4) END,NULL FROM samples"},
         "sensor":{"module":"network","condition":"o.sensor=o.subject AND o.ingested>=first","clock":"CAST(o.ingested AS INTEGER)",
             "state":"CASE WHEN o.metric!='sensor_contact_age' THEN 'contact-observed' WHEN o.value=0 THEN 'contact-restored' ELSE 'contact-overdue' END",
@@ -36,7 +36,7 @@ export func availability_history(db,source,module,since,until,live,sensor,subjec
         "ORDER BY label COLLATE NOCASE,sensor,subject LIMIT 51), " +
         "ranked AS (SELECT s.*, CAST((observed_at-first)/width AS INTEGER) AS bucket, " +
         "ROW_NUMBER() OVER (PARTITION BY s.sensor,s.subject,CAST((observed_at-first)/width AS INTEGER) ORDER BY observed_at DESC,seq DESC) AS rank, " +
-        "COUNT(*) OVER bucket_series AS samples, SUM(CASE WHEN s.state IN ('interface-inactive','echo-loss','no-echo') THEN 1 ELSE 0 END) OVER bucket_series AS impairments " +
+        "COUNT(*) OVER bucket_series AS samples, SUM(CASE WHEN s.state IN ('interface-missing','interface-inactive','echo-loss','no-echo') THEN 1 ELSE 0 END) OVER bucket_series AS impairments " +
         "FROM samples s JOIN roster r ON r.sensor=s.sensor AND r.subject=s.subject CROSS JOIN bounds " +
         "WHERE r.retired IS NULL OR s.observed_at<=r.retired " +
         "WINDOW bucket_series AS (PARTITION BY s.sensor,s.subject,CAST((observed_at-first)/width AS INTEGER))) " +

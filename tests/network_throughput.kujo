@@ -1,4 +1,5 @@
 from src.store import connection, failed, migrate
+from src.availability_history import availability_history
 from src.service import configure_module
 from src.module_interfaces import configure_module_interface
 from src.module_observations import configure_module_observations
@@ -11,7 +12,7 @@ start := to_int(now())-200
 
 func poll(offset,count,counters) {
     reading := {"module":"network","subject":"workstation","metric":"interfaces_up","unit":"count","ts":start+offset,"value":count,"quality":"good"}
-    result := {"rows":[reading]}
+    result := {"status":"ready","rows":[reading]}
     if type(counters)!="null" {
         result["counters"] = counters
     }
@@ -61,6 +62,23 @@ assert(ingest_network_poll(db,poll(180,1,counters(2,200000,c)),"en7",null)=="rea
 assert(len(db_query(db,"SELECT id FROM network_traffic_cursor",[]))==0,"counts-only mode does not write raw counters")
 assert(configure_module_observations(db,"network",null)=="updated","resume network series")
 assert(ingest_network_poll(db,poll(185,1,counters(2,205000,c)),"en7",null)=="ready" && len(throughput(185))==0,"resume seeds a new interval")
+assert(ingest_network_poll(db,poll(186,0,null),"en7",null)=="ready","observe present but inactive")
+assert(ingest_network_poll(db,poll(187,1,counters(2,207000,c)),"en7",null)=="ready","seed before interface removal")
+absent := {"status":"interface-selection-unavailable","version":1,"interface":"en7","rows":[]}
+assert(!failed(db_execute(db,"UPDATE modules SET last_attempt=? WHERE id='network'",[start+188])),"claim missing interface poll")
+assert(ingest_network_poll(db,absent,"en7",start+187)=="selection-changed","stale missing-interface claim has no effect")
+assert(ingest_network_poll(db,absent,"en7",start+188)=="interface-selection-unavailable","record selected interface absent")
+assert(len(db_query(db,"SELECT id FROM network_traffic_cursor",[]))==0,"missing selected interface clears rate cursor")
+assert(ingest_network_poll(db,poll(196,1,counters(2,216000,c)),"en7",start+188)=="ready" && len(throughput(196))==0,"reappearance reseeds throughput")
+states := db_query(db,"SELECT value FROM observations WHERE subject='if-en7' AND metric='interface_state' AND ts>=? ORDER BY ts",[start+186])
+assert(len(states)==4 && states[0]["value"]==1 && states[1]["value"]==2 && states[2]["value"]==0 && states[3]["value"]==2,"retain exact selected interface state")
+history := availability_history(db,"local","network",start+185,to_int(now()),true,"local","if-en7")
+assert(len(history["rows"])==1 && contains(to_json(history),"interface-missing"),"matrix links missing interface evidence")
+total := 0
+for cell in history["rows"][0]["cells"] {
+    total = total+cell["samples"]
+}
+assert(total==5,"prefer selected state to fallback count once per poll")
 assert(configure_module(db,"network",0,15)=="updated","disable local network collection")
 assert(len(db_query(db,"SELECT id FROM network_traffic_cursor",[]))==0,"disable clears counters")
 print("Overwatch passive network throughput checks passed")

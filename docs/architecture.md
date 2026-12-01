@@ -117,6 +117,8 @@ The first poll seeds the comparison. Changes to the active interface set, interf
 
 ## Local network configuration
 
+When a Network collection interface is selected, history records `interface_state` as 0 for missing, 1 for present with no active IP link, or 2 for active. A complete local enumeration can establish that the selected interface is missing. Adapter failures and incomplete reads keep the interval unsampled. Missing readings use the collector's poll time and reset the throughput comparison. The existing interface count remains available when the adapter observes the interface. The observation allowlist can disable either metric independently.
+
 Open **Network → Local network configuration** in the current workstation view or run `./overwatch network-configuration`. The adapter reads IPv4 and IPv6 address and mask information using `getifaddrs`. Its link labels reflect the up and running flags. Default gateway and primary DNS settings come from the system's global network configuration. The resolver and routing tables are available separately in the same view.
 
 The snapshot holds up to 32 interfaces, eight addresses per interface, one default gateway per address family, eight DNS servers, and eight search domains. A missing or non-contiguous mask leaves the prefix length unset. A display-limit notice distinguishes truncated output. The snapshot is read on demand and cleared in the dashboard when its panel closes, the view changes, or the dashboard locks. Addresses, gateways, and resolver details stay outside evidence retention, reports, and exports.
