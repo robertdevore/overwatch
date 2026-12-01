@@ -3,7 +3,8 @@ from src.adapter_poll import run_native_poll
 export func read_platform_capabilities() {
     if env("OVERWATCH_NATIVE_PLATFORM")=="windows-x64-preview" {
         return {"platform":"windows","architecture":"x86_64","native_adapter":"adapter-unavailable","features":[
-            {"label":"Local dashboard and synthetic replay","status":"experimental","requirement":"Windows Kujo runtime and private state directory"},
+            {"label":"Read-only dashboard and synthetic replay","status":"experimental","requirement":"Windows Kujo runtime and private state directory"},
+            {"label":"Dashboard changes","status":"unsupported","requirement":"Windows routed request body support"},
             {"label":"Native workstation collection","status":"unsupported","requirement":"Windows native adapters and collector qualification"}
         ]}
     }

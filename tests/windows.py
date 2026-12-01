@@ -1,4 +1,5 @@
 """Qualify the native Windows runtime, private state, and loopback dashboard."""
+from contextlib import closing
 import json
 import os
 from pathlib import Path
@@ -50,7 +51,7 @@ def verify(launcher):
         cli("demo")
         evidence = json.loads(cli("verify")[0])
         assert evidence["verified"] > 0
-        with sqlite3.connect(state / "overwatch.sqlite") as db:
+        with closing(sqlite3.connect(state / "overwatch.sqlite")) as db:
             assert db.execute("PRAGMA quick_check").fetchone() == ("ok",)
             assert db.execute("SELECT count(*) FROM observations WHERE source='local'").fetchone() == (0,)
             assert db.execute("SELECT count(*) FROM observations WHERE source='synthetic'").fetchone()[0] > 0
@@ -86,7 +87,9 @@ def verify(launcher):
                 assert request("api/v1/diagnostics", 200, authorized=True)["platform"] == capability
                 assert request("api/v1/observations?source=synthetic", 200, authorized=True)
                 request("api/v1/dashboard-layouts", 401, body=b'{}')
-                request("api/v1/dashboard-layouts", 400, authorized=True, body=b'{}')
+                assert request("api/v1/dashboard-layouts", 405, authorized=True, body=b'{}') == {
+                    "error": "The Windows preview dashboard is read-only."
+                }
                 assert request("api/v1/dashboard-layouts", 200, authorized=True) == {"revision": 0, "preferences": None}
             finally:
                 subprocess.run(["taskkill", "/PID", str(server.pid), "/T", "/F"], stdout=subprocess.DEVNULL,

@@ -150,6 +150,9 @@ func authorize_write(req) {
     if !authorized(req) {
         return denied()
     }
+    if env("OVERWATCH_NATIVE_PLATFORM")=="windows-x64-preview" {
+        return set_header(respond(405,{"error":"The Windows preview dashboard is read-only."}),"Allow","GET")
+    }
     if header(req, "content-type") != "application/json" {
         return respond(415, {"error":"Expected application/json"})
     }
