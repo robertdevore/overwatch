@@ -1,6 +1,6 @@
 """Bounded workload on an isolated workstation, sensor and loopback dashboard."""
 import argparse
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, contextmanager, suppress
 import hashlib
 import json
 import math
@@ -15,6 +15,7 @@ import ssl
 import statistics
 import subprocess
 import tempfile
+from threading import Thread
 import time
 
 from check import APP, ROOT, expect, run
@@ -33,29 +34,49 @@ def free_port():
 
 @contextmanager
 def service(env, *args):
-    with tempfile.TemporaryFile() as log, subprocess.Popen(
-        [APP, *args], cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT
+    output, writer = socket.socketpair()
+    tail = bytearray()
+
+    def drain_output():
+        while chunk := output.recv(4096):
+            tail.extend(chunk)
+            del tail[:-4096]
+
+    with output, writer, subprocess.Popen(
+        [APP, *args], cwd=ROOT, env=env, stdout=writer, stderr=subprocess.STDOUT
     ) as process:
+        writer.close()
+        reader = Thread(target=drain_output)
+        reader.start()
+        code = None
         try:
-            yield process
+            try:
+                yield process
+            finally:
+                code = process.poll()
+                try:
+                    if code is None:
+                        process.terminate()
+                        try:
+                            process.wait(timeout=15)
+                        except subprocess.TimeoutExpired:
+                            process.kill()
+                            process.wait(timeout=5)
+                            raise
+                finally:
+                    reader.join(timeout=1)
+                    if reader.is_alive():
+                        # A surviving descendant may still hold the write end.
+                        with suppress(OSError):
+                            output.shutdown(socket.SHUT_RD)
+                        reader.join()
         except Exception as error:
-            code = process.poll()
             if code is not None:
-                log.seek(max(0, log.seek(0, os.SEEK_END) - 4096))
-                detail = log.read().decode("utf-8", errors="replace").strip()
+                detail = tail.decode("utf-8", errors="replace").strip()
                 raise AssertionError(
                     f"{args[0]} exited with status {code}; last 4 KiB of output:\n{detail}"
                 ) from error
             raise
-        finally:
-            if process.poll() is None:
-                process.terminate()
-                try:
-                    process.wait(timeout=15)
-                except subprocess.TimeoutExpired:
-                    process.kill()
-                    process.wait(timeout=5)
-                    raise
 
 
 def ready(process, check):

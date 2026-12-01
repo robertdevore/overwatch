@@ -144,7 +144,7 @@ run_dashboard() {
 }
 
 supervisor_event() {
-    if [ "$1" != OW-SENSOR-EXIT ] && message=$("$project/overwatch" supervisor-event "$1" 2>/dev/null); then
+    if message=$("$project/overwatch" supervisor-event "$1" 2>/dev/null); then
         if [ -n "$message" ]; then
             printf '%s\n' "$message" >&2
         fi
@@ -304,7 +304,7 @@ supervise() {
         wait "$collector_pid" 2>/dev/null || child_status=$?
         collector_pid=""
         if [ "$mode" = sensor ]; then
-            supervisor_event OW-SENSOR-EXIT
+            printf '{"schema":"overwatch.operational-log/v1","level":"error","code":"OW-SENSOR-EXIT","component":"supervisor","exit_status":%s}\n' "$child_status" >&2
             exit 1
         fi
         case "$child_status" in
