@@ -2,7 +2,8 @@
 param(
     [Parameter(Mandatory)] [string] $Destination,
     [Parameter(Mandatory)] [string] $Runtime,
-    [Parameter(Mandatory)] [string] $Notices
+    [Parameter(Mandatory)] [string] $Notices,
+    [switch] $Desktop
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -31,6 +32,16 @@ try {
         Copy-Item -LiteralPath $native -Destination (Join-Path $bundle '.build')
     }
     Copy-Item -LiteralPath $runtimePath -Destination (Join-Path $bundle 'kujo.exe')
+    if ($Desktop) {
+        $executable = Join-Path $project '.build/Overwatch.exe'
+        if (!(Test-Path -LiteralPath $executable -PathType Leaf)) { throw 'Run scripts/build-windows.ps1 -Desktop first.' }
+        Copy-Item -LiteralPath $executable -Destination $bundle
+        $webviewNotices = Join-Path $bundle 'webview2-notices'
+        $null = [IO.Directory]::CreateDirectory($webviewNotices)
+        foreach ($name in @('LICENSE.txt', 'NOTICE.txt')) {
+            Copy-Item -LiteralPath (Join-Path $project ".build/webview2-notices/$name") -Destination $webviewNotices
+        }
+    }
     foreach ($name in @('overwatch.ps1', 'LICENSE')) {
         Copy-Item -LiteralPath (Join-Path $project $name) -Destination $bundle
     }

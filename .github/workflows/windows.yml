@@ -10,6 +10,7 @@ on:
       - 'adapters/windows_icmp.c'
       - 'adapters/windows_resources.c'
       - 'adapters/windows_supervisor.c'
+      - 'desktop/windows.cpp'
       - 'scripts/build-windows.ps1'
       - 'fixtures/**'
       - 'overwatch.ps1'
@@ -65,8 +66,10 @@ jobs:
           "OVERWATCH_WINDOWS_KUJO=$($exe[0].FullName)" >> $env:GITHUB_ENV
           "OVERWATCH_WINDOWS_NOTICES=$runtime" >> $env:GITHUB_ENV
           $exe[0].DirectoryName >> $env:GITHUB_PATH
-      - name: Build the native Windows adapter and supervisor
-        run: ./scripts/build-windows.ps1
+      - name: Build the Windows desktop and native services
+        run: ./scripts/build-windows.ps1 -Desktop
+      - name: Open the source command center in WebView2
+        run: python tests/windows_desktop.py ./overwatch.ps1 ./.build/Overwatch.exe
       - name: Select the installed Chromium browser
         run: |
           $browser = Join-Path $env:ProgramFiles 'Google/Chrome/Application/chrome.exe'
@@ -79,13 +82,13 @@ jobs:
       - name: Package and qualify the Windows archive
         run: |
           $archive = Join-Path $env:RUNNER_TEMP 'Overwatch-windows-x64.zip'
-          ./scripts/package-windows.ps1 $archive $env:OVERWATCH_WINDOWS_KUJO $env:OVERWATCH_WINDOWS_NOTICES
+          ./scripts/package-windows.ps1 $archive $env:OVERWATCH_WINDOWS_KUJO $env:OVERWATCH_WINDOWS_NOTICES -Desktop
           $extract = Join-Path $env:RUNNER_TEMP 'overwatch-win-extracted'
           Expand-Archive -LiteralPath $archive -DestinationPath $extract
           $env:PATH = ($env:PATH.Split(';') | Where-Object { $_ -ne (Split-Path -Parent $env:OVERWATCH_WINDOWS_KUJO) }) -join ';'
           python tests/windows.py (Join-Path $extract 'overwatch-windows/overwatch.ps1')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python tests/windows_desktop.py (Join-Path $extract 'overwatch-windows/overwatch.ps1')
+          python tests/windows_desktop.py (Join-Path $extract 'overwatch-windows/overwatch.ps1') (Join-Path $extract 'overwatch-windows/Overwatch.exe')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-FileHash -LiteralPath $archive -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

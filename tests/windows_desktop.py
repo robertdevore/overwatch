@@ -127,3 +127,17 @@ def qualify(launcher):
 if __name__ == "__main__":
     assert sys.platform == "win32"
     qualify(Path(sys.argv[1]).resolve(strict=True))
+    if len(sys.argv) == 3:
+        executable = Path(sys.argv[2]).resolve(strict=True)
+        with tempfile.TemporaryDirectory(prefix="Overwatch native desktop ") as folder:
+            state = Path(folder) / "private state"
+            env = dict(os.environ, OVERWATCH_STATE=str(state),
+                       WEBVIEW2_BROWSER_EXECUTABLE_FOLDER=str(Path(folder) / "ignored"))
+            result = subprocess.run([executable, "--smoke"], cwd=folder, env=env,
+                                    capture_output=True, text=True, timeout=52)
+            assert result.returncode == 0, (result.returncode, result.stdout, result.stderr)
+            assert not (state / "dashboard-key").exists()
+            with closing(sqlite3.connect(state / "overwatch.sqlite")) as db:
+                codes = {row[0] for row in db.execute("SELECT code FROM operational_log")}
+            assert {"OW-COLLECTOR-STARTED", "OW-COLLECTOR-STOPPED"} <= codes, codes
+        print("Windows native WebView2 command center unlocked and stopped its private service")

@@ -146,6 +146,9 @@ if ($command -in @('start', 'dashboard', 'desktop-session')) {
     if (!$desktopSession -and !(Test-Path -LiteralPath $key -PathType Leaf)) { throw 'Run .\overwatch.ps1 auth-init first.' }
     $null = Initialize-PrivateDirectory (Join-Path $state 'request-spool')
 }
+if ($desktopSession) {
+    $null = Initialize-PrivateDirectory (Join-Path $state 'desktop-webview')
+}
 if ($command -in @('start', 'collect', 'desktop-session')) {
     try {
         $system = Get-CimInstance -ClassName Win32_OperatingSystem -Property LastBootUpTime -OperationTimeoutSec 3
