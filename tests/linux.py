@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import platform
 import socket
 import sqlite3
 import subprocess
@@ -22,7 +23,8 @@ def verify(root, launcher, native, env):
         return json.loads(result.stdout) if expected == 0 else None
 
     caps = cli("capabilities")
-    assert caps["platform"] == "linux" and caps["architecture"] == "x86_64" and caps["native_adapter"] == "ready"
+    architecture = {"aarch64": "arm64", "x86_64": "x86_64"}[platform.machine()]
+    assert caps["platform"] == "linux" and caps["architecture"] == architecture and caps["native_adapter"] == "ready"
     assert [row["status"] for row in caps["features"]].count("experimental") == 1
     assert all(row["status"] == "unsupported" for row in caps["features"][1:])
     state = Path(env["OVERWATCH_STATE"])

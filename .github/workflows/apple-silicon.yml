@@ -1,0 +1,58 @@
+name: Apple Silicon desktop qualification
+
+on:
+  push:
+    branches: [main, 'codex/**']
+    paths:
+      - '.github/workflows/apple-silicon.yml'
+      - 'adapters/**'
+      - 'desktop/**'
+      - 'fixtures/**'
+      - 'overwatch'
+      - 'scripts/**'
+      - 'src/**'
+      - 'tests/desktop.py'
+      - 'ui/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos-arm64:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify Kujo 1.10.0
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          runtime="$RUNNER_TEMP/overwatch-kujo"
+          mkdir "$runtime"
+          archive=kujo-v1.10.0-macos-arm64.tar.gz
+          curl -fsSL --retry 3 "https://github.com/kujolang/kujo/releases/download/v1.10.0/$archive" -o "$runtime/$archive"
+          printf '%s  %s\n' cd6b03b2b59e1396452b7210e9fb83b47107efd69afd3722d79ff33e4c181900 "$runtime/$archive" | shasum -a 256 -c -
+          tar -xzf "$runtime/$archive" -C "$runtime"
+          "$runtime/kujo" --version
+          printf 'OVERWATCH_PACKAGE_KUJO=%s\n' "$runtime/kujo" >> "$GITHUB_ENV"
+      - name: Build and qualify the extracted desktop bundle
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/Overwatch.app"
+          archive="$RUNNER_TEMP/Overwatch-macos-arm64.zip"
+          ./scripts/package-macos "$app"
+          for binary in Contents/MacOS/Overwatch Contents/MacOS/kujo Contents/Resources/Overwatch/.build/workstation; do
+            test "$(lipo -archs "$app/$binary")" = arm64
+          done
+          ditto -c -k --keepParent "$app" "$archive"
+          ditto -x -k "$archive" "$RUNNER_TEMP/extracted"
+          python3 tests/desktop.py "$RUNNER_TEMP/extracted/Overwatch.app" --install
+          shasum -a 256 "$archive"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Overwatch-macos-arm64
+          path: ${{ runner.temp }}/Overwatch-macos-arm64.zip
+          if-no-files-found: error

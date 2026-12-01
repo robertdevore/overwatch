@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import platform
 import plistlib
 import signal
 import subprocess
@@ -51,6 +52,15 @@ def main():
         env = dict(os.environ, PATH="/usr/bin:/bin:/usr/sbin:/sbin", OVERWATCH_STATE=str(state))
         env.pop("OVERWATCH_DESKTOP_KEY", None)
         assert run([cli, "version"], env).strip() == "0.1.0"
+        capabilities = json.loads(run([cli, "capabilities"], env))
+        assert capabilities["platform"] == "macos" and capabilities["architecture"] == platform.machine()
+        assert capabilities["native_adapter"] == "ready"
+        configuration = json.loads(run([cli, "network-configuration"], env))
+        assert configuration["status"] == "ready"
+        assert all(row["name"] != "lo0" for row in configuration["interfaces"])
+        routes = json.loads(run([cli, "network-routes"], env))
+        assert routes["status"] == "ready"
+        assert not (state / "overwatch.sqlite").exists()
         assert json.loads(run([cli, "init"], env))["status"] == "ready"
         assert json.loads(run([cli, "demo"], env))["status"] == "synthetic replay loaded"
         assert json.loads(run([cli, "verify"], env))["verified"] == 36

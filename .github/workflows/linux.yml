@@ -9,8 +9,21 @@ permissions:
   contents: read
 
 jobs:
-  linux-x64:
-    runs-on: ubuntu-24.04
+  linux:
+    name: Linux ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            machine: x86_64
+            runner: ubuntu-24.04
+            sha256: a2ad3ebb599ef860281f3b30fa229586c2131b1cdd3bffba636ae8cb256b967a
+          - arch: arm64
+            machine: aarch64
+            runner: ubuntu-24.04-arm
+            sha256: 8bb5ff20076ac268d8d6f7622d569bf4ae61b180ff67f40ffd53e54f147980f9
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -19,12 +32,13 @@ jobs:
       - name: Verify Kujo 1.10.0 and prepare native tools
         run: |
           set -euo pipefail
+          test "$(uname -m)" = "${{ matrix.machine }}"
           runtime="$RUNNER_TEMP/overwatch-kujo"
           mkdir "$runtime"
           release=https://github.com/kujolang/kujo/releases/download/v1.10.0
-          archive=kujo-v1.10.0-linux-x64.tar.gz
+          archive=kujo-v1.10.0-linux-${{ matrix.arch }}.tar.gz
           curl -fsSL --retry 3 "$release/$archive" -o "$runtime/$archive"
-          printf '%s  %s\n' a2ad3ebb599ef860281f3b30fa229586c2131b1cdd3bffba636ae8cb256b967a "$runtime/$archive" | sha256sum -c -
+          printf '%s  %s\n' '${{ matrix.sha256 }}' "$runtime/$archive" | sha256sum -c -
           tar -xzf "$runtime/$archive" -C "$runtime"
           curl -fsSL --retry 3 "$release/THIRD_PARTY_NOTICES.md" -o "$runtime/THIRD_PARTY_NOTICES.md"
           curl -fsSL --retry 3 https://raw.githubusercontent.com/kujolang/kujo/v1.10.0/LICENSE -o "$runtime/LICENSE"
@@ -41,13 +55,13 @@ jobs:
           python3 tests/linux.py
       - name: Package and qualify the Linux archive
         run: |
-          archive="$RUNNER_TEMP/Overwatch-linux-x64.tar.gz"
+          archive="$RUNNER_TEMP/Overwatch-linux-${{ matrix.arch }}.tar.gz"
           ./scripts/package-linux "$archive"
           tar -xzf "$archive" -C "$RUNNER_TEMP"
           python3 tests/linux.py "$RUNNER_TEMP/overwatch-linux"
           sha256sum "$archive"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Overwatch-linux-x64
-          path: ${{ runner.temp }}/Overwatch-linux-x64.tar.gz
+          name: Overwatch-linux-${{ matrix.arch }}
+          path: ${{ runner.temp }}/Overwatch-linux-${{ matrix.arch }}.tar.gz
           if-no-files-found: error
