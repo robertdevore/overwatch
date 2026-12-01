@@ -51,7 +51,7 @@ try {
             [IO.Compression.ZipFile]::ExtractToDirectory($package, $sdk)
             $include = Join-Path $sdk 'build/native/include'
             $loader = Join-Path $sdk 'build/native/x64/WebView2LoaderStatic.lib'
-            & cl.exe /nologo /std:c++20 /EHsc /utf-8 /W4 /WX /O2 /MT /DUNICODE /D_UNICODE "/I$include" /Fo.build/windows-desktop.obj /Fe.build/Overwatch.exe desktop/windows.cpp $loader /link /SUBSYSTEM:WINDOWS bcrypt.lib winhttp.lib ws2_32.lib ole32.lib oleaut32.lib shell32.lib shlwapi.lib version.lib user32.lib gdi32.lib uuid.lib
+            & cl.exe /nologo /std:c++20 /EHsc /utf-8 /W4 /WX /O2 /MT /DUNICODE /D_UNICODE "/I$include" /Fo.build/windows-desktop.obj /Fe.build/Overwatch.exe desktop/windows.cpp $loader /link /SUBSYSTEM:WINDOWS advapi32.lib bcrypt.lib winhttp.lib ws2_32.lib ole32.lib oleaut32.lib shell32.lib shlwapi.lib version.lib user32.lib gdi32.lib uuid.lib
             if ($LASTEXITCODE -ne 0) { throw 'Windows desktop compilation failed.' }
             $notices = Join-Path $project '.build/webview2-notices'
             $null = [IO.Directory]::CreateDirectory($notices)
