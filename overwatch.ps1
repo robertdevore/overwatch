@@ -33,6 +33,7 @@ $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
 $aclExtensions = [System.IO.FileSystemAclExtensions]
 $sections = [System.Security.AccessControl.AccessControlSections]'Owner,Access'
 $sidType = [System.Security.Principal.SecurityIdentifier]
+$administrators = [System.Security.Principal.SecurityIdentifier]::new('BuiltinAdministratorsSid', $null)
 $caller = (Get-Location).ProviderPath
 $state = if ($env:OVERWATCH_STATE) {
     [IO.Path]::GetFullPath($env:OVERWATCH_STATE, $caller)
@@ -53,8 +54,10 @@ function Assert-OwnerOnly($Entry) {
     Assert-PlainPath $Entry
     $security = $aclExtensions::GetAccessControl($Entry, $sections)
     $rules = $security.GetAccessRules($true, $true, $sidType)
-    if ($security.GetOwner($sidType) -ne $identity -or !$rules.Count -or
-        ($rules | Where-Object { $_.IdentityReference -ne $identity })) {
+    $owner = $security.GetOwner($sidType)
+    # An elevated Windows token can default the owner of a created file to Administrators.
+    $trustedOwner = $owner -eq $identity -or ($Entry -is [IO.FileInfo] -and $owner -eq $administrators)
+    if (!$trustedOwner -or !$rules.Count -or ($rules | Where-Object { $_.IdentityReference -ne $identity })) {
         throw "Overwatch state access must be limited to its owner: $($Entry.FullName)"
     }
 }
@@ -87,8 +90,14 @@ $key = Join-Path $state 'dashboard-key'
 if ($command -eq 'auth-init') {
     $text = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLowerInvariant()
     $bytes = [Text.Encoding]::ASCII.GetBytes($text + "`n")
-    $file = [IO.File]::Open($key, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
-    try { $file.Write($bytes, 0, $bytes.Length) } finally { $file.Dispose() }
+    $temporary = Join-Path $state ".key-$([Guid]::NewGuid().ToString('N'))"
+    try {
+        $file = [IO.File]::Open($temporary, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+        try { $file.Write($bytes, 0, $bytes.Length) } finally { $file.Dispose() }
+        [IO.File]::Move($temporary, $key)
+    } finally {
+        [IO.File]::Delete($temporary)
+    }
     Write-Output $key
     exit 0
 }
