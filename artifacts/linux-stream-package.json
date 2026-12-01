@@ -48,5 +48,20 @@
     "windows_prior_source_run": 46674252316,
     "status": "GitHub blocked these jobs before execution due to account payments or spending limits."
   },
-  "remaining": ["GTK and WebKitGTK desktop streaming", "Stream-enabled packages on Linux ARM64, Apple Silicon and Windows", "Verification on physical platforms and additional Linux distributions"]
+  "remaining": ["GTK and WebKitGTK desktop streaming", "Stream-enabled packages on Linux ARM64, Apple Silicon and Windows", "Verification on physical platforms and additional Linux distributions"],
+  "waterfall_and_request_limit": {
+    "application_commit": "239a30c076a58d118ed727e93eaa04313186bae4",
+    "archive": "Overwatch-linux-x64-stream-239a30c.tar.gz",
+    "bytes": 11461540,
+    "sha256": "601f0a16baacaa1cdf64d7a7ebe195a813252d4796eb3c605b348cbc8bb02e21",
+    "bundled_kujo_sha256": "f89f02f7447f60793b3898a1fd043d5454b66e1415cdfdc60e0e5d96ddc62de2",
+    "platform": "Ubuntu 24.04.4 LTS x86-64 in Colima, running as an unprivileged user.",
+    "highest_referenced_native_adapter_glibc_symbol_version": "2.34",
+    "checks": [
+      "The archive passed gzip integrity and the extracted file manifest. The three packaged dashboard files containing the waterfall update matched the application commit.",
+      "The per-user installer passed manifest validation, upgrade, rollback, interrupted rollback recovery, and 36 verified replay observations. The installed dashboard delivered an authenticated persistent event after rollback.",
+      "The extracted launcher passed dashboard request limit validation and invalid-input redaction. The authenticated event suite passed paged writes, concurrent stream admission, cursor resumption and commit delivery."
+    ],
+    "scope": "Headless qualification for this archive. The earlier Debian 12 archive has separate WebKitGTK evidence."
+  }
 }
