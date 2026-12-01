@@ -1,0 +1,113 @@
+"""Exercise the extracted Linux installer and keep state across version changes."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import socket
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+from urllib.request import Request, urlopen
+
+
+def verify(package):
+    with tempfile.TemporaryDirectory(prefix="Overwatch Linux install ") as directory:
+        root = Path(directory)
+        data = root / "User applications"
+        target = data / "overwatch"
+        previous = data / "overwatch.previous"
+        state = root / "User state" / "overwatch"
+        env = dict(os.environ, XDG_DATA_HOME=str(data), XDG_STATE_HOME=str(state.parent), PATH="/usr/bin:/bin")
+        env.pop("OVERWATCH_STATE", None)
+
+        def run(program, *args, succeeds=True):
+            result = subprocess.run([program, *args], cwd=root, env=env, capture_output=True, text=True, timeout=15)
+            assert (result.returncode == 0) == succeeds, (result.stdout, result.stderr)
+            return result.stdout.strip() if succeeds else result.stderr
+
+        installer = package / "install.sh"
+        launch = target / "bin/overwatch"
+        assert "separate from the private state" in run(installer, state / "app", succeeds=False)
+        assert "separate from the private state" in run(installer, state.parent, succeeds=False)
+        assert not state.parent.exists() and not data.exists()
+        assert run(installer) == str(launch)
+        assert "already present" in run(installer, succeeds=False)
+        assert "No verified previous" in run(installer, "--rollback", succeeds=False)
+        assert not state.exists() and run(launch, "version") == "0.1.0"
+        capabilities = json.loads(run(launch, "capabilities"))
+        assert capabilities["platform"] == "linux" and capabilities["native_adapter"] == "ready"
+        key_path = Path(run(launch, "auth-init"))
+        assert key_path == state / "dashboard-key"
+        run(launch, "init")
+        run(launch, "demo")
+        assert json.loads(run(launch, "verify"))["verified"] == 36
+        assert stat.S_IMODE(state.stat().st_mode) == 0o700
+
+        relative_html = Path("lib/overwatch/ui/index.html")
+        original = (target / relative_html).read_bytes()
+        candidate = shutil.copytree(package, root / "Incoming application")
+        update = candidate / relative_html
+        update.write_bytes(original + b"\n<!-- installer qualification fixture -->\n")
+        assert "source bundle checksum" in run(candidate / "install.sh", "--upgrade", target, succeeds=False)
+        assert (target / relative_html).read_bytes() == original and not previous.exists()
+        manifest = candidate / "install.sha256"
+        entries = dict(line.split("  ", 1)[::-1] for line in manifest.read_text().splitlines())
+        entries[f"./{relative_html.as_posix()}"] = hashlib.sha256(update.read_bytes()).hexdigest()
+        manifest.write_text("".join(line + "\n" for line in sorted(f"{digest}  {name}" for name, digest in entries.items())))
+        symlink = candidate / "unexpected"
+        symlink.symlink_to(key_path)
+        assert "source bundle checksum" in run(candidate / "install.sh", "--upgrade", target, succeeds=False)
+        symlink.unlink()
+        extra = candidate / "unexpected"
+        extra.touch()
+        assert "source bundle checksum" in run(candidate / "install.sh", "--upgrade", target, succeeds=False)
+        extra.unlink()
+        lock = target.with_name(target.name + ".install-lock")
+        lock.mkdir()
+        assert "Another installation" in run(candidate / "install.sh", "--upgrade", target, succeeds=False)
+        lock.rmdir()
+        assert run(candidate / "install.sh", "--upgrade", target) == str(launch)
+        assert (target / relative_html).read_bytes() == update.read_bytes()
+        assert (previous / relative_html).read_bytes() == original
+        assert "previous Overwatch installation" in run(candidate / "install.sh", "--upgrade", target, succeeds=False)
+
+        assert run(installer, "--rollback") == str(launch)
+        assert (target / relative_html).read_bytes() == original
+        assert (previous / relative_html).read_bytes() == update.read_bytes()
+        target.rename(data / "interrupted current")
+        assert run(installer, "--rollback") == str(launch)
+        assert (target / relative_html).read_bytes() == update.read_bytes()
+        assert json.loads(run(launch, "verify"))["verified"] == 36
+        assert not previous.exists() and not lock.exists() and not list(data.glob(".overwatch-install.*"))
+
+        with socket.socket() as port_socket:
+            port_socket.bind(("127.0.0.1", 0))
+            port = port_socket.getsockname()[1]
+        with subprocess.Popen([launch, "dashboard"], cwd=root, env=dict(env, OVERWATCH_PORT=str(port)),
+                              stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True) as server:
+            try:
+                request = Request(f"http://127.0.0.1:{port}/api/v1/observations?source=synthetic",
+                                  headers={"X-Overwatch-Key": key_path.read_text().strip()})
+                for _ in range(50):
+                    if server.poll() is not None:
+                        raise AssertionError(server.stderr.read())
+                    try:
+                        with urlopen(request, timeout=1) as response:
+                            assert len(json.load(response)) == 36
+                        break
+                    except OSError:
+                        time.sleep(0.1)
+                else:
+                    raise AssertionError("The installed dashboard did not respond")
+            finally:
+                server.terminate()
+                server.wait(timeout=5)
+    print("Linux install, manifest verification, upgrade, rollback and authenticated replay passed")
+
+
+if __name__ == "__main__":
+    assert sys.platform == "linux"
+    verify(Path(sys.argv[1]).resolve(strict=True))

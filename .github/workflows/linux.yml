@@ -65,6 +65,7 @@ jobs:
           archive="$RUNNER_TEMP/Overwatch-linux-${{ matrix.arch }}.tar.gz"
           ./scripts/package-linux "$archive"
           tar -xzf "$archive" -C "$RUNNER_TEMP"
+          python3 tests/linux_install.py "$RUNNER_TEMP/overwatch-linux"
           python3 tests/linux.py "$RUNNER_TEMP/overwatch-linux"
           python3 tests/dns_health.py "$RUNNER_TEMP/overwatch-linux/bin/overwatch"
           sudo unshare --net sh tests/linux_icmp_namespace.sh /usr/bin:/bin:/usr/sbin:/sbin "$RUNNER_TEMP/overwatch-linux/bin/overwatch"

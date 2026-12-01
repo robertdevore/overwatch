@@ -1,0 +1,109 @@
+#!/bin/sh
+set -eu
+umask 077
+
+fail() { printf '%s\n' "$*" >&2; exit 1; }
+
+[ "$(uname -s)" = Linux ] || fail 'The headless installation requires Linux.'
+for utility in realpath sha256sum; do
+    command -v "$utility" >/dev/null || fail 'Install GNU coreutils before running the installer.'
+done
+action=install
+case "${1:-}" in
+    --upgrade) action=upgrade; shift ;;
+    --rollback) action=rollback; shift ;;
+esac
+[ "$#" -le 1 ] || fail 'Usage: ./install.sh [--upgrade|--rollback] [DESTINATION]'
+case "${1:-}" in -*) fail 'Usage: ./install.sh [--upgrade|--rollback] [DESTINATION]' ;; esac
+
+source_bundle=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+destination=$(realpath -ms -- "${1:-${XDG_DATA_HOME:-"$HOME/.local/share"}/overwatch}")
+[ "$destination" != / ] || fail 'Choose an application directory under your home directory.'
+parent=$(realpath -m -- "$(dirname -- "$destination")")
+current="${parent%/}/${destination##*/}"
+previous="$current.previous"
+lock="$current.install-lock"
+state=$(realpath -m -- "${OVERWATCH_STATE:-${XDG_STATE_HOME:-"$HOME/.local/state"}/overwatch}")
+[ "$state" != / ] || fail 'The installation must be separate from the private state.'
+for directory in "$current" "$previous" "$lock"; do
+    case "$directory/" in "$state/"*) fail 'The installation must be separate from the private state.' ;; esac
+    case "$state/" in "$directory/"*) fail 'The installation must be separate from the private state.' ;; esac
+done
+
+mkdir -p -- "$parent"
+mkdir -- "$lock" || fail 'Another installation may be running.'
+stage=
+restore_previous=0
+exists() { [ -e "$1" ] || [ -L "$1" ]; }
+
+cleanup() {
+    result=$?
+    trap - EXIT
+    recovery_failed=0
+    if [ -n "$stage" ] && exists "$stage/displaced"; then
+        if ! exists "$current"; then
+            mv -T -- "$stage/displaced" "$current" || recovery_failed=1
+        elif ! exists "$previous"; then
+            mv -T -- "$stage/displaced" "$previous" || recovery_failed=1
+        else
+            recovery_failed=1
+        fi
+    elif [ "$restore_previous" -eq 1 ] && ! exists "$current" && exists "$previous"; then
+        mv -T -- "$previous" "$current" || recovery_failed=1
+    fi
+    if [ "$recovery_failed" -eq 1 ]; then
+        printf 'Installation recovery needs attention. Staged files are at %s\n' "$stage" >&2
+        result=1
+    elif [ -n "$stage" ]; then
+        find "$stage" -depth -delete || result=1
+    fi
+    rmdir -- "$lock" || result=1
+    exit "$result"
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+
+stage=$(mktemp -d "${parent%/}/.overwatch-install.XXXXXXXX")
+machine=$(uname -m)
+validate_bundle() (
+    [ -d "$1" ] && [ ! -L "$1" ] || exit 1
+    cd -- "$1" || exit 1
+    unexpected=$(find . ! -type d ! -type f -print -quit) || exit 1
+    [ -z "$unexpected" ] && [ -f install.sha256 ] && [ -f install.platform ] || exit 1
+    [ "$(cat install.platform)" = "$machine" ] || exit 1
+    [ -x install.sh ] && [ -x bin/overwatch ] && [ -x bin/kujo ] &&
+        [ -x lib/overwatch/.build/workstation ] && [ -f lib/overwatch/src/cli.kujo ] || exit 1
+    find . -type f ! -path ./install.sha256 -exec sha256sum -- {} + > "$stage/hashes" || exit 1
+    LC_ALL=C sort "$stage/hashes" | cmp -s -- install.sha256 -
+)
+
+case "$action" in
+    rollback)
+        validate_bundle "$previous" || fail 'No verified previous Overwatch installation to restore.'
+        if exists "$current"; then
+            validate_bundle "$current" || fail 'The current Overwatch installation could not be verified.'
+            mv -T -- "$current" "$stage/displaced"
+        fi
+        mv -T -- "$previous" "$current"
+        if exists "$stage/displaced"; then mv -T -- "$stage/displaced" "$previous"; fi
+        ;;
+    install|upgrade)
+        if [ "$action" = upgrade ]; then
+            validate_bundle "$current" || fail 'No verified Overwatch installation to upgrade.'
+            ! exists "$previous" || fail 'Move the previous Overwatch installation out of the way before upgrading.'
+        else
+            ! exists "$current" && ! exists "$previous" || fail 'Overwatch or a previous installation is already present.'
+        fi
+        validate_bundle "$source_bundle" || fail 'The source bundle checksum, file list or architecture could not be verified.'
+        cp -R -- "$source_bundle" "$stage/replacement"
+        validate_bundle "$stage/replacement" || fail 'The staged Overwatch bundle could not be verified.'
+        [ "$("$stage/replacement/bin/kujo" --version)" = 'kujo 1.10.0' ] || fail 'The bundled Kujo runtime is incompatible.'
+        if [ "$action" = upgrade ]; then
+            restore_previous=1
+            mv -T -- "$current" "$previous"
+        fi
+        mv -T -- "$stage/replacement" "$current"
+        ;;
+esac
+
+printf '%s\n' "$current/bin/overwatch"

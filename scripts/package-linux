@@ -46,6 +46,13 @@ export PATH OVERWATCH_STATE
 exec "$bundle/lib/overwatch/overwatch" "$@"
 LAUNCHER
 chmod 755 "$bundle/bin/kujo" "$bundle/bin/overwatch"
+install -m 755 scripts/install-linux "$bundle/install.sh"
+uname -m > "$bundle/install.platform"
+(
+    cd "$bundle"
+    find . -type f -exec sha256sum -- {} + > "$stage/hashes"
+    LC_ALL=C sort "$stage/hashes" > install.sha256
+)
 tar -C "$stage" -czf "$stage/archive.tar.gz" overwatch-linux
 ln "$stage/archive.tar.gz" "$destination"
 printf '%s\n' "$destination"
