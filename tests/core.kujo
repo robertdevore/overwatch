@@ -1,6 +1,6 @@
 from src.store import connection, migrate, failed, retain
 from src.observations import ingest, verify_record, valid_identifier
-from src.inventory import scope_for, scoped_neighbors
+from src.inventory import scope_for, scoped_neighbors, normalized_inventory_scope, parse_neighbors
 from src.service import configure_module, register_asset, update_finding, history, findings
 from src.demo import demo
 from src.reviews import add_review, review_entries
@@ -16,6 +16,12 @@ assert(len(scope_for("192.168.300.0/24")) == 0, "reject invalid octets")
 assert(!valid_identifier("wrong / id"), "reject invalid identifiers")
 neighbors := scoped_neighbors(scope_for("192.168.42.0/24"), "?.bad\n? (192.168.42.1) at 1:a:f:8:2:e on en0 ifscope\n? (192.168.43.1) at 1:a:f:8:2:e on en0 ifscope\n? (192.168.42.3) at (incomplete) on en0 ifscope")
 assert(len(neighbors) == 1 && neighbors[0]["address"] == "192.168.42.1", "only complete in-scope neighbors")
+assert(normalized_inventory_scope("172.016.4.201/24")=="172.16.4.0/24","canonicalize authorized prefix")
+assert(normalized_inventory_scope("169.254.0.1/32")=="","reject link-local scope")
+linux_cache := "IP address HW type Flags HW address Mask Device\n192.168.42.1	0x1 0x2 01:02:03:04:05:06 * eth0\n192.168.42.2 0x1 0x0 00:00:00:00:00:00 * eth0\n192.168.43.1 0x1 0x6 01:02:03:04:05:06 * eth0\n192.168.42.4 0x1 0x6 01:02:03:04:05:06 * eth0"
+linux_neighbors := parse_neighbors(scope_for("192.168.42.0/24"),linux_cache,"linux")
+assert(len(linux_neighbors)==2 && linux_neighbors[0]["address"]=="192.168.42.1" && linux_neighbors[1]["address"]=="192.168.42.4","keep complete Linux entries within the authorized scope")
+assert(contains(to_json(linux_neighbors),"01:02:03:04:05:06")==0,"do not export link-layer identifiers")
 
 assert(configure_module(db, "radio", 1, 15) == "unsupported", "unqualified hardware stays disabled")
 assert(configure_module(db, "wifi", 1, 2) == "invalid", "bound interval")

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- macOS and Linux can schedule passive inventory of an explicitly authorized private IPv4 prefix with local workflow receipts.
 - Explicitly authorized macOS and Linux notification workflows can send scoped alert counts to a configured local webhook.
 - Scheduled asset availability checks record freshness and status for configured monitors.
 - Scheduled baseline evaluations record bounded comparisons against current policies for a selected source.

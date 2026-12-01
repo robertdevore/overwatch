@@ -108,6 +108,7 @@ if command == "help" {
     print("jobs | schedule NAME report TYPE SOURCE MINUTES | schedule NAME verify|backup|compact|retain|sensor-diagnostics MINUTES")
     print("schedule NAME baseline-evaluation local|synthetic|sensor|router MINUTES")
     print("schedule NAME asset-availability local|sensor|router MINUTES")
+    print("schedule NAME inventory-scan AUTHORIZED_PRIVATE_IPV4_CIDR MINUTES")
     print("schedule NAME notification-digest local|synthetic|sensor|router MINUTES")
     print("backup-list | backup-verify SNAPSHOT_DIR | compact | rollups SOURCE hourly|daily SINCE UNTIL")
     print("job-enable NAME on|off | job-runs NAME | job-result RUN_ID [FORMAT] | jobs-tick")
@@ -715,6 +716,8 @@ if command == "init" {
     output(jobs(db))
 } else if command == "schedule" && len(argv)==6 && argv[2]=="report" {
     mutation(schedule_job(db,argv[1],"report",argv[3],argv[4],to_int(argv[5])),"updated")
+} else if command == "schedule" && len(argv)==5 && argv[2]=="inventory-scan" {
+    mutation(schedule_job(db,argv[1],argv[2],argv[3],"local",to_int(argv[4])),"updated")
 } else if command == "schedule" && len(argv)==5 && contains(["baseline-evaluation","asset-availability","notification-digest"],argv[2]) {
     mutation(schedule_job(db,argv[1],argv[2],"",argv[3],to_int(argv[4])),"updated")
 } else if command == "schedule" && len(argv)==4 && contains(["verify","backup","compact","retain","sensor-diagnostics"],argv[2]) {

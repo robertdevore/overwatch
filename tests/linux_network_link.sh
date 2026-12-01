@@ -58,6 +58,10 @@ test -z "$(ip -6 route show default)"
 test -z "$(ip -n "$peer" route show default)"
 test -z "$(ip -n "$peer" -6 route show default)"
 
+# Seed only the isolated local neighbor cache. The workflow must read the authorized entry without contacting it.
+ip neigh replace 192.168.231.2 lladdr 02:00:00:00:23:12 nud permanent dev ow-health0
+ip neigh replace 192.168.232.2 lladdr 02:00:00:00:23:22 nud permanent dev ow-health0
+
 ip netns exec "$peer" runuser -u "$SUDO_USER" -- python3 tests/linux_network_link.py peer > "$scratch/resolver.log" &
 resolver=$!
 for step in 1 2 3 4 5 6 7 8 9 10; do

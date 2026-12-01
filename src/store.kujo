@@ -1,6 +1,6 @@
 from src.workstation_settings import read_numeric_setting
 
-export const current_schema_version = 39
+export const current_schema_version = 40
 
 const workflows_table_v6 = "CREATE TABLE jobs (name TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('report','verify','backup','compact')), report_kind TEXT NOT NULL, source TEXT NOT NULL CHECK(source IN ('local','synthetic','sensor')), every_min INTEGER NOT NULL CHECK(every_min BETWEEN 5 AND 43200), enabled INTEGER NOT NULL CHECK(enabled IN (0,1)), next_due INTEGER NOT NULL)"
 const workflow_runs_table = "CREATE TABLE job_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL REFERENCES jobs(name), kind TEXT NOT NULL, report_kind TEXT NOT NULL, source TEXT NOT NULL, started INTEGER NOT NULL, deadline INTEGER NOT NULL, finished INTEGER, status TEXT NOT NULL CHECK(status IN ('running','completed','failed','interrupted')), summary TEXT NOT NULL DEFAULT '', result TEXT, digest TEXT)"
@@ -497,15 +497,19 @@ export func migrate(db) {
     ] {
         statements = append(statements,sql)
     }
-    if current[0]["user_version"] < 39 {
-        workflows_table := replace(workflows_table_v6,"'backup','compact'","'backup','compact','retain','sensor-diagnostics','baseline-evaluation','asset-availability','notification-digest'")
-        workflows_table = replace(workflows_table,"next_due INTEGER NOT NULL)","next_due INTEGER NOT NULL, notification_generation INTEGER NOT NULL DEFAULT 0, notification_floor INTEGER NOT NULL DEFAULT 0)")
+    if current[0]["user_version"] < 40 {
+        workflows_table := replace(workflows_table_v6,"'backup','compact'","'backup','compact','retain','sensor-diagnostics','baseline-evaluation','asset-availability','notification-digest','inventory-scan'")
+        workflows_table = replace(workflows_table,"next_due INTEGER NOT NULL)","next_due INTEGER NOT NULL, notification_generation INTEGER NOT NULL DEFAULT 0, notification_floor INTEGER NOT NULL DEFAULT 0, scan_scope TEXT CHECK((kind='inventory-scan' AND source='local' AND scan_scope IS NOT NULL) OR (kind!='inventory-scan' AND scan_scope IS NULL)))")
+        columns := "name,kind,report_kind,source,every_min,enabled,next_due"
+        if current[0]["user_version"]==39 {
+            columns += ",notification_generation,notification_floor"
+        }
         for sql in [
             "ALTER TABLE job_runs RENAME TO job_runs_previous",
             "ALTER TABLE jobs RENAME TO jobs_previous",
             replace(workflows_table,"'local','synthetic','sensor'","'local','synthetic','sensor','router'"),
             workflow_runs_table,
-            "INSERT INTO jobs(name,kind,report_kind,source,every_min,enabled,next_due) SELECT name,kind,report_kind,source,every_min,enabled,next_due FROM jobs_previous",
+            "INSERT INTO jobs("+columns+") SELECT "+columns+" FROM jobs_previous",
             "INSERT INTO job_runs SELECT * FROM job_runs_previous",
             "INSERT INTO sqlite_sequence(name,seq) SELECT 'job_runs',seq FROM sqlite_sequence WHERE name='job_runs_previous' AND NOT EXISTS(SELECT 1 FROM sqlite_sequence WHERE name='job_runs')",
             "UPDATE sqlite_sequence SET seq=MAX(seq,COALESCE((SELECT seq FROM sqlite_sequence WHERE name='job_runs_previous'),0)) WHERE name='job_runs'",
@@ -515,6 +519,7 @@ export func migrate(db) {
             "CREATE UNIQUE INDEX job_runs_active ON job_runs(name) WHERE status='running'",
             "CREATE UNIQUE INDEX job_singleton_maintenance ON jobs(kind) WHERE kind IN ('backup','compact','retain')",
             "CREATE UNIQUE INDEX job_digest_scope ON jobs(source) WHERE kind='notification-digest'",
+            "CREATE UNIQUE INDEX job_inventory_scope ON jobs(scan_scope) WHERE kind='inventory-scan'",
             workflow_created_audit,
             workflow_enabled_audit,
             workflow_status_event,
@@ -523,7 +528,7 @@ export func migrate(db) {
             "CREATE TRIGGER digest_authorization_created AFTER INSERT ON alert_webhook BEGIN UPDATE alert_webhook_authorization SET generation=generation+1 WHERE id=1; END",
             "CREATE TRIGGER digest_authorization_changed AFTER UPDATE OF port,path,source,min_rank ON alert_webhook WHEN old.port!=new.port OR old.path!=new.path OR old.source!=new.source OR old.min_rank!=new.min_rank BEGIN UPDATE alert_webhook_authorization SET generation=generation+1 WHERE id=1; UPDATE jobs SET enabled=0 WHERE kind='notification-digest' AND enabled=1; END",
             "CREATE TRIGGER digest_authorization_removed AFTER DELETE ON alert_webhook BEGIN UPDATE alert_webhook_authorization SET generation=generation+1 WHERE id=1; UPDATE jobs SET enabled=0 WHERE kind='notification-digest' AND enabled=1; END",
-            "PRAGMA user_version=39"
+            "PRAGMA user_version=40"
         ] {
             statements = append(statements,sql)
         }

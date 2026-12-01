@@ -59,7 +59,7 @@ def verify(launcher, state):
         assert (result.returncode == 0) == ok, (args, result.stdout, result.stderr)
         return json.loads(result.stdout)
 
-    assert call("init")["schema"] == 39
+    assert call("init")["schema"] == 40
     database = state / "overwatch.sqlite"
     stamp = int(time.time())
     with closing(sqlite3.connect(database)) as db, db:

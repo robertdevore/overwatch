@@ -1,4 +1,4 @@
-"""Exercise health probes across an isolated, dual-stack Ethernet pair."""
+"""Exercise passive inventory and health probes on an isolated Ethernet pair."""
 from contextlib import ExitStack
 import json
 import os
@@ -81,6 +81,13 @@ def client(launcher):
         database = state / "overwatch.sqlite"
         env = dict(os.environ, OVERWATCH_STATE=folder, OVERWATCH_PORT=str(port))
         run(env, launcher, "auth-init")
+        run(env, launcher, "schedule", "isolated-neighbors", "inventory-scan", "192.168.231.19/24", "5")
+        scan_run = json.loads(run(env, launcher, "jobs-tick"))
+        assert scan_run["name"] == "isolated-neighbors" and scan_run["status"] == "completed"
+        scan = json.loads(run(env, launcher, "job-result", str(scan_run["id"])))
+        assert scan["scope"] == "192.168.231.0/24"
+        assert scan["neighbors"] == [{"address": "192.168.231.2", "interface": "ow-health0",
+                                     "evidence": "cached IPv4 neighbor entry"}]
         run(env, launcher, "module", "network", "enable", "60")
         key = (state / "dashboard-key").read_text().strip()
         base = f"http://127.0.0.1:{port}"

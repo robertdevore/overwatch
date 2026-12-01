@@ -39,36 +39,118 @@ export func scope_for(cidr) {
     return {}
 }
 
-export func scoped_neighbors(scope, text) {
+export func normalized_inventory_scope(cidr) {
+    scope := scope_for(cidr)
+    if len(scope)==0 {
+        return ""
+    }
+    octets := []
+    for divisor in [16777216,65536,256,1] {
+        octets = append(octets,to_string(to_int(floor(scope["first"]/(1.0*divisor)))%256))
+    }
+    return join(octets,".")+"/"+to_string(to_int(split(cidr,"/")[1]))
+}
+
+export func scoped_neighbors(scope,text) {
+    return parse_neighbors(scope,text,"arp")
+}
+
+export func parse_neighbors(scope,text,format) {
     rows := []
     seen := {}
-    for line in split(text, "\n") {
-        if len(rows) >= 250 {
+    for line in split(text,"\n") {
+        if len(rows)>=250 {
             break
         }
-        parts := split(line, " ")
-        if len(parts) < 6 || parts[0] != "?" || parts[2] != "at" || parts[4] != "on" {
+        parts := split(regex_replace(trim(line),"[ \t]+"," ")," ")
+        if len(parts)<6 {
             continue
         }
-        address := regex_replace(parts[1], "[()]", "")
+        address := parts[0]
+        link := parts[3]
+        interface := parts[5]
+        if format=="linux" {
+            if !regex_match(parts[2],"^0x[0-9a-fA-F]*[2367aAbBeEfF]$") || link=="00:00:00:00:00:00" {
+                continue
+            }
+        } else {
+            if parts[0]!="?" || parts[2]!="at" || parts[4]!="on" {
+                continue
+            }
+            address = regex_replace(parts[1],"[()]","")
+        }
         ip := address_number(address)
-        if ip < scope["first"] || ip > scope["last"] || has_key(seen,address) || !regex_match(parts[3], "^[0-9a-fA-F]{1,2}(:[0-9a-fA-F]{1,2}){5}$") || !regex_match(parts[5], "^[0-9a-zA-Z_.-]{1,32}$") {
+        if ip<scope["first"] || ip>scope["last"] || has_key(seen,address) || !regex_match(link,"^[0-9a-fA-F]{1,2}(:[0-9a-fA-F]{1,2}){5}$") || !regex_match(interface,"^[0-9a-zA-Z_.-]{1,32}$") {
             continue
         }
         seen[address] = true
-        rows = append(rows, {"address":address,"interface":parts[5],"evidence":"cached IPv4 neighbor entry"})
+        rows = append(rows,{"address":address,"interface":interface,"evidence":"cached IPv4 neighbor entry"})
     }
     return rows
 }
 
+export func inventory_backend() {
+    if env("OVERWATCH_NATIVE_PLATFORM")=="windows-x64-preview" {
+        return ""
+    }
+    if file_exists("/proc/net/arp") && file_exists("/usr/bin/head") {
+        return "linux"
+    }
+    if file_exists("/usr/sbin/arp") {
+        return "arp"
+    }
+    return ""
+}
+
+func cached_neighbors(scope) {
+    backend := inventory_backend()
+    if backend=="" {
+        return {"error":"inventory-platform-unavailable"}
+    }
+    command := ["/usr/sbin/arp","-an"]
+    if backend=="linux" {
+        command = ["/usr/bin/head","-c","262145","/proc/net/arp"]
+    }
+    try {
+        result := spawn_process(command,{"timeout_ms":3000,"max_output_bytes":262144,"inherit_env":false})
+        if !failed(result) && result.success && !result.stdout_truncated {
+            return {"neighbors":parse_neighbors(scope,result.stdout,backend)}
+        }
+    } except err {
+        return {"error":"inventory-cache-unavailable"}
+    }
+    return {"error":"inventory-cache-unavailable"}
+}
+
 export func inventory(cidr) {
     scope := scope_for(cidr)
-    if len(scope) == 0 {
+    if len(scope)==0 {
         return {"error":"Specify an authorized private IPv4 scope with prefix length 16 to 32"}
     }
-    result := spawn_process(["/usr/sbin/arp", "-an"], {"timeout_ms":3000,"max_output_bytes":262144,"inherit_env":false})
-    if failed(result) || !result.success || result.stdout_truncated {
-        return {"error":"Bounded macOS neighbor table query failed"}
+    result := cached_neighbors(scope)
+    if has_key(result,"error")==1 {
+        return result
     }
-    return {"scope":cidr,"observed_at":now(),"neighbors":scoped_neighbors(scope,result.stdout),"limits":"Cached entries can be stale. This command does not persist entries."}
+    return {"scope":cidr,"observed_at":now(),"neighbors":result["neighbors"],"limits":"Cached entries can be stale. This command does not persist entries."}
+}
+
+export func scheduled_inventory_scan(db,job,stamp) {
+    claim := db_query(db,"SELECT j.scan_scope FROM jobs j JOIN job_runs r ON r.name=j.name WHERE j.enabled=1 AND j.kind='inventory-scan' AND j.next_due=? AND r.id=? AND r.status='running' AND r.deadline>unixepoch()",[stamp+job["every_min"]*60,job["run_id"]])
+    if failed(claim) {
+        return {"error":"storage-error"}
+    }
+    if len(claim)==0 {
+        return {"error":"inventory-not-authorized"}
+    }
+    cidr := claim[0]["scan_scope"]
+    scope := scope_for(cidr)
+    if len(scope)==0 {
+        return {"error":"inventory-scope-invalid"}
+    }
+    result := cached_neighbors(scope)
+    if has_key(result,"error")==1 {
+        return result
+    }
+    return {"schema":"overwatch.inventory-scan/v1","source":"local","scope":cidr,"observed_at":to_int(now()),
+        "method":"passive-ipv4-neighbor-cache","neighbor_limit":250,"neighbors":result["neighbors"]}
 }

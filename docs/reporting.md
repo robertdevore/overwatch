@@ -44,6 +44,7 @@ JSON preserves the full typed report. CSV is a section/record/field/value export
 ./overwatch schedule sensor-health sensor-diagnostics 60
 ./overwatch schedule baseline-health baseline-evaluation local 60
 ./overwatch schedule monitored-assets asset-availability sensor 15
+./overwatch schedule lab-neighbors inventory-scan 192.168.42.0/24 30
 ./overwatch jobs
 ./overwatch job-runs evening-brief
 ./overwatch job-result 1 markdown
@@ -57,6 +58,12 @@ Local report jobs use the current clock. Synthetic report jobs use the latest re
 Jobs are limited to 24 configured names, eight retained runs per job and 64 KiB per stored result. A 60-second claim lease detects interrupted workers. Claims and due times are updated atomically across collectors. Result digests are checked when read. Results expire under the workstation retention policy. Schedule controls require access to the owner-only state directory via the CLI. Jobs have fixed local operations, with no executable templates, arbitrary shell commands, automatic external notification or disclosure. The [storage maintenance presets](storage.md) cover retention, managed backups, and compaction. The [sensor diagnostic preset](sensors.md#schedule-sensor-diagnostics) records a local fleet snapshot. Windows supports report, verification, retention, sensor diagnostic, baseline evaluation, and asset availability schedules. Distributed scheduling and additional workflow actions remain open.
 
 On macOS and Linux, a [notification digest](alerts.md#schedule-an-authorized-notification-digest) can send alert counts on an explicitly authorized loopback schedule.
+
+## Schedule a passive inventory scan
+
+On macOS or Linux, explicitly authorize an RFC 1918 IPv4 prefix with length 16–32. The workflow reads the operating system's cached neighbor entries and sends no discovery traffic. It resolves host bits to the network prefix and allows one configured schedule per prefix. The collector cannot broaden that scope. Disable a schedule with `./overwatch job-enable lab-neighbors off`.
+
+Each run saves an `overwatch.inventory-scan/v1` JSON receipt under the normal workflow retention limits. It contains the authorized prefix, collection time, and at most 250 complete cached entries with IPv4 address and local interface. Entries may be stale. An empty receipt means the cache had no matching entries. Link-layer identifiers are excluded, and the receipt stays in the private workstation database. A read already in progress can finish after a schedule is disabled.
 
 ## Preview saved synthetic workflows
 

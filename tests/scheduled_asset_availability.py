@@ -46,7 +46,7 @@ def verify(launcher, state):
         assert all(value not in result.stdout + result.stderr for value in ("private-proof", "private-scope", "private-router", "192.0.2.1"))
         return json.loads(result.stdout)
 
-    assert call("init")["schema"] == 39
+    assert call("init")["schema"] == 40
     database = state / "overwatch.sqlite"
     with closing(sqlite3.connect(database)) as db, db:
         prepare(db, int(time.time()))

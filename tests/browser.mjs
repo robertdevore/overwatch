@@ -476,6 +476,12 @@ dashboard: try {
   await evaluate('document.querySelector("#job-list [data-workflow=fixture-digest] [data-run-status=completed] button").click()');
   await until(() => evaluate('document.getElementById("report-preview").textContent.includes("overwatch.notification-digest/v1")'));
   assert.equal(await evaluate('document.getElementById("export-report").disabled'), true);
+  await evaluate('document.querySelector("#job-list [data-workflow=fixture-inventory] summary").click()');
+  await until(() => evaluate('!!document.querySelector("#job-list [data-workflow=fixture-inventory] [data-run-status=completed] button")'));
+  assert.match(await evaluate('document.querySelector("#job-list [data-workflow=fixture-inventory]").textContent'), /Authorized IPv4 prefix.*192\.168\.222\.99\/32.*Authorized local neighbor cache/);
+  await evaluate('document.querySelector("#job-list [data-workflow=fixture-inventory] [data-run-status=completed] button").click()');
+  await until(() => evaluate('document.getElementById("report-preview").textContent.includes("overwatch.inventory-scan/v1")'));
+  assert.equal(await evaluate('document.getElementById("export-report").disabled'), true);
   await evaluate('document.querySelector("#job-list [data-workflow=fixture-brief] summary").click()');
   await until(() => evaluate('!!document.querySelector("#job-list [data-workflow=fixture-brief] [data-run-status=completed] button")'));
   await evaluate('document.querySelector("#job-list [data-workflow=fixture-brief] [data-run-status=completed] button").click()');

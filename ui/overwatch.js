@@ -861,10 +861,12 @@ function workflowDetails(job) {
   const permissions = {
     "private-state-read-write": "Private workstation state read and write",
     "authorized-loopback-webhook": "Authorized local webhook",
+    "authorized-local-neighbor-cache": "Authorized local neighbor cache",
   };
   const fields = [
     ["Workflow type", job.kind], ["Data source", job.source],
     ...(job.report_kind ? [["Report type", job.report_kind]] : []),
+    ...(job.scan_scope ? [["Authorized IPv4 prefix", job.scan_scope]] : []),
     ["Trigger", `Every ${job.every_min} minutes`],
     ["Next run", job.enabled ? time(job.next_due) : "Disabled"],
     ["Permissions", permissions[job.permission] ?? job.permission],

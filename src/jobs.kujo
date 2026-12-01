@@ -7,11 +7,13 @@ from src.sensors import sensor_diagnostics
 from src.analysis import scheduled_baseline_evaluation
 from src.availability import scheduled_asset_availability
 from src.alert_webhook import scheduled_notification_digest
+from src.inventory import inventory_backend, normalized_inventory_scope, scheduled_inventory_scan
 
 const result_schemas = {"report":"overwatch.report/v1","verify":"overwatch.verification/v1",
     "backup":"overwatch.backup/v1","compact":"overwatch.compaction/v1","retain":"overwatch.retention/v1",
     "sensor-diagnostics":"overwatch.sensor-diagnostics/v1","baseline-evaluation":"overwatch.baseline-evaluation/v1",
-    "asset-availability":"overwatch.asset-availability/v1","notification-digest":"overwatch.notification-digest/v1"}
+    "asset-availability":"overwatch.asset-availability/v1","notification-digest":"overwatch.notification-digest/v1",
+    "inventory-scan":"overwatch.inventory-scan/v1"}
 
 const alert_history_floor = "COALESCE((SELECT seq FROM sqlite_sequence WHERE name='alert_history'),0)"
 
@@ -39,18 +41,30 @@ func schedule_notification(db,name,source,minutes) {
     return "duplicate-or-capacity"
 }
 
-export func schedule_job(db,name,kind,report,source,minutes) {
+export func schedule_job(db,name,kind,input,source,minutes) {
     if !valid_identifier(name) || has_key(result_schemas,kind)==0 || !contains(["local","synthetic","sensor","router"],source) || type(minutes)!="int" || minutes<5 || minutes>43200 {
         return "invalid"
     }
-    if (kind=="report" && (source=="router" || len(report_definition(report))==0)) || (kind!="report" && report!="") ||
+    if (kind=="report" && (source=="router" || len(report_definition(input))==0)) || (!contains(["report","inventory-scan"],kind) && input!="") ||
         (kind=="asset-availability" && source=="synthetic") || (!contains(["report","baseline-evaluation","asset-availability","notification-digest"],kind) && source!="local") || (contains(["backup","compact","retain"],kind) && minutes<60) {
         return "invalid"
     }
     if kind=="notification-digest" {
         return schedule_notification(db,name,source,minutes)
     }
-    result := db_query(db,"INSERT INTO jobs(name,kind,report_kind,source,every_min,enabled,next_due) SELECT ?,?,?,?,?,1,? WHERE (SELECT count(*) FROM jobs)<24 ON CONFLICT DO NOTHING RETURNING name",[name,kind,report,source,minutes,to_int(now())])
+    report := input
+    scan_scope := null
+    if kind=="inventory-scan" {
+        report = ""
+        scan_scope = normalized_inventory_scope(input)
+        if scan_scope=="" {
+            return "inventory-scope-invalid"
+        }
+        if inventory_backend()=="" {
+            return "inventory-platform-unavailable"
+        }
+    }
+    result := db_query(db,"INSERT INTO jobs(name,kind,report_kind,source,every_min,enabled,next_due,scan_scope) SELECT ?,?,?,?,?,1,?,? WHERE (SELECT count(*) FROM jobs)<24 ON CONFLICT DO NOTHING RETURNING name",[name,kind,report,source,minutes,to_int(now()),scan_scope])
     if failed(result) {
         return "storage-error"
     }
@@ -71,11 +85,15 @@ export func job_enabled(db,name,enabled) {
         if env("OVERWATCH_NATIVE_PLATFORM")=="windows-x64-preview" {
             notification_available = 0
         }
+        inventory_available := 1
+        if inventory_backend()=="" {
+            inventory_available = 0
+        }
         sql = "UPDATE jobs SET next_due=CASE WHEN enabled=0 THEN ? ELSE next_due END, " +
             "notification_generation=CASE WHEN enabled=0 AND kind='notification-digest' THEN (SELECT generation FROM alert_webhook_authorization WHERE id=1) ELSE notification_generation END, " +
             "notification_floor=CASE WHEN enabled=0 AND kind='notification-digest' THEN "+alert_history_floor+" ELSE notification_floor END, " +
-            "enabled=1 WHERE name=? AND (kind!='notification-digest' OR (?=1 AND EXISTS(SELECT 1 FROM alert_webhook w WHERE w.id=1 AND w.source=jobs.source))) RETURNING name"
-        parameters = [to_int(now()),name,notification_available]
+            "enabled=1 WHERE name=? AND (kind!='notification-digest' OR (?=1 AND EXISTS(SELECT 1 FROM alert_webhook w WHERE w.id=1 AND w.source=jobs.source))) AND (kind!='inventory-scan' OR ?=1) RETURNING name"
+        parameters = [to_int(now()),name,notification_available,inventory_available]
     }
     result := db_query(db,sql,parameters)
     if failed(result) {
@@ -83,11 +101,14 @@ export func job_enabled(db,name,enabled) {
     }
     if len(result)==0 {
         if enabled==1 {
-            digest := db_query(db,"SELECT name FROM jobs WHERE name=? AND kind='notification-digest'",[name])
-            if failed(digest) {
+            blocked := db_query(db,"SELECT kind FROM jobs WHERE name=?",[name])
+            if failed(blocked) {
                 return "storage-error"
             }
-            if len(digest)>0 {
+            if len(blocked)>0 {
+                if blocked[0]["kind"]=="inventory-scan" {
+                    return "inventory-platform-unavailable"
+                }
                 return "notification-not-authorized"
             }
         }
@@ -97,7 +118,7 @@ export func job_enabled(db,name,enabled) {
 }
 
 export func jobs(db) {
-    return db_query(db,"SELECT j.name,j.kind,j.report_kind,j.source,j.every_min,j.enabled,j.next_due,CASE j.kind WHEN 'report' THEN 'Generate a retained-data report' WHEN 'backup' THEN 'Create a checked local SQLite backup' WHEN 'compact' THEN 'Checkpoint and compact local SQLite storage' WHEN 'retain' THEN 'Enforce the configured observation and archive retention policy' WHEN 'sensor-diagnostics' THEN 'Record retained contact and delivery health for enrolled sensors' WHEN 'baseline-evaluation' THEN 'Assess recent retained measurements against current baseline policies' WHEN 'asset-availability' THEN 'Check freshness and availability for configured monitors' WHEN 'notification-digest' THEN 'Deliver scoped alert counts to an authorized local webhook' ELSE 'Verify the most recent local observation digests' END AS description,'interval' AS trigger_type,CASE WHEN j.kind='notification-digest' THEN 'authorized-loopback-webhook' ELSE 'private-state-read-write' END AS permission,60 AS lease_seconds,65536 AS result_limit_bytes,CASE WHEN j.kind='backup' THEN 3 END AS max_local_snapshots,(SELECT status FROM job_runs r WHERE r.name=j.name ORDER BY r.id DESC LIMIT 1) AS last_status,(SELECT id FROM job_runs r WHERE r.name=j.name ORDER BY r.id DESC LIMIT 1) AS last_run_id FROM jobs j ORDER BY j.name",[])
+    return db_query(db,"SELECT j.name,j.kind,j.report_kind,j.source,j.every_min,j.enabled,j.next_due,j.scan_scope,CASE j.kind WHEN 'report' THEN 'Generate a retained-data report' WHEN 'backup' THEN 'Create a checked local SQLite backup' WHEN 'compact' THEN 'Checkpoint and compact local SQLite storage' WHEN 'retain' THEN 'Enforce the configured observation and archive retention policy' WHEN 'sensor-diagnostics' THEN 'Record retained contact and delivery health for enrolled sensors' WHEN 'baseline-evaluation' THEN 'Assess recent retained measurements against current baseline policies' WHEN 'asset-availability' THEN 'Check freshness and availability for configured monitors' WHEN 'notification-digest' THEN 'Deliver scoped alert counts to an authorized local webhook' WHEN 'inventory-scan' THEN 'Read the local neighbor cache for an authorized private IPv4 prefix' ELSE 'Verify the most recent local observation digests' END AS description,'interval' AS trigger_type,CASE j.kind WHEN 'notification-digest' THEN 'authorized-loopback-webhook' WHEN 'inventory-scan' THEN 'authorized-local-neighbor-cache' ELSE 'private-state-read-write' END AS permission,60 AS lease_seconds,65536 AS result_limit_bytes,CASE WHEN j.kind='backup' THEN 3 END AS max_local_snapshots,(SELECT status FROM job_runs r WHERE r.name=j.name ORDER BY r.id DESC LIMIT 1) AS last_status,(SELECT id FROM job_runs r WHERE r.name=j.name ORDER BY r.id DESC LIMIT 1) AS last_run_id FROM jobs j ORDER BY j.name",[])
 }
 
 export func job_history(db,name) {
@@ -253,6 +274,8 @@ export func run_due_job(db) {
         result = scheduled_asset_availability(db,claim["source"],stamp,claim["every_min"])
     } else if claim["kind"]=="notification-digest" {
         result = scheduled_notification_digest(db,claim,stamp)
+    } else if claim["kind"]=="inventory-scan" {
+        result = scheduled_inventory_scan(db,claim,stamp)
     } else if contains(["backup","compact"],claim["kind"]) {
         result = perform_maintenance(claim["kind"],claim["run_id"])
     } else {
