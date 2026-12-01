@@ -67,5 +67,23 @@
       "shared_resident_kib": 189660
     },
     "recovery": "The idle Colima guest restarted with 6.5 GiB configured memory. It reported 6426 MiB visible. A fresh build started with the same source and optimized profile using the verified Rust toolchain on a read-only RAM-backed mount. Installer and GTK qualification remain queued behind the next verified export."
+  },
+  "ram_builder_verified_export": {
+    "application_source_queued_for_qualification": "f939bb9f4d49e9b0258f89bb5feeded169d53780",
+    "runtime_commit": "d10dcac0a6d54dbef78c562fd548fe9d13ed639d",
+    "configuration": "Debian 12 x86-64 private builder in the Colima guest configured for 6.5 GiB of RAM. Rust 1.96.0, GNU AArch64 linker, optimized release, LTO disabled, eight codegen units.",
+    "optimized_build_seconds": 1820,
+    "elf": {
+      "architecture": "AArch64",
+      "interpreter": "/lib/ld-linux-aarch64.so.1",
+      "highest_referenced_glibc_symbol_version": "2.34"
+    },
+    "export": {
+      "bytes": 24224144,
+      "sha256": "4b0b10d094415248c1529e18be9396ab1b943e21f0c42f35b924dbef140091d3",
+      "launchd_exit_code": 0,
+      "checksum_verified_after_export": true
+    },
+    "next_gate": "Signed Debian ARM64 bootstrap started for installed application and GTK qualification under emulation."
   }
 }
