@@ -24,5 +24,28 @@
     "Closing the GTK window stopped its private service and collector. The listener closed, no persistent dashboard key or collector lock remained, and the database recorded both lifecycle events.",
     "The released Kujo 1.10.0 runtime passed ordinary GTK smoke with the same application source. The stream-required smoke refused the paged fallback."
   ],
-  "scope": "Native x86-64 executable and WebKitGTK with a virtual graphical display. Linux ARM64, other distributions, and physical graphical workstations remain to be qualified with the stream-enabled package."
+  "scope": "Native x86-64 executable and WebKitGTK with a virtual graphical display. Linux ARM64, other distributions, and physical graphical workstations remain to be qualified with the stream-enabled package.",
+  "waterfall_and_request_limit": {
+    "application_commit": "239a30c076a58d118ed727e93eaa04313186bae4",
+    "archive": "Overwatch-linux-x64-stream-239a30c.tar.gz",
+    "bytes": 11461540,
+    "sha256": "601f0a16baacaa1cdf64d7a7ebe195a813252d4796eb3c605b348cbc8bb02e21",
+    "bundled_kujo_sha256": "f89f02f7447f60793b3898a1fd043d5454b66e1415cdfdc60e0e5d96ddc62de2",
+    "platform": {
+      "architecture": "x86_64",
+      "distribution": "Ubuntu 24.04.4 LTS",
+      "gtk": "3.24.41-4ubuntu1.3",
+      "webkitgtk": "2.52.6-0ubuntu0.24.04.2",
+      "xvfb": "21.1.12-1ubuntu1.9",
+      "display": "1440x900x24, TCP listening disabled",
+      "isolation": "Unprivileged app in a loopback-only network namespace and a disposable RAM-backed Ubuntu filesystem."
+    },
+    "checks": [
+      "The current archive was hash-checked and installed for a regular user from its verified manifest.",
+      "Gio discovered the installed desktop entry. Literal path launch, conflicting registrations and owner-only removal passed.",
+      "Installed WebKitGTK focused the private dashboard, rendered all 36 synthetic records and received an authenticated persistent event page with the configured request limit set to nine.",
+      "Closing the GTK window stopped its private service and collector, closed the listener and left no persistent dashboard key or collector lock."
+    ],
+    "fixture": "GTK dependencies occupied the disposable overlay and were released on exit."
+  }
 }

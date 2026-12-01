@@ -62,6 +62,6 @@
       "The per-user installer passed manifest validation, upgrade, rollback, interrupted rollback recovery, and 36 verified replay observations. The installed dashboard delivered an authenticated persistent event after rollback.",
       "The extracted launcher passed dashboard request limit validation and invalid-input redaction. The authenticated event suite passed paged writes, concurrent stream admission, cursor resumption and commit delivery."
     ],
-    "scope": "Headless qualification for this archive. The earlier Debian 12 archive has separate WebKitGTK evidence."
+    "scope": "This entry records the headless checks. Desktop qualification for the same archive is in artifacts/linux-gtk-stream-package.json."
   }
 }
