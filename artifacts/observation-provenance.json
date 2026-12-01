@@ -1,0 +1,53 @@
+{
+  "date": "2026-12-01",
+  "qualification_commit": "5e0d272ce142c4adaafbca1331729c28e07617bd",
+  "schema": {
+    "before": 40,
+    "after": 41,
+    "legacy_payload_version": 1,
+    "current_payload_version": 2
+  },
+  "checks": [
+    "The SHA-256 digest binds capture-time adapter, collection method, authorization scope, privacy classification and retention policy.",
+    "Evidence verification rejects inconsistent provenance with a recomputed digest. The effective policy uses the tighter global or module limit, including module row caps below 1,000.",
+    "A database produced by schema 40 retained 36 byte-identical payloads and digests under schema 41. Replaying the same fixture produced no duplicates.",
+    "An upgrade fixture retained its completed digest workflow receipt and still paused delivery after editing the webhook destination.",
+    "A new database produced 36 records that passed schema validation. The CLI verified evidence from both payload versions.",
+    "Authorized Wi-Fi access point history references the digest of the retained observation. The authenticated evidence endpoint returns provenance and denies unauthorized access."
+  ],
+  "local": {
+    "intel_macos": [
+      "Kujo source checks and Spec validation",
+      "Core evidence and Wi-Fi access point history fixtures",
+      "Authenticated backend integration, maintenance and isolated adapter poll limits",
+      "Enrolled TLS sensor intake, scoped router fixtures and scheduled retention"
+    ],
+    "linux_x86_64_offline_container": [
+      "Kujo CLI and collector source checks",
+      "Core evidence and Wi-Fi access point history fixtures"
+    ]
+  },
+  "intel_macos_synthetic_benchmark": {
+    "runtime": "Kujo 1.10.0",
+    "observation_count": 4000,
+    "history_query_count": 100,
+    "conditions": "One sequential run per revision in disposable SQLite state on the same host. The independent hardware soak continued in the background.",
+    "schema_40": {
+      "source_commit": "2cef251d660f0209fcaa1968b780add992ae560e",
+      "observations_per_second": 207.65,
+      "average_history_query_ms": 8.888,
+      "sqlite_bytes": 3268608
+    },
+    "schema_41": {
+      "observations_per_second": 243.85,
+      "average_history_query_ms": 4.681,
+      "sqlite_bytes": 4366336
+    }
+  },
+  "hosted_runs": {
+    "apple_silicon": 46656949933,
+    "windows_x64": 46656950225,
+    "linux_x64_and_arm64": 46656950129,
+    "status": "GitHub blocked all jobs before execution due to account payment or spending limits."
+  }
+}
