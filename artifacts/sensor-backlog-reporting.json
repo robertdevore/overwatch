@@ -1,0 +1,22 @@
+{
+  "date": "2026-12-01",
+  "qualification_commit": "b30d2dc97d8462896fd3d7a31bf5831b9cf86ff4",
+  "protocol_version": 1,
+  "fixture": "A native Network sample plus 31 legacy-format heartbeat batches in a private FIFO. A real loopback TLS receiver resumes after an outage. A scripted earlier receiver then declines the optional field.",
+  "checks": [
+    "offline full queue preserves 32 entries and sequence state without starting a new sample",
+    "the same running sender reconnects over pinned TLS and drains all 32 batches",
+    "negotiated depth matches the remaining FIFO at observed checkpoints down to zero",
+    "duplicate metadata does not change receiver state or bypass immutable payload deduplication",
+    "the sender retries an older receiver in baseline v1 format and keeps the same sequence and payload",
+    "native measurement evidence verifies after the backlog drains"
+  ],
+  "verification": {
+    "intel_macos": ["native and protocol sensor integration", "full backlog and legacy receiver fixture", "Spec validation"],
+    "hosted_runs": {
+      "apple_silicon": 46615500886,
+      "linux_x64_and_arm64": 46615500904,
+      "windows_x64_native_sensor_regression": 46615500756
+    }
+  }
+}
