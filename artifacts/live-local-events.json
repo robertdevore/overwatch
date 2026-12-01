@@ -13,6 +13,12 @@
     "parallel_stream_limit": 8,
     "max_page_changes": 64
   },
+  "idle_lease_probe": {
+    "elapsed_seconds": 60.01,
+    "checkpoints_after_initial": 14,
+    "stream_slot_reused_after_disconnect": true,
+    "ordinary_api_available": true
+  },
   "checks": [
     "The Kujo HTTP route concurrency suite passed all six tests. The generated body test exercised both VM and interpreter, flushed a delayed second chunk, and served an ordinary route while another stream admission was rejected.",
     "The authenticated API test observed an idle checkpoint, a committed mutation on the same open connection, and resumption after closing the first connection. It verified source scope, authentication, invalid cursors, and redaction.",
