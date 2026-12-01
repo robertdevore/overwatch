@@ -79,7 +79,7 @@ def main():
                 app.communicate()
             raise
         assert app.returncode == 0, (stdout, stderr)
-        assert "Desktop WebKit rendered the authenticated 36-sample synthetic replay and finding evidence plots" in stdout, (stdout, stderr)
+        assert "Desktop WebKit checked dashboard focus and rendered the authenticated 36-sample synthetic replay and finding evidence plots" in stdout, (stdout, stderr)
         assert not list(state.glob(".collector.*"))
         assert not (state / "dashboard-key").exists()
         empty_state = Path(temp) / "fresh desktop"

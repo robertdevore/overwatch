@@ -109,6 +109,8 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
     self.web = [[WKWebView alloc] initWithFrame:self.window.contentView.bounds configuration:configuration];
     self.web.navigationDelegate = self;
     self.window.contentView = self.web;
+    self.window.initialFirstResponder = self.web;
+    [self.window makeFirstResponder:self.web];
     [self.web loadRequest:[NSURLRequest requestWithURL:self.origin cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:8]];
 }
 
@@ -231,7 +233,10 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
          " if (!document.querySelector('#finding-hypotheses').open) document.querySelector('#finding-hypotheses').open = true;"
          " if (document.querySelector('#replay-output').hidden) document.querySelector('#replay-finding').click();"
          " return !document.querySelector('#finding-baseline').hidden && !document.querySelector('#finding-correlation').hidden; })()"
-        : @"(() => { if (document.querySelector('#workspace').hidden) return false; const source = document.querySelector('#source'); source.value = 'synthetic'; source.dispatchEvent(new Event('change')); return true; })()";
+        : @"(() => { if (document.querySelector('#workspace').hidden || document.activeElement.id !== 'dashboard-destination') return false;"
+          " const url = location.href; const skip = document.querySelector('#skip-to-filters'); skip.focus(); skip.click();"
+          " if (document.activeElement.id !== 'view-filters' || location.href !== url) return false;"
+          " const source = document.querySelector('#source'); source.value = 'synthetic'; source.dispatchEvent(new Event('change')); return true; })()";
     if (self.emptySmoke) {
         script = @"(() => { if (document.querySelector('#workspace').hidden || document.querySelector('#observation-count').textContent !== '0') return false;"
           " const matrix = document.querySelector('#availability-matrix'); if (!matrix.open) matrix.open = true;"
@@ -258,7 +263,7 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
         BOOL success = !error && [value isEqual:@YES];
         if (success && (selected || self.emptySmoke)) {
             puts(self.emptySmoke ? "Desktop WebKit rendered a fresh private workstation, availability matrix and module policy controls" :
-                "Desktop WebKit rendered the authenticated 36-sample synthetic replay and finding evidence plots");
+                "Desktop WebKit checked dashboard focus and rendered the authenticated 36-sample synthetic replay and finding evidence plots");
             self.exitStatus = 0;
             [NSApp terminate:nil];
         } else {

@@ -140,4 +140,4 @@ if __name__ == "__main__":
             with closing(sqlite3.connect(state / "overwatch.sqlite")) as db:
                 codes = {row[0] for row in db.execute("SELECT code FROM operational_log")}
             assert {"OW-COLLECTOR-STARTED", "OW-COLLECTOR-STOPPED"} <= codes, codes
-        print("Windows native WebView2 command center unlocked and stopped its private service")
+        print("Windows native WebView2 command center unlocked, checked dashboard focus and stopped its private service")

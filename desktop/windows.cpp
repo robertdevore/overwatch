@@ -192,19 +192,35 @@ public:
             open_view();
         } else if (unlocked && !ready && !checking) {
             checking = true;
+            std::wstring script = L"(() => {if (document.querySelector('#workspace')?.hidden !== false ||"
+                L" document.querySelector('#connection')?.textContent !== 'Connected' ||"
+                L" document.documentElement.dataset.dashboardAccess !== 'read-only') return false;";
+            if (smoke) {
+                script += L"if (document.activeElement.id !== 'dashboard-destination') return false;"
+                    L" const url = location.href; const skip = document.querySelector('#skip-to-filters'); skip.focus(); skip.click();"
+                    L" return document.activeElement.id === 'view-filters' && location.href === url;";
+            } else {
+                script += L"return true;";
+            }
+            script += L"})()";
             HRESULT result = web->ExecuteScript(
-                L"!document.querySelector('#workspace')?.hidden && document.querySelector('#connection')?.textContent === 'Connected' && document.documentElement.dataset.dashboardAccess === 'read-only'",
+                script.c_str(),
                 Callback<ICoreWebView2ExecuteScriptCompletedHandler>([this](HRESULT code, PCWSTR value) {
                     checking = false;
                     if (window && SUCCEEDED(code) && value && wcscmp(value, L"true") == 0) {
                         ready = true;
                         status = 0;
                         if (smoke) DestroyWindow(window);
+                        else if (GetFocus() == window) focus_dashboard();
                     }
                     return S_OK;
                 }).Get());
             if (FAILED(result)) fail(L"Could not inspect the embedded dashboard.");
         }
+    }
+
+    void focus_dashboard() {
+        if (ready && !failed && !smoke) controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
     }
 
     void resize() {
@@ -372,6 +388,7 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
         case WM_SIZE: app->resize(); return 0;
         case WM_PAINT: app->paint(); return 0;
         case WM_TIMER: app->tick(); return 0;
+        case WM_SETFOCUS: app->focus_dashboard(); return 0;
         case WM_DESTROY: app->window = nullptr; PostQuitMessage(0); return 0;
         }
     }
