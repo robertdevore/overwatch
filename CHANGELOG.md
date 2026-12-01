@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Windows x64 supports opt-in passive interface state and throughput collection.
+
 - Windows x64 shows preferred default gateways and per-interface DNS settings in the local Network view and CLI.
 
 - Windows x64 shows the current IPv4 and IPv6 routing table in the Network view and CLI.

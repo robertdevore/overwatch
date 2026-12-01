@@ -1,0 +1,35 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "8c41124af30a5ef8e1f0706e6ce839123a4c670e",
+  "qualification_commit": "d9559ab410600f6e058202475b1289d98128ee92",
+  "kujo": "1.10.0",
+  "schema": 32,
+  "windows": {
+    "host": "GitHub-hosted Windows Server 2025 x64",
+    "run_id": 46567996823,
+    "checks": [
+      "selected interface one-shot poll and continued sampling through scheduled intervals",
+      "native receive and transmit rates read through the dashboard",
+      "cooperative stop and missing interface state",
+      "changing back to automatic selection seeds a separate workstation scope",
+      "source and extracted ZIP evidence verification",
+      "transport and package checksums, native x64 PE headers and IP Helper import"
+    ],
+    "archive": {
+      "artifact_id": 15448837926,
+      "filename": "Overwatch-windows-x64.zip",
+      "sha256": "74abb9674ccf037e5bd1329ef964b6d5e4095ae9d87f40a0ff92bc7162153cdc",
+      "bytes": 21718764,
+      "transport_digest": "sha256:26dd69d566169a7e776ce31af83112b631c753945f74ca57517b1bda347133fb",
+      "local_filename": "Overwatch-windows-x64-network-collector.zip"
+    }
+  },
+  "regression": {
+    "apple_silicon_run_id": 46567643790,
+    "apple_silicon_verdict": "pass",
+    "linux_run_id": 46567718306,
+    "linux_verdict": "pass",
+    "intel_macos_throughput_fixture": "pass",
+    "spec": "pass"
+  }
+}

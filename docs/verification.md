@@ -463,3 +463,9 @@ Hosted Apple Silicon desktop and Linux x86-64 and ARM64 qualification passed. Se
 Windows Server 2025 x64 passed the IP Helper gateway and per-interface DNS views from the checkout and the extracted package. The IPv4 and IPv6 routing-table checks pass independently of the summary. The reported default gateway matched an eligible entry with the lowest combined route and interface metric, and DNS addresses matched the Windows DNS Client query. The standalone reads preceded SQLite initialization. The authenticated API matched the CLI and rejected nonlocal, historical, or unauthenticated requests. [Windows qualification run](https://github.com/robertdevore/overwatch/actions/runs/46566674344)
 
 The downloaded ZIP matched the transport and package checksums and contained both native x64 executables. Intel macOS network configuration, hosted Apple Silicon desktop, and Linux x86-64 and ARM64 checks passed. See the [Windows gateway and resolver receipt](../artifacts/windows-gateway-dns.json).
+
+## Windows passive Network collection checkpoint
+
+Windows Server 2025 x64 ran a single due poll and a continuous collector through both the checkout and the extracted headless bundle. The selected interface recorded active state and then receive and transmit rates through an ordinary scheduled poll. The collector stopped cooperatively. The missing-interface and automatic-selection checks exercised evidence and scope changes. The regression fixture verified that interface identity changes remain distinguishable above the floating-point precision boundary. [Windows qualification run](https://github.com/robertdevore/overwatch/actions/runs/46567996823)
+
+The downloaded ZIP matched both CI checksums. Hosted Linux and Apple Silicon qualification, the Intel macOS throughput fixture, and Spec validation passed. See the [Windows collection receipt](../artifacts/windows-network-collector.json).
