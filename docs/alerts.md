@@ -56,7 +56,7 @@ Scheduled summaries use the existing local reporting workflow.
 
 ## Deliver alert events to a local webhook
 
-Start a trusted local HTTP receiver, then opt in to one source and minimum alert rank. Run the regular collector with `overwatch start` or `overwatch collect` to deliver the queue.
+Start a trusted local HTTP receiver, then opt in to one source and minimum alert rank. In the current local workstation view, open **Current alerts → Local alert webhook** to enable, edit or disable delivery. The dashboard and CLI share the same setting. Run the regular collector with `overwatch start` or `overwatch collect` to deliver the queue.
 
 ```sh
 ./overwatch alert-webhook enable 18726 /alerts local 2

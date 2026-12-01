@@ -1,0 +1,23 @@
+{
+  "date": "2026-12-01",
+  "baseline_commit": "9123e43119e80559492d5bdcefc6962ad5da50f1",
+  "qualification_commit": "1b3a7fee5e0984ddb5c8aee3574b83192521e86e",
+  "kujo": "1.10.0",
+  "verification": {
+    "intel_macos": [
+      "authenticated API enable, shared CLI state and disable",
+      "malformed body and view rejection",
+      "Spec validation"
+    ],
+    "apple_silicon_chromium_run_id": 46600061189,
+    "linux_x64_and_arm64_regression_run_id": 46600061233,
+    "windows_x64_read_only_run_id": 46600061241
+  },
+  "checks": [
+    "Chromium loaded the current configuration, saved edits, reopened the panel and verified persistence, then disabled it",
+    "the form stays out of playback and the Windows read-only dashboard",
+    "API rejects unauthenticated, foreign-origin, historical, nonlocal and malformed requests",
+    "the normal CLI observes configuration written by the dashboard",
+    "the API delegates to the existing opt-in loopback sender and stores no destination hostname"
+  ]
+}

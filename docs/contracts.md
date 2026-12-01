@@ -23,6 +23,8 @@ A desktop host starts a private dashboard session with a fresh key and an IPv4 l
 | GET | `/api/v1/modules` | Collection flags, interval and health |
 | GET | `/api/v1/alerts` | Most recent 250 alert groups for the requested source with priority rank and delivery status |
 | GET | `/api/v1/alert-history` | `source` and optional Unix `until`. Up to 250 decision events with priority, finding ID, in-app delivery and nullable `webhook_status` and `webhook_attempts` fields at the requested cutoff. |
+| GET | `/api/v1/alert-webhook` | Current local workstation view. Returns `enabled` and, when enabled, `port`, `path`, `source` and `min_rank`. Windows reports `supported: false` and `enabled: false`. |
+| POST | `/api/v1/alert-webhook` | Current local workstation view. Enable or update with `enabled: true`, `port`, `path`, `source` and `min_rank`. Disable with `enabled: false`. The body’s `source` selects which alerts to send. The destination host is fixed to `127.0.0.1`. |
 | GET | `/api/v1/radio/replay` | Validated synthetic dBFS spectrum frames and bundled fixture SHA-256 |
 | GET | `/api/v1/assets` | Up to 250 local asset summaries with optional `scope` and Unix `until` |
 | POST | `/api/v1/assets` | Register an asset using `id`, `label`, `category` and `scope`. Current local registry only. |

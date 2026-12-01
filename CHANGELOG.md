@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The current workstation dashboard can enable, edit or disable the local alert webhook.
 - Alert history shows webhook status and attempts in live and historical dashboard views.
 - macOS and Linux collectors can deliver scoped alert metadata to an opt-in local webhook and retain delivery status.
 - Managed backups recover after an interrupted SQLite writer leaves a rollback journal in private staging.
