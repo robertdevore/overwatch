@@ -1,0 +1,60 @@
+{
+  "date": "2026-12-01",
+  "application_source_commit": "75e705c69e0713cf5d84dd19166be0f8d67e08b6",
+  "benchmark_commit": "9063b4091078a7b6f0ca782097ff309a96c64176",
+  "platform": {
+    "machine": "x86_64",
+    "model": "MacBookPro16,1",
+    "macos": "26.6.2",
+    "physical_memory_bytes": 17179869184
+  },
+  "kujo": "1.10.0",
+  "workload": "Fresh private state, all modules disabled, no browser or API traffic during each sampling window",
+  "scope": "Supervisor, collector and dashboard process CPU counters and RSS; excludes short-lived children and other host software",
+  "runs": [
+    {
+      "duration_seconds": 120.047,
+      "rss_samples": 25,
+      "dashboard_ready_seconds": 0.471,
+      "shutdown_seconds": 2.271,
+      "combined_cpu_percent_of_one_core": 0.292,
+      "peak_combined_rss_bytes": 42418176,
+      "processes": {
+        "supervisor": {
+          "cpu_percent_of_one_core": 0.15,
+          "peak_rss_bytes": 1388544
+        },
+        "collector": {
+          "cpu_percent_of_one_core": 0.1,
+          "peak_rss_bytes": 18522112
+        },
+        "dashboard": {
+          "cpu_percent_of_one_core": 0.042,
+          "peak_rss_bytes": 22511616
+        }
+      }
+    },
+    {
+      "duration_seconds": 60.035,
+      "rss_samples": 13,
+      "dashboard_ready_seconds": 0.591,
+      "shutdown_seconds": 1.291,
+      "combined_cpu_percent_of_one_core": 0.366,
+      "peak_combined_rss_bytes": 43249664,
+      "processes": {
+        "supervisor": {
+          "cpu_percent_of_one_core": 0.183,
+          "peak_rss_bytes": 1384448
+        },
+        "collector": {
+          "cpu_percent_of_one_core": 0.133,
+          "peak_rss_bytes": 19087360
+        },
+        "dashboard": {
+          "cpu_percent_of_one_core": 0.05,
+          "peak_rss_bytes": 22777856
+        }
+      }
+    }
+  ]
+}

@@ -43,6 +43,17 @@ A separate 67.0-second supervised run completed 32 authenticated health requests
 
 See the redacted [verification receipt](../artifacts/verification.json) and [measured source composition](../artifacts/source-composition.json).
 
+## Idle workstation checkpoint
+
+The benchmark starts the normal supervisor against fresh private state on the Intel Mac. Every collection module stays disabled. The benchmark checks the authenticated dashboard before and after sampling and sends no requests during the interval. It observes cumulative CPU time and resident memory for the supervisor, collector, and dashboard every five seconds. Summed resident memory can count shared pages more than once. Short-lived subprocesses, other host activity, and browser rendering are outside these measurements.
+
+| Idle sample | Combined CPU of one core | Collector CPU of one core | Peak combined RSS | Authenticated API ready | Shutdown |
+|---|---:|---:|---:|---:|---:|
+| 120.047 s | 0.292% | 0.100% | 40.45 MiB | 0.471 s | 2.271 s |
+| 60.035 s | 0.366% | 0.133% | 41.25 MiB | 0.591 s | 1.291 s |
+
+Both runs released their listener after shutdown and recorded no warnings. For this workload and development machine, compare future runs against 1% of one core for the three processes combined, 0.5% for the collector, 64 MiB of combined sampled RSS, and 2 seconds to authenticated API readiness. Energy draw and battery impact remain unmeasured. [Idle workstation benchmark receipt](../artifacts/idle-workstation-benchmark.json)
+
 ## Release gate
 
 | Area | Preview result | Outstanding production evidence |
@@ -209,7 +220,7 @@ These comparison targets apply to the development Intel Mac, a fresh database an
 
 | Metric | Development target |
 |---|---:|
-| Idle collector CPU during the network-only smoke | ≤0.5% of one core |
+| [Idle workstation CPU and memory](#idle-workstation-checkpoint) | ≤1% of one core across supervised processes, ≤0.5% for the collector, and ≤64 MiB combined RSS |
 | Mean collector CPU and peak sampled RSS under mixed load | ≤2% of one core and ≤64 MiB |
 | Authenticated dashboard API readiness | ≤2 s |
 | Mixed loopback requests per-route P95 | ≤100 ms |
