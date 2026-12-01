@@ -1,4 +1,5 @@
 """Exercise the packaged Windows installer, native window and state preservation."""
+import argparse
 import hashlib
 import json
 import os
@@ -9,7 +10,7 @@ import sys
 import tempfile
 
 
-def verify(package):
+def verify(package, check_stream=False):
     with tempfile.TemporaryDirectory(prefix="Overwatch installation ") as folder:
         root = Path(folder)
         target = root / "Programs" / "Overwatch Workstation"
@@ -66,9 +67,17 @@ def verify(package):
         assert not previous.exists()
         assert not list(target.parent.glob(".overwatch-install-*"))
         assert not list(target.parent.glob("*.rollback-*"))
+        if check_stream:
+            run([target / "Overwatch.exe", "--smoke-stream"], timeout=52)
     print("Windows desktop install, checksum rejection, upgrade, rollback and state retention passed")
+    if check_stream:
+        print("Installed Windows WebView2 received an authenticated persistent event page after rollback")
 
 
 if __name__ == "__main__":
     assert sys.platform == "win32"
-    verify(Path(sys.argv[1]).resolve(strict=True))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("package", type=Path)
+    parser.add_argument("--stream", action="store_true")
+    args = parser.parse_args()
+    verify(args.package.resolve(strict=True), args.stream)

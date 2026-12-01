@@ -13,6 +13,7 @@ on:
       - 'desktop/windows.cpp'
       - 'scripts/build-windows.ps1'
       - 'scripts/install-windows.ps1'
+      - 'scripts/package-windows.ps1'
       - 'scripts/install-windows-sensor-task.ps1'
       - 'fixtures/**'
       - 'overwatch.ps1'
@@ -159,13 +160,15 @@ jobs:
       - name: Package and qualify the Windows archive
         run: |
           $archive = Join-Path $env:RUNNER_TEMP "$($env:ARCHIVE_NAME).zip"
+          $desktopChecks = @()
+          if ($env:STREAM_QUALIFICATION -eq 'true') { $desktopChecks += '--stream' }
           ./scripts/package-windows.ps1 $archive $env:OVERWATCH_WINDOWS_KUJO $env:OVERWATCH_WINDOWS_NOTICES -Desktop
           $extract = Join-Path $env:RUNNER_TEMP 'overwatch-win-extracted'
           Expand-Archive -LiteralPath $archive -DestinationPath $extract
           $env:PATH = ($env:PATH.Split(';') | Where-Object { $_ -ne (Split-Path -Parent $env:OVERWATCH_WINDOWS_KUJO) }) -join ';'
           python tests/windows_sensor_tasks.py (Join-Path $extract 'overwatch-windows')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python tests/windows_install.py (Join-Path $extract 'overwatch-windows')
+          python tests/windows_install.py (Join-Path $extract 'overwatch-windows') @desktopChecks
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/config_validation.py (Join-Path $extract 'overwatch-windows/overwatch.ps1')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -185,8 +188,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/windows_sensors.py (Join-Path $extract 'overwatch-windows/overwatch.ps1')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $desktopChecks = @()
-          if ($env:STREAM_QUALIFICATION -eq 'true') { $desktopChecks += '--stream' }
           python tests/windows_desktop.py (Join-Path $extract 'overwatch-windows/overwatch.ps1') (Join-Path $extract 'overwatch-windows/Overwatch.exe') @desktopChecks
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-FileHash -LiteralPath $archive -Algorithm SHA256 | Format-List
