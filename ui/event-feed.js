@@ -15,7 +15,7 @@ function createEventFeed(onChange, onState = () => {}) {
     if (session?.source === source && session.key === key) return;
     stop();
     if (!key || document.hidden) return;
-    session = { key, source, cursor: "", failures: 0 };
+    session = { key, source, cursor: "", failures: 0, idlePages: 0 };
     onState("connecting");
     request(session);
   }
@@ -43,7 +43,8 @@ function createEventFeed(onChange, onState = () => {}) {
     if (!checkpoint) throw new Error("Incomplete event page");
     current.cursor = cursor;
     if (invalidate) onChange();
-    return more ? 150 : 1000;
+    current.idlePages = invalidate || more ? 0 : Math.min(4, current.idlePages + 1);
+    return more ? 150 : 1000 * (1 + current.idlePages);
   }
 
   async function request(current) {
@@ -71,6 +72,7 @@ function createEventFeed(onChange, onState = () => {}) {
         }
         const body = await response.text();
         if (session !== current) return;
+        if (current.failures) current.idlePages = 0;
         next = processPage(body, current);
         current.failures = 0;
         onState("live");

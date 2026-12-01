@@ -1,6 +1,6 @@
 # Local live event feed
 
-Use authenticated `GET /api/v1/capabilities` to discover the feed version. Read `GET /api/v1/events?source=local` with `X-Overwatch-Key`. The feed supports `local`, `synthetic`, `sensor` and `router`, with a separate cursor for each source. Each response uses standard `text/event-stream` framing and sends a bounded page before ending. Clients reconnect with the most recently processed `Last-Event-ID`. The dashboard uses authenticated fetch and reconnects while its live view is visible. See the [server-sent events wire format](https://html.spec.whatwg.org/multipage/server-sent-events.html).
+Use authenticated `GET /api/v1/capabilities` to discover the feed version. Read `GET /api/v1/events?source=local` with `X-Overwatch-Key`. The feed supports `local`, `synthetic`, `sensor` and `router`, with a separate cursor for each source. Each response uses standard `text/event-stream` framing and sends a bounded page before ending. Clients reconnect with the most recently processed `Last-Event-ID`. The dashboard uses authenticated fetch and reconnects while its live view is visible. After an event or a reset it schedules the next check one second later. Successive idle pages increase the delay to at most five seconds. Pages with a backlog drain at 150-millisecond intervals. See the [server-sent events wire format](https://html.spec.whatwg.org/multipage/server-sent-events.html).
 
 | Frame | Meaning |
 |---|---|

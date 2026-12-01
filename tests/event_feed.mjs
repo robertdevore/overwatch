@@ -1,0 +1,77 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+
+const requests = [];
+const timers = new Map();
+const document = { hidden: false };
+const context = {
+  document, AbortController,
+  setTimeout(callback, delay) {
+    const timer = Symbol();
+    timers.set(timer, { callback, delay });
+    return timer;
+  },
+  clearTimeout(timer) { timers.delete(timer); },
+  fetch(path, options) {
+    return new Promise(resolve => requests.push({ path, ...options, resolve }));
+  }
+};
+const source = readFileSync(new URL("../ui/event-feed.js", import.meta.url), "utf8");
+const createEventFeed = runInNewContext(source + "\ncreateEventFeed", context);
+let refreshes = 0;
+const states = [];
+const feed = createEventFeed(() => refreshes++, state => states.push(state));
+
+function frame(type, sequence, extra = {}) {
+  const data = { schema: "overwatch.events/v1", source: "local", sequence, ...extra };
+  return `id: event-${sequence}\nevent: ${type}\ndata: ${JSON.stringify(data)}\n\n`;
+}
+
+async function page(response, nextDelay) {
+  assert.equal(requests.length, 1);
+  const request = requests.shift();
+  request.resolve(response);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(timers.size, 1);
+  const [id, timer] = timers.entries().next().value;
+  assert.equal(timer.delay, nextDelay);
+  timers.delete(id);
+  timer.callback();
+  return request;
+}
+
+async function events(body, nextDelay) {
+  return page(new Response(body, { headers: { "Content-Type": "text/event-stream" } }), nextDelay);
+}
+
+feed.follow("test", "local");
+assert.equal((await events(frame("checkpoint", 1), 1000)).path, "/api/v1/events?source=local");
+assert.equal(refreshes, 1);
+for (const delay of [2000, 3000, 4000, 5000, 5000]) {
+  assert.equal((await events(frame("checkpoint", 1), delay)).headers["Last-Event-ID"], "event-1");
+}
+assert.equal(refreshes, 1);
+
+await events(frame("change", 2) + frame("checkpoint", 2, { more: true }), 150);
+assert.equal(refreshes, 2);
+assert.equal((await events(frame("checkpoint", 2), 2000)).headers["Last-Event-ID"], "event-2");
+await events(frame("reset", 3), 1000);
+assert.equal(refreshes, 3);
+
+await page(new Response(null, { status: 429, headers: { "Retry-After": "3" } }), 3000);
+assert.equal(states.at(-1), "rate-limited");
+await page(new Response(null, { status: 503 }), 2000);
+assert.equal(states.at(-1), "retrying");
+await events(frame("checkpoint", 3), 2000);
+assert.equal(states.at(-1), "live");
+
+const pending = requests.shift();
+document.hidden = true;
+feed.stop();
+assert.equal(pending.signal.aborted, true);
+pending.resolve(new Response(frame("checkpoint", 4)));
+await new Promise(resolve => setImmediate(resolve));
+assert.equal(timers.size, 0);
+assert.equal(states.at(-1), "paused");
+assert.equal(refreshes, 3);

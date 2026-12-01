@@ -15,6 +15,7 @@ on:
       - 'tests/backup_recovery.py'
       - 'tests/alert_webhook.py'
       - 'tests/browser.mjs'
+      - 'tests/event_feed.mjs'
       - 'tests/check.py'
       - 'tests/radio_receiver.py'
       - 'tests/radio_monitor.py'
@@ -58,6 +59,7 @@ jobs:
           python3 tests/radio_monitor.py
       - name: Qualify dashboard history in Chromium
         run: |
+          node tests/event_feed.mjs
           ./scripts/build-native
           OVERWATCH_BROWSER='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' python3 tests/check.py
       - name: Build and qualify the extracted desktop bundle
