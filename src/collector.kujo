@@ -1,3 +1,4 @@
+from src.icmp_health import poll_icmp_health
 from src.dns_health import poll_dns_health
 from src.network_configuration_history import poll_configuration_history
 from src.adapter_poll import adapter_poll_options, run_selected_native_poll
@@ -63,6 +64,9 @@ func poll(db,previous,continuous) {
                 history = poll_configuration_history(db,history,claim[0])
                 if !poll_dns_health(db,claim[0]["last_attempt"]) {
                     record_operational_event(db,"OW-DNS-PROBE","network")
+                }
+                if !poll_icmp_health(db,claim[0]["last_attempt"]) {
+                    record_operational_event(db,"OW-ICMP-PROBE","network")
                 }
             }
         }

@@ -21,6 +21,7 @@ const events = {
     "OW-BACKUP-PRUNE":["collector","warn","Managed backup retention could not finish","Check ownership and available space in the managed backup directory."],
     "OW-WORKFLOW-SCHEDULER":["collector","error","Local workflow scheduler could not complete its cycle","Check SQLite health and the scheduled workflow history."],
     "OW-WORKFLOW-FAILURE":["collector","warn","A local workflow failed or was interrupted","Read the scheduled workflow run history for its recorded outcome."],
+    "OW-ICMP-PROBE":["collector","warn","Latency and loss sample unavailable","Check the authorized target, local ICMP adapter, and route."],
     "OW-DNS-PROBE":["collector","warn","DNS health sample unavailable","Check the resolver probe settings and local DNS adapter."],
     "OW-RESOURCES":["collector","debug","Workstation resource sample unavailable","Check the native adapter and recent resource history."],
 }

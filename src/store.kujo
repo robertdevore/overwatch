@@ -1,4 +1,4 @@
-const stream_audit = "CREATE TRIGGER stream_audit AFTER INSERT ON audit BEGIN INSERT INTO event_log(source,kind,module) VALUES(CASE WHEN new.action LIKE 'router-%' THEN 'router' WHEN new.action LIKE 'sensor-%' THEN 'sensor' ELSE 'local' END,'operational',CASE WHEN new.action LIKE 'router-%' THEN 'network' WHEN new.action LIKE 'bluetooth-equipment-%' THEN 'bluetooth' WHEN new.action IN ('module-retention','module-intelligence','module-log-level','module-observation-types','module-poll-limits','module-interface','module-identity-policy') OR new.action LIKE 'network-configuration-%' OR new.action LIKE 'dns-health-%' OR new.action LIKE 'module:%' OR new.action LIKE 'module-health:%' OR new.action LIKE 'alert-policy:%' THEN new.subject ELSE '' END); END"
+const stream_audit = "CREATE TRIGGER stream_audit AFTER INSERT ON audit BEGIN INSERT INTO event_log(source,kind,module) VALUES(CASE WHEN new.action LIKE 'router-%' THEN 'router' WHEN new.action LIKE 'sensor-%' THEN 'sensor' ELSE 'local' END,'operational',CASE WHEN new.action LIKE 'router-%' THEN 'network' WHEN new.action LIKE 'bluetooth-equipment-%' THEN 'bluetooth' WHEN new.action IN ('module-retention','module-intelligence','module-log-level','module-observation-types','module-poll-limits','module-interface','module-identity-policy') OR new.action LIKE 'network-configuration-%' OR new.action LIKE 'dns-health-%' OR new.action LIKE 'icmp-health-%' OR new.action LIKE 'module:%' OR new.action LIKE 'module-health:%' OR new.action LIKE 'alert-policy:%' THEN new.subject ELSE '' END); END"
 
 export func failed(result) {
     return type(result) == "error"
@@ -25,21 +25,21 @@ export func connection() {
 
 export func migrate(db) {
     version := db_query(db, "PRAGMA user_version", [])
-    if failed(version) || version[0]["user_version"] > 30 {
+    if failed(version) || version[0]["user_version"] > 31 {
         return false
     }
-    if version[0]["user_version"] == 30 {
+    if version[0]["user_version"] == 31 {
         return true
     }
     if failed(db_begin_immediate(db)) {
         return false
     }
     current := db_query(db, "PRAGMA user_version", [])
-    if failed(current) || current[0]["user_version"] > 30 {
+    if failed(current) || current[0]["user_version"] > 31 {
         db_rollback(db)
         return false
     }
-    if current[0]["user_version"] == 30 {
+    if current[0]["user_version"] == 31 {
         return !failed(db_commit(db))
     }
     statements := [
@@ -395,14 +395,27 @@ export func migrate(db) {
             statements = append(statements,sql)
         }
     }
+    if current[0]["user_version"] < 30 {
+        for sql in [
+            "CREATE TABLE dns_health (id INTEGER PRIMARY KEY CHECK(id=1), generation TEXT NOT NULL DEFAULT (lower(hex(randomblob(12)))), address TEXT NOT NULL, port INTEGER NOT NULL CHECK(port BETWEEN 1 AND 65535), name TEXT NOT NULL, record_type TEXT NOT NULL CHECK(record_type IN ('A','AAAA')))",
+            "CREATE TRIGGER dns_health_enabled AFTER INSERT ON dns_health BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'dns-health-enabled','network'); END",
+            "CREATE TRIGGER dns_health_updated AFTER UPDATE ON dns_health BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'dns-health-updated','network'); END",
+            "CREATE TRIGGER dns_health_disabled AFTER DELETE ON dns_health BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'dns-health-disabled','network'); END",
+            "DROP TRIGGER stream_audit",
+            stream_audit,
+            "PRAGMA user_version=30"
+        ] {
+            statements = append(statements,sql)
+        }
+    }
     for sql in [
-        "CREATE TABLE dns_health (id INTEGER PRIMARY KEY CHECK(id=1), generation TEXT NOT NULL DEFAULT (lower(hex(randomblob(12)))), address TEXT NOT NULL, port INTEGER NOT NULL CHECK(port BETWEEN 1 AND 65535), name TEXT NOT NULL, record_type TEXT NOT NULL CHECK(record_type IN ('A','AAAA')))",
-        "CREATE TRIGGER dns_health_enabled AFTER INSERT ON dns_health BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'dns-health-enabled','network'); END",
-        "CREATE TRIGGER dns_health_updated AFTER UPDATE ON dns_health BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'dns-health-updated','network'); END",
-        "CREATE TRIGGER dns_health_disabled AFTER DELETE ON dns_health BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'dns-health-disabled','network'); END",
+        "CREATE TABLE icmp_health (id INTEGER PRIMARY KEY CHECK(id=1), generation TEXT NOT NULL DEFAULT (lower(hex(randomblob(12)))), address TEXT NOT NULL, requests INTEGER NOT NULL CHECK(requests BETWEEN 3 AND 5))",
+        "CREATE TRIGGER icmp_health_enabled AFTER INSERT ON icmp_health BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'icmp-health-enabled','network'); END",
+        "CREATE TRIGGER icmp_health_updated AFTER UPDATE ON icmp_health BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'icmp-health-updated','network'); END",
+        "CREATE TRIGGER icmp_health_disabled AFTER DELETE ON icmp_health BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'icmp-health-disabled','network'); END",
         "DROP TRIGGER stream_audit",
         stream_audit,
-        "PRAGMA user_version=30"
+        "PRAGMA user_version=31"
     ] {
         statements = append(statements,sql)
     }

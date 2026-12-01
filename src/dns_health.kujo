@@ -1,20 +1,7 @@
 from src.network_configuration import address_family
+from src.network_probe import unicast_probe_transport
 from src.observations import store_measurement
 from src.store import failed
-
-func resolver_transport(address) {
-    if type(address)!="string" || contains(address,"%") {
-        return ""
-    }
-    family := address_family(address)
-    if family=="IPv4" && regex_match(address,"^[1-9][0-9]{0,2}([.](0|[1-9][0-9]{0,2})){3}$") && to_int(split(address,".")[0])<224 {
-        return "-4"
-    }
-    if family=="IPv6" && contains(address,".")==0 && (address=="::1" || regex_match(lower(address),"^([23][0-9a-f]{3}|f[cd][0-9a-f]{2}):")) {
-        return "-6"
-    }
-    return ""
-}
 
 func absolute_dns_name(name) {
     if type(name)!="string" || len(name)>254 || !regex_match(name,"[.]$") {
@@ -34,7 +21,7 @@ func absolute_dns_name(name) {
 }
 
 func valid_probe(address,port,name,record_type) {
-    return resolver_transport(address)!="" && type(port)=="int" && port>=1 && port<=65535 &&
+    return unicast_probe_transport(address)!="" && type(port)=="int" && port>=1 && port<=65535 &&
         absolute_dns_name(name) && contains(["A","AAAA"],record_type)
 }
 
@@ -149,7 +136,7 @@ func run_dns_probe(profile) {
     result := null
     try {
         # macOS dig reads its user configuration only when HOME is inherited.
-        result = spawn_process(["/usr/bin/dig",resolver_transport(address),"@"+address,"-p",to_string(port),
+        result = spawn_process(["/usr/bin/dig",unicast_probe_transport(address),"@"+address,"-p",to_string(port),
             "-q",name,"-t",record_type,"+time=1","+tries=1","+nosearch","+noedns","+noall","+comments","+answer","+stats"],
             {"timeout_ms":2500,"max_output_bytes":8192,"inherit_env":false})
     } except err {

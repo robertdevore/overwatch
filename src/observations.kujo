@@ -86,6 +86,14 @@ export func valid_record(row, source) {
             return unit=="ms" && type(value)=="int" && value>=0 && value<=2500
         }
     }
+    if source=="local" && module=="network" && regex_match(row["subject"],"^icmp-[a-f0-9]{24}$") {
+        if metric=="icmp_loss" {
+            return unit=="percent" && value>=0 && value<=100
+        }
+        if metric=="icmp_latency" {
+            return unit=="ms" && value>=0 && value<=12000
+        }
+    }
     if source=="sensor" && module=="network" && metric=="sensor_contact_age" {
         return unit=="seconds" && type(value)=="int" && value>=0
     }

@@ -57,6 +57,8 @@ Use `./overwatch dns-configuration` or open **DNS resolvers** within **Local net
 
 Use `./overwatch dns-health` or open **DNS health** within **Local network configuration** to see the optional resolver probe. Authorize an exact target with `./overwatch dns-health authorize RESOLVER_IP PORT ABSOLUTE_NAME A` or select `AAAA` for an IPv6 address answer. The name ends in a dot. An enabled Network module and the continuous collector are required. Remove the probe with `./overwatch dns-health disable`.
 
+Use `./overwatch icmp-health` or open **Latency and packet loss** within **Local network configuration** to see the optional echo probe. Authorize one target with `./overwatch icmp-health authorize TARGET_IP REQUESTS`, using a request count of 3, 4, or 5. The enabled Network module controls the interval. Remove the probe with `./overwatch icmp-health disable`.
+
 ## Backup, upgrade and restore
 
 ```sh

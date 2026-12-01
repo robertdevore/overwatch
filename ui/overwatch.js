@@ -391,9 +391,7 @@ function renderDNSResolvers(result, target) {
   return result.truncated ? "Some entries exceeded the display limit." : "";
 }
 
-const dnsHealthStates = ["No response", "Resolved", "Name does not exist", "No address answer", "Resolver error"];
-
-function renderDNSHealth(result, target, current) {
+function renderProbeControls(result, target, current, options) {
   const probe = result.probe;
   const form = element("form");
   const notice = element("p");
@@ -405,71 +403,113 @@ function renderDNSHealth(result, target, current) {
     form.append(label);
     return input;
   };
-  const address = field("Resolver IP", "address", element("input"));
+  const address = field(options.addressLabel, "address", element("input"));
   address.value = probe?.address ?? "";
   address.autocomplete = "off";
   address.required = true;
-  address.maxLength = 45;
-  const port = field("Port", "port", element("input"));
-  port.type = "number";
-  port.min = "1";
-  port.max = "65535";
-  port.required = true;
-  port.value = probe?.port ?? 53;
-  const name = field("Absolute DNS name ending in a dot", "name", element("input"));
-  name.value = probe?.name ?? "";
-  name.autocomplete = "off";
-  name.required = true;
-  name.maxLength = 254;
-  const recordType = field("Record type", "record_type", element("select"));
-  recordType.append(new Option("A (IPv4)", "A"), new Option("AAAA (IPv6)", "AAAA"));
-  recordType.value = probe?.record_type ?? "A";
-  const authorized = field("I am authorized to probe this resolver and name", "authorized", element("input"));
+  address.maxLength = options.addressLength;
+  const settings = options.settings(field);
+  const authorized = field(options.authorization, "authorized", element("input"));
   authorized.type = "checkbox";
   authorized.required = true;
 
   const actions = [];
   async function update(data, message) {
+    if (!current() || actions.some(action => action.disabled)) return;
     for (const action of actions) action.disabled = true;
     try {
-      if (data) await api("dns-health", data);
-      const next = await api("dns-health");
+      if (data) await api(options.route, data);
+      const next = await api(options.route);
       if (!current()) return;
       target.replaceChildren();
-      renderDNSHealth(next, target, current);
+      options.render(next, target, current);
       target.querySelector("[role=status]").textContent = message;
     } catch (error) {
-      if (current()) notice.textContent = error.message === "invalid" ? "Enter a literal resolver IP, valid port, and absolute DNS name." : error.message;
+      if (current()) notice.textContent = error.message === "invalid" ? options.invalid : error.message;
     } finally {
       for (const action of actions) action.disabled = false;
     }
   }
-  const save = element("button", "Authorize DNS probe");
+  const save = element("button", "Authorize " + options.label + " probe");
   save.type = "submit";
   actions.push(save);
   form.append(save);
   form.addEventListener("submit", event => {
     event.preventDefault();
-    if (!current()) return;
-    update({ address: address.value.trim(), port: port.valueAsNumber, name: name.value.trim(),
-      record_type: recordType.value, authorized: authorized.checked }, "DNS probe saved.");
+    update({ address: address.value.trim(), ...settings(), authorized: authorized.checked }, options.label + " probe saved.");
   });
-  const lastSample = element("p", "DNS probing is off.");
+
+  const lastSample = element("p", options.label + " probing is off.");
   if (probe) {
-    let summary = "Waiting for a recorded DNS sample.";
-    if (!probe.network_enabled) summary = "DNS probe paused while the Network module is off.";
-    else if (probe.last_sample) {
-      const stale = Date.now() / 1000 - probe.last_sample > Math.max(probe.interval_s * 2, 30);
-      summary = `${stale ? "Last recorded result" : "Latest result"} · ${dnsHealthStates[probe.last_state]} · ${time(probe.last_sample)}`;
-    }
-    lastSample.textContent = summary;
+    lastSample.textContent = probe.network_enabled ? options.describe() :
+      options.label + " probe paused while the Network module is off.";
     const refresh = button("Refresh result", () => update(null, "Result refreshed."));
-    const disable = button("Disable DNS probe", () => update({ enabled: false }, "DNS probe disabled."));
+    const disable = button("Disable " + options.label + " probe", () => update({ enabled: false }, options.label + " probe disabled."));
     actions.push(refresh, disable);
     target.append(refresh, disable);
   }
   target.prepend(lastSample, form, notice);
   return "";
+}
+
+function probeResultLabel(probe, stamp, description) {
+  const stale = Date.now() / 1000 - stamp > Math.max(probe.interval_s * 2, 30);
+  return `${stale ? "Last recorded result" : "Latest result"} · ${description} · ${time(stamp)}`;
+}
+
+const dnsHealthStates = ["No response", "Resolved", "Name does not exist", "No address answer", "Resolver error"];
+
+function renderDNSHealth(result, target, current) {
+  const probe = result.probe;
+  return renderProbeControls(result, target, current, {
+    route: "dns-health", label: "DNS", addressLabel: "Resolver IP", addressLength: 45,
+    authorization: "I am authorized to probe this resolver and name",
+    invalid: "Enter a literal resolver IP, valid port, and absolute DNS name.",
+    render: renderDNSHealth,
+    settings(field) {
+      const port = field("Port", "port", element("input"));
+      port.type = "number";
+      port.min = "1";
+      port.max = "65535";
+      port.required = true;
+      port.value = probe?.port ?? 53;
+      const name = field("Absolute DNS name ending in a dot", "name", element("input"));
+      name.value = probe?.name ?? "";
+      name.autocomplete = "off";
+      name.required = true;
+      name.maxLength = 254;
+      const recordType = field("Record type", "record_type", element("select"));
+      recordType.append(new Option("A (IPv4)", "A"), new Option("AAAA (IPv6)", "AAAA"));
+      recordType.value = probe?.record_type ?? "A";
+      return () => ({ port: port.valueAsNumber, name: name.value.trim(), record_type: recordType.value });
+    },
+    describe() {
+      return probe.last_sample ? probeResultLabel(probe, probe.last_sample, dnsHealthStates[probe.last_state]) :
+        "Waiting for a recorded DNS sample.";
+    },
+  });
+}
+
+function renderICMPHealth(result, target, current) {
+  const probe = result.probe;
+  return renderProbeControls(result, target, current, {
+    route: "icmp-health", label: "ICMP", addressLabel: "Target IP", addressLength: 61,
+    authorization: "I am authorized to probe this target",
+    invalid: "Enter a literal unicast IP and select 3 to 5 requests.",
+    render: renderICMPHealth,
+    settings(field) {
+      const requests = field("Requests per check", "requests", element("select"));
+      requests.append(...[3, 4, 5].map(count => new Option(count, count)));
+      requests.value = probe?.requests ?? 3;
+      return () => ({ requests: Number(requests.value) });
+    },
+    describe() {
+      if (result.results.length === 0) return "Waiting for a recorded ICMP sample.";
+      const reading = result.results.map(row => row.metric === "icmp_latency" ?
+        `${row.value.toFixed(2)} ms average round trip` : `${row.value.toFixed(1)}% packet loss`).join(" · ");
+      return probeResultLabel(probe, result.results[0].ts, reading);
+    },
+  });
 }
 
 async function loadNetworkConfiguration() {
@@ -484,7 +524,8 @@ async function loadNetworkConfiguration() {
   networkConfigurationData.append(
     networkSnapshotPanel("network-routes", "Routing table", renderNetworkRoutes),
     networkSnapshotPanel("dns-configuration", "DNS resolvers", renderDNSResolvers),
-    networkSnapshotPanel("dns-health", "DNS health", renderDNSHealth));
+    networkSnapshotPanel("dns-health", "DNS health", renderDNSHealth),
+    networkSnapshotPanel("icmp-health", "Latency and packet loss", renderICMPHealth));
   networkConfigurationStatus.textContent = "Reading local configuration…";
   try {
     const data = await api("network-configuration");

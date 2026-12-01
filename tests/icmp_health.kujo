@@ -1,0 +1,16 @@
+from src.icmp_health import parse_icmp_summary
+
+mixed := "5 packets transmitted, 2 packets received, +1 duplicates, 60.0% packet loss\nround-trip min/avg/max/stddev = 0.100/2.250/5.000/0.001 ms"
+result := parse_icmp_summary(mixed,5,0)
+assert(result["loss"]==60.0 && result["latency"]==2.25,"partial loss from unique replies and mean round trip")
+
+quiet := "3 packets transmitted, 0 packets received, 100.0% packet loss"
+result = parse_icmp_summary(quiet,3,2)
+assert(result["loss"]==100.0 && type(result["latency"])=="null","no reply has no latency")
+assert(len(parse_icmp_summary(quiet,3,1))==0,"local probe failures cannot become 100% loss")
+assert(len(parse_icmp_summary(quiet,4,2))==0,"incomplete sends cannot become a loss estimate")
+assert(len(parse_icmp_summary(mixed+"\n"+mixed,5,0))==0,"reject repeated summaries")
+assert(len(parse_icmp_summary("3 packets transmitted, 4 packets received, 0.0% packet loss",3,0))==0,"reject impossible counts")
+assert(len(parse_icmp_summary("3 packets transmitted, 2 packets received, 33.3% packet loss",3,0))==0,"missing required reply timing")
+assert(len(parse_icmp_summary(mixed+"\nround-trip min/avg/max/std-dev = broken",5,0))==0,"reject malformed timing")
+print("Overwatch bounded ICMP summary checks passed")

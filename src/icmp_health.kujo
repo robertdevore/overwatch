@@ -1,0 +1,165 @@
+from src.network_configuration import address_family
+from src.network_probe import unicast_probe_transport
+from src.observations import store_measurement
+from src.store import failed
+
+func icmp_transport(address) {
+    transport := unicast_probe_transport(address)
+    if transport!="" {
+        return transport
+    }
+    if address_family(address)=="IPv6" && contains(address,"%") && regex_match(lower(address),"^fe[89ab][0-9a-f]:") {
+        return "-6"
+    }
+    return ""
+}
+
+export func configure_icmp_health(db,data) {
+    if type(data)!="dict" {
+        return "invalid"
+    }
+    if len(data)==1 && type(data["enabled"])=="bool" && data["enabled"]==false {
+        if failed(db_execute(db,"DELETE FROM icmp_health WHERE id=1",[])) {
+            return "storage-error"
+        }
+        return "updated"
+    }
+    address := data["address"]
+    requests := data["requests"]
+    if len(data)!=3 || type(data["authorized"])!="bool" || !data["authorized"] ||
+        icmp_transport(address)=="" || type(requests)!="int" || requests<3 || requests>5 {
+        return "invalid"
+    }
+    pieces := split(address,"%")
+    address = lower(pieces[0])
+    if len(pieces)==2 {
+        address = address + "%" + pieces[1]
+    }
+    sql := "INSERT INTO icmp_health(id,address,requests) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET generation=lower(hex(randomblob(12))),address=excluded.address,requests=excluded.requests WHERE (address,requests) IS NOT (excluded.address,excluded.requests)"
+    if failed(db_execute(db,sql,[address,requests])) {
+        return "storage-error"
+    }
+    return "updated"
+}
+
+export func icmp_health_settings(db) {
+    sql := "SELECT p.address,p.requests,'icmp-'||p.generation AS series,m.enabled AS network_enabled,m.interval_s " +
+        "FROM icmp_health p JOIN modules m ON m.id='network' WHERE p.id=1"
+    rows := db_query(db,sql,[])
+    if failed(rows) {
+        return rows
+    }
+    if len(rows)==0 {
+        return {"status":"ready","probe":null,"results":[]}
+    }
+    series := rows[0]["series"]
+    sql = "SELECT o.metric,o.value,o.ts FROM observations o WHERE o.source='local' AND o.module='network' AND o.sensor='local' AND o.subject=? " +
+        "AND o.ts=(SELECT MAX(ts) FROM observations WHERE source='local' AND module='network' AND sensor='local' AND subject=?) " +
+        "AND o.metric IN ('icmp_latency','icmp_loss') ORDER BY o.metric"
+    results := db_query(db,sql,[series,series])
+    if failed(results) {
+        return results
+    }
+    return {"status":"ready","probe":rows[0],"results":results}
+}
+
+export func parse_icmp_summary(output,requests,exitcode) {
+    transmitted := 0
+    received := 0
+    latency := null
+    for line in split(output,"\n") {
+        if regex_match(line,"^[0-9]{1,2} packets transmitted, [0-9]{1,2} packets received, (\\+[0-9]{1,6} duplicates, )?[0-9]{1,3}[.][0-9]% packet loss$") {
+            if transmitted!=0 {
+                return {}
+            }
+            counts := split(line," ")
+            transmitted = to_int(counts[0])
+            received = to_int(counts[3])
+        } else if starts_with(line,"round-trip min/avg/max/std-dev = ") || starts_with(line,"round-trip min/avg/max/stddev = ") {
+            if type(latency)!="null" {
+                return {}
+            }
+            fields := split(line," ")
+            if len(fields)!=5 || fields[4]!="ms" {
+                return {}
+            }
+            values := split(fields[3],"/")
+            if len(values)!=4 || !regex_match(values[1],"^[0-9]{1,5}[.][0-9]{1,3}$") {
+                return {}
+            }
+            latency = to_float(values[1])
+        }
+    }
+    if transmitted!=requests || received>requests {
+        return {}
+    }
+    if received==0 && exitcode==2 && type(latency)=="null" {
+        return {"loss":100.0,"latency":null}
+    }
+    if received>0 && exitcode==0 && type(latency)=="float" && latency>=0.0 && latency<=12000.0 {
+        return {"loss":100.0*(requests-received)/requests,"latency":latency}
+    }
+    return {}
+}
+
+func run_icmp_probe(profile) {
+    address := profile["address"]
+    requests := profile["requests"]
+    transport := icmp_transport(address)
+    if transport=="" || requests<3 || requests>5 {
+        return {}
+    }
+    command := ["/sbin/ping6","-n","-q","-c",to_string(requests),"-i","0.25","--apple-connect",address]
+    timeout := 12000
+    if transport=="-4" {
+        command = ["/sbin/ping","-n","-q","-c",to_string(requests),"-i","0.25","-t","2","--apple-connect",address]
+        timeout = 3000
+    }
+    result := null
+    try {
+        result = spawn_process(command,{"timeout_ms":timeout,"max_output_bytes":4096,"inherit_env":false})
+    } except err {
+        return {}
+    }
+    if failed(result) || result.timed_out || result.stdout_truncated || result.stderr_truncated || trim(result.stderr)!="" {
+        return {}
+    }
+    return parse_icmp_summary(result.stdout,requests,result.exitcode)
+}
+
+export func poll_icmp_health(db,attempt) {
+    sql := "SELECT p.* FROM icmp_health p JOIN modules m ON m.id='network' AND m.enabled=1 AND m.last_attempt=? " +
+        "WHERE m.observation_metrics IS NULL OR EXISTS(SELECT 1 FROM json_each(m.observation_metrics) WHERE value IN ('icmp_loss','icmp_latency'))"
+    rows := db_query(db,sql,[attempt])
+    if failed(rows) {
+        return false
+    }
+    if len(rows)==0 {
+        return true
+    }
+    profile := rows[0]
+    result := run_icmp_probe(profile)
+    if len(result)==0 || failed(db_begin_immediate(db)) {
+        return false
+    }
+    current := db_query(db,"SELECT 1 FROM icmp_health p JOIN modules m ON m.id='network' AND m.enabled=1 AND m.last_attempt=? WHERE p.generation=?",[attempt,profile["generation"]])
+    if failed(current) || len(current)==0 {
+        db_rollback(db)
+        return !failed(current)
+    }
+    row := {"module":"network","subject":"icmp-"+profile["generation"],"ts":to_int(now()),"metric":"icmp_loss",
+        "unit":"percent","quality":"good","value":result["loss"]}
+    loss := store_measurement(db,row,"local","local")
+    latency := "filtered"
+    if type(result["latency"])=="float" {
+        row["metric"] = "icmp_latency"
+        row["unit"] = "ms"
+        row["value"] = result["latency"]
+        latency = store_measurement(db,row,"local","local")
+    }
+    if loss=="storage-error" || latency=="storage-error" || failed(db_commit(db)) {
+        db_rollback(db)
+        return false
+    }
+    return true
+}

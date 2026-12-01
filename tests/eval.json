@@ -86,6 +86,14 @@
       }
     },
     {
+      "name": "authorized ICMP latency and packet-loss checks",
+      "timeout_seconds": 60,
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/icmp_health.py"
+      }
+    },
+    {
       "name": "named Kujo CLI entry point",
       "check": "output_contains",
       "params": {

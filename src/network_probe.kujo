@@ -1,0 +1,15 @@
+from src.network_configuration import address_family
+
+export func unicast_probe_transport(address) {
+    if type(address)!="string" || contains(address,"%") {
+        return ""
+    }
+    family := address_family(address)
+    if family=="IPv4" && regex_match(address,"^[1-9][0-9]{0,2}([.](0|[1-9][0-9]{0,2})){3}$") && to_int(split(address,".")[0])<224 {
+        return "-4"
+    }
+    if family=="IPv6" && contains(address,".")==0 && (address=="::1" || regex_match(lower(address),"^([23][0-9a-f]{3}|f[cd][0-9a-f]{2}):")) {
+        return "-6"
+    }
+    return ""
+}

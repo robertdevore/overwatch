@@ -1,4 +1,5 @@
 from src.dns_configuration import read_dns_configuration
+from src.icmp_health import configure_icmp_health, icmp_health_settings
 from src.dns_health import configure_dns_health, dns_health_settings
 from src.network_configuration_history import configure_network_configuration_history
 from src.network_configuration import read_network_configuration, read_network_routes
@@ -90,6 +91,7 @@ if command == "help" {
     print("ai-run APPROVAL_SHA256 MODEL TASK SOURCE SINCE UNTIL QUESTION_FILE [PORT [SECONDS [MAX_RECORDS]]]")
     print("citadel-export KIND SOURCE SINCE UNTIL coarse|linked KEY_FILE [SELECTOR] | citadel-verify KEY_FILE FILE")
     print("network-configuration-history on|off")
+    print("icmp-health | icmp-health disable | icmp-health authorize TARGET_IP REQUESTS")
     print("dns-health | dns-health disable | dns-health authorize RESOLVER_IP PORT ABSOLUTE_NAME A|AAAA")
     print("dns-configuration | network-routes | network-configuration | inventory AUTHORIZED_PRIVATE_IPV4_CIDR | exchange local|synthetic | exchange-verify PATH")
     print("alerts SOURCE | alert-policy [MODULE enable|disable COOLDOWN_SECONDS] | alert ID acknowledged|resolved")
@@ -294,6 +296,15 @@ if command == "init" {
     } else {
         output(parse_json(result.stdout))
     }
+} else if command=="icmp-health" && len(argv)==1 {
+    result := icmp_health_settings(db)
+    if failed(result) { abort("Storage unavailable") }
+    output(result)
+} else if command=="icmp-health" && len(argv)==2 && argv[1]=="disable" {
+    mutation(configure_icmp_health(db,{"enabled":false}),"updated")
+} else if command=="icmp-health" && len(argv)==4 && contains(["3","4","5"],argv[3]) {
+    if argv[1]!="authorize" { abort("Expected authorize") }
+    mutation(configure_icmp_health(db,{"address":argv[2],"requests":to_int(argv[3]),"authorized":true}),"updated")
 } else if command=="dns-health" && len(argv)==1 {
     result := dns_health_settings(db)
     if failed(result) { abort("Storage unavailable") }
