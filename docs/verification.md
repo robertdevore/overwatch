@@ -445,3 +445,9 @@ The hosted Windows Server 2025 runner qualified the native Kujo 1.10.0 runtime a
 Kujo 1.10.0 rejects routed request-body spooling on Windows. An authorized upload returned HTTP 500 in the first experiment. The preview now returns HTTP 405 after authorization and before spooling. Both launcher variants passed that behavior and the unauthenticated 401 check. [Windows qualification run](https://github.com/robertdevore/overwatch/actions/runs/46562313142) · [Kujo 1.10.0 spool implementation](https://github.com/kujolang/kujo/blob/de7fa6f357c1616b0d7e1b66d1be7b68f9dd22f1/src/http_request_utils.rs)
 
 The Intel macOS Eval run remained inconclusive after a SQLite I/O error and two timeouts. Its ten passing checks and successful standalone reruns of the three affected checks covered all 13 cases, including Chromium. Hosted Apple Silicon and Linux qualification passed.
+
+## Windows interface inspection checkpoint
+
+The Windows Server 2025 x64 runner compiled the IP Helper adapter and exercised it from the source checkout and extracted ZIP. At least one address row of each family matched the Windows `Get-NetIPAddress` interface index, address and prefix on both launch paths. The authenticated current-view API returned the same snapshot as the CLI. The CLI read it before SQLite initialization. Unauthenticated and synthetic-source requests were rejected, the resolver view reported unavailable, and no local observations were written. The downloaded archive matched both CI checksums and contained native x64 adapter and Kujo executables. [Windows qualification run](https://github.com/robertdevore/overwatch/actions/runs/46565123300)
+
+Intel macOS passed the targeted network configuration and resolver checks. Hosted Apple Silicon desktop and Linux x86-64 and ARM64 qualification passed. See the [Windows interface inspection receipt](../artifacts/windows-interface.json).

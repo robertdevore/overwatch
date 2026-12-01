@@ -89,7 +89,7 @@ The experimental Linux adapter reads eligible interface names, IPv4 and IPv6 add
 
 ## Windows headless preview
 
-Use PowerShell 7.2 or newer on Windows x64. Extract the Windows preview ZIP and open PowerShell in the extracted directory. The ZIP includes Kujo 1.10.0. For a source checkout, place the Windows Kujo 1.10.0 executable on your PATH. [Kujo release](https://github.com/kujolang/kujo/releases/tag/v1.10.0)
+Use PowerShell 7.2 or newer on Windows x64. Extract the Windows preview ZIP and open PowerShell in the extracted directory. The ZIP includes Kujo 1.10.0. For a source checkout, place the Windows Kujo 1.10.0 executable on your PATH and run `scripts/build-windows.ps1` with the Visual Studio x64 C++ tools and Windows SDK installed. [Kujo release](https://github.com/kujolang/kujo/releases/tag/v1.10.0)
 
 ```powershell
 .\overwatch.ps1 auth-init
@@ -99,6 +99,6 @@ Use PowerShell 7.2 or newer on Windows x64. Extract the Windows preview ZIP and 
 
 Open the loopback URL printed by the dashboard and enter the key from the path printed by `auth-init`. The default state directory is `%LOCALAPPDATA%\Overwatch`. To use another directory, set `OVERWATCH_STATE` to a new or owner-only folder on a local drive and create its parent first. Overwatch applies a private ACL to new state directories and rejects reparse points. Use `.\overwatch.ps1 help` for the supported local commands.
 
-The preview includes a read-only local dashboard, synthetic replay and evidence verification. Dashboard changes need Windows routed request-body support in Kujo. Run `.\overwatch.ps1 demo` from PowerShell to load the synthetic fixture. Native hardware collection and Windows desktop packaging remain open.
+The preview includes a read-only local dashboard, synthetic replay and evidence verification. Dashboard changes need Windows routed request-body support in Kujo. Run `.\overwatch.ps1 demo` from PowerShell to load the synthetic fixture. The Network view and `.\overwatch.ps1 network-configuration` read current interface state, IPv4 and IPv6 addresses and prefixes. Windows labels interfaces by their current OS index, such as `if-12`. Gateway, routing and resolver views, continuous collection and Windows desktop packaging remain open.
 
-To build the ZIP, run `scripts/package-windows.ps1` with a new ZIP path, the Kujo executable and the directory containing its release notices.
+To build the ZIP, compile the adapter with `scripts/build-windows.ps1`, then run `scripts/package-windows.ps1` with a new ZIP path, the Kujo executable and the directory containing its release notices.

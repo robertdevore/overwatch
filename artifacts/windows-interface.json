@@ -1,0 +1,34 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "61de215a957c98dce97520d6ee2a40ff5c1bbf3e",
+  "implementation_commit": "b63f0d511f409721a4c3f5a964eec1dd100cd753",
+  "kujo": "1.10.0",
+  "schema": 32,
+  "windows": {
+    "host": "GitHub-hosted Windows Server 2025 x64",
+    "run_id": 46565123300,
+    "checks": [
+      "native MSVC x64 adapter and Kujo runtime",
+      "source and extracted package CLI and authenticated current-view API",
+      "IPv4 and IPv6 address row matches against Get-NetIPAddress",
+      "read before state initialization, no retained local observations",
+      "partial configuration and unavailable resolver data reported explicitly",
+      "transport SHA-256, package SHA-256 and both native PE headers"
+    ],
+    "archive": {
+      "artifact_id": 15446569703,
+      "filename": "Overwatch-windows-x64.zip",
+      "sha256": "5a285906e4e425e93ec9697ee55f12dda6f84b5b542819a8073b6696b3a70048",
+      "bytes": 21711103,
+      "transport_digest": "sha256:1ba0ea2094b6c8a38fbec0dc82f39aa21ae7711b2526ff54153bceb3400cbdfb",
+      "local_filename": "Overwatch-windows-x64-interfaces.zip"
+    }
+  },
+  "regression": {
+    "intel_macos_network_configuration": "pass",
+    "apple_silicon_run_id": 46565123324,
+    "apple_silicon_verdict": "pass",
+    "linux_run_id": 46565123444,
+    "linux_verdict": "pass"
+  }
+}
