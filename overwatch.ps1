@@ -6,7 +6,8 @@ if (!$IsWindows) { throw 'Use ./overwatch on this platform.' }
 
 $command = if ($args.Count) { $args[0] } else { 'help' }
 $cliCommands = @('version', 'capabilities', 'init', 'status', 'demo', 'observations', 'verify',
-    'diagnostics', 'radio-replay', 'timeline', 'synthetic-report', 'network-configuration', 'network-routes', 'dns-configuration', 'module-interfaces', 'module', 'module-interface', 'icmp-health')
+    'diagnostics', 'radio-replay', 'timeline', 'synthetic-report', 'network-configuration', 'network-routes',
+    'dns-configuration', 'module-interfaces', 'module', 'module-interface', 'icmp-health', 'availability', 'availability-disable')
 if ($command -eq 'help') {
     'Overwatch Windows headless preview'
     'auth-init | start | dashboard | init | demo | status | verify | capabilities | diagnostics | version'
@@ -14,6 +15,7 @@ if ($command -eq 'help') {
     'network-configuration | network-routes | dns-configuration | module-interfaces network'
     'module network enable|disable SECONDS | module-interface network auto|if-INDEX | collect [once]'
     'icmp-health | icmp-health authorize TARGET_IP REQUESTS | icmp-health disable'
+    'availability | availability icmp SERIES COUNT RANK | availability-disable icmp SERIES'
     exit 0
 }
 if ($command -notin (@('auth-init', 'start', 'dashboard', 'collect') + $cliCommands)) {
@@ -31,6 +33,9 @@ if ($command -in @('module', 'module-interface') -and ($args.Count -lt 2 -or $ar
 }
 if ($command -eq 'module-interface' -and ($args.Count -ne 3 -or $args[2] -cnotmatch '^(auto|if-[1-9][0-9]{0,9})$')) {
     throw 'Select auto or a Windows interface label reported by module-interfaces.'
+}
+if ($command -in @('availability', 'availability-disable') -and $args.Count -gt 1 -and $args[1] -cne 'icmp') {
+    throw 'Windows availability controls support ICMP probes.'
 }
 
 $project = $PSScriptRoot

@@ -232,6 +232,8 @@ def verify(launcher):
                 cli("icmp-health", "authorize", "fe80::1%4294967296", "3", success=False)
                 cli("icmp-health", "authorize", "127.0.0.1", "3")
                 ipv4 = json.loads(cli("icmp-health")[0])["probe"]
+                cli("availability", "icmp", ipv4["series"], "2", "3")
+                assert request("api/v1/icmp-health", 200, authorized=True)["monitor"] == {"required": 2, "priority": 3}
                 cli("module", "wifi", "enable", "15", success=False)
                 cli("module", "network", "enable", "15")
                 configured = next(row["name"] for row in snapshot["interfaces"]
@@ -268,9 +270,9 @@ def verify(launcher):
                         def echo_result(profile):
                             if collector.poll() is not None:
                                 raise AssertionError(log.read_text(errors="replace"))
-                            state = request("api/v1/icmp-health", 200, authorized=True)
-                            assert state["probe"]["series"] == profile["series"]
-                            return {row["metric"]: row["value"] for row in state["results"]}
+                            reading = request("api/v1/icmp-health", 200, authorized=True)
+                            assert reading["probe"]["series"] == profile["series"]
+                            return {row["metric"]: row["value"] for row in reading["results"]}
 
                         ipv4_metrics = wait_until(lambda: echo_result(ipv4), timeout=20)
                         assert ipv4_metrics["icmp_loss"] == 0 and ipv4_metrics["icmp_latency"] >= 0, ipv4_metrics
@@ -279,6 +281,10 @@ def verify(launcher):
                         assert ipv6["series"] != ipv4["series"]
                         ipv6_metrics = wait_until(lambda: echo_result(ipv6), timeout=25)
                         assert ipv6_metrics["icmp_loss"] == 0 and ipv6_metrics["icmp_latency"] >= 0, ipv6_metrics
+                        assert json.loads(cli("availability")[0]) == []
+                        cli("availability", "icmp", ipv6["series"], "2", "3")
+                        cli("availability-disable", "icmp", ipv6["series"])
+                        assert request("api/v1/icmp-health", 200, authorized=True)["monitor"] is None
                         cli("icmp-health", "disable")
                         assert request("api/v1/icmp-health", 200, authorized=True)["probe"] is None
                         with closing(sqlite3.connect(state / "overwatch.sqlite")) as db:
