@@ -24,8 +24,8 @@ def snapshot_paths(env):
 
 
 def check_interrupted_restore(root, env, snapshot):
-    destination = root / "recovery under pressure"
-    settings = dict(env, OVERWATCH_STATE=str(destination))
+    destination = root / "recovery under pressure\n"
+    settings = dict(env, OVERWATCH_STATE=str(destination) + "/")
     command = [APP, "restore", snapshot]
 
     def limit_copy_size():

@@ -63,11 +63,13 @@ if [ "${1:-}" = restore ]; then
         [ -f "$receipt" ] && [ ! -L "$receipt" ] || { echo "Snapshot receipt is missing" >&2; exit 1; }
     fi
     [ -f "$backup" ] && [ ! -L "$backup" ] || { echo "Backup file is missing" >&2; exit 1; }
-    parent=$(dirname "$OVERWATCH_STATE")
-    destination="$parent/$(basename "$OVERWATCH_STATE")"
+    destination=$OVERWATCH_STATE
+    while [ "$destination" != / ] && [ "${destination%/}" != "$destination" ]; do
+        destination=${destination%/}
+    done
     [ ! -e "$destination" ] && [ ! -L "$destination" ] ||
         { echo "Restore requires a new state directory" >&2; exit 1; }
-    stage=$(mktemp -d "$parent/.overwatch-restore.XXXXXXXX")
+    stage=$(mktemp -d "${destination%/*}/.overwatch-restore.XXXXXXXX")
     reserved=""
     clean_restore() {
         rm -f "$stage/overwatch.sqlite" "$stage/overwatch.sqlite-wal" \
