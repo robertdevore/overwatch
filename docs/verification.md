@@ -383,3 +383,9 @@ The first Eval run found that the parser fixture inherited Eval's isolated modul
 The fixture verified that consecutive missed echo batches open one interruption alert, a partial reply resolves it, and a collection gap or observation-policy pause breaks the pending streak. Replacing the target retired its rule and preserved evidence playback. The local Network matrix kept impairment counts alongside the most recent sample per bucket and respected the historical ingestion cutoff. A schema 31 upgrade retained earlier availability rule IDs and the sequence counter. Backup and restore preserved a paused ICMP rule.
 
 Host contention caused several checks to time out on the first run. The retry waited for fewer runnable processes and gave the Chromium workflow a 60-second deadline. All 13 checks passed on the retry. Intel installation and WebKit passed in 29.52 seconds. The extracted signed archive matched all 84 entries. See the [network interruption and availability receipt](../artifacts/icmp-availability.json).
+
+## Selected network interface state checkpoint
+
+The native Intel adapter produced a missing-interface observation for a name absent from its enumeration, then a present-interface observation for a known selected interface. Evidence verification passed. Fixtures exercised inactive, active, absent, and reappearing states, rejection of a stale claim and mismatched adapter scope, throughput reseeding after disappearance, and one history sample per poll when both the old count and explicit state are retained. Physical removal and reattachment remain unqualified.
+
+All 13 Eval checks passed, including Chromium. The Intel desktop install and WebKit passed in 31.43 seconds. The extracted signed archive matched all 84 entries and its CLI exposed the new metric. See the [selected interface state receipt](../artifacts/interface-state.json).

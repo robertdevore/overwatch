@@ -117,7 +117,7 @@ The first poll seeds the comparison. Changes to the active interface set, interf
 
 ## Local network configuration
 
-When a Network collection interface is selected, history records `interface_state` as 0 for missing, 1 for present with no active IP link, or 2 for active. A complete local enumeration can establish that the selected interface is missing. Adapter failures and incomplete reads keep the interval unsampled. Missing readings use the collector's poll time and reset the throughput comparison. The existing interface count remains available when the adapter observes the interface. The observation allowlist can disable either metric independently.
+When a Network collection interface is selected, history records `interface_state` as 0 for missing from the adapter's non-loopback interface list, 1 for present with no active IP link, or 2 for active. A complete local enumeration can establish that the selected interface is missing. Adapter failures and incomplete reads keep the interval unsampled. Missing readings use the collector's poll time and reset the throughput comparison. The existing interface count remains available when the adapter observes the interface. The observation allowlist can disable either metric independently.
 
 Open **Network → Local network configuration** in the current workstation view or run `./overwatch network-configuration`. The adapter reads IPv4 and IPv6 address and mask information using `getifaddrs`. Its link labels reflect the up and running flags. Default gateway and primary DNS settings come from the system's global network configuration. The resolver and routing tables are available separately in the same view.
 

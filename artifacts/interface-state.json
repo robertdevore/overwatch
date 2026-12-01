@@ -1,0 +1,31 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "5529e71b63653ccff2f54f1fb118962e7884cbdb",
+  "implementation_commit": "f51a5e0b86b85dd25d076b6b64e38ddcfc4a49c2",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "kujo": "1.10.0",
+  "schema": 32,
+  "checks": {
+    "native_missing_and_present_selected_interface_evidence": "pass",
+    "inactive_active_absent_and_reappearance_fixture": "pass",
+    "stale_claim_and_mismatched_envelope_excluded": "pass",
+    "missing_interface_resets_throughput_baseline": "pass",
+    "history_counts_explicit_state_once": "pass",
+    "chromium_and_intel_desktop_install": "pass",
+    "signed_archive_matches_verified_bundle": "pass"
+  },
+  "chromium_integration_wall_seconds": 117.796,
+  "desktop_install_wall_seconds": 31.43,
+  "local_archive": {
+    "name": "Overwatch-macOS-x86_64-interface-state.tar.gz",
+    "bytes": 20652291,
+    "sha256": "3313979b1ddd573b97a567cc27a3861729c4c59abf8221f4aa2c5c6507019eb5",
+    "verified_files": 84
+  },
+  "eval": {
+    "run_id": "eval-24b521c1-ca39-43d9-aefb-16e09f850854",
+    "passed": 13,
+    "failed": 0,
+    "verdict": "pass"
+  }
+}
