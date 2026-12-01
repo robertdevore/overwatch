@@ -113,7 +113,7 @@ dashboard: try {
   assert.equal(networkGroup.role.value, "group");
   assert.equal(networkGroup.name.value, "Network");
   await evaluate('document.getElementById("dashboard-navigation").requestSubmit()');
-  assert.equal(await evaluate('document.activeElement.tagName'), "H1");
+  await until(() => evaluate('document.activeElement === document.querySelector(".intro h1")'));
   await call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
   await evaluate(`{
     const panel = document.getElementById("timeline-panel");
