@@ -18,5 +18,29 @@
     "target_seconds": 172800,
     "evidence_directory": "/Volumes/OverwatchSoak/mixed-soak-launchd-_qieypm_",
     "launcher": "One-shot user launchd job with idle sleep inhibition and fresh fixture state"
+  },
+  "post_reboot_trial": {
+    "application_commit": "402a3facdaa8c388691c507ce3de8dd7e24e33e9",
+    "started_at_utc": "2026-12-01T22:08:53.974879+00:00",
+    "target_seconds": 172800,
+    "evidence_directory": ".build/mixed-soak-launchd-k4qoehey",
+    "final_checkpoint_seconds": 300.29,
+    "outcome": "Stopped after a Bluetooth adapter warning made the zero-warning gate unattainable.",
+    "warning": {
+      "code": "OW-ADAPTER-DEGRADED",
+      "module": "bluetooth",
+      "occurrences": 1,
+      "health": "bluetooth-initialization-timeout",
+      "timestamp_utc": "2026-12-01T22:09:01+00:00",
+      "recovery_seconds": 18
+    }
+  },
+  "post_recovery_trial": {
+    "application_commit": "402a3facdaa8c388691c507ce3de8dd7e24e33e9",
+    "started_at_utc": "2026-12-01T22:14:25.620337+00:00",
+    "target_seconds": 172800,
+    "evidence_directory": ".build/mixed-soak-launchd-y1l8pkgm",
+    "snapshot": "Fresh isolated database with pinned runtime and adapter, scheduled after Bluetooth health returned to ready.",
+    "launchd_target": "gui/501/local.overwatch.durable-soak.y1l8pkgm"
   }
 }
