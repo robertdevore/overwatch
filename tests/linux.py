@@ -38,8 +38,13 @@ def verify(root, launcher, native, env):
     assert resources["collector_resident_bytes"] > 0 and resources["collector_cpu_ns"] >= 0
     assert len(resources["host_cpu_ticks"]) == 4 and sum(resources["host_cpu_ticks"]) > 0
     assert "volume_bytes" not in adapter("resources", extra_env={"OVERWATCH_RESOURCE_STATE":"relative-path"})
-    discovery = cli("module-interfaces", "network")
     system_names = {label for _, label in socket.if_nameindex()} - {"lo"}
+    routes = cli("network-routes")
+    assert routes["status"] == "ready" and routes["routes"]
+    assert all(row["interface"] in system_names or row["interface"] in (None, "lo") for row in routes["routes"])
+    assert any(row["prefix_length"] == 0 and row["gateway"] for row in routes["routes"])
+    assert not (state / "overwatch.sqlite").exists()
+    discovery = cli("module-interfaces", "network")
     assert discovery["status"] == "ready" and discovery["interfaces"]
     assert set(discovery["interfaces"]) == system_names
     snapshot = cli("network-configuration")
@@ -47,11 +52,6 @@ def verify(root, launcher, native, env):
     assert {row["name"] for row in snapshot["interfaces"]} == system_names
     assert any(entry["prefix_length"] is not None for row in snapshot["interfaces"] for entry in row["addresses"])
     assert not snapshot["gateways"] and not snapshot["dns_servers"]
-    routes = cli("network-routes")
-    assert routes["status"] == "ready" and routes["routes"]
-    assert all(row["interface"] in system_names or row["interface"] in (None, "lo") for row in routes["routes"])
-    assert any(row["prefix_length"] == 0 and row["gateway"] for row in routes["routes"])
-    assert not (state / "overwatch.sqlite").exists()
     native_poll = adapter("network")
     counters = native_poll["counters"]
     assert native_poll["rows"][0]["value"] == len(counters["interfaces"])
