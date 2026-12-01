@@ -899,7 +899,9 @@ def main():
                 report = expect(base, "/api/v1/reports?" + report_selector, 200, key)
                 assert len(report["measurements"]) == 4
                 assert b"section,record,field,value" in expect(base, "/api/v1/reports?" + report_selector + "&format=csv", 200, key)
-                assert len(expect(base, "/api/v1/jobs", 200, key)) == 6
+                api_jobs = expect(base, "/api/v1/jobs", 200, key)
+                assert {row["name"] for row in api_jobs} == {row["name"] for row in job_list}
+                assert next(row["scan_scope"] for row in api_jobs if row["name"] == "fixture-inventory") == "192.168.222.99/32"
                 expect(base, "/api/v1/jobs?name=verify-workstation", 401)
                 expect(base, "/api/v1/jobs?name=bad~name", 400, key)
                 assert [row["status"] for row in expect(base, "/api/v1/jobs?name=verify-workstation", 200, key)] == ["completed", "interrupted"]
