@@ -24,7 +24,9 @@
     "The authenticated API test observed an idle checkpoint, a committed mutation on the same open connection, and resumption after closing the first connection. It verified source scope, authentication, invalid cursors, and redaction.",
     "Chromium received bytes for an authorized mutation and refreshed module data while the original streaming response remained open.",
     "The browser client fixture verified transport fragmentation, complete-page cursor advancement, clean reconnect, and paged fallback at stream capacity.",
-    "The installed stable runtime passed the existing page tests and omitted the streaming capability. Spec validation passed."
+    "The source runtime passed the full Overwatch backend integration suite.",
+    "The installed stable macOS runtime and the stable Linux x64 runtime in an offline container passed the existing page tests and omitted the streaming capability. Spec validation passed.",
+    "All seven Kujo standard-library inventory and tier policy tests passed."
   ],
   "hosted_runs": {
     "apple_silicon": 46672068544,
