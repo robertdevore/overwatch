@@ -105,7 +105,7 @@ if command == "help" {
     print("availability-disable bluetooth|sensor|icmp ID | availability-disable gateway ROUTER GATEWAY")
     print("threshold-add SOURCE MODULE SENSOR SUBJECT METRIC UNIT above|below TRIP CLEAR RANK | threshold-disable ID | thresholds SOURCE")
     print("brief-types | brief TYPE SOURCE SINCE UNTIL [json|csv|markdown|html|bundle] | brief-verify FILE")
-    print("jobs | schedule NAME report TYPE SOURCE MINUTES | schedule NAME verify|backup|compact MINUTES")
+    print("jobs | schedule NAME report TYPE SOURCE MINUTES | schedule NAME verify|backup|compact|retain MINUTES")
     print("backup-list | backup-verify SNAPSHOT_DIR | compact | rollups SOURCE hourly|daily SINCE UNTIL")
     print("job-enable NAME on|off | job-runs NAME | job-result RUN_ID [FORMAT] | jobs-tick")
     print("router-adapters | routers | router-add ID ADAPTER HOST PORT CIDR | router-enable ID on|off")
@@ -712,7 +712,7 @@ if command == "init" {
     output(jobs(db))
 } else if command == "schedule" && len(argv)==6 && argv[2]=="report" {
     mutation(schedule_job(db,argv[1],"report",argv[3],argv[4],to_int(argv[5])),"updated")
-} else if command == "schedule" && len(argv)==4 && contains(["verify","backup","compact"],argv[2]) {
+} else if command == "schedule" && len(argv)==4 && contains(["verify","backup","compact","retain"],argv[2]) {
     mutation(schedule_job(db,argv[1],argv[2],"","local",to_int(argv[3])),"updated")
 } else if command == "job-enable" && len(argv)==3 && contains(["on","off"],argv[2]) {
     enabled := 0

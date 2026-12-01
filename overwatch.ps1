@@ -8,6 +8,7 @@ $command = if ($args.Count) { $args[0] } else { 'help' }
 $cliCommands = @('version', 'capabilities', 'config-validate', 'init', 'status', 'doctor', 'demo', 'observations', 'verify',
     'diagnostics', 'radio-replay', 'timeline', 'synthetic-report', 'network-configuration', 'network-routes',
     'dns-configuration', 'module-interfaces', 'module', 'module-interface', 'icmp-health', 'dns-health', 'availability', 'availability-disable',
+    'jobs', 'schedule', 'job-enable', 'job-runs', 'job-result', 'jobs-tick',
     'sensors', 'sensor-enroll', 'sensor-rotate', 'sensor-revoke', 'sensor-readings')
 if ($command -eq 'help') {
     'Overwatch Windows headless preview'
@@ -17,6 +18,8 @@ if ($command -eq 'help') {
     'module network enable|disable SECONDS | module-interface network auto|if-INDEX | collect [once]'
     'icmp-health | icmp-health authorize TARGET_IP REQUESTS | icmp-health disable'
     'dns-health | dns-health authorize RESOLVER_IP PORT ABSOLUTE_NAME A|AAAA | dns-health disable'
+    'jobs | schedule NAME report TYPE SOURCE MINUTES | schedule NAME verify|retain MINUTES'
+    'job-enable NAME on|off | job-runs NAME | job-result RUN_ID [FORMAT] | jobs-tick'
     'availability | availability icmp SERIES COUNT RANK | availability-disable icmp SERIES'
     'sensors | sensor-readings MODULE | sensor-enroll ID LABEL SCOPE MODULES TOKEN_FILE | sensor-rotate ID TOKEN_FILE | sensor-revoke ID'
     'sensor-token-init creates an owner-only sensor-token file in the selected state directory'
@@ -57,6 +60,9 @@ if ($desktopSession) {
 
 if ($command -eq 'collect' -and ($args.Count -gt 2 -or ($args.Count -eq 2 -and $args[1] -cne 'once'))) {
     throw 'collect takes only the optional word once.'
+}
+if ($command -eq 'schedule' -and $args.Count -gt 2 -and $args[2] -notin @('report', 'verify', 'retain')) {
+    throw 'Windows schedules support report, verify, and retain.'
 }
 if ($command -in @('module', 'module-interface') -and ($args.Count -lt 2 -or $args[1] -cne 'network')) {
     throw 'Windows collection supports the Network module.'

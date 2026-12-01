@@ -14,6 +14,16 @@ The collector applies retention at startup and about hourly. Run `overwatch reta
 
 Archive windows use the measurement timestamp and UTC hour or day boundaries. The archive retains counts, summed values, minima, maxima, first and last measurement times, and counts of findings present when the raw rows expired. Sources, modules, metrics and units stay distinct. Subject identifiers, raw values, and observation digests are omitted from aggregates. Channel groups have no mean. Set an archive window to zero and run retention to remove that tier. Existing SQLite files may require compaction before the effective page ceiling can be reduced.
 
+### Scheduled retention
+
+```sh
+./overwatch schedule enforce-retention retain 1440
+./overwatch job-runs enforce-retention
+./overwatch job-result RUN_ID
+```
+
+The owner can register one retention schedule with an interval of at least 60 minutes. The schedule adds an auditable pass alongside the collector’s startup and hourly retention. It uses the workstation settings and any stricter per-module limits when the job runs. Its JSON receipt records the effective workstation limits and how many raw observations the committed pass expired. An unsuccessful pass appears in workflow history with a failure status.
+
 ### Retention by module
 
 Set optional raw age, raw row count, hourly archive and daily archive overrides independently for each installed collection module. A blank dashboard field or CLI `inherit` uses the workstation ceiling. The shorter of the workstation and module limits applies. An archive override of zero removes that module's retained buckets in the named tier on the next pass. The raw row limit uses the newest sequences within the module across all sources. The workstation sequence-span limit also applies across the database.
@@ -37,7 +47,7 @@ Read up to 250 buckets through **Archived measurements** in the dashboard or wit
 ./overwatch job-runs nightly-backup
 ```
 
-Creating a schedule is an explicit owner operation. Backup and compaction each allow one registered schedule and an interval of at least 60 minutes. Backup and compaction claims are serialized. The worker invokes only a fixed local command with a 35-second subprocess budget. The managed pool lives under the owner-only state directory in `backups/`. No remote copy is created.
+Creating a schedule is an explicit owner operation. Backup and compaction each allow one registered schedule and an interval of at least 60 minutes. The scheduler serializes backup, compaction, and retention claims. The worker invokes only a fixed local command with a 35-second subprocess budget. The managed pool lives under the owner-only state directory in `backups/`. No remote copy is created.
 
 SQLite writes the snapshot into a private staging directory. The worker checks SQLite structure, records the byte count and SHA-256 digest, and publishes both files together by renaming the directory. A successful creation retains the three most recent snapshots subject to age. The default per-file limit is 32 MiB and can be set between 1 and 64 MiB through `OVERWATCH_BACKUP_MAX_BYTES`. Allow disk space for an additional staging snapshot and SQLite overhead. `OVERWATCH_BACKUP_DAYS` defaults to 30 and accepts 1–365. The collector prunes aged snapshots and abandoned staging directories during maintenance. Preserve any separately required copy outside the managed pool.
 

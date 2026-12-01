@@ -1,6 +1,12 @@
 from src.workstation_settings import read_numeric_setting
 
-export const current_schema_version = 34
+export const current_schema_version = 35
+
+const workflows_table_v6 = "CREATE TABLE jobs (name TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('report','verify','backup','compact')), report_kind TEXT NOT NULL, source TEXT NOT NULL CHECK(source IN ('local','synthetic','sensor')), every_min INTEGER NOT NULL CHECK(every_min BETWEEN 5 AND 43200), enabled INTEGER NOT NULL CHECK(enabled IN (0,1)), next_due INTEGER NOT NULL)"
+const workflow_runs_table = "CREATE TABLE job_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL REFERENCES jobs(name), kind TEXT NOT NULL, report_kind TEXT NOT NULL, source TEXT NOT NULL, started INTEGER NOT NULL, deadline INTEGER NOT NULL, finished INTEGER, status TEXT NOT NULL CHECK(status IN ('running','completed','failed','interrupted')), summary TEXT NOT NULL DEFAULT '', result TEXT, digest TEXT)"
+const workflow_created_audit = "CREATE TRIGGER job_created_audit AFTER INSERT ON jobs BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'workflow-created:' || new.kind,new.name); END"
+const workflow_enabled_audit = "CREATE TRIGGER job_enabled_audit AFTER UPDATE OF enabled ON jobs WHEN old.enabled!=new.enabled BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'workflow-enabled:' || new.enabled,new.name); END"
+const workflow_status_event = "CREATE TRIGGER stream_workflow AFTER UPDATE OF status ON job_runs WHEN new.status!=old.status BEGIN INSERT INTO event_log(source,kind) VALUES(new.source,'workflow'); END"
 
 const availability_table = "CREATE TABLE availability_rules (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL CHECK(kind IN('bluetooth','sensor','gateway')), sensor TEXT NOT NULL, subject TEXT NOT NULL, required INTEGER NOT NULL CHECK(required BETWEEN 1 AND 86400), priority INTEGER NOT NULL CHECK(priority BETWEEN 0 AND 4), starts_after INTEGER NOT NULL, ends_after INTEGER, last_ts INTEGER, confirmed INTEGER NOT NULL DEFAULT 0, lost INTEGER NOT NULL DEFAULT 0, pending TEXT NOT NULL DEFAULT '[]')"
 const availability_index = "CREATE UNIQUE INDEX availability_rule_active ON availability_rules(kind,sensor,subject) WHERE ends_after IS NULL"
@@ -47,11 +53,11 @@ export func migrate(db) {
         return false
     }
     current := db_query(db, "PRAGMA user_version", [])
-    if failed(current) || current[0]["user_version"] > 34 {
+    if failed(current) || current[0]["user_version"] > current_schema_version {
         db_rollback(db)
         return false
     }
-    if current[0]["user_version"] == 34 {
+    if current[0]["user_version"] == current_schema_version {
         return !failed(db_commit(db))
     }
     statements := [
@@ -107,8 +113,8 @@ export func migrate(db) {
         for sql in [
             "ALTER TABLE job_runs RENAME TO job_runs_previous",
             "ALTER TABLE jobs RENAME TO jobs_previous",
-            "CREATE TABLE jobs (name TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('report','verify','backup','compact')), report_kind TEXT NOT NULL, source TEXT NOT NULL CHECK(source IN ('local','synthetic','sensor')), every_min INTEGER NOT NULL CHECK(every_min BETWEEN 5 AND 43200), enabled INTEGER NOT NULL CHECK(enabled IN (0,1)), next_due INTEGER NOT NULL)",
-            "CREATE TABLE job_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL REFERENCES jobs(name), kind TEXT NOT NULL, report_kind TEXT NOT NULL, source TEXT NOT NULL, started INTEGER NOT NULL, deadline INTEGER NOT NULL, finished INTEGER, status TEXT NOT NULL CHECK(status IN ('running','completed','failed','interrupted')), summary TEXT NOT NULL DEFAULT '', result TEXT, digest TEXT)",
+            workflows_table_v6,
+            workflow_runs_table,
             "INSERT INTO jobs SELECT * FROM jobs_previous",
             "INSERT INTO job_runs SELECT * FROM job_runs_previous",
             "INSERT INTO sqlite_sequence(name,seq) SELECT 'job_runs',seq FROM sqlite_sequence WHERE name='job_runs_previous' AND NOT EXISTS(SELECT 1 FROM sqlite_sequence WHERE name='job_runs')",
@@ -118,8 +124,8 @@ export func migrate(db) {
             "CREATE INDEX job_runs_name ON job_runs(name,id DESC)",
             "CREATE UNIQUE INDEX job_runs_active ON job_runs(name) WHERE status='running'",
             "CREATE UNIQUE INDEX job_singleton_maintenance ON jobs(kind) WHERE kind IN ('backup','compact')",
-            "CREATE TRIGGER job_created_audit AFTER INSERT ON jobs BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'workflow-created:' || new.kind,new.name); END",
-            "CREATE TRIGGER job_enabled_audit AFTER UPDATE OF enabled ON jobs WHEN old.enabled!=new.enabled BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'workflow-enabled:' || new.enabled,new.name); END",
+            workflow_created_audit,
+            workflow_enabled_audit,
             "CREATE TABLE observation_rollups (source TEXT NOT NULL,span INTEGER NOT NULL CHECK(span IN (3600,86400)),bucket INTEGER NOT NULL,module TEXT NOT NULL,metric TEXT NOT NULL,unit TEXT NOT NULL,samples INTEGER NOT NULL,value_sum REAL NOT NULL,low REAL NOT NULL,high REAL NOT NULL,first_ts INTEGER NOT NULL,last_ts INTEGER NOT NULL,finding_count INTEGER NOT NULL,PRIMARY KEY(source,span,bucket,module,metric,unit)) WITHOUT ROWID",
             "CREATE INDEX rollup_age ON observation_rollups(span,bucket)",
             "PRAGMA user_version=6"
@@ -204,7 +210,7 @@ export func migrate(db) {
             stream_audit,
             "CREATE TRIGGER stream_router_snapshot AFTER INSERT ON router_snapshots BEGIN INSERT INTO event_log(source,kind,module) VALUES('router','router-snapshot','network'); END",
             "CREATE TRIGGER stream_topology AFTER INSERT ON asset_dependency_events BEGIN INSERT INTO event_log(source,kind,module) VALUES('local','topology','network'); END",
-            "CREATE TRIGGER stream_workflow AFTER UPDATE OF status ON job_runs WHEN new.status!=old.status BEGIN INSERT INTO event_log(source,kind) VALUES(new.source,'workflow'); END",
+            workflow_status_event,
             "PRAGMA user_version=12"
         ] {
             statements = append(statements,sql)
@@ -484,9 +490,32 @@ export func migrate(db) {
         "CREATE TRIGGER IF NOT EXISTS alert_delivery_history_insert AFTER INSERT ON alert_deliveries BEGIN INSERT INTO alert_delivery_history(delivery_id,status,attempts) VALUES(new.id,new.status,new.attempts); END",
         "CREATE TRIGGER IF NOT EXISTS alert_delivery_history_update AFTER UPDATE OF status,attempts ON alert_deliveries WHEN old.status!=new.status OR old.attempts!=new.attempts BEGIN INSERT INTO alert_delivery_history(delivery_id,status,attempts) VALUES(new.id,new.status,new.attempts); END",
         "CREATE TRIGGER IF NOT EXISTS stream_alert_delivery_update AFTER UPDATE OF status,attempts ON alert_deliveries WHEN old.status!=new.status OR old.attempts!=new.attempts BEGIN INSERT INTO event_log(source,kind,module) VALUES(new.source,'alert',new.module); END",
-        "PRAGMA user_version="+to_string(current_schema_version)
+        "PRAGMA user_version=34"
     ] {
         statements = append(statements,sql)
+    }
+    if current[0]["user_version"] < 35 {
+        for sql in [
+            "ALTER TABLE job_runs RENAME TO job_runs_v34",
+            "ALTER TABLE jobs RENAME TO jobs_v34",
+            replace(workflows_table_v6,"'backup','compact'","'backup','compact','retain'"),
+            workflow_runs_table,
+            "INSERT INTO jobs SELECT * FROM jobs_v34",
+            "INSERT INTO job_runs SELECT * FROM job_runs_v34",
+            "INSERT INTO sqlite_sequence(name,seq) SELECT 'job_runs',seq FROM sqlite_sequence WHERE name='job_runs_v34' AND NOT EXISTS(SELECT 1 FROM sqlite_sequence WHERE name='job_runs')",
+            "UPDATE sqlite_sequence SET seq=MAX(seq,COALESCE((SELECT seq FROM sqlite_sequence WHERE name='job_runs_v34'),0)) WHERE name='job_runs'",
+            "DROP TABLE job_runs_v34",
+            "DROP TABLE jobs_v34",
+            "CREATE INDEX job_runs_name ON job_runs(name,id DESC)",
+            "CREATE UNIQUE INDEX job_runs_active ON job_runs(name) WHERE status='running'",
+            "CREATE UNIQUE INDEX job_singleton_maintenance ON jobs(kind) WHERE kind IN ('backup','compact','retain')",
+            workflow_created_audit,
+            workflow_enabled_audit,
+            workflow_status_event,
+            "PRAGMA user_version=35"
+        ] {
+            statements = append(statements,sql)
+        }
     }
     for sql in statements {
         if failed(db_execute(db, sql, [])) {
@@ -548,7 +577,7 @@ func retain_rollup(db,span,days,stamp) {
     return !failed(db_execute(db,sql,[span,stamp,days,days]))
 }
 
-func retain_once(db, days) {
+func retain_once(db, days, receipt) {
     hourly := read_numeric_setting("OVERWATCH_HOURLY_DAYS")
     daily := read_numeric_setting("OVERWATCH_DAILY_DAYS")
     max_rows := read_numeric_setting("OVERWATCH_RAW_MAX_ROWS")
@@ -560,7 +589,22 @@ func retain_once(db, days) {
     }
     stamp := now()
     cutoff := stamp - days * 86400
-    if !stage_expiration(db,stamp,days,max_rows) || !retain_rollup(db,3600,hourly,to_int(stamp)) ||
+    if !stage_expiration(db,stamp,days,max_rows) {
+        db_rollback(db)
+        return false
+    }
+    result := true
+    if receipt {
+        expired := db_query(db,"SELECT count(*) AS count FROM expiring_observations",[])
+        if failed(expired) {
+            db_rollback(db)
+            return false
+        }
+        result = {"schema":"overwatch.retention/v1","retention_days":days,"raw_sequence_limit":max_rows,
+            "hourly_archive_days":hourly,"daily_archive_days":daily,"expired_observations":expired[0]["count"],
+            "generated_at":to_int(stamp)}
+    }
+    if !retain_rollup(db,3600,hourly,to_int(stamp)) ||
         !retain_rollup(db,86400,daily,to_int(stamp)) || failed(db_execute(db,"DELETE FROM observations WHERE seq IN (SELECT seq FROM expiring_observations)",[])) ||
         failed(db_execute(db,"DELETE FROM expiring_observations",[])) || failed(db_execute(db, "DELETE FROM audit WHERE ts < ? OR id <= (SELECT MAX(id)-10000 FROM audit)", [cutoff])) ||
         failed(db_execute(db,"DELETE FROM job_runs WHERE finished<?",[cutoff])) || failed(db_execute(db,"DELETE FROM router_snapshots WHERE ts<?",[cutoff])) ||
@@ -574,12 +618,12 @@ func retain_once(db, days) {
         db_rollback(db)
         return false
     }
-    return true
+    return result
 }
 
-export func retain(db,days) {
+func run_retention(db,days,receipt) {
     try {
-        return retain_once(db,days)
+        return retain_once(db,days,receipt)
     } except err {
         try {
             db_rollback(db)
@@ -588,4 +632,12 @@ export func retain(db,days) {
         }
         return false
     }
+}
+
+export func retain(db,days) {
+    return run_retention(db,days,false)
+}
+
+export func retain_with_receipt(db,days) {
+    return run_retention(db,days,true)
 }

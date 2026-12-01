@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Owner-managed retention schedules record the applied workstation policy and the number of expired observations in workflow history.
 - The workflow dashboard shows schedule parameters and retained run history, including completed results from before a later failure.
 - The sensor dashboard shows authorized and reported capabilities, delivery health, and recent evidence for each enrolled sensor.
 - Sensor agents and receivers negotiate delivery-time queue depth reporting while preserving queued payloads and legacy v1 compatibility.
