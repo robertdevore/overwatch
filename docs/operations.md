@@ -86,3 +86,19 @@ On Linux x86-64 or ARM64, install Kujo 1.10.0, a C compiler, Python 3 for qualif
 Run `scripts/package-linux PATH.tar.gz` with the native release runtime on `PATH`. Set `OVERWATCH_PACKAGE_KUJO_NOTICES` to the directory containing the release's `LICENSE` and `THIRD_PARTY_NOTICES.md` when they are stored separately. The archive includes the required Kujo executable and the Linux network adapter. Extract it and run `overwatch-linux/bin/overwatch auth-init`, then `overwatch-linux/bin/overwatch start`. The dashboard binds to loopback. The packaged launcher defaults its private state to `$XDG_STATE_HOME/overwatch` or `$HOME/.local/state/overwatch`.
 
 The experimental Linux adapter reads eligible interface names, IPv4 and IPv6 addresses and prefixes, link flags, and 64-bit receive and transmit counters. Counter files are sampled separately and unavailable counters leave throughput unsampled. This adapter reads operating-system metadata without sending probes. The collector also samples host and process CPU, memory, and state filesystem capacity. The Network view also reads the main routing table, default gateways, and the resolver file. Authorized probes require BIND `dig` and iputils `ping` at `/usr/bin/dig` and `/usr/bin/ping`. On Ubuntu, install `bind9-dnsutils` and `iputils-ping`. Echo socket permissions follow the host's iputils and kernel configuration. Wi-Fi, Bluetooth, and radio require further adapter work. [Linux kernel interface statistics](https://docs.kernel.org/networking/statistics.html)
+
+## Windows headless preview
+
+Use PowerShell 7.2 or newer on Windows x64. Extract the Windows preview ZIP and open PowerShell in the extracted directory. The ZIP includes Kujo 1.10.0. For a source checkout, place the Windows Kujo 1.10.0 executable on your PATH. [Kujo release](https://github.com/kujolang/kujo/releases/tag/v1.10.0)
+
+```powershell
+.\overwatch.ps1 auth-init
+.\overwatch.ps1 demo
+.\overwatch.ps1 dashboard
+```
+
+Open the loopback URL printed by the dashboard and enter the key from the path printed by `auth-init`. The default state directory is `%LOCALAPPDATA%\Overwatch`. To use another directory, set `OVERWATCH_STATE` to a new or owner-only folder on a local drive and create its parent first. Overwatch applies a private ACL to new state directories and rejects reparse points. Use `.\overwatch.ps1 help` for the supported local commands.
+
+The preview includes a read-only local dashboard, synthetic replay and evidence verification. Dashboard changes need Windows routed request-body support in Kujo. Run `.\overwatch.ps1 demo` from PowerShell to load the synthetic fixture. Native hardware collection and Windows desktop packaging remain open.
+
+To build the ZIP, run `scripts/package-windows.ps1` with a new ZIP path, the Kujo executable and the directory containing its release notices.

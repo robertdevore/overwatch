@@ -1,0 +1,38 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "2d54c83712b3f152176b2dd9c4b29ed3695c8ca4",
+  "implementation_commit": "26ddf2ca9c08f3225af1b0325e2259590b8360be",
+  "kujo": "1.10.0",
+  "schema": 32,
+  "windows": {
+    "host": "GitHub-hosted Windows Server 2025 x64 (windows-2025-vs2026)",
+    "run_id": 46562313142,
+    "checks": [
+      "native Windows Kujo from checkout and from the extracted package",
+      "private NTFS state ACL, inherited broad ACL rejection, and exclusive dashboard-key initialization",
+      "SQLite initialization and integrity, synthetic replay and evidence verification",
+      "loopback UI and authenticated API",
+      "upload preflight returns 401 without a key and 405 after authorization",
+      "downloaded archive checksums, native x64 PE header, and no installed state"
+    ],
+    "archive": {
+      "artifact_id": 15446336085,
+      "filename": "Overwatch-windows-x64.zip",
+      "sha256": "c118d472be2db60ac9ef30bb77ef09a3941be7163121b223cb99c72e6bb91ddb",
+      "bytes": 21630401,
+      "transport_digest": "sha256:44355581b5b74cf0af9adeecfd6c6a9ce6924e044d454539a54d847cf568f187"
+    },
+    "open": [
+      "routed Windows dashboard writes",
+      "native workstation adapters",
+      "continuous collection",
+      "desktop packaging"
+    ]
+  },
+  "regression": {
+    "linux_run_id": 46562313215,
+    "linux_verdict": "pass",
+    "apple_silicon_run_id": 46562313179,
+    "apple_silicon_verdict": "pass"
+  }
+}

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added an experimental Windows x64 headless package with private state, a read-only dashboard, and synthetic replay.
+
 - Linux Network diagnostics support opt-in DNS resolution, ICMP latency, packet loss, and interruption alerts.
 
 - Linux Network diagnostics now show main-table default gateways and resolver file settings.

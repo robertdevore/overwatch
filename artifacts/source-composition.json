@@ -4,14 +4,15 @@
     "CSS": 212,
     "HTML": 391,
     "JavaScript": 4252,
-    "Kujo": 9724,
+    "Kujo": 9734,
     "Objective-C": 931,
-    "POSIX shell": 679
+    "POSIX shell": 680,
+    "PowerShell": 185
   },
   "verification": {
     "JavaScript": 447,
     "Kujo": 1212,
     "POSIX shell": 98,
-    "Python": 3726
+    "Python": 3829
   }
 }
