@@ -1,0 +1,35 @@
+{
+  "date": "2026-12-01",
+  "qualification_commit": "a08ebbc57314d4e8833f7ca3fef6cc8ff51d6998",
+  "schema": {
+    "before": 37,
+    "after": 38
+  },
+  "checks": [
+    "An independently supervised collector runs the due job using an owner-configured sensor monitor.",
+    "The results separate current evidence, confirmed outages, stale or missing evidence, failed collection, and paused or retired rules.",
+    "The receipt evaluates sensor deadlines even before the collector records an outage, and it reads only the selected source.",
+    "A 103-rule fixture includes every rule in the counts, limits detail to 96 rows, and prioritizes non-confirmed results.",
+    "The scheduled pass leaves observations, alerts, and monitoring rules unchanged and omits credential material.",
+    "A baseline evaluation receipt from the previous source retained identical bytes after migration."
+  ],
+  "hosted_runs": {
+    "apple_silicon": 46631084784,
+    "linux_x64_and_arm64": 46631084659,
+    "windows_x64_source_and_bundle": 46631084823
+  },
+  "local": [
+    "scheduled availability, baseline evaluation, sensor diagnostics and retention suites",
+    "backup and compaction maintenance",
+    "actual schema 37 migration",
+    "independent collector execution",
+    "authenticated API and Chromium workflow result",
+    "Spec validation"
+  ],
+  "schema_38_workload_smoke": {
+    "duration_seconds": 90.005,
+    "requests": 108,
+    "verified_restored_observations": 76,
+    "warning_codes": []
+  }
+}

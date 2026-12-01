@@ -66,7 +66,7 @@ Choose `local` for Bluetooth and ICMP rules, `sensor` for enrolled sensor contac
 
 Sensor checks compare the last authenticated contact with the rule deadline. Bluetooth and ICMP checks use twice the configured poll interval with a 30-second minimum. Gateway checks use twice the workflow interval. The receipt distinguishes confirmed availability, unavailable assets, missing or stale evidence, unavailable collection, and monitors paused by settings or policy. It counts every active rule in the selected source and shows up to 96 details, with non-confirmed states first.
 
-Collection, policy changes, and alert delivery use their existing controls. The availability check only reads monitor state and writes workflow history.
+Collection, policy changes, and alert delivery use their existing controls. The availability check only reads monitor state and writes workflow history. [Scheduled availability verification](../artifacts/scheduled-asset-availability.json)
 
 ## Deliver alert events to a local webhook
 
