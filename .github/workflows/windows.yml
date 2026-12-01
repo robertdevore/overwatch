@@ -43,8 +43,18 @@ jobs:
           Expand-Archive -LiteralPath $archive -DestinationPath $runtime
           $exe = @(Get-ChildItem $runtime -Recurse -Filter kujo.exe)
           if ($exe.Count -ne 1 -or (& $exe[0].FullName --version) -cne 'kujo 1.10.0') { throw 'Invalid Kujo executable.' }
-          Invoke-WebRequest "$release/THIRD_PARTY_NOTICES.md" -OutFile (Join-Path $runtime 'THIRD_PARTY_NOTICES.md')
-          Invoke-WebRequest 'https://raw.githubusercontent.com/kujolang/kujo/v1.10.0/LICENSE' -OutFile (Join-Path $runtime 'LICENSE')
+          $source = 'https://raw.githubusercontent.com/kujolang/kujo/de7fa6f357c1616b0d7e1b66d1be7b68f9dd22f1'
+          $notices = @{
+            'THIRD_PARTY_NOTICES.md' = '2b349935c65d1427fb1f7ade10be3245237b319039e742feaa315de322cb23fd'
+            'LICENSE' = '4b6449939f8dce26dc5fb87756740a5977da9085517af127d9e634e6a6492506'
+          }
+          foreach ($name in $notices.Keys) {
+            $path = Join-Path $runtime $name
+            Invoke-WebRequest "$source/$name" -OutFile $path -MaximumRetryCount 3 -RetryIntervalSec 2
+            if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $notices[$name]) {
+              throw "Kujo runtime notice checksum mismatch: $name"
+            }
+          }
           "OVERWATCH_WINDOWS_KUJO=$($exe[0].FullName)" >> $env:GITHUB_ENV
           "OVERWATCH_WINDOWS_NOTICES=$runtime" >> $env:GITHUB_ENV
           $exe[0].DirectoryName >> $env:GITHUB_PATH
