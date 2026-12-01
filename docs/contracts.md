@@ -24,6 +24,7 @@ A desktop host starts a private dashboard session with a fresh key and an IPv4 l
 | GET | `/api/v1/dashboard-layouts` | Current workstation layout revision and preferences. A new workspace has revision 0. |
 | POST | `/api/v1/dashboard-layouts` | Save `revision` and `preferences` for the [command center](dashboard-layouts.md). Stale revisions return HTTP 409. |
 | GET | `/api/v1/events` | Authenticated [resumable event feed](events.md). Use `source` and the `Last-Event-ID` header. |
+| GET | `/api/v1/events/stream` | Authenticated [persistent event feed](events.md) on supporting runtimes. Use the same source and resume cursor. |
 | GET | `/api/v1/modules` | Collection flags, interval and health |
 | GET | `/api/v1/alerts` | Most recent 250 alert groups for the requested source with priority rank and delivery status |
 | GET | `/api/v1/alert-history` | `source` and optional Unix `until`. Up to 250 decision events with priority, finding ID, in-app delivery and nullable `webhook_status` and `webhook_attempts` fields at the requested cutoff. |
@@ -76,7 +77,7 @@ A desktop host starts a private dashboard session with a fresh key and an IPv4 l
 | POST | `/api/v1/findings` | Legacy disposition endpoint with integer `id` and `state` |
 | POST | `/api/v1/finding-reviews` | `source` plus body with integer `id`, `action` (state, note, or link), and string `value`. This endpoint requires a current view. |
 
-Cursor queries return at most 250 results in ascending sequence order. Advance the cursor to the last returned sequence or ID. The browser follows the bounded event feed while visible and refreshes the relevant data views when changes arrive. A periodic refresh also checks aging health states. Each browser request expires locally after eight seconds and the browser avoids concurrent refresh cycles.
+Cursor queries return at most 250 results in ascending sequence order. Advance the cursor to the last returned sequence or ID. The browser follows the event feed while visible and refreshes the relevant data views when changes arrive. A periodic refresh also checks aging health states. Ordinary requests expire locally after eight seconds. Live event reads allow up to twelve seconds between chunks. The browser avoids concurrent refresh cycles.
 
 ## Citadel exchange
 

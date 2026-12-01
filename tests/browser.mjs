@@ -46,9 +46,23 @@ dashboard: try {
   let cursor = 0;
   const pending = new Map();
   const faults = [];
+  const eventRequests = [];
+  let liveStream;
+  let liveBytes = 0;
   connection.addEventListener("message", event => {
     const message = JSON.parse(event.data);
     if (message.method === "Runtime.exceptionThrown") faults.push(message.params.exceptionDetails.text);
+    if (dashboardMode === "events") {
+      if (message.method === "Network.requestWillBeSent") {
+        eventRequests.push(new URL(message.params.request.url).pathname);
+      } else if (message.method === "Network.responseReceived" &&
+                 new URL(message.params.response.url).pathname === "/api/v1/events/stream") {
+        liveStream = message.params;
+      } else if (message.method === "Network.dataReceived" &&
+                 message.params.requestId === liveStream?.requestId) {
+        liveBytes += message.params.dataLength;
+      }
+    }
     if (message.id && pending.has(message.id)) {
       pending.get(message.id)(message);
       pending.delete(message.id);
@@ -82,6 +96,7 @@ dashboard: try {
     assert.ok(contrast(border, background) >= 3, `${selector} border contrasts with ${surface}`);
   }
   await call("Runtime.enable");
+  if (dashboardMode === "events") await call("Network.enable");
   await call("Page.navigate", { url: base });
   await until(() => evaluate('!!document.getElementById("unlock") && document.readyState === "complete"'));
   await checkBoundary("#key", "body");
@@ -92,6 +107,19 @@ dashboard: try {
   assert.equal(await evaluate('document.getElementById("workspace").hidden'), true);
   await evaluate(`document.getElementById("key").value = ${JSON.stringify(key)}; document.getElementById("unlock").requestSubmit()`);
   await until(() => evaluate('!document.getElementById("workspace").hidden'));
+  if (dashboardMode === "events") {
+    await until(() => liveStream?.response.status === 200 && liveBytes > 0);
+    assert.equal(liveStream.response.mimeType, "text/event-stream");
+    const lastRefresh = eventRequests.filter(path => path === "/api/v1/modules").length;
+    const bytesBeforeCommit = liveBytes;
+    execFileSync("./overwatch", ["register", "browser-stream-fixture", "Stream fixture", "computer", "feed-lab"], { stdio: "ignore" });
+    await until(() => liveBytes > bytesBeforeCommit &&
+      eventRequests.filter(path => path === "/api/v1/modules").length > lastRefresh);
+    assert.equal(eventRequests.filter(path => path === "/api/v1/events/stream").length, 1);
+    assert.deepEqual(faults, []);
+    console.log("Chromium dashboard refreshed on an open event stream");
+    break dashboard;
+  }
   assert.equal(await evaluate('document.getElementById("source-status").textContent'), "Local measurements");
   assert.equal(await evaluate('document.activeElement.id'), "dashboard-destination");
   await call("Input.dispatchKeyEvent", { type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9, modifiers: 8 });

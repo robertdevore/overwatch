@@ -50,12 +50,12 @@ func snapshot(db,session,source,cursor) {
     prefix := session+":"+source+":"
     metadata := {"schema":"overwatch.events/v1","source":source,"sequence":head,"more":false}
     if cursor["initial"] {
-        return "retry: 1000\n"+encode_frame(prefix,"checkpoint",head,metadata)
+        return {"body":"retry: 1000\n"+encode_frame(prefix,"checkpoint",head,metadata),"after":head,"more":false,"changed":true}
     }
     after := cursor["after"]
     if cursor["session"]!=session || cursor["source"]!=source || after<floor-1 || after>head {
         metadata["reason"] = "cursor-outside-retained-stream"
-        return "retry: 1000\n"+encode_frame(prefix,"reset",head,metadata)
+        return {"body":"retry: 1000\n"+encode_frame(prefix,"reset",head,metadata),"after":head,"more":false,"changed":true}
     }
     rows := db_query(db,"SELECT id,recorded_at,kind,module FROM event_log WHERE source=? AND id>? AND id<=? ORDER BY id LIMIT 65",[source,after,head])
     if failed(rows) {
@@ -73,10 +73,10 @@ func snapshot(db,session,source,cursor) {
         }
     }
     metadata["sequence"] = page_end
-    return result+encode_frame(prefix,"checkpoint",page_end,metadata)
+    return {"body":result+encode_frame(prefix,"checkpoint",page_end,metadata),"after":page_end,"more":metadata["more"],"changed":len(rows)>0}
 }
 
-export func event_page(db,session,source,cursor) {
+func event_batch(db,session,source,cursor) {
     begin := db_begin(db)
     if failed(begin) {
         return begin
@@ -92,4 +92,46 @@ export func event_page(db,session,source,cursor) {
         return committed
     }
     return frames
+}
+
+export func event_page(db,session,source,cursor) {
+    page := event_batch(db,session,source,cursor)
+    if failed(page) {
+        return page
+    }
+    return page["body"]
+}
+
+export func next_event_page(state) {
+    if state["delay_ms"]>0 {
+        sleep(state["delay_ms"])
+    }
+    while true {
+        page := event_batch(state["db"],state["session"],state["source"],state["cursor"])
+        if failed(page) {
+            throw "Event storage unavailable"
+        }
+        state["cursor"] = {"initial":false,"session":state["session"],"source":state["source"],"after":page["after"]}
+        state["delay_ms"] = 1000
+        if page["more"] {
+            state["delay_ms"] = 150
+        }
+        if page["changed"] || now()>=state["heartbeat"] {
+            state["heartbeat"] = now()+4
+            return [page["body"],state]
+        }
+        sleep(state["delay_ms"])
+    }
+}
+
+func test_stream_body(state) {
+    return null
+}
+
+export func runtime_streams_events() {
+    try {
+        return type(http_stream_response(200,test_stream_body,null))=="httpresponse"
+    } except err {
+        return false
+    }
 }

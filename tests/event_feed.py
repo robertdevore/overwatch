@@ -1,4 +1,6 @@
 """Exercise authenticated event framing, cursor resumption and bounded delivery."""
+from contextlib import closing
+import http.client
 import json
 import os
 from pathlib import Path
@@ -26,6 +28,50 @@ def event_page(base, key, cursor=None, source="local"):
         assert fields["id"].endswith(f":{source}:{data['sequence']}")
         frames.append((fields["event"], fields["id"], data))
     return frames
+
+
+def read_stream_page(response):
+    fields, frames = {}, []
+    while True:
+        line = response.readline().decode()
+        assert line, "event stream ended without a complete page"
+        if line == "\n":
+            frames.append((fields["event"], fields["id"], json.loads(fields["data"])))
+            if fields["event"] in ("checkpoint", "reset"):
+                return frames
+            fields = {}
+        else:
+            name, value = line.rstrip("\n").split(": ", 1)
+            fields[name] = value
+
+
+def check_persistent_feed(base, env, key, path):
+    expect(base, path, 401)
+    expect(base, path, 401, key, headers={"Origin": "https://example.invalid"})
+    expect(base, path, 400, key, headers={"Last-Event-ID": "invalid"})
+    with closing(http.client.HTTPConnection("127.0.0.1", int(env["OVERWATCH_PORT"]), timeout=7)) as client:
+        client.request("GET", path + "?source=local", headers={"X-Overwatch-Key": key})
+        with client.getresponse() as stream:
+            assert stream.status == 200 and stream.chunked
+            initial = read_stream_page(stream)
+            assert len(initial) == 1 and initial[0][0] == "checkpoint"
+            expect(base, "/api/v1/modules", 200, key)
+            heartbeat = read_stream_page(stream)
+            assert heartbeat == initial, "idle stream did not retain its resume checkpoint"
+            run(env, APP, "register", "stream-fixture", "Private stream fixture", "computer", "feed-lab")
+            page = read_stream_page(stream)
+            assert len(page) == 2 and page[0][2]["kind"] == "operational"
+            assert "Private stream fixture" not in json.dumps(page)
+            last = page[-1][1]
+    run(env, APP, "register", "stream-resume-fixture", "Private resume fixture", "computer", "feed-lab")
+    with closing(http.client.HTTPConnection("127.0.0.1", int(env["OVERWATCH_PORT"]), timeout=7)) as client:
+        client.request("GET", path + "?source=local", headers={"X-Overwatch-Key": key, "Last-Event-ID": last})
+        with client.getresponse() as stream:
+            assert stream.status == 200 and stream.chunked
+            resumed = read_stream_page(stream)
+            assert len(resumed) == 2 and resumed[0][2]["kind"] == "operational"
+            assert resumed[0][2]["sequence"] > page[-1][2]["sequence"]
+    print("Overwatch live event stream delivered a commit and resumed by cursor")
 
 
 def main():
@@ -105,6 +151,13 @@ def main():
                         break
                 assert throttled
                 expect(base, "/api/v1/modules", 200, key)
+                stream_path = capabilities["events"].get("stream_path")
+                if os.environ.get("OVERWATCH_REQUIRE_LIVE_EVENTS") == "1":
+                    assert stream_path == "/api/v1/events/stream", "runtime did not advertise live delivery"
+                if stream_path:
+                    check_persistent_feed(base, env, key, stream_path)
+                else:
+                    expect(base, "/api/v1/events/stream", 503, key)
             finally:
                 server.terminate()
                 server.wait(timeout=10)

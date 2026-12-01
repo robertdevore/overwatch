@@ -6,7 +6,7 @@ const requests = [];
 const timers = new Map();
 const document = { hidden: false };
 const context = {
-  document, AbortController,
+  document, AbortController, ReadableStream, TextDecoder,
   setTimeout(callback, delay) {
     const timer = Symbol();
     timers.set(timer, { callback, delay });
@@ -75,3 +75,35 @@ await new Promise(resolve => setImmediate(resolve));
 assert.equal(timers.size, 0);
 assert.equal(states.at(-1), "paused");
 assert.equal(refreshes, 3);
+
+document.hidden = false;
+feed.follow("test", "local");
+await page(new Response(frame("checkpoint", 5), {
+  headers: { "Content-Type": "text/event-stream", "X-Overwatch-Event-Stream": "/api/v1/events/stream" }
+}), 150);
+const live = requests.shift();
+assert.equal(live.path, "/api/v1/events/stream?source=local");
+assert.equal(live.headers["Last-Event-ID"], "event-5");
+const encoder = new TextEncoder();
+let transport;
+const stream = new ReadableStream({ start(controller) { transport = controller; } });
+live.resolve(new Response(stream, { headers: { "Content-Type": "text/event-stream" } }));
+transport.enqueue(encoder.encode(frame("change", 6).slice(0, 20)));
+await new Promise(resolve => setImmediate(resolve));
+assert.equal(refreshes, 4);
+transport.enqueue(encoder.encode(frame("change", 6).slice(20) + frame("checkpoint", 7)));
+await new Promise(resolve => setImmediate(resolve));
+assert.equal(refreshes, 5);
+assert.equal(states.at(-1), "live");
+transport.close();
+await new Promise(resolve => setImmediate(resolve));
+const [reconnectId, reconnect] = timers.entries().next().value;
+assert.equal(reconnect.delay, 1000);
+timers.delete(reconnectId);
+reconnect.callback();
+assert.equal(requests[0].headers["Last-Event-ID"], "event-7");
+await page(new Response(null, { status: 429, headers: { "Retry-After": "1" } }), 1000);
+assert.equal(states.at(-1), "rate-limited");
+assert.equal(requests[0].path, "/api/v1/events?source=local");
+assert.equal(requests[0].headers["Last-Event-ID"], "event-7");
+feed.stop();

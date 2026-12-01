@@ -29,7 +29,8 @@ from src.routers import list_routers, router_history, configure_router_neighbor_
 from src.baselines import baseline_series, baseline_comparison, change_baseline
 from src.hypotheses import inspect_hypotheses, revise_hypothesis
 from src.topology import registry_topology, router_topology
-from src.event_feed import setup_feed, charge_feed, parse_feed_cursor, event_page
+from src.event_feed import setup_feed, charge_feed, parse_feed_cursor, event_page, next_event_page, runtime_streams_events
+from src.storage_health import open_storage_for_check
 from src.radio_replay import load_radio_replay
 from src.radio_receiver import latest_radio_capture
 from src.radio_history import recent_radio_history
@@ -63,6 +64,7 @@ if feed_session=="" {
     print("Dashboard event initialization failed.")
     exit(1)
 }
+feed_streaming := runtime_streams_events()
 proof := hmac_sha256(token, "overwatch-dashboard-v1")
 host := "127.0.0.1:" + to_string(port)
 spool := env("OVERWATCH_STATE") + "/request-spool"
@@ -299,9 +301,13 @@ server := server.route("GET", "/api/v1/capabilities", func(req) {
     if !authorized(req) {
         return denied()
     }
-    return respond(200,{"schema":"overwatch.capabilities/v1","api_version":1,"bind":"loopback","events":{"path":"/api/v1/events","schema":"overwatch.events/v1","format":"text/event-stream","delivery":"bounded-reconnect","max_page":64,"requests_per_source_per_5s":40,"sources":["local","synthetic","sensor","router"]}})
+    feed := {"path":"/api/v1/events","schema":"overwatch.events/v1","format":"text/event-stream","delivery":"bounded-reconnect","max_page":64,"requests_per_source_per_5s":40,"sources":["local","synthetic","sensor","router"]}
+    if feed_streaming {
+        feed["stream_path"] = "/api/v1/events/stream"
+    }
+    return respond(200,{"schema":"overwatch.capabilities/v1","api_version":1,"bind":"loopback","events":feed})
 })
-server := server.route("GET", "/api/v1/events", func(req) {
+func deliver_events(req,streaming) {
     if !authorized(req) {
         return denied()
     }
@@ -310,6 +316,9 @@ server := server.route("GET", "/api/v1/events", func(req) {
     if len(cursor)==0 || !contains(["local","synthetic","sensor","router"],source) || param(req,"until","")!="" {
         return respond(400,{"error":"Invalid event source or cursor"})
     }
+    if streaming && !feed_streaming {
+        return respond(503,{"error":"Persistent event streaming is unavailable on this runtime"})
+    }
     retry := charge_feed(db,source)
     if retry<0 {
         return respond(503,{"error":"Event storage unavailable"})
@@ -317,12 +326,29 @@ server := server.route("GET", "/api/v1/events", func(req) {
     if retry>0 {
         return set_header(respond(429,{"error":"Event request budget exhausted"}),"Retry-After",to_string(retry))
     }
-    frames := event_page(db,feed_session,source,cursor)
-    if failed(frames) {
-        return respond(503,{"error":"Event storage unavailable"})
+    response := null
+    if streaming {
+        reader := open_storage_for_check(env("OVERWATCH_STATE")+"/overwatch.sqlite")
+        if reader==null || failed(reader) {
+            return respond(503,{"error":"Event storage unavailable"})
+        }
+        state := {"db":reader,"session":feed_session,"source":source,"cursor":cursor,"delay_ms":0,"heartbeat":0}
+        response = http_stream_response(200,next_event_page,state)
+    } else {
+        body := event_page(db,feed_session,source,cursor)
+        if failed(body) {
+            return respond(503,{"error":"Event storage unavailable"})
+        }
+        response = http_response(200,body)
     }
-    return safe_response(set_header(http_response(200,frames),"Content-Type","text/event-stream; charset=utf-8"))
-})
+    headers := {"Content-Type":"text/event-stream; charset=utf-8"}
+    if feed_streaming {
+        headers["X-Overwatch-Event-Stream"] = "/api/v1/events/stream"
+    }
+    return safe_response(set_headers(response,headers))
+}
+server := server.route("GET", "/api/v1/events", func(req) { return deliver_events(req,false) })
+server := server.route("GET", "/api/v1/events/stream", func(req) { return deliver_events(req,true) })
 server := server.route("GET", "/api/v1/modules", func(req) {
     if !authorized(req) {
         return denied()
