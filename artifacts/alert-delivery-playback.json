@@ -1,0 +1,20 @@
+{
+  "date": "2026-12-01",
+  "baseline_commit": "9ad1d6f092f30766aa4208a592602388ca486fde",
+  "qualification_commit": "133927a267c2cbe1f403c19b13f4e9e3c8495785",
+  "schema": 34,
+  "kujo": "1.10.0",
+  "verification": {
+    "hosted_apple_silicon_chromium_run_id": 46598234542,
+    "linux_x64_and_arm64_regression_run_id": 46598234732,
+    "windows_x64_regression_run_id": 46598234509,
+    "intel_macos": "integration, webhook, real schema 33 upgrade and Spec passed; two earlier integration attempts stopped on local SQLite disk I/O errors"
+  },
+  "checks": [
+    "authenticated alert history exposes webhook status and attempts only for the requested source and cutoff",
+    "the same decision is pending with zero attempts in playback and delivered with one attempt in the live view",
+    "a status change emits an alert event for live dashboard refresh",
+    "Chromium shows the delivery status and attempt count in the alert history",
+    "schema 33 migration preserves existing current webhook state and 36 verified observations without assigning delivery state to older playback"
+  ]
+}

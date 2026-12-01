@@ -69,6 +69,8 @@ The destination is `127.0.0.1` on the configured port. The path accepts letters,
 
 The body contains `schema` (`overwatch.alert-webhook/v1`), `event_id`, `alert_id`, `recorded_at` (Unix seconds), `source`, `module`, `event` and `priority`. Measurement values, asset identifiers and evidence stay in Overwatch. The collector treats a 2xx status as success, uses a two-second request deadline and ignores redirects. Use `event_id` to deduplicate retries for one Overwatch state. At most one request starts every five seconds. Failures retry up to twice, after at least 10 and 30 seconds. Pending events expire after five minutes and delivery status is bounded to 256 rows, favoring newer pending events. Changing or disabling the destination cancels the queued requests. A request already started may finish. Review this configuration before starting a collector with restored state.
 
+Open **Alert history** in the command center to see webhook status and attempts alongside the alert decision. Live changes trigger an alert event and refresh the panel. Historical playback shows the last recorded delivery state at the selected time. Status is available for retained delivery records. An upgrade from schema 33 records each existing delivery state at migration time, so earlier playback shows the alert decision alone.
+
 ## Monitor an ICMP path
 
 Authorize a target in **Network → Local network configuration → Latency and packet loss**, then choose **Save interruption alert**. Set the consecutive missed-batch count and alert severity. A received echo reply resolves an open interruption. Use the opaque `series` from `./overwatch icmp-health` for the equivalent CLI control.
