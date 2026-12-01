@@ -9,13 +9,13 @@
     "Objective-C": 1038,
     "POSIX shell": 1123,
     "PowerShell": 748,
-    "Python": 478
+    "Python": 484
   },
   "verification": {
     "JavaScript": 833,
     "Kujo": 1275,
     "Objective-C": 52,
     "POSIX shell": 110,
-    "Python": 7522
+    "Python": 7533
   }
 }

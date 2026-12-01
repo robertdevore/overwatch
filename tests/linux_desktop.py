@@ -1,4 +1,5 @@
 """Qualify the native Linux host in an isolated graphical session."""
+import argparse
 import os
 from pathlib import Path
 import re
@@ -9,16 +10,19 @@ import sys
 import tempfile
 
 
-def verify(launcher, command):
+def verify(launcher, command, check_stream=False):
     with tempfile.TemporaryDirectory(prefix="Overwatch GTK desktop ") as temp:
         state = Path(temp) / "private state"
         env = dict(os.environ, OVERWATCH_STATE=str(state))
         env.pop("OVERWATCH_DESKTOP_KEY", None)
         subprocess.run([launcher, "demo"], env=env, check=True, stdout=subprocess.DEVNULL, timeout=10)
-        result = subprocess.run([*command, "--smoke"], env=env, capture_output=True, text=True, timeout=50)
+        smoke_mode = "--smoke-stream" if check_stream else "--smoke"
+        result = subprocess.run([*command, smoke_mode], env=env, capture_output=True, text=True, timeout=50)
         assert result.returncode == 0, (result.stdout, result.stderr)
         marker = re.search(r"Linux WebKitGTK authenticated, focused and rendered 36 replay records on port (\d+)", result.stdout)
         assert marker is not None, (result.stdout, result.stderr)
+        if check_stream:
+            assert "Linux WebKitGTK received an authenticated persistent event page" in result.stdout, result.stdout
         port = int(marker[1])
         with socket.socket() as connection:
             connection.settimeout(2)
@@ -33,4 +37,11 @@ def verify(launcher, command):
 
 if __name__ == "__main__":
     assert sys.platform == "linux"
-    verify(sys.argv[1], sys.argv[2:])
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--stream", action="store_true")
+    parser.add_argument("launcher")
+    parser.add_argument("command", nargs=argparse.REMAINDER)
+    args = parser.parse_args()
+    if not args.command:
+        parser.error("a desktop command is required")
+    verify(args.launcher, args.command, args.stream)

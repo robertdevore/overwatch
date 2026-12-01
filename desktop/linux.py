@@ -91,6 +91,8 @@ def run(launcher, smoke, Gtk, GLib, WebKit):
             status = 0
             if smoke:
                 print(f"Linux WebKitGTK authenticated, focused and rendered 36 replay records on port {port}", flush=True)
+                if smoke == "stream":
+                    print("Linux WebKitGTK received an authenticated persistent event page", flush=True)
                 window.destroy()
 
     def monitor():
@@ -117,6 +119,8 @@ def run(launcher, smoke, Gtk, GLib, WebKit):
                     return document.getElementById('source-status').textContent === 'Synthetic replay' &&
                         document.getElementById('observation-count').textContent === '36';
                 }})()"""
+                if smoke == "stream":
+                    script += " && document.getElementById('diagnostics-events')?.dataset.delivery === 'stream'"
             window.get_child().evaluate_javascript(script, -1, None, None, None, checked, None)
         return True
 
@@ -239,7 +243,9 @@ def run(launcher, smoke, Gtk, GLib, WebKit):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--launcher", type=Path, default=Path(__file__).resolve().parents[1] / "overwatch")
-    parser.add_argument("--smoke", action="store_true")
+    smoke = parser.add_mutually_exclusive_group()
+    smoke.add_argument("--smoke", dest="smoke", action="store_const", const="replay")
+    smoke.add_argument("--smoke-stream", dest="smoke", action="store_const", const="stream")
     args = parser.parse_args()
     if sys.platform != "linux":
         parser.exit(1, "This desktop launcher requires Linux.\n")
