@@ -24,7 +24,7 @@ def verify(installed):
         central = dict(env, OVERWATCH_STATE=str(root / "receiver state"))
         state = root / 'sensor "state" %n $HOME'
         cert = root / 'receiver "CA" %i.crt'
-        key = root / "receiver key.pem"
+        key = root / 'receiver "$key" %n.pem'
         token_file = root / 'credential \\ %n $USER.token'
         token = secrets.token_hex(32)
 
@@ -36,12 +36,12 @@ def verify(installed):
         def ctl(*args):
             return run("systemctl", "--user", *args, settings=os.environ)
 
-        def wait_for(predicate):
+        def wait_for(unit_name, predicate):
             for _ in range(50):
                 if predicate():
                     return
                 time.sleep(0.12)
-            details = subprocess.run(["systemctl", "--user", "status", "--no-pager", unit.name],
+            details = subprocess.run(["systemctl", "--user", "status", "--no-pager", unit_name],
                                      capture_output=True, text=True, timeout=5)
             raise AssertionError(details.stdout + details.stderr)
 
@@ -66,44 +66,57 @@ def verify(installed):
         assert token not in unit.read_text() and unit.stat().st_mode & 0o777 == 0o600
         run("systemd-analyze", "--user", "verify", unit, settings=os.environ)
 
-        with subprocess.Popen([launcher, "sensor-listen", "127.0.0.1", port, cert, key], env=central,
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as receiver:
+        receiver_options = (port, cert, key, "--state", central["OVERWATCH_STATE"])
+        for bind in ("0.0.0.0", "192.0.2.5"):
+            assert "explicit private IPv4 bind" in run(register, "--receiver", bind, *receiver_options, ok=False)
+        key.chmod(0o644)
+        assert "owner-only regular file" in run(register, "--receiver", "127.0.0.1", *receiver_options, ok=False)
+        key.chmod(0o600)
+        receiver = Path(run(register, "--receiver", "127.0.0.1", *receiver_options))
+        assert receiver == unit.with_name("overwatch-receiver.service")
+        assert run(register, "--receiver", "127.0.0.1", *receiver_options) == str(receiver)
+        assert "BEGIN PRIVATE KEY" not in receiver.read_text() and receiver.stat().st_mode & 0o777 == 0o600
+        run("systemd-analyze", "--user", "verify", receiver, settings=os.environ)
+
+        def listening():
             try:
-                for _ in range(40):
-                    try:
-                        with socket.create_connection(("127.0.0.1", int(port)), timeout=0.2):
-                            break
-                    except OSError:
-                        assert receiver.poll() is None, receiver.communicate()
-                        time.sleep(0.1)
-                else:
-                    raise AssertionError("The fixture receiver did not bind")
-                ctl("link", "--runtime", unit)
-                ctl("start", unit.name)
-                wait_for(lambda: json.loads(run(launcher, "sensors", settings=central))[0]["status"] == "online")
-                assert json.loads(run(launcher, "sensors", settings=central))[0]["adapter"] == "linux-host-v1"
-                assert json.loads(run(launcher, "verify", settings=central))["verified"] >= 1
-                ctl("stop", unit.name)
-                assert ctl("show", unit.name, "-p", "Result", "--value") == "success"
-                assert not list(state.glob(".collector.*"))
-                with closing(sqlite3.connect(state / "sensor-outbox.sqlite")) as outbox:
-                    outbox.execute("UPDATE identity SET next_sample=0")
-                    outbox.commit()
-                run(launcher, "sensor-revoke", ident, settings=central)
-                ctl("start", unit.name)
-                wait_for(lambda: ctl("show", unit.name, "-p", "ActiveState", "--value") == "failed")
-                assert ctl("show", unit.name, "-p", "NRestarts", "--value") == "0"
-                with closing(sqlite3.connect(state / "sensor-outbox.sqlite")) as outbox:
-                    assert outbox.execute("SELECT seq FROM outbox").fetchall() == [(2,)]
-            finally:
-                subprocess.run(["systemctl", "--user", "stop", unit.name], check=False, capture_output=True, timeout=25)
-                subprocess.run(["systemctl", "--user", "disable", "--runtime", unit.name], check=False, capture_output=True, timeout=10)
-                subprocess.run(["systemctl", "--user", "reset-failed", unit.name], check=False, capture_output=True, timeout=10)
-                if receiver.poll() is None:
-                    receiver.terminate()
-                stdout, stderr = receiver.communicate(timeout=5)
-                assert token not in stdout + stderr
-    print("Linux systemd user sensor delivered native data, stopped cleanly and stayed stopped after revocation")
+                with socket.create_connection(("127.0.0.1", int(port)), timeout=0.2):
+                    return True
+            except OSError:
+                return False
+
+        try:
+            ctl("link", "--runtime", receiver, unit)
+            ctl("start", receiver.name)
+            wait_for(receiver.name, listening)
+            ctl("start", unit.name)
+            wait_for(unit.name, lambda: json.loads(run(launcher, "sensors", settings=central))[0]["status"] == "online")
+            assert json.loads(run(launcher, "sensors", settings=central))[0]["adapter"] == "linux-host-v1"
+            evidence = json.loads(run(launcher, "verify", settings=central))["verified"]
+            assert evidence >= 1
+            ctl("stop", unit.name)
+            assert ctl("show", unit.name, "-p", "Result", "--value") == "success"
+            assert not list(state.glob(".collector.*"))
+            ctl("stop", receiver.name)
+            assert ctl("show", receiver.name, "-p", "Result", "--value") == "success"
+            assert not listening()
+            ctl("start", receiver.name)
+            wait_for(receiver.name, listening)
+            assert json.loads(run(launcher, "verify", settings=central))["verified"] == evidence
+            with closing(sqlite3.connect(state / "sensor-outbox.sqlite")) as outbox:
+                outbox.execute("UPDATE identity SET next_sample=0")
+                outbox.commit()
+            run(launcher, "sensor-revoke", ident, settings=central)
+            ctl("start", unit.name)
+            wait_for(unit.name, lambda: ctl("show", unit.name, "-p", "ActiveState", "--value") == "failed")
+            assert ctl("show", unit.name, "-p", "NRestarts", "--value") == "0"
+            with closing(sqlite3.connect(state / "sensor-outbox.sqlite")) as outbox:
+                assert outbox.execute("SELECT seq FROM outbox").fetchall() == [(2,)]
+        finally:
+            subprocess.run(["systemctl", "--user", "stop", unit.name, receiver.name], capture_output=True, timeout=25)
+            subprocess.run(["systemctl", "--user", "disable", "--runtime", unit.name, receiver.name], capture_output=True, timeout=10)
+            subprocess.run(["systemctl", "--user", "reset-failed", unit.name, receiver.name], capture_output=True, timeout=10)
+    print("Linux systemd user receiver and sensor delivered TLS data, stopped and preserved evidence")
 
 
 if __name__ == "__main__":

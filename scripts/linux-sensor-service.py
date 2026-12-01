@@ -1,6 +1,7 @@
 #!/usr/bin/python3
-"""Install a per-user systemd unit for an enrolled Linux Network sensor."""
+"""Install a per-user systemd unit for a Linux Network sensor or its TLS receiver."""
 import argparse
+from ipaddress import IPv4Address, IPv4Network
 import os
 from pathlib import Path
 import re
@@ -31,32 +32,34 @@ def bounded_integer(low, high):
     return parse
 
 
-def install(args, launcher):
-    if not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", args.id) or args.id in {".", "..", "local", "synthetic", "workstation"}:
-        raise ValueError("Use an enrolled sensor identifier containing letters, digits, dots, underscores or hyphens.")
-    if not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", args.host) or not re.fullmatch(r"[a-f0-9]{64}", args.pin):
-        raise ValueError("Specify the receiver host and its lowercase SHA-256 certificate fingerprint.")
+def regular_file(path, label):
+    path = path.resolve(strict=True)
+    if not path.is_file():
+        raise ValueError(f"The {label} must be a regular file.")
+    return path
+
+
+def private_file(path, label):
+    path = path.absolute()
+    entry = path.lstat()
+    if not stat.S_ISREG(entry.st_mode) or entry.st_uid != os.getuid() or stat.S_IMODE(entry.st_mode) not in {0o400, 0o600}:
+        raise ValueError(f"The {label} must be an owner-only regular file with mode 400 or 600.")
+    return path
+
+
+def install_unit(launcher, state, unit_name, description, arguments, separate_from):
     if not launcher.is_file() or not os.access(launcher, os.X_OK):
         raise ValueError("Run this command from an installed Overwatch Linux bundle.")
-    ca = args.ca.resolve(strict=True)
-    if not ca.is_file():
-        raise ValueError("The receiver CA must be a regular file.")
-    token = args.token.absolute()
-    credential = token.lstat()
-    if not stat.S_ISREG(credential.st_mode) or credential.st_uid != os.getuid() or stat.S_IMODE(credential.st_mode) not in {0o400, 0o600}:
-        raise ValueError("The sensor credential must be an owner-only regular file with mode 400 or 600.")
-    state_home = xdg_home("XDG_STATE_HOME", ".local/state")
-    state = (args.state or state_home / "overwatch-sensors" / args.id).resolve()
+    state = state.resolve()
     config_home = xdg_home("XDG_CONFIG_HOME", ".config")
-    target = config_home / "systemd/user" / f"overwatch-sensor-{args.id}.service"
-    for protected in (launcher.parent.parent, (state_home / "overwatch").resolve(), target.parent.resolve()):
+    target = config_home / "systemd/user" / unit_name
+    for protected in (launcher.parent.parent, separate_from.resolve(), target.parent.resolve()):
         if state.is_relative_to(protected) or protected.is_relative_to(state):
-            raise ValueError("Use a sensor state directory separate from the application, workstation state and service configuration.")
+            raise ValueError("Use a state directory separate from the application, other sensor roles and service configuration.")
 
-    command = " ".join(map(unit_argument, (launcher, "sensor-agent", args.id, args.host, args.port,
-                                           ca, args.pin, token, "network", args.interval)))
+    command = " ".join(map(unit_argument, (launcher, *arguments)))
     content = ("[Unit]\n"
-               f"Description=Overwatch Network sensor {args.id}\n\n"
+               f"Description={description}\n\n"
                "[Service]\nType=exec\n"
                "Environment=PATH=/usr/bin:/bin\n"
                f"Environment={unit_argument('OVERWATCH_STATE=' + str(state))}\n"
@@ -76,21 +79,57 @@ def install(args, launcher):
     return target
 
 
+def install(args, launcher):
+    if not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", args.id) or args.id in {".", "..", "local", "synthetic", "workstation"}:
+        raise ValueError("Use an enrolled sensor identifier containing letters, digits, dots, underscores or hyphens.")
+    if not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", args.host) or not re.fullmatch(r"[a-f0-9]{64}", args.pin):
+        raise ValueError("Specify the receiver host and its lowercase SHA-256 certificate fingerprint.")
+    ca = regular_file(args.ca, "receiver CA")
+    token = private_file(args.token, "sensor credential")
+    state_home = xdg_home("XDG_STATE_HOME", ".local/state")
+    state = args.state or state_home / "overwatch-sensors" / args.id
+    return install_unit(launcher, state, f"overwatch-sensor-{args.id}.service", f"Overwatch Network sensor {args.id}",
+                        ("sensor-agent", args.id, args.host, args.port, ca, args.pin, token, "network", args.interval),
+                        state_home / "overwatch")
+
+
+def install_receiver(args, launcher):
+    bind = IPv4Address(args.bind)
+    private_ranges = (IPv4Network("10.0.0.0/8"), IPv4Network("172.16.0.0/12"), IPv4Network("192.168.0.0/16"))
+    if bind != IPv4Address("127.0.0.1") and not any(bind in network for network in private_ranges):
+        raise ValueError("Specify loopback or an explicit private IPv4 bind.")
+    cert = regular_file(args.certificate, "receiver certificate")
+    key = private_file(args.key, "receiver TLS key")
+    state_home = xdg_home("XDG_STATE_HOME", ".local/state")
+    return install_unit(launcher, args.state or state_home / "overwatch", "overwatch-receiver.service",
+                        "Overwatch TLS sensor receiver", ("sensor-listen", bind, args.port, cert, key),
+                        state_home / "overwatch-sensors")
+
+
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("id")
-    parser.add_argument("host")
-    parser.add_argument("port", type=bounded_integer(1024, 65535))
-    parser.add_argument("ca", type=Path)
-    parser.add_argument("pin")
-    parser.add_argument("token", type=Path)
-    parser.add_argument("interval", type=bounded_integer(15, 120))
+    receiver = sys.argv[1:2] == ["--receiver"]
+    parser = argparse.ArgumentParser(description=__doc__, epilog="Use --receiver --help for receiver configuration.")
+    if receiver:
+        parser.prog += " --receiver"
+        parser.add_argument("bind")
+        parser.add_argument("port", type=bounded_integer(1024, 65535))
+        parser.add_argument("certificate", type=Path)
+        parser.add_argument("key", type=Path)
+    else:
+        parser.add_argument("id")
+        parser.add_argument("host")
+        parser.add_argument("port", type=bounded_integer(1024, 65535))
+        parser.add_argument("ca", type=Path)
+        parser.add_argument("pin")
+        parser.add_argument("token", type=Path)
+        parser.add_argument("interval", type=bounded_integer(15, 120))
     parser.add_argument("--state", type=Path)
-    args = parser.parse_args()
+    args = parser.parse_args(sys.argv[2:] if receiver else None)
     if sys.platform != "linux":
         parser.exit(1, "This service installer requires Linux and systemd.\n")
     try:
-        print(install(args, Path(__file__).resolve().with_name("overwatch")))
+        prepare = install_receiver if receiver else install
+        print(prepare(args, Path(__file__).resolve().with_name("overwatch")))
     except (OSError, ValueError) as error:
         parser.exit(1, f"Could not install the Overwatch sensor unit. {error}\n")
 
