@@ -1,0 +1,28 @@
+{
+  "date": "2026-12-01",
+  "qualification_commit": "56cf2000962202994a236932c12debc8eeab2951",
+  "kujo": "1.10.0",
+  "source": "simulated rtl_power subprocess",
+  "checks": [
+    "collects matching-grid power frames with fixed requested gain and a minimum ten-second pause",
+    "evicts the oldest frame at the configured bound and returns authenticated, ascending time-filtered history",
+    "rejects a competing monitor and clearing active history; cooperative stop releases the lease",
+    "preserves useful history when a new monitor fails to acquire its first frame",
+    "Chromium renders a receiver waterfall, moves through retained frames and keeps synthetic replay distinct",
+    "the existing loopback preview accepted the new route after restart and returned an empty history without a receiver"
+  ],
+  "verification": {
+    "intel_macos": [
+      "simulated receiver snapshot and monitor tests",
+      "Chromium dashboard and integration checks",
+      "Spec validation"
+    ],
+    "apple_silicon_run_id": 46605488570,
+    "linux_x64_and_arm64_run_id": 46605488496,
+    "windows_x64_regression_run_id": 46605488394
+  },
+  "remaining_qualification": [
+    "continuous operation with a physical RTL-SDR receiver",
+    "tuning, gain, calibration and signal accuracy on authorized physical hardware"
+  ]
+}

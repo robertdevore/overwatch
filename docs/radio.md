@@ -42,4 +42,4 @@ In **Local measurements → Radio**, the latest frame and waterfall update with 
 
 Run `./overwatch radio-monitor-stop` from another terminal to request a clean stop. Use `./overwatch radio-monitor-clear` after the monitor stops to remove its frames. Only one monitor can write to the private history database. A new session replaces the existing history when it saves its first successful frame. A failed acquisition leaves prior data available. The monitor retains averaged power bins exclusively.
 
-The subprocess, parsing, storage, display and source boundaries were checked with a simulated driver. Physical receiver operating range, gain and bandwidth behavior, calibration, and signal accuracy still require qualification.
+The subprocess, parsing, storage, display and source boundaries were checked with a simulated driver. Physical receiver operating range, gain and bandwidth behavior, calibration, and signal accuracy still require qualification. See the [receiver history verification receipt](../artifacts/rtl-sdr-receiver-history.json).
