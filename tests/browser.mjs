@@ -88,19 +88,19 @@ dashboard: try {
   assert.equal(await evaluate('document.activeElement.tagName'), "H1");
   await call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
   await evaluate(`{
-    const panel = document.getElementById("topology-tools");
+    const panel = document.getElementById("timeline-panel");
     const scrollIntoView = panel.scrollIntoView;
     panel.scrollIntoView = function (options) {
-      window.networkJumpMotion = options.behavior;
+      window.timelineJumpMotion = options.behavior;
       return scrollIntoView.call(this, options);
     };
     document.getElementById("dashboard-destination").value = panel.id;
     document.getElementById("dashboard-navigation").requestSubmit();
   }`);
-  await until(() => evaluate('typeof window.networkJumpMotion === "string"'));
-  assert.equal(await evaluate('window.networkJumpMotion'), "auto");
-  assert.equal(await evaluate('document.activeElement === document.querySelector("#topology-tools > summary")'), true);
-  await evaluate('delete document.getElementById("topology-tools").scrollIntoView; document.getElementById("topology-tools").open = false; document.getElementById("dashboard-destination").value = "workspace"; document.getElementById("dashboard-navigation").requestSubmit()');
+  await until(() => evaluate('typeof window.timelineJumpMotion === "string"'));
+  assert.equal(await evaluate('window.timelineJumpMotion'), "auto");
+  assert.equal(await evaluate('document.activeElement === document.querySelector("#timeline-panel h2")'), true);
+  await evaluate('delete document.getElementById("timeline-panel").scrollIntoView; document.getElementById("dashboard-destination").value = "workspace"; document.getElementById("dashboard-navigation").requestSubmit()');
   await call("Emulation.setEmulatedMedia", { features: [] });
   if (dashboardMode === "read-only") {
     assert.equal(await evaluate('document.documentElement.dataset.dashboardAccess'), "read-only");
