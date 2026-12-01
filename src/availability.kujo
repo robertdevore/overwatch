@@ -2,7 +2,7 @@ from src.store import failed
 from src.alerts import alert_severity, observe_availability, resolve_recovered_alert
 
 export func availability_key(kind,id,subject) {
-    if !contains(["bluetooth","sensor","gateway"],kind) || type(id)!="string" || !regex_match(id,"^[A-Za-z0-9_.-]{1,64}$") {
+    if !contains(["bluetooth","sensor","gateway","icmp"],kind) || type(id)!="string" || !regex_match(id,"^[A-Za-z0-9_.-]{1,64}$") {
         return {}
     }
     if kind=="bluetooth" && subject=="" {
@@ -10,6 +10,9 @@ export func availability_key(kind,id,subject) {
     }
     if kind=="sensor" && subject=="" {
         return {"kind":kind,"sensor":id,"subject":id}
+    }
+    if kind=="icmp" && subject=="" && regex_match(id,"^icmp-[a-f0-9]{24}$") {
+        return {"kind":kind,"sensor":"local","subject":id}
     }
     if kind=="gateway" && type(subject)=="string" && regex_match(subject,"^[A-Za-z0-9_.-]{1,64}$") {
         return {"kind":kind,"sensor":id,"subject":subject}
@@ -27,7 +30,7 @@ export func configure_availability(db,kind,id,subject,required,priority) {
     if len(key)==0 || type(required)!="int" || type(priority)!="int" || priority<0 || priority>4 {
         return "invalid"
     }
-    if (kind=="sensor" && (required<60 || required>86400)) || (kind!="sensor" && (required<1 || required>10)) || (kind=="bluetooth" && required<2) {
+    if (kind=="sensor" && (required<60 || required>86400)) || (kind!="sensor" && (required<1 || required>10)) || (contains(["bluetooth","icmp"],kind) && required<2) {
         return "invalid"
     }
     if failed(db_begin_immediate(db)) {
@@ -35,7 +38,8 @@ export func configure_availability(db,kind,id,subject,required,priority) {
     }
     exists_sql := {"bluetooth":"SELECT id FROM bluetooth_equipment WHERE id=? AND revoked_at IS NULL",
         "sensor":"SELECT id FROM sensors WHERE id=? AND revoked_at IS NULL",
-        "gateway":"SELECT id FROM router_profiles WHERE id=?"}
+        "gateway":"SELECT id FROM router_profiles WHERE id=?",
+        "icmp":"SELECT id FROM icmp_health WHERE 'icmp-'||generation=?"}
     known := db_query(db,exists_sql[kind],[id])
     if failed(known) {
         return rollback(db,"storage-error")
@@ -93,7 +97,7 @@ export func disable_availability(db,kind,id,subject) {
 }
 
 export func list_availability(db) {
-    return db_query(db,"SELECT id,kind,sensor,subject,required,priority,CASE WHEN EXISTS(SELECT 1 FROM modules m WHERE m.id=CASE WHEN availability_rules.kind='bluetooth' THEN 'bluetooth' ELSE 'network' END AND ((m.id='bluetooth' AND m.identity_policy='aggregate-only') OR (m.observation_metrics IS NOT NULL AND NOT EXISTS(SELECT 1 FROM json_each(m.observation_metrics) WHERE value=CASE availability_rules.kind WHEN 'bluetooth' THEN 'ble_seen' WHEN 'sensor' THEN 'sensor_contact_age' ELSE 'gateway_health' END)))) THEN 'paused-by-policy' WHEN lost=1 THEN 'unavailable' WHEN confirmed=1 OR (kind='sensor' AND EXISTS(SELECT 1 FROM sensors s WHERE s.id=availability_rules.sensor AND s.last_seen IS NOT NULL AND s.revoked_at IS NULL)) THEN 'confirmed' ELSE 'awaiting-evidence' END AS status,last_ts FROM availability_rules WHERE ends_after IS NULL ORDER BY kind,sensor,subject LIMIT 250",[])
+    return db_query(db,"SELECT id,kind,sensor,subject,required,priority,CASE WHEN EXISTS(SELECT 1 FROM modules m WHERE m.id=CASE WHEN availability_rules.kind='bluetooth' THEN 'bluetooth' ELSE 'network' END AND ((m.id='bluetooth' AND m.identity_policy='aggregate-only') OR (m.observation_metrics IS NOT NULL AND NOT EXISTS(SELECT 1 FROM json_each(m.observation_metrics) WHERE value=CASE availability_rules.kind WHEN 'bluetooth' THEN 'ble_seen' WHEN 'sensor' THEN 'sensor_contact_age' WHEN 'icmp' THEN 'icmp_loss' ELSE 'gateway_health' END)))) THEN 'paused-by-policy' WHEN kind='icmp' AND EXISTS(SELECT 1 FROM modules WHERE id='network' AND enabled=0) THEN 'paused' WHEN kind='icmp' AND last_ts IS NOT NULL AND last_ts+MAX(30,2*(SELECT interval_s FROM modules WHERE id='network'))<unixepoch() THEN 'stale' WHEN lost=1 THEN 'unavailable' WHEN confirmed=1 OR (kind='sensor' AND EXISTS(SELECT 1 FROM sensors s WHERE s.id=availability_rules.sensor AND s.last_seen IS NOT NULL AND s.revoked_at IS NULL)) THEN 'confirmed' ELSE 'awaiting-evidence' END AS status,last_ts FROM availability_rules WHERE ends_after IS NULL ORDER BY kind,sensor,subject LIMIT 250",[])
 }
 
 export func current_availability(db,key) {
@@ -115,6 +119,9 @@ export func availability_kind(record) {
     if metric=="sensor_contact_age" && record["source"]=="sensor" && record["sensor"]==record["subject"] {
         return "sensor"
     }
+    if metric=="icmp_loss" && record["module"]=="network" && record["source"]=="local" && record["sensor"]=="local" && regex_match(record["subject"],"^icmp-[a-f0-9]{24}$") {
+        return "icmp"
+    }
     if metric=="gateway_health" && record["source"]=="router" {
         return "gateway"
     }
@@ -124,6 +131,9 @@ export func availability_kind(record) {
 export func unavailable_sample(record,required) {
     if record["metric"]=="sensor_contact_age" {
         return record["value"]>=required
+    }
+    if record["metric"]=="icmp_loss" {
+        return record["value"]==100
     }
     if record["metric"]=="gateway_health" {
         return record["value"]>0
@@ -152,6 +162,15 @@ export func evaluate_availability(db,record,seq,kind) {
     if unavailable_sample(record,rule["required"]) {
         if lost==0 && (kind!="bluetooth" || confirmed==1) {
             pending = parse_json(rule["pending"])
+            if kind=="icmp" && type(rule["last_ts"])=="int" {
+                interval := db_query(db,"SELECT interval_s FROM modules WHERE id='network'",[])
+                if failed(interval) || len(interval)!=1 {
+                    return "error"
+                }
+                if record["ts"]-rule["last_ts"]>max(30,2*interval[0]["interval_s"]) {
+                    pending = []
+                }
+            }
             if type(pending)!="array" {
                 return "error"
             }
@@ -176,7 +195,8 @@ export func evaluate_availability(db,record,seq,kind) {
     if !opened {
         return "continue"
     }
-    titles := {"bluetooth":"Registered equipment was not detected in consecutive scans","sensor":"Enrolled sensor missed its expected contact window","gateway":"Router reported sustained gateway degradation"}
+    titles := {"bluetooth":"Registered equipment was not detected in consecutive scans","sensor":"Enrolled sensor missed its expected contact window","gateway":"Router reported sustained gateway degradation",
+        "icmp":"Authorized ICMP target missed consecutive echo batches"}
     details := {"version":1,"kind":kind,"rule_id":rule["id"],"sample_count":len(pending),"required":rule["required"],
         "evidence_digests":pending,"baseline_digests":[],"related_deviations":[],"verify":"Inspect the authorized sample evidence and verify availability independently"}
     written := db_execute(db,"INSERT INTO findings(id,title,severity,confidence,method,evidence) VALUES(?,?,?,'limited','availability-v1',?)",

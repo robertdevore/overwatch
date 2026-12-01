@@ -1,3 +1,11 @@
+const availability_table = "CREATE TABLE availability_rules (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL CHECK(kind IN('bluetooth','sensor','gateway')), sensor TEXT NOT NULL, subject TEXT NOT NULL, required INTEGER NOT NULL CHECK(required BETWEEN 1 AND 86400), priority INTEGER NOT NULL CHECK(priority BETWEEN 0 AND 4), starts_after INTEGER NOT NULL, ends_after INTEGER, last_ts INTEGER, confirmed INTEGER NOT NULL DEFAULT 0, lost INTEGER NOT NULL DEFAULT 0, pending TEXT NOT NULL DEFAULT '[]')"
+const availability_index = "CREATE UNIQUE INDEX availability_rule_active ON availability_rules(kind,sensor,subject) WHERE ends_after IS NULL"
+const sensor_revoked = "CREATE TRIGGER availability_sensor_revoked AFTER UPDATE OF revoked_at ON sensors WHEN old.revoked_at IS NULL AND new.revoked_at IS NOT NULL BEGIN UPDATE availability_rules SET ends_after=COALESCE((SELECT seq FROM sqlite_sequence WHERE name='observations'),0) WHERE kind='sensor' AND sensor=new.id AND ends_after IS NULL; END"
+const bluetooth_revoked = "CREATE TRIGGER availability_bluetooth_revoked AFTER UPDATE OF revoked_at ON bluetooth_equipment WHEN old.revoked_at IS NULL AND new.revoked_at IS NOT NULL BEGIN UPDATE availability_rules SET ends_after=COALESCE((SELECT seq FROM sqlite_sequence WHERE name='observations'),0) WHERE kind='bluetooth' AND subject='bt-'||new.id AND ends_after IS NULL; END"
+const bluetooth_pause = "CREATE TRIGGER availability_bluetooth_collection_changed AFTER UPDATE OF enabled ON modules WHEN new.id='bluetooth' AND new.enabled!=old.enabled BEGIN UPDATE availability_rules SET pending='[]' WHERE kind='bluetooth' AND ends_after IS NULL; END"
+const router_pause = "CREATE TRIGGER availability_router_break AFTER UPDATE OF enabled,status ON router_profiles WHEN (new.enabled=0 AND old.enabled=1) OR new.status='poll-failed' BEGIN UPDATE availability_rules SET pending='[]' WHERE kind='gateway' AND sensor=new.id AND ends_after IS NULL; END"
+const availability_observation_policy = "CREATE TRIGGER module_observation_types_availability AFTER UPDATE OF observation_metrics ON modules WHEN old.observation_metrics IS NOT new.observation_metrics BEGIN UPDATE availability_rules SET pending='[]' WHERE ends_after IS NULL AND pending!='[]' AND ((new.id='bluetooth' AND kind='bluetooth' AND new.observation_metrics IS NOT NULL AND NOT EXISTS(SELECT 1 FROM json_each(new.observation_metrics) WHERE value='ble_seen')) OR (new.id='network' AND kind='gateway' AND new.observation_metrics IS NOT NULL AND NOT EXISTS(SELECT 1 FROM json_each(new.observation_metrics) WHERE value='gateway_health'))); END"
+const identity_policy_change = "CREATE TRIGGER module_identity_policy_changed AFTER UPDATE OF identity_policy ON modules WHEN old.identity_policy!=new.identity_policy BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'module-identity-policy',new.id); UPDATE availability_rules SET pending='[]' WHERE new.id='bluetooth' AND kind='bluetooth' AND ends_after IS NULL AND pending!='[]'; DELETE FROM wifi_ap_status WHERE new.id='wifi'; END"
 const stream_audit = "CREATE TRIGGER stream_audit AFTER INSERT ON audit BEGIN INSERT INTO event_log(source,kind,module) VALUES(CASE WHEN new.action LIKE 'router-%' THEN 'router' WHEN new.action LIKE 'sensor-%' THEN 'sensor' ELSE 'local' END,'operational',CASE WHEN new.action LIKE 'router-%' THEN 'network' WHEN new.action LIKE 'bluetooth-equipment-%' THEN 'bluetooth' WHEN new.action IN ('module-retention','module-intelligence','module-log-level','module-observation-types','module-poll-limits','module-interface','module-identity-policy') OR new.action LIKE 'network-configuration-%' OR new.action LIKE 'dns-health-%' OR new.action LIKE 'icmp-health-%' OR new.action LIKE 'module:%' OR new.action LIKE 'module-health:%' OR new.action LIKE 'alert-policy:%' THEN new.subject ELSE '' END); END"
 
 export func failed(result) {
@@ -25,21 +33,21 @@ export func connection() {
 
 export func migrate(db) {
     version := db_query(db, "PRAGMA user_version", [])
-    if failed(version) || version[0]["user_version"] > 31 {
+    if failed(version) || version[0]["user_version"] > 32 {
         return false
     }
-    if version[0]["user_version"] == 31 {
+    if version[0]["user_version"] == 32 {
         return true
     }
     if failed(db_begin_immediate(db)) {
         return false
     }
     current := db_query(db, "PRAGMA user_version", [])
-    if failed(current) || current[0]["user_version"] > 31 {
+    if failed(current) || current[0]["user_version"] > 32 {
         db_rollback(db)
         return false
     }
-    if current[0]["user_version"] == 31 {
+    if current[0]["user_version"] == 32 {
         return !failed(db_commit(db))
     }
     statements := [
@@ -221,12 +229,12 @@ export func migrate(db) {
     }
     if current[0]["user_version"] < 14 {
         for sql in [
-            "CREATE TABLE availability_rules (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL CHECK(kind IN('bluetooth','sensor','gateway')), sensor TEXT NOT NULL, subject TEXT NOT NULL, required INTEGER NOT NULL CHECK(required BETWEEN 1 AND 86400), priority INTEGER NOT NULL CHECK(priority BETWEEN 0 AND 4), starts_after INTEGER NOT NULL, ends_after INTEGER, last_ts INTEGER, confirmed INTEGER NOT NULL DEFAULT 0, lost INTEGER NOT NULL DEFAULT 0, pending TEXT NOT NULL DEFAULT '[]')",
-            "CREATE UNIQUE INDEX availability_rule_active ON availability_rules(kind,sensor,subject) WHERE ends_after IS NULL",
-            "CREATE TRIGGER availability_sensor_revoked AFTER UPDATE OF revoked_at ON sensors WHEN old.revoked_at IS NULL AND new.revoked_at IS NOT NULL BEGIN UPDATE availability_rules SET ends_after=COALESCE((SELECT seq FROM sqlite_sequence WHERE name='observations'),0) WHERE kind='sensor' AND sensor=new.id AND ends_after IS NULL; END",
-            "CREATE TRIGGER availability_bluetooth_revoked AFTER UPDATE OF revoked_at ON bluetooth_equipment WHEN old.revoked_at IS NULL AND new.revoked_at IS NOT NULL BEGIN UPDATE availability_rules SET ends_after=COALESCE((SELECT seq FROM sqlite_sequence WHERE name='observations'),0) WHERE kind='bluetooth' AND subject='bt-'||new.id AND ends_after IS NULL; END",
-            "CREATE TRIGGER availability_bluetooth_collection_changed AFTER UPDATE OF enabled ON modules WHEN new.id='bluetooth' AND new.enabled!=old.enabled BEGIN UPDATE availability_rules SET pending='[]' WHERE kind='bluetooth' AND ends_after IS NULL; END",
-            "CREATE TRIGGER availability_router_break AFTER UPDATE OF enabled,status ON router_profiles WHEN (new.enabled=0 AND old.enabled=1) OR new.status='poll-failed' BEGIN UPDATE availability_rules SET pending='[]' WHERE kind='gateway' AND sensor=new.id AND ends_after IS NULL; END",
+            availability_table,
+            availability_index,
+            sensor_revoked,
+            bluetooth_revoked,
+            bluetooth_pause,
+            router_pause,
             "PRAGMA user_version=14"
         ] {
             statements = append(statements,sql)
@@ -322,7 +330,7 @@ export func migrate(db) {
         for sql in [
             "ALTER TABLE modules ADD COLUMN observation_metrics TEXT CHECK(observation_metrics IS NULL OR (json_valid(observation_metrics) AND json_type(observation_metrics)='array'))",
             "CREATE TRIGGER module_observation_types_audit AFTER UPDATE OF observation_metrics ON modules WHEN old.observation_metrics IS NOT new.observation_metrics BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'module-observation-types',new.id); END",
-            "CREATE TRIGGER module_observation_types_availability AFTER UPDATE OF observation_metrics ON modules WHEN old.observation_metrics IS NOT new.observation_metrics BEGIN UPDATE availability_rules SET pending='[]' WHERE ends_after IS NULL AND pending!='[]' AND ((new.id='bluetooth' AND kind='bluetooth' AND new.observation_metrics IS NOT NULL AND NOT EXISTS(SELECT 1 FROM json_each(new.observation_metrics) WHERE value='ble_seen')) OR (new.id='network' AND kind='gateway' AND new.observation_metrics IS NOT NULL AND NOT EXISTS(SELECT 1 FROM json_each(new.observation_metrics) WHERE value='gateway_health'))); END",
+            availability_observation_policy,
             "DROP TRIGGER stream_audit",
             stream_audit,
             "PRAGMA user_version=23"
@@ -356,7 +364,7 @@ export func migrate(db) {
     if current[0]["user_version"] < 26 {
         for sql in [
             "ALTER TABLE modules ADD COLUMN identity_policy TEXT NOT NULL DEFAULT 'authorized' CHECK(identity_policy='authorized' OR (id IN ('wifi','bluetooth') AND identity_policy='aggregate-only'))",
-            "CREATE TRIGGER module_identity_policy_changed AFTER UPDATE OF identity_policy ON modules WHEN old.identity_policy!=new.identity_policy BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'module-identity-policy',new.id); UPDATE availability_rules SET pending='[]' WHERE new.id='bluetooth' AND kind='bluetooth' AND ends_after IS NULL AND pending!='[]'; DELETE FROM wifi_ap_status WHERE new.id='wifi'; END",
+            identity_policy_change,
             "DROP TRIGGER stream_audit",
             stream_audit,
             "PRAGMA user_version=26"
@@ -408,14 +416,44 @@ export func migrate(db) {
             statements = append(statements,sql)
         }
     }
+    if current[0]["user_version"] < 31 {
+        for sql in [
+            "CREATE TABLE icmp_health (id INTEGER PRIMARY KEY CHECK(id=1), generation TEXT NOT NULL DEFAULT (lower(hex(randomblob(12)))), address TEXT NOT NULL, requests INTEGER NOT NULL CHECK(requests BETWEEN 3 AND 5))",
+            "CREATE TRIGGER icmp_health_enabled AFTER INSERT ON icmp_health BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'icmp-health-enabled','network'); END",
+            "CREATE TRIGGER icmp_health_updated AFTER UPDATE ON icmp_health BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'icmp-health-updated','network'); END",
+            "CREATE TRIGGER icmp_health_disabled AFTER DELETE ON icmp_health BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'icmp-health-disabled','network'); END",
+            "DROP TRIGGER stream_audit",
+            stream_audit,
+            "PRAGMA user_version=31"
+        ] {
+            statements = append(statements,sql)
+        }
+    }
+    # Remove external references while swapping the CHECK-constrained rules table.
     for sql in [
-        "CREATE TABLE icmp_health (id INTEGER PRIMARY KEY CHECK(id=1), generation TEXT NOT NULL DEFAULT (lower(hex(randomblob(12)))), address TEXT NOT NULL, requests INTEGER NOT NULL CHECK(requests BETWEEN 3 AND 5))",
-        "CREATE TRIGGER icmp_health_enabled AFTER INSERT ON icmp_health BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'icmp-health-enabled','network'); END",
-        "CREATE TRIGGER icmp_health_updated AFTER UPDATE ON icmp_health BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'icmp-health-updated','network'); END",
-        "CREATE TRIGGER icmp_health_disabled AFTER DELETE ON icmp_health BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'icmp-health-disabled','network'); END",
-        "DROP TRIGGER stream_audit",
-        stream_audit,
-        "PRAGMA user_version=31"
+        "DROP TRIGGER availability_sensor_revoked",
+        "DROP TRIGGER availability_bluetooth_revoked",
+        "DROP TRIGGER availability_bluetooth_collection_changed",
+        "DROP TRIGGER availability_router_break",
+        "DROP TRIGGER module_observation_types_availability",
+        "DROP TRIGGER module_identity_policy_changed",
+        "ALTER TABLE availability_rules RENAME TO availability_rules_v31",
+        replace(availability_table,"'sensor','gateway'","'sensor','gateway','icmp'"),
+        "INSERT INTO availability_rules (id,kind,sensor,subject,required,priority,starts_after,ends_after,last_ts,confirmed,lost,pending) SELECT id,kind,sensor,subject,required,priority,starts_after,ends_after,last_ts,confirmed,lost,pending FROM availability_rules_v31",
+        "INSERT INTO sqlite_sequence(name,seq) SELECT 'availability_rules',0 WHERE NOT EXISTS(SELECT 1 FROM sqlite_sequence WHERE name='availability_rules')",
+        "UPDATE sqlite_sequence SET seq=MAX(seq,COALESCE((SELECT seq FROM sqlite_sequence WHERE name='availability_rules_v31'),0)) WHERE name='availability_rules'",
+        "DROP TABLE availability_rules_v31",
+        availability_index,
+        sensor_revoked,
+        bluetooth_revoked,
+        bluetooth_pause,
+        router_pause,
+        availability_observation_policy,
+        identity_policy_change,
+        "CREATE TRIGGER icmp_availability_target_replaced AFTER UPDATE OF generation ON icmp_health WHEN old.generation!=new.generation BEGIN UPDATE availability_rules SET ends_after=COALESCE((SELECT seq FROM sqlite_sequence WHERE name='observations'),0),pending='[]' WHERE kind='icmp' AND subject='icmp-'||old.generation AND ends_after IS NULL; END",
+        "CREATE TRIGGER icmp_availability_target_removed AFTER DELETE ON icmp_health BEGIN UPDATE availability_rules SET ends_after=COALESCE((SELECT seq FROM sqlite_sequence WHERE name='observations'),0),pending='[]' WHERE kind='icmp' AND subject='icmp-'||old.generation AND ends_after IS NULL; END",
+        "CREATE TRIGGER icmp_availability_pause AFTER UPDATE OF enabled,interval_s,observation_metrics ON modules WHEN new.id='network' AND (old.enabled!=new.enabled OR old.interval_s!=new.interval_s OR (old.observation_metrics IS NOT new.observation_metrics AND new.observation_metrics IS NOT NULL AND NOT EXISTS (SELECT 1 FROM json_each(new.observation_metrics) WHERE value='icmp_loss'))) BEGIN UPDATE availability_rules SET pending='[]' WHERE kind='icmp' AND ends_after IS NULL AND pending!='[]'; END",
+        "PRAGMA user_version=32"
     ] {
         statements = append(statements,sql)
     }

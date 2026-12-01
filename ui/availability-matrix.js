@@ -9,6 +9,8 @@ function createAvailabilityMatrix({ api, time, inspect }) {
   const body = table.tBodies[0];
   const sourceLabels = { local: "Registered Bluetooth", sensor: "Enrolled sensors", router: "Monitored gateways" };
   const stateLabels = {
+    "interface-active": "Interface active", "interface-inactive": "No active interface",
+    "echo-replied": "Echo replies", "echo-loss": "Partial echo loss", "no-echo": "No echo reply",
     seen: "Detected", "not-seen": "Not detected", online: "Online", degraded: "Degraded", down: "Down",
     "contact-observed": "Contact observed", "contact-restored": "Contact restored", "contact-overdue": "Contact overdue",
   };
@@ -33,8 +35,8 @@ function createAvailabilityMatrix({ api, time, inspect }) {
     return th;
   }
 
-  function render(data, historical) {
-    const source = sourceLabels[data.source];
+  function render(data, historical, module) {
+    const source = data.source === "local" && module === "network" ? "Workstation network" : sourceLabels[data.source];
     status.textContent = `${source}${historical ? " playback" : ""} · ${time(data.since)} – ${time(data.until)}`;
     if (data.range_limited) status.textContent += " · Latest 31 days shown.";
     if (data.truncated) status.textContent += " · First 50 entries shown.";
@@ -69,7 +71,8 @@ function createAvailabilityMatrix({ api, time, inspect }) {
           button.dataset.state = cell.state;
           button.textContent = state;
           const summary = document.createElement("small");
-          summary.textContent = `${cell.samples} sample${cell.samples === 1 ? "" : "s"} · ${cell.quality}`;
+          const impairments = cell.impairments ? ` · ${cell.impairments} impaired` : "";
+          summary.textContent = `${cell.samples} sample${cell.samples === 1 ? "" : "s"} · ${cell.quality}${impairments}`;
           button.append(summary);
           button.setAttribute("aria-label", `${label}, ${state}, ${time(cell.observed_at)}, ${summary.textContent}. Inspect evidence`);
           button.addEventListener("click", () => inspect(cell.digest, true, data.source));
@@ -90,8 +93,8 @@ function createAvailabilityMatrix({ api, time, inspect }) {
     if (!panel.open) return;
     const query = new URLSearchParams(params);
     const source = query.get("source");
-    const expectedModule = source === "local" ? "bluetooth" : "network";
-    if (!sourceLabels[source] || (module && expectedModule !== module)) {
+    const modules = source === "local" ? ["bluetooth", "network"] : ["network"];
+    if (!sourceLabels[source] || (module && !modules.includes(module))) {
       clear();
       status.textContent = "No availability history for this source and module.";
       return;
@@ -107,7 +110,7 @@ function createAvailabilityMatrix({ api, time, inspect }) {
     if (table.hidden) status.textContent = "Loading availability history…";
     try {
       const data = await api("availability-history?" + query);
-      if (generation === current && panel.open && !table.contains(document.activeElement)) render(data, historical);
+      if (generation === current && panel.open && !table.contains(document.activeElement)) render(data, historical, module);
     } catch {
       if (generation !== current) return;
       clear();

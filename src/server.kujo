@@ -1,3 +1,4 @@
+from src.availability import configure_availability, disable_availability
 from src.dns_configuration import read_dns_configuration
 from src.icmp_health import configure_icmp_health, icmp_health_settings
 from src.dns_health import configure_dns_health, dns_health_settings
@@ -609,6 +610,19 @@ server := server.route_upload("POST", "/api/v1/icmp-health", spool, 1024, author
         return respond(400,{"error":"ICMP health settings require the current workstation view"})
     }
     return write_result(configure_icmp_health(db,body(req)))
+})
+server := server.route_upload("POST", "/api/v1/icmp-availability", spool, 1024, authorize_write, func(req) {
+    if !current_local_probe_view(req) {
+        return respond(400,{"error":"ICMP availability settings require the current workstation view"})
+    }
+    data := body(req)
+    if len(data)==2 && type(data["enabled"])=="bool" && data["enabled"]==false {
+        return write_result(disable_availability(db,"icmp",data["series"],""))
+    }
+    if len(data)!=3 {
+        return write_result("invalid")
+    }
+    return write_result(configure_availability(db,"icmp",data["series"],"",data["required"],data["priority"]))
 })
 server := server.route("GET", "/api/v1/dns-health", func(req) {
     if !authorized(req) {

@@ -1,0 +1,65 @@
+from src.availability_history import availability_history
+from src.store import connection, failed, migrate
+from src.alerts import alert_history, alert_list
+from src.availability import configure_availability, list_availability
+from src.icmp_health import configure_icmp_health, icmp_health_settings
+from src.observations import store_measurement
+from src.service import configure_module, configure_module_intelligence
+from src.module_observations import configure_module_observations
+from src.replay import replay_finding
+
+func sample(db,subject,metric,unit,ts,value) {
+    assert(!failed(db_begin_immediate(db)),"begin sample")
+    row := {"module":"network","subject":subject,"metric":metric,"unit":unit,"quality":"good","ts":ts,"value":value}
+    assert(store_measurement(db,row,"local","local")=="stored","retain sample")
+    assert(!failed(db_commit(db)),"commit sample")
+}
+
+func echo(db,series,ts,loss) {
+    sample(db,series,"icmp_loss","percent",ts,loss)
+}
+
+db := connection()
+assert(!failed(db) && migrate(db),"initialize database")
+assert(configure_module(db,"network",1,30)=="updated","enable network")
+assert(configure_module_intelligence(db,"network","rules")=="updated","run configured rules")
+probe := {"address":"127.0.0.1","requests":3,"authorized":true}
+assert(configure_icmp_health(db,probe)=="updated","authorize probe")
+series := icmp_health_settings(db)["probe"]["series"]
+assert(configure_availability(db,"icmp",series,"",1,3)=="invalid","requires consecutive missed checks")
+assert(configure_availability(db,"icmp","icmp-000000000000000000000000","",2,3)=="missing","rules require a current target")
+assert(configure_availability(db,"icmp",series,"",2,3)=="updated","arm interruption alert")
+
+stamp := to_int(now())-180
+echo(db,series,stamp,100.0)
+echo(db,series,stamp+1,33.333)
+assert(len(alert_list(db,"local"))==0,"a reply clears pending interruptions")
+echo(db,series,stamp+2,100.0)
+echo(db,series,stamp+63,100.0)
+assert(len(alert_list(db,"local"))==0,"a long observation gap breaks the streak")
+assert(configure_module_observations(db,"network",["interfaces_up"])=="updated","pause loss evidence")
+assert(list_availability(db)[0]["status"]=="paused-by-policy","show policy pause")
+assert(configure_module_observations(db,"network",null)=="updated","resume")
+echo(db,series,stamp+64,100.0)
+assert(len(alert_list(db,"local"))==0,"the paused streak stays cleared")
+echo(db,series,stamp+65,100.0)
+alert := alert_list(db,"local")[0]
+assert(alert["state"]=="open" && alert["priority"]==3,"open configured interruption")
+replay := replay_finding(db,alert["finding_id"],"local",to_int(now()))
+assert(replay["status"]=="reproduced" && len(replay["evidence_digests"])==2,"replay consecutive loss evidence")
+echo(db,series,stamp+66,100.0)
+assert(alert_list(db,"local")[0]["count"]==1,"one ongoing interruption")
+echo(db,series,stamp+67,66.667)
+assert(alert_list(db,"local")[0]["state"]=="resolved","a reply restores reachability")
+assert(alert_history(db,"local",to_int(now()))[0]["reason"]=="availability-recovered","recovery remains explicit")
+sample(db,"if-en7","interfaces_up","count",stamp+65,0)
+sample(db,"if-en7","interfaces_up","count",stamp+66,1)
+matrix := availability_history(db,"local","network",stamp+64,to_int(now()),true,"","")
+assert(len(matrix["rows"])==2 && contains(to_json(matrix),"interface-active") && contains(to_json(matrix),"echo-loss") && contains(to_json(matrix),"\"impairments\":1"),"network matrix reports passive interface and echo states")
+past := availability_history(db,"local","network",stamp,stamp+65,false,"","")
+assert(len(past["rows"])==0,"historical view excludes observations ingested later")
+assert(contains(to_json(matrix),"127.0.0.1")==0,"matrix excludes the target address")
+assert(configure_icmp_health(db,{"address":"::1","requests":3,"authorized":true})=="updated","replace target")
+assert(len(list_availability(db))==0,"replacing a target retires its active rule")
+assert(replay_finding(db,alert["finding_id"],"local",to_int(now()))["status"]=="reproduced","retired rule remains replayable")
+print("Overwatch ICMP availability and network history checks passed")

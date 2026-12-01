@@ -53,3 +53,13 @@ Availability monitoring is opt-in for registered Bluetooth equipment, an enrolle
 Availability findings use the selected rank and limited confidence. Each evidence sample is inspectable in the dashboard and retained by digest in reproducible reports. Replay verifies the retained negative samples and the version of the configured rule. Recovery resolves an open availability alert in the same transaction as the verified recovery sample and records the reason in alert history. An acknowledged alert can also recover automatically. A continuing outage creates one finding until the monitored source recovers. A suppressed opening stays in decision history. Revoking a Bluetooth device or sensor retires its monitor and preserves previous findings.
 
 Scheduled summaries use the existing local reporting workflow.
+
+## Monitor an ICMP path
+
+Authorize a target in **Network → Local network configuration → Latency and packet loss**, then choose **Save interruption alert**. Set the consecutive missed-batch count and alert severity. A received echo reply resolves an open interruption. Use the opaque `series` from `./overwatch icmp-health` for the equivalent CLI control.
+
+```sh
+./overwatch availability icmp SERIES 2 3
+./overwatch availability
+./overwatch availability-disable icmp SERIES
+```

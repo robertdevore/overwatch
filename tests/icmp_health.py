@@ -65,10 +65,21 @@ def main():
                     put({**probe, **invalid}, 400)
                 put(probe)
                 first = check_sample(0, True)
+                monitor = "/api/v1/icmp-availability"
+                policy = json.dumps({"series": first, "required": 2, "priority": 3}).encode()
+                expect(base, monitor, 401, data=policy)
+                expect(base, monitor + "?source=synthetic", 400, key, policy)
+                expect(base, monitor, 200, key, policy)
+                assert settings()["monitor"] == {"required": 2, "priority": 3}
+                history = expect(base, "/api/v1/availability-history?source=local&module=network&subject=" + first, 200, key)
+                assert history["rows"][0]["cells"][-1]["state"] == "echo-replied"
+                assert history["rows"][0]["cells"][-1]["impairments"] == 0
                 put(probe)
                 assert settings()["probe"]["series"] == first
                 run(env, APP, "icmp-health", "authorize", "::1", "5")
                 assert check_sample(0, True) != first
+                assert settings()["monitor"] is None
+                expect(base, monitor, 404, key, policy)
                 # An unassigned IPv4 loopback address keeps this test wholly local.
                 with socket.socket() as local:
                     try:

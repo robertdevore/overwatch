@@ -414,11 +414,11 @@ function renderProbeControls(result, target, current, options) {
   authorized.required = true;
 
   const actions = [];
-  async function update(data, message) {
+  async function update(data, message, route = options.route) {
     if (!current() || actions.some(action => action.disabled)) return;
     for (const action of actions) action.disabled = true;
     try {
-      if (data) await api(options.route, data);
+      if (data) await api(route, data);
       const next = await api(options.route);
       if (!current()) return;
       target.replaceChildren();
@@ -449,6 +449,7 @@ function renderProbeControls(result, target, current, options) {
     target.append(refresh, disable);
   }
   target.prepend(lastSample, form, notice);
+  if (probe && options.extra) options.extra(target, actions, update);
   return "";
 }
 
@@ -508,6 +509,38 @@ function renderICMPHealth(result, target, current) {
       const reading = result.results.map(row => row.metric === "icmp_latency" ?
         `${row.value.toFixed(2)} ms average round trip` : `${row.value.toFixed(1)}% packet loss`).join(" · ");
       return probeResultLabel(probe, result.results[0].ts, reading);
+    },
+    extra(target, actions, update) {
+      const policy = element("form");
+      policy.id = "icmp-availability";
+      const batches = element("select");
+      batches.name = "required";
+      batches.append(...Array.from({ length: 9 }, (_, index) => new Option(index + 2, index + 2)));
+      batches.value = result.monitor?.required ?? 2;
+      const count = element("label", "Consecutive batches with no reply");
+      count.append(batches);
+      const priority = element("select");
+      priority.name = "priority";
+      priority.append(...["Informational", "Advisory", "Elevated", "High", "Critical"].map((severity, index) => new Option(severity, index)));
+      priority.value = result.monitor?.priority ?? 2;
+      const rank = element("label", "Alert severity");
+      rank.append(priority);
+      const save = element("button", "Save interruption alert");
+      save.type = "submit";
+      actions.push(save);
+      policy.append(count, rank, save);
+      policy.addEventListener("submit", event => {
+        event.preventDefault();
+        update({ series: probe.series, required: Number(batches.value), priority: Number(priority.value) },
+          "Interruption alert saved.", "icmp-availability");
+      });
+      if (result.monitor) {
+        const disable = button("Disable interruption alert", () => update({ series: probe.series, enabled: false },
+          "Interruption alert disabled.", "icmp-availability"));
+        actions.push(disable);
+        policy.append(disable);
+      }
+      target.append(policy);
     },
   });
 }

@@ -10,6 +10,9 @@ export func availability_history(db,source,module,since,until,live,sensor,subjec
         "local":{"module":"bluetooth","condition":"o.metric='ble_seen' AND o.sensor='local'","clock":"o.ts",
             "state":"CASE o.value WHEN 1 THEN 'seen' ELSE 'not-seen' END",
             "registry":"SELECT 'local' AS sensor,'bt-'||id AS subject,label,revoked_at AS retired FROM bluetooth_equipment,bounds WHERE registered_at<=last AND (revoked_at IS NULL OR revoked_at>=first)"},
+        "local-network":{"module":"network","condition":"o.module='network' AND o.sensor='local' AND o.metric IN ('icmp_loss','interfaces_up')","clock":"o.ts",
+            "state":"CASE WHEN o.metric='interfaces_up' THEN CASE WHEN o.value>0 THEN 'interface-active' ELSE 'interface-inactive' END WHEN o.value=100 THEN 'no-echo' WHEN o.value>0 THEN 'echo-loss' ELSE 'echo-replied' END",
+            "registry":"SELECT 'local' AS sensor,'icmp-'||generation AS subject,'ICMP path '||substr(generation,1,8) AS label,NULL AS retired FROM icmp_health,bounds WHERE live=1 UNION SELECT sensor,subject,CASE WHEN substr(subject,1,5)='icmp-' THEN 'ICMP path '||substr(subject,6,8) WHEN subject='workstation' THEN 'Workstation interfaces' ELSE 'Interface '||substr(subject,4) END,NULL FROM samples"},
         "sensor":{"module":"network","condition":"o.sensor=o.subject AND o.ingested>=first","clock":"CAST(o.ingested AS INTEGER)",
             "state":"CASE WHEN o.metric!='sensor_contact_age' THEN 'contact-observed' WHEN o.value=0 THEN 'contact-restored' ELSE 'contact-overdue' END",
             "registry":"SELECT id AS sensor,id AS subject,label,revoked_at AS retired FROM sensors,bounds WHERE enrolled_at<=last AND (revoked_at IS NULL OR revoked_at>=first)"},
@@ -17,10 +20,14 @@ export func availability_history(db,source,module,since,until,live,sensor,subjec
             "state":"CASE o.value WHEN 0 THEN 'online' WHEN 1 THEN 'degraded' ELSE 'down' END",
             "registry":"SELECT sensor,subject,sensor||' / '||subject AS label,NULL AS retired FROM availability_rules,bounds WHERE kind='gateway' AND ends_after IS NULL AND live=1 UNION SELECT sensor,subject,sensor||' / '||subject,NULL FROM samples"}
     }
-    if has_key(metrics,source)==0 || (module!="" && metrics[source]["module"]!=module) {
+    view := source
+    if source=="local" && module=="network" {
+        view = "local-network"
+    }
+    if has_key(metrics,view)==0 || (module!="" && metrics[view]["module"]!=module) {
         return result
     }
-    config := metrics[source]
+    config := metrics[view]
     sql := "WITH bounds(first,last,width,live,sensor_filter,subject_filter) AS (VALUES (?,?,?,?,?,?)), " +
         "samples AS (SELECT o.seq,o.sensor,o.subject,o.ts,o.digest,o.quality,"+config["clock"]+" AS observed_at,"+config["state"]+" AS state FROM observations o,bounds " +
         "WHERE o.source=? AND "+config["condition"]+" AND "+config["clock"]+" BETWEEN first AND last AND o.ts<=last AND o.ingested<last+1), " +
@@ -29,11 +36,12 @@ export func availability_history(db,source,module,since,until,live,sensor,subjec
         "ORDER BY label COLLATE NOCASE,sensor,subject LIMIT 51), " +
         "ranked AS (SELECT s.*, CAST((observed_at-first)/width AS INTEGER) AS bucket, " +
         "ROW_NUMBER() OVER (PARTITION BY s.sensor,s.subject,CAST((observed_at-first)/width AS INTEGER) ORDER BY observed_at DESC,seq DESC) AS rank, " +
-        "COUNT(*) OVER (PARTITION BY s.sensor,s.subject,CAST((observed_at-first)/width AS INTEGER)) AS samples " +
+        "COUNT(*) OVER bucket_series AS samples, SUM(CASE WHEN s.state IN ('interface-inactive','echo-loss','no-echo') THEN 1 ELSE 0 END) OVER bucket_series AS impairments " +
         "FROM samples s JOIN roster r ON r.sensor=s.sensor AND r.subject=s.subject CROSS JOIN bounds " +
-        "WHERE r.retired IS NULL OR s.observed_at<=r.retired) " +
+        "WHERE r.retired IS NULL OR s.observed_at<=r.retired " +
+        "WINDOW bucket_series AS (PARTITION BY s.sensor,s.subject,CAST((observed_at-first)/width AS INTEGER))) " +
         "SELECT r.sensor,r.subject,r.label,CASE WHEN r.retired<=last THEN 1 ELSE 0 END AS retired," +
-        "e.bucket,e.state,e.ts,e.observed_at,e.samples,e.quality,e.digest FROM roster r CROSS JOIN bounds " +
+        "e.bucket,e.state,e.ts,e.observed_at,e.samples,e.impairments,e.quality,e.digest FROM roster r CROSS JOIN bounds " +
         "LEFT JOIN ranked e ON e.sensor=r.sensor AND e.subject=r.subject AND e.rank=1 " +
         "ORDER BY r.label COLLATE NOCASE,r.sensor,r.subject,e.bucket"
     entries := db_query(db,sql,[since,until,width,live,sensor,subject,source])
@@ -56,8 +64,12 @@ export func availability_history(db,source,module,since,until,live,sensor,subjec
                 "retired":entry["retired"]==1,"cells":[]}
         }
         if type(entry["bucket"])!="null" {
-            current["cells"] = append(current["cells"],{"bucket":entry["bucket"],"state":entry["state"],"ts":entry["ts"],
-                "observed_at":entry["observed_at"],"samples":entry["samples"],"quality":entry["quality"],"digest":entry["digest"]})
+            cell := {"bucket":entry["bucket"],"state":entry["state"],"ts":entry["ts"],
+                "observed_at":entry["observed_at"],"samples":entry["samples"],"quality":entry["quality"],"digest":entry["digest"]}
+            if view=="local-network" {
+                cell["impairments"] = entry["impairments"]
+            }
+            current["cells"] = append(current["cells"],cell)
         }
     }
     if len(current)>0 {

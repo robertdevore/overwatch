@@ -39,4 +39,6 @@ The activity table shows good and limited observation counts and event counts. S
 
 Open **Availability history** under Measurement history. Select **Live workstation** for registered Bluetooth equipment, **Enrolled sensors** for contact evidence, or **Router telemetry** for monitored gateways. The matrix covers six hours by default. Use the dashboard time filters to change the window or play back a cutoff. Each column shows the newest retained sample in its time bucket and the number and quality of samples. Select a populated cell to inspect the original measurement. The table scrolls horizontally on smaller screens.
 
+Select **Live workstation** and the **Network** module to compare active-interface readings and ICMP reachability. Each cell also counts samples with no active interface or with some or all echo replies missing, so a recovery within the same time bucket leaves the earlier impairment visible. ICMP rows use opaque series labels.
+
 A Bluetooth miss means the registered device was not detected during that scan. Sensor contact reflects authenticated measurements or a recorded outage or recovery, so heartbeat-only traffic can leave a gap. Router cells report the configured gateway's monitored state. An empty cell means no sample was retained for that interval. Use alert history for policy-level availability decisions and recovery.

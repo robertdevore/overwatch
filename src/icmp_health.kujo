@@ -1,6 +1,7 @@
 from src.network_configuration import address_family
 from src.network_probe import unicast_probe_transport
 from src.observations import store_measurement
+from src.availability import current_availability
 from src.store import failed
 
 func icmp_transport(address) {
@@ -60,7 +61,15 @@ export func icmp_health_settings(db) {
     if failed(results) {
         return results
     }
-    return {"status":"ready","probe":rows[0],"results":results}
+    rule := current_availability(db,{"kind":"icmp","sensor":"local","subject":series})
+    if failed(rule) {
+        return rule
+    }
+    monitor := null
+    if len(rule)>0 {
+        monitor = {"required":rule["required"],"priority":rule["priority"]}
+    }
+    return {"status":"ready","probe":rows[0],"results":results,"monitor":monitor}
 }
 
 export func parse_icmp_summary(output,requests,exitcode) {
@@ -139,7 +148,12 @@ export func poll_icmp_health(db,attempt) {
     }
     profile := rows[0]
     result := run_icmp_probe(profile)
-    if len(result)==0 || failed(db_begin_immediate(db)) {
+    if len(result)==0 {
+        db_execute(db,"UPDATE availability_rules SET pending='[]' WHERE kind='icmp' AND subject=? AND ends_after IS NULL AND pending!='[]' AND EXISTS(SELECT 1 FROM icmp_health p JOIN modules m ON m.id='network' AND m.enabled=1 AND m.last_attempt=? WHERE p.generation=?)",
+            ["icmp-"+profile["generation"],attempt,profile["generation"]])
+        return false
+    }
+    if failed(db_begin_immediate(db)) {
         return false
     }
     current := db_query(db,"SELECT 1 FROM icmp_health p JOIN modules m ON m.id='network' AND m.enabled=1 AND m.last_attempt=? WHERE p.generation=?",[attempt,profile["generation"]])

@@ -97,8 +97,8 @@ if command == "help" {
     print("alerts SOURCE | alert-policy [MODULE enable|disable COOLDOWN_SECONDS] | alert ID acknowledged|resolved")
     print("alert-priority MODULE MINIMUM_RANK ESCALATE_AFTER | alert-history SOURCE [UNTIL]")
     print("alert-window SOURCE MODULE|all maintenance|suppression START END | alert-window-cancel ID | alert-windows SOURCE")
-    print("availability | availability bluetooth|sensor ID LIMIT RANK | availability gateway ROUTER GATEWAY COUNT RANK")
-    print("availability-disable bluetooth|sensor ID | availability-disable gateway ROUTER GATEWAY")
+    print("availability | availability bluetooth|sensor|icmp ID LIMIT RANK | availability gateway ROUTER GATEWAY COUNT RANK")
+    print("availability-disable bluetooth|sensor|icmp ID | availability-disable gateway ROUTER GATEWAY")
     print("threshold-add SOURCE MODULE SENSOR SUBJECT METRIC UNIT above|below TRIP CLEAR RANK | threshold-disable ID | thresholds SOURCE")
     print("brief-types | brief TYPE SOURCE SINCE UNTIL [json|csv|markdown|html|bundle] | brief-verify FILE")
     print("jobs | schedule NAME report TYPE SOURCE MINUTES | schedule NAME verify|backup|compact MINUTES")
@@ -360,11 +360,11 @@ if command == "init" {
     output(list_thresholds(db,argv[1]))
 } else if command=="availability" && len(argv)==1 {
     output(list_availability(db))
-} else if command=="availability" && len(argv)==5 && contains(["bluetooth","sensor"],argv[1]) {
+} else if command=="availability" && len(argv)==5 && contains(["bluetooth","sensor","icmp"],argv[1]) {
     mutation(configure_availability(db,argv[1],argv[2],"",to_int(argv[3]),to_int(argv[4])),"updated")
 } else if command=="availability" && len(argv)==6 && argv[1]=="gateway" {
     mutation(configure_availability(db,argv[1],argv[2],argv[3],to_int(argv[4]),to_int(argv[5])),"updated")
-} else if command=="availability-disable" && len(argv)==3 && contains(["bluetooth","sensor"],argv[1]) {
+} else if command=="availability-disable" && len(argv)==3 && contains(["bluetooth","sensor","icmp"],argv[1]) {
     mutation(disable_availability(db,argv[1],argv[2],""),"updated")
 } else if command=="availability-disable" && len(argv)==4 && argv[1]=="gateway" {
     mutation(disable_availability(db,argv[1],argv[2],argv[3]),"updated")

@@ -38,6 +38,7 @@ Requests must target `127.0.0.1:<port>`. Static UI files require the expected Ho
 | POST | `/api/v1/dns-health` | Authorize a current local probe with a numeric unicast `address`, integer `port`, absolute `name`, `record_type` of `A` or `AAAA`, and `authorized: true`. Send `enabled: false` alone to remove the settings and stop probes. |
 | GET | `/api/v1/icmp-health` | Read current ICMP settings and results from the latest retained batch. Returns `probe: null` and an empty `results` list when disabled. |
 | POST | `/api/v1/icmp-health` | Authorize one current local ICMP target with a literal unicast `address`, integer `requests` from 3 to 5, and `authorized: true`. Send `enabled: false` alone to remove the settings and stop probes. |
+| POST | `/api/v1/icmp-availability` | Set the interruption rule for the current opaque `series` with `required` consecutive missed batches from 2 to 10 and `priority` from 0 to 4. Send `series` and `enabled: false` to disable the rule. The current ICMP settings include `monitor` when a target is configured. |
 | GET | `/api/v1/network-routes` | Read the current local IPv4 and IPv6 route table. The response includes `routes` and the `truncated` flag. |
 | GET | `/api/v1/network-configuration` | Read the current macOS IPv4/IPv6 interface configuration, default gateways, and primary DNS settings. Requires the current local view. |
 | GET | `/api/v1/module-interfaces` | Discover local interface names for `id=wifi` or `id=network` in the current workstation view. |

@@ -45,7 +45,15 @@ def expect(base, path, status, key=None, data=None, headers=None):
         return content
 
 
+def drop_icmp_availability_schema(database):
+    database.executescript(
+        "DROP TRIGGER icmp_availability_target_replaced; DROP TRIGGER icmp_availability_target_removed; "
+        "DROP TRIGGER icmp_availability_pause;"
+    )
+
+
 def drop_network_configuration_history_schema(database):
+    drop_icmp_availability_schema(database)
     database.executescript(
         "DROP TABLE icmp_health; DROP TABLE dns_health; "
         "DROP TRIGGER network_configuration_history_audit; DROP TRIGGER network_configuration_epoch; "
@@ -166,6 +174,9 @@ def main():
         equipment_env = dict(env, OVERWATCH_STATE=str(root / "availability"))
         run(equipment_env, APP, "init")
         assert "Overwatch Bluetooth availability checks passed" in run(equipment_env, "kujo", "run", "tests/availability.kujo")
+        icmp_availability_env = dict(env, OVERWATCH_STATE=str(root / "icmp-availability"))
+        run(icmp_availability_env, APP, "init")
+        assert "Overwatch ICMP availability and network history checks passed" in run(icmp_availability_env, "kujo", "run", "tests/icmp_availability.kujo")
 
         registry_env = dict(env, OVERWATCH_STATE=str(root / "registry"))
         run(registry_env, APP, "init")
@@ -177,26 +188,26 @@ def main():
         with sqlite3.connect(legacy_alert_db) as db:
             drop_alert_schema(db)
             db.execute("PRAGMA user_version=12")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 31
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 32
         migrated_alerts = json.loads(run(legacy_alert_env, APP, "alert-history", "synthetic"))
         assert len(migrated_alerts) == 3 and all(row["event"] == "checkpoint" for row in migrated_alerts)
         with sqlite3.connect(legacy_alert_db) as db:
             drop_availability_schema(db)
             db.execute("PRAGMA user_version=13")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 31
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 32
         assert json.loads(run(legacy_alert_env, APP, "alert-history", "synthetic")) == migrated_alerts
         run(legacy_alert_env, APP, "register", "legacy-device", "Original label", "peripheral", "lab")
         with sqlite3.connect(legacy_alert_db) as db:
             drop_registry_schema(db)
             db.execute("PRAGMA user_version=14")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 31
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 32
         legacy_asset = json.loads(run(legacy_alert_env, APP, "asset", "legacy-device"))
         assert legacy_asset["history"][0]["reason"] == "legacy registration"
         assert legacy_asset["created"] == legacy_asset["recorded_at"] and legacy_asset["label"] == "Original label"
         with sqlite3.connect(legacy_alert_db) as db:
             drop_wifi_identity_schema(db)
             db.execute("PRAGMA user_version=15")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 31
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 32
         assert json.loads(run(legacy_alert_env, APP, "asset", "legacy-device")) == legacy_asset
 
         with sqlite3.connect(legacy_alert_db) as db:
@@ -205,7 +216,7 @@ def main():
             db.execute("DROP TABLE resource_samples")
             db.execute("DROP TABLE dashboard_preferences")
             db.execute("PRAGMA user_version=16")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 31
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 32
         assert json.loads(run(legacy_alert_env, APP, "asset", "legacy-device")) == legacy_asset
 
         with sqlite3.connect(legacy_alert_db) as db:
@@ -213,20 +224,20 @@ def main():
             db.execute("DROP TABLE operational_log")
             db.execute("DROP TABLE resource_samples")
             db.execute("PRAGMA user_version=17")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 31
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 32
         assert json.loads(run(legacy_alert_env, APP, "diagnostics"))["resources"]["status"] == "unavailable"
 
         with sqlite3.connect(legacy_alert_db) as db:
             drop_module_retention_schema(db)
             db.execute("DROP TABLE operational_log")
             db.execute("PRAGMA user_version=18")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 31
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 32
         assert json.loads(run(legacy_alert_env, APP, "diagnostic-events"))["events"] == []
 
         with sqlite3.connect(legacy_alert_db) as db:
             drop_module_retention_schema(db)
             db.execute("PRAGMA user_version=19")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 31
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 32
         policies = json.loads(run(legacy_alert_env, APP, "module-retention"))
         assert len(policies) == 4 and all(row["raw_days"] is None and row["daily_days"] is None for row in policies)
         assert json.loads(run(legacy_alert_env, APP, "verify"))["verified"] == 36
@@ -242,7 +253,7 @@ def main():
         with sqlite3.connect(legacy_alert_db) as db:
             drop_module_intelligence_schema(db)
             db.execute("PRAGMA user_version=20")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 31
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 32
         assert all(row["intelligence"] == "full" for row in json.loads(run(legacy_alert_env, APP, "status"))["modules"])
         assert next(row for row in json.loads(run(legacy_alert_env, APP, "module-retention")) if row["id"] == "wifi")["raw_rows"] == 25
         run(legacy_alert_env, APP, "module-intelligence", "wifi", "rules")
@@ -253,7 +264,7 @@ def main():
         with sqlite3.connect(legacy_alert_db) as db:
             drop_module_log_schema(db)
             db.execute("PRAGMA user_version=21")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 31
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 32
         modules = json.loads(run(legacy_alert_env, APP, "status"))["modules"]
         assert all(row["log_level"] is None for row in modules)
         assert next(row for row in modules if row["id"] == "wifi")["intelligence"] == "rules"
@@ -268,7 +279,7 @@ def main():
         with sqlite3.connect(legacy_alert_db) as db:
             drop_module_observation_schema(db)
             db.execute("PRAGMA user_version=22")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 31
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 32
         policies = json.loads(run(legacy_alert_env, APP, "module-observations"))
         assert len(policies) == 4 and all(row["metrics"] is None for row in policies)
         run(legacy_alert_env, APP, "module-observations", "wifi", "none")
@@ -281,7 +292,7 @@ def main():
         with sqlite3.connect(legacy_alert_db) as db:
             drop_module_poll_budget_schema(db)
             db.execute("PRAGMA user_version=23")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 31
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 32
         modules = json.loads(run(legacy_alert_env, APP, "status"))["modules"]
         assert all(row["poll_timeout_ms"] is None and row["poll_output_bytes"] is None for row in modules)
         assert next(row for row in modules if row["id"] == "bluetooth")["adapter_poll_limits"]["max_output_bytes"] == 8192
@@ -295,14 +306,14 @@ def main():
         with sqlite3.connect(legacy_alert_db) as db:
             drop_module_interface_schema(db)
             db.execute("PRAGMA user_version=24")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 31
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 32
         assert all(row["adapter_interface"] is None for row in json.loads(run(legacy_alert_env, APP, "status"))["modules"])
         assert json.loads(run(legacy_alert_env, APP, "verify"))["verified"] == 36
 
         with sqlite3.connect(legacy_alert_db) as db:
             drop_module_identity_policy_schema(db)
             db.execute("PRAGMA user_version=25")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 31
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 32
         modules = {row["id"]: row["identity_policy"] for row in json.loads(run(legacy_alert_env, APP, "status"))["modules"]}
         assert modules == {"wifi": "authorized", "bluetooth": "authorized", "network": None, "radio": None}
         assert json.loads(run(legacy_alert_env, APP, "verify"))["verified"] == 36
@@ -311,7 +322,7 @@ def main():
         with sqlite3.connect(legacy_alert_db) as db:
             drop_router_neighbor_policy_schema(db)
             db.execute("PRAGMA user_version=26")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 31
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 32
         legacy_router, = json.loads(run(legacy_alert_env, APP, "routers"))
         assert legacy_router["neighbor_policy"] == "scoped-neighbors"
         assert json.loads(run(legacy_alert_env, APP, "verify"))["verified"] == 36
@@ -319,7 +330,7 @@ def main():
         with sqlite3.connect(legacy_alert_db) as db:
             drop_network_traffic_cursor_schema(db)
             db.execute("PRAGMA user_version=27")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 31
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 32
         with sqlite3.connect(legacy_alert_db) as db:
             assert db.execute("SELECT COUNT(*) FROM network_traffic_cursor").fetchone() == (0,)
         assert json.loads(run(legacy_alert_env, APP, "verify"))["verified"] == 36
@@ -327,27 +338,39 @@ def main():
         with sqlite3.connect(legacy_alert_db) as db:
             drop_network_configuration_history_schema(db)
             db.execute("PRAGMA user_version=28")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 31
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 32
         network = next(row for row in json.loads(run(legacy_alert_env, APP, "status"))["modules"] if row["id"] == "network")
         assert network["configuration_history"] == "off"
         assert json.loads(run(legacy_alert_env, APP, "verify"))["verified"] == 36
 
         with sqlite3.connect(legacy_alert_db) as db:
+            drop_icmp_availability_schema(db)
             db.executescript("DROP TABLE icmp_health; DROP TABLE dns_health;")
             db.execute("PRAGMA user_version=29")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 31
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 32
         assert json.loads(run(legacy_alert_env, APP, "dns-health"))["probe"] is None
         assert json.loads(run(legacy_alert_env, APP, "verify"))["verified"] == 36
 
         run(legacy_alert_env, APP, "dns-health", "authorize", "127.0.0.1", "5300", "migration.example.", "A")
         dns = json.loads(run(legacy_alert_env, APP, "dns-health"))
         with sqlite3.connect(legacy_alert_db) as db:
+            drop_icmp_availability_schema(db)
             db.executescript("DROP TABLE icmp_health; PRAGMA user_version=30;")
-        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 31
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 32
         assert json.loads(run(legacy_alert_env, APP, "icmp-health"))["probe"] is None
         assert json.loads(run(legacy_alert_env, APP, "dns-health")) == dns
         assert json.loads(run(legacy_alert_env, APP, "verify"))["verified"] == 36
         run(legacy_alert_env, APP, "dns-health", "disable")
+
+        with sqlite3.connect(legacy_alert_db) as db:
+            db.execute("INSERT INTO availability_rules(id,kind,sensor,subject,required,priority,starts_after) VALUES(81,'sensor','upgrade','upgrade',60,2,0)")
+            db.execute("UPDATE sqlite_sequence SET seq=100 WHERE name='availability_rules'")
+            drop_icmp_availability_schema(db)
+            db.execute("PRAGMA user_version=31")
+        assert json.loads(run(legacy_alert_env, APP, "init"))["schema"] == 32
+        with sqlite3.connect(legacy_alert_db) as db:
+            assert db.execute("SELECT id,kind FROM availability_rules WHERE subject='upgrade'").fetchone() == (81, "sensor")
+            assert db.execute("SELECT seq FROM sqlite_sequence WHERE name='availability_rules'").fetchone() == (100,)
 
         throughput_env = dict(env, OVERWATCH_STATE=str(root / "throughput"))
         run(throughput_env, APP, "init")
@@ -571,7 +594,7 @@ def main():
             database.executescript("DROP TABLE bluetooth_equipment; DROP TRIGGER topology_dependency_added; DROP TRIGGER topology_dependency_removed; DROP TABLE asset_dependency_events; DROP TABLE topology_history; DROP TABLE hypothesis_revisions; DROP TABLE correlation_policy; DROP TABLE asset_dependencies; DROP INDEX observation_correlation; DROP TABLE baseline_members; DROP TABLE baseline_versions; PRAGMA user_version=7;")
         v7_upgrade = dict(env, OVERWATCH_STATE=str(root / "v7-upgrade"))
         assert json.loads(run(v7_upgrade, APP, "restore", str(schema_seven))) == {"verified": 36}
-        assert json.loads(run(v7_upgrade, APP, "init"))["schema"] == 31
+        assert json.loads(run(v7_upgrade, APP, "init"))["schema"] == 32
         series = ["synthetic", "wifi", "local", "lab-gateway", "signal"]
         run(v7_upgrade, APP, "baseline-approve", *series, "0", "168", "6", "all")
         baseline = json.loads(run(v7_upgrade, APP, "baseline", *series, "1780000481"))

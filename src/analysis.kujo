@@ -39,7 +39,7 @@ export func evaluate(db, record, seq, ingested, intelligence) {
     health_kind := availability_kind(record)
     if health_kind!="" {
         health := evaluate_availability(db,record,seq,health_kind)
-        if health!="continue" || health_kind!="bluetooth" {
+        if health!="continue" || !contains(["bluetooth","icmp"],health_kind) {
             return health!="error"
         }
     }
