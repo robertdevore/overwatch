@@ -37,12 +37,19 @@ std::wstring random_hex(ULONG length) {
     return text;
 }
 
+std::string ascii_hex(const std::wstring &hexadecimal) {
+    std::string text;
+    text.reserve(hexadecimal.size());
+    for (wchar_t digit : hexadecimal) text.push_back(static_cast<char>(digit));
+    return text;
+}
+
 std::string proof_for(const std::wstring &key, const std::wstring &challenge) {
     BCRYPT_ALG_HANDLE algorithm = nullptr;
     if (BCryptOpenAlgorithmProvider(&algorithm, BCRYPT_SHA256_ALGORITHM, nullptr, BCRYPT_ALG_HANDLE_HMAC_FLAG) < 0) return {};
     BCRYPT_HASH_HANDLE hash = nullptr;
-    std::string secret(key.begin(), key.end());
-    std::string message = "overwatch-desktop/v1/" + std::string(challenge.begin(), challenge.end());
+    auto secret = ascii_hex(key);
+    auto message = "overwatch-desktop/v1/" + ascii_hex(challenge);
     std::array<BYTE, 32> digest{};
     bool ok = BCryptCreateHash(algorithm, &hash, nullptr, 0, reinterpret_cast<PUCHAR>(secret.data()),
                                static_cast<ULONG>(secret.size()), 0) >= 0 &&
@@ -52,8 +59,7 @@ std::string proof_for(const std::wstring &key, const std::wstring &challenge) {
     BCryptCloseAlgorithmProvider(algorithm, 0);
     SecureZeroMemory(secret.data(), secret.size());
     if (!ok) return {};
-    auto encoded = hex(digest.data(), digest.size());
-    return "{\"proof\":\"" + std::string(encoded.begin(), encoded.end()) + "\"}";
+    return "{\"proof\":\"" + ascii_hex(hex(digest.data(), digest.size())) + "\"}";
 }
 
 struct HttpHandle {
@@ -175,7 +181,7 @@ public:
         backend = process.hProcess;
         CloseHandle(process.hThread);
         deadline = GetTickCount64() + 35000;
-        SetTimer(window, 1, 150, nullptr);
+        if (!SetTimer(window, 1, 150, nullptr)) fail(L"Could not monitor the private session.");
     }
 
     void tick() {
@@ -184,15 +190,16 @@ public:
         if (!opening && verify_service(port, challenge, expected)) {
             opening = true;
             open_view();
-        } else if (smoke && unlocked && !checking) {
+        } else if (unlocked && !ready && !checking) {
             checking = true;
             HRESULT result = web->ExecuteScript(
                 L"!document.querySelector('#workspace')?.hidden && document.querySelector('#connection')?.textContent === 'Connected' && document.documentElement.dataset.dashboardAccess === 'read-only'",
                 Callback<ICoreWebView2ExecuteScriptCompletedHandler>([this](HRESULT code, PCWSTR value) {
                     checking = false;
                     if (window && SUCCEEDED(code) && value && wcscmp(value, L"true") == 0) {
+                        ready = true;
                         status = 0;
-                        DestroyWindow(window);
+                        if (smoke) DestroyWindow(window);
                     }
                     return S_OK;
                 }).Get());
@@ -333,7 +340,11 @@ private:
         bool allowed = SUCCEEDED(args->get_IsSuccess(&ok)) && ok && SUCCEEDED(web->get_Source(&source)) && source &&
                        origin == source && WaitForSingleObject(backend, 0) == WAIT_TIMEOUT;
         CoTaskMemFree(source);
-        if (!allowed) return fail(L"Could not verify the loaded dashboard.");
+        const auto nonce = random_hex(32);
+        const auto proof = nonce.empty() ? std::string{} : proof_for(key, nonce);
+        if (!allowed || proof.empty() || !verify_service(port, nonce, proof)) {
+            return fail(L"Could not verify the loaded dashboard.");
+        }
         std::wstring script = L"(() => {const field=document.querySelector('#key'),form=document.querySelector('#unlock');"
                               L"if(!field||!form)return false;field.value='" + key + L"';form.requestSubmit();return true;})()";
         SecureZeroMemory(key.data(), key.size() * sizeof(wchar_t));
@@ -342,11 +353,7 @@ private:
             [this](HRESULT code, PCWSTR value) {
                 if (!window || failed) return S_OK;
                 if (FAILED(code) || !value || wcscmp(value, L"true") != 0) fail(L"Could not unlock the command center.");
-                else {
-                    unlocked = true;
-                    ready = !smoke;
-                    status = 0;
-                }
+                else unlocked = true;
                 return S_OK;
             }).Get());
         SecureZeroMemory(script.data(), script.size() * sizeof(wchar_t));
