@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The Linux sensor service installer also supports running the TLS receiver under systemd.
 - Linux bundles include a systemd user service installer for enrolled Network sensors.
 - Linux sensor agents advertise their native adapter, enforce Network scope and can deliver buffered observations to an enrolled receiver over private TLS.
 - Linux desktop installations can register Overwatch in the current user's application menu.

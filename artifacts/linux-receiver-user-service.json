@@ -1,0 +1,47 @@
+{
+  "date": "2026-12-01",
+  "baseline_commit": "af9b7ff0e0d6fe59aa039d9b6ad84429ad8b5652",
+  "qualification_commit": "9f2e7075e1414cee96df998bd99f4e7f78a8129e",
+  "kujo": "1.10.0",
+  "linux": {
+    "host": "GitHub-hosted Ubuntu 24.04 x86-64 and ARM64",
+    "run_id": 46587097044,
+    "checks": [
+      "receiver unit generation rejects wildcard bind, nonprivate bind and a permissive TLS key",
+      "unit keeps private key material in the referenced owner-only file",
+      "systemd validates both units and starts the packaged receiver and sensor with literal paths",
+      "managed agent delivers native Network observations to the managed loopback TLS receiver",
+      "normal stop releases the receiver port and restart preserves verified evidence in the same state",
+      "revocation leaves the managed agent stopped with the denied batch queued",
+      "both archive manifests, helper executability and helper source bytes independently verified"
+    ],
+    "archives": {
+      "x64": {
+        "artifact_id": 15457074853,
+        "filename": "Overwatch-linux-x64.tar.gz",
+        "sha256": "85d3a32ba7a85a6cde88fb89f5e1718bc2b6ed9fdb105ddd712f961d06b03a54",
+        "bytes": 21304623,
+        "transport_digest": "sha256:ad3085d23da4033b78974819bc7bb6f8819ed8b4ce5d5fbd1020f544b4c45bcc",
+        "manifest_files": 88
+      },
+      "arm64": {
+        "artifact_id": 15458211011,
+        "filename": "Overwatch-linux-arm64.tar.gz",
+        "sha256": "9f38c0415cf2f403ee7897fe72517b72de1f0789174b385e3abbb6b48800a5aa",
+        "bytes": 20513189,
+        "transport_digest": "sha256:e50ea1364d88c436f8ce34017ef439521fa9aa1756079ef332118b36636c5562",
+        "manifest_files": 88
+      }
+    }
+  },
+  "generation_fixture": "RFC1918 bind, default workstation state, repeat install and wildcard rejection passed locally",
+  "regressions": {
+    "apple_silicon_run_id": 46587097023,
+    "apple_silicon": "pass",
+    "spec": "pass"
+  },
+  "remaining_qualification": [
+    "physical sensor and receiver hosts",
+    "managed sensor services on other platforms"
+  ]
+}

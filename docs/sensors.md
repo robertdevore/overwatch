@@ -35,6 +35,20 @@ New Linux batches identify the adapter as `linux-host-v1`. Previously queued bat
 
 Provide the new credential to the agent before restarting it after rotation. To renew the TLS certificate, supply the approved replacement CA and pin. Agent state is bound to the enrolled ID, receiver host and port, and module selection. Changes to those fields require a distinct queue state and, when necessary, an explicit new sensor enrollment. Status, sample quality counts, heartbeat time, reported queue depth and clock offset are available through the CLI and authenticated dashboard. A sensor is considered offline after 180 seconds without a new accepted envelope.
 
+## Install a Linux receiver user service
+
+From an installed bundle, generate the receiver unit with its bind address, TLS certificate and owner-only private key. Use loopback for a receiver on the same host as the agent. For remote authorized sensors, choose the receiver's assigned private IPv4 address and use a certificate that covers the address or hostname that the agents connect to.
+
+```sh
+bin="${XDG_DATA_HOME:-$HOME/.local/share}/overwatch/bin"
+"$bin/overwatch-sensor-service" --receiver 127.0.0.1 18725 receiver.cert.pem receiver.key.pem
+systemctl --user daemon-reload
+systemctl --user enable --now overwatch-receiver.service
+systemctl --user status overwatch-receiver.service
+```
+
+The receiver logs its certificate fingerprint to the user journal. Read it with `journalctl --user -u overwatch-receiver.service` and verify it independently before configuring an agent. The receiver uses the default workstation state directory. Pass `--state` to reuse an existing receiver database elsewhere, and use the same state for enrollment, revocation and dashboard commands. Keep each agent's outbox in a separate directory. Stop a foreground receiver before starting the service on its port. Stop and disable `overwatch-receiver.service` before replacing or removing the generated unit, then run `systemctl --user daemon-reload`.
+
 ## Install a Linux sensor user service
 
 After enrollment, run the helper from a stable [Linux application installation](operations.md#linux-headless-preview). A systemd user manager must be available. Use the same receiver identity and owner-only credential as for a foreground agent.

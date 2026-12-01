@@ -579,3 +579,9 @@ Revocation denied the next batch and retained the pending data for inspection. T
 Hosted Ubuntu x86-64 and ARM64 validated the generated service with `systemd-analyze --user verify`. The systemd user manager started the installed agent with credential and state paths containing spaces and shell metacharacters. The agent delivered a native Network observation to the local TLS receiver. An ordinary stop completed through the cooperative supervisor and cleared its stop marker. A revoked enrollment caused the restarted service to fail without automatically restarting, with the pending batch retained. [Linux service qualification](https://github.com/robertdevore/overwatch/actions/runs/46586328067)
 
 See the [Linux sensor user service receipt](../artifacts/linux-sensor-user-service.json). The qualification used disposable hosted user managers and a local receiver.
+
+## Linux TLS receiver user service checkpoint
+
+Hosted Ubuntu x86-64 and ARM64 generated a receiver unit and a sensor unit from the installed bundle, then started both through the systemd user manager. The receiver helper rejected wildcard and nonprivate binds and permissive TLS key modes. The approved loopback receiver accepted native Network evidence from the managed agent. Stopping the receiver released its listener, and restarting it preserved the verified evidence in the same database. The managed agent continued to honor credential revocation. [Linux receiver service qualification](https://github.com/robertdevore/overwatch/actions/runs/46587097044)
+
+See the [Linux receiver service receipt](../artifacts/linux-receiver-user-service.json). Separate physical hosts remain unqualified.
