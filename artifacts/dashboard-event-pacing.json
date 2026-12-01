@@ -1,0 +1,31 @@
+{
+  "date": "2026-12-01",
+  "qualification_commit": "5da5763ead4236b0520bb0c2e3cee0c8119fe4eb",
+  "idle_browser_probe": {
+    "platform": "Intel macOS",
+    "browser": "Chromium",
+    "source": "synthetic",
+    "observed_wait_ms": 22500,
+    "event_requests": 7,
+    "request_intervals_ms": [
+      1029,
+      2008,
+      3006,
+      4009,
+      5010,
+      5014
+    ]
+  },
+  "deterministic_checks": [
+    "new cursor, change and reset trigger refresh",
+    "idle checkpoint pacing increases to a five-second cap",
+    "backlog drains at 150-millisecond intervals",
+    "rate-limit and error retry retain their own pacing",
+    "stopping aborts the current request and cancels further polling"
+  ],
+  "hosted_qualification_runs": {
+    "apple_silicon": 46607015426,
+    "linux_x64_and_arm64": 46607015527,
+    "windows_x64": 46607015344
+  }
+}
