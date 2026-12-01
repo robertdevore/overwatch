@@ -44,9 +44,11 @@ assets="$bundle/lib/overwatch"
 mkdir -p "$bundle/bin" "$assets/src" "$assets/ui" "$assets/fixtures" "$assets/scripts" "$assets/.build" "$assets/kujo-runtime-notices"
 cp "$runtime" "$bundle/bin/kujo"
 cp "$notices/LICENSE" "$notices/THIRD_PARTY_NOTICES.md" "$assets/kujo-runtime-notices/"
-if [ -f "$notices/OPENSSL-LICENSE" ]; then
-    cp "$notices/OPENSSL-LICENSE" "$assets/kujo-runtime-notices/"
-fi
+for file in OPENSSL-LICENSE DBUS-LICENSE; do
+    if [ -f "$notices/$file" ]; then
+        cp "$notices/$file" "$assets/kujo-runtime-notices/"
+    fi
+done
 cp overwatch LICENSE "$assets/"
 cp src/*.kujo "$assets/src/"
 cp ui/*.html ui/*.css ui/*.js "$assets/ui/"
