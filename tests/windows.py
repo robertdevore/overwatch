@@ -96,18 +96,18 @@ def verify(launcher):
         running = {row["name"] for row in snapshot["interfaces"] if row["link"] == "running"}
         defaults = {}
         for row in os_routes:
-            key = route_key(row["DestinationPrefix"], row["NextHop"], f'if-{row["InterfaceIndex"]}')
-            network, _, interface = key
+            identity = route_key(row["DestinationPrefix"], row["NextHop"], f'if-{row["InterfaceIndex"]}')
+            network, _, interface = identity
             metric = metrics.get((interface, network.version))
             if network.prefixlen == 0 and interface in running and metric is not None:
-                defaults[key] = row["RouteMetric"] + metric
+                defaults[identity] = row["RouteMetric"] + metric
         assert snapshot["gateways"]
         for gateway in snapshot["gateways"]:
             address = ipaddress.ip_address(gateway["address"])
             unspecified = "0.0.0.0/0" if address.version == 4 else "::/0"
-            key = route_key(unspecified, str(address), gateway["interface"])
-            assert key in matched_routes and key in defaults
-            assert defaults[key] == min(score for route, score in defaults.items() if route[0].version == address.version)
+            identity = route_key(unspecified, str(address), gateway["interface"])
+            assert identity in matched_routes and identity in defaults
+            assert defaults[identity] == min(score for route, score in defaults.items() if route[0].version == address.version)
         dns_query = (
             "Get-DnsClientServerAddress | Select-Object InterfaceIndex,ServerAddresses | "
             "ConvertTo-Json -AsArray -Compress"
