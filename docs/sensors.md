@@ -35,6 +35,23 @@ New Linux batches identify the adapter as `linux-host-v1`. Previously queued bat
 
 Provide the new credential to the agent before restarting it after rotation. To renew the TLS certificate, supply the approved replacement CA and pin. Agent state is bound to the enrolled ID, receiver host and port, and module selection. Changes to those fields require a distinct queue state and, when necessary, an explicit new sensor enrollment. Status, sample quality counts, heartbeat time, reported queue depth and clock offset are available through the CLI and authenticated dashboard. A sensor is considered offline after 180 seconds without a new accepted envelope.
 
+## Install macOS sensor and receiver LaunchAgents
+
+Use a logged-in macOS session and an installed [Overwatch.app](desktop.md). After enrolling the sensor in the receiver's state directory, use the bundled `sensor-service` helper to create the LaunchAgents and bootstrap them in your GUI session. [Apple LaunchAgents](https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPSystemStartup/Chapters/CreatingLaunchdJobs.html)
+
+```sh
+helper="$HOME/Applications/Overwatch.app/Contents/Resources/Overwatch/sensor-service"
+domain="gui/$(id -u)"
+receiver=$("$helper" receiver bench-receiver 127.0.0.1 18725 receiver.cert.pem receiver.key.pem)
+launchctl bootstrap "$domain" "$receiver"
+agent=$("$helper" agent bench-one 127.0.0.1 18725 receiver-ca.pem CERTIFICATE_SHA256 bench-sensor.token network 30)
+launchctl bootstrap "$domain" "$agent"
+```
+
+LaunchAgent files under `~/Library/LaunchAgents` start their jobs at login and reference the local key and token files. The receiver defaults to `~/Library/Application Support/Overwatch` and each agent to a separate folder under `~/Library/Application Support/Overwatch Sensors`. Use `--state DIRECTORY` before the role to reuse a prior state directory. Use `--directory DIRECTORY` to stage the files elsewhere for explicit loading. The receiver fingerprint can be checked independently with `openssl x509 -in receiver.cert.pem -outform DER | shasum -a 256`.
+
+Use `launchctl print "$domain/local.overwatch.receiver.bench-receiver"` or `launchctl print "$domain/local.overwatch.sensor.bench-one"` to inspect the jobs. Stop them with `launchctl bootout` and the same domain-qualified label before replacing the application or changing the LaunchAgent files. A rejected agent stops for review during the current session. Network collection passed launchd qualification. LaunchAgent Wi-Fi and Bluetooth permissions still need hands-on verification.
+
 ## Install a Linux receiver user service
 
 From an installed bundle, generate the receiver unit with its bind address, TLS certificate and owner-only private key. Use loopback for a receiver on the same host as the agent. For remote authorized sensors, choose the receiver's assigned private IPv4 address and use a certificate that covers the address or hostname that the agents connect to.

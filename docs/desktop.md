@@ -33,6 +33,8 @@ cli="$HOME/Applications/Overwatch.app/Contents/Resources/Overwatch/cli"
 
 Choose **Synthetic replay** in the window after loading the fixture. For a headless workstation, keep the app closed and use the bundled CLI with `auth-init` once to provide a browser key, then `start`. For a separate sensor agent or receiver, use the same bundled CLI and the explicit sensor state and certificate arguments. See [sensor setup](sensors.md).
 
+Use the bundled [`sensor-service` helper](sensors.md#install-macos-sensor-and-receiver-launchagents) to manage an enrolled sensor or TLS receiver in your logged-in macOS session.
+
 ## Upgrade and uninstall
 
 Quit Overwatch before replacing it. Take a database backup with the existing CLI. Build the updated app and run `./scripts/install-macos --upgrade`. The installer leaves the previous bundle as `Overwatch.previous.app` in the same directory. Move that copy to an archival location before a further upgrade. Database migrations run on startup. To roll back an incompatible database change, use the pre-upgrade backup in a fresh state directory.

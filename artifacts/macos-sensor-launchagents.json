@@ -1,0 +1,42 @@
+{
+  "date": "2026-12-01",
+  "baseline_commit": "3a25449e775033e51fa98cdb775247066d35b318",
+  "qualification_commit": "2ccc7344185edec783bd3fbe6bf8e00dbaab5394",
+  "kujo": "1.10.0",
+  "launchd_checks": [
+    "temporary owner-only plists reference credential files without embedding their bytes",
+    "rejects permissive token modes, application-overlapping state, wildcard and malformed binds, and conflicting units",
+    "native Network agent and loopback TLS receiver launch in a logged-in per-user domain",
+    "agent and receiver stop and release their jobs, and receiver restart retains verified evidence",
+    "revoked agent stops with its queued batch intact"
+  ],
+  "intel_macos": {
+    "launchd_runtime": "pass on the exact helper revision",
+    "archive": {
+      "filename": "Overwatch-macos-x86_64-2ccc734.zip",
+      "bytes": 20787221,
+      "sha256": "635397e930127d1b7e5a0e62208039078606f92287fad1e1f294a694326696a8"
+    },
+    "archive_verification": "updated helper resealed into the Intel build; full byte comparison and ZIP integrity passed",
+    "archive_extraction_repeat": "local disk space exhausted during additional on-disk extraction"
+  },
+  "apple_silicon": {
+    "run_id": 46589594051,
+    "extracted_desktop_and_launchd": "pass",
+    "archive": {
+      "artifact_id": 15458363217,
+      "filename": "Overwatch-macos-arm64.zip",
+      "bytes": 19603093,
+      "sha256": "d5aad33918fc483e542e597565c7e878dac32586e92851a44b4d798422fa515e",
+      "transport_digest": "sha256:c035d9c617f3f4bae08985f0cea8729a9e0366c3fb6037e8b4431a1118aa6d63"
+    }
+  },
+  "regressions": {
+    "linux_x64_and_arm64_run_id": 46589593969,
+    "spec": "pass"
+  },
+  "remaining_qualification": [
+    "physical multi-host deployments",
+    "LaunchAgent Wi-Fi and Bluetooth permission paths"
+  ]
+}

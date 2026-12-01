@@ -591,3 +591,9 @@ See the [Linux receiver service receipt](../artifacts/linux-receiver-user-servic
 Hosted Windows Server 2025 x64 ran both the enrolled Network sender and TLS receiver from the checkout and the extracted archive. The PowerShell launcher created a distinct owner-only token, rejected a permissive token file and rejected a wildcard receiver bind. The Windows native adapter queued a Network reading with `windows-host-v1` provenance while offline. A wrong pin left the payload intact. The pinned TLS session delivered it to the receiver, and the continuous agent exited cooperatively when its stop file appeared. [Windows sensor qualification](https://github.com/robertdevore/overwatch/actions/runs/46588033152)
 
 The receiver verified the retained evidence and denied a new batch after revocation. The transport ran over IPv4 loopback. See the [Windows sensor receipt](../artifacts/windows-tls-sensors.json). Physical Windows client and multi-host deployment remain open.
+
+## macOS sensor LaunchAgent checkpoint
+
+Intel macOS and hosted Apple Silicon loaded the bundled agent and receiver in a logged-in user's launchd domain. Both verified a native Network observation over pinned TLS, cooperative sender shutdown, receiver port release, retained evidence after receiver restart, and a stopped agent with a preserved outbox after revocation. The test loaded temporary LaunchAgent files and removed its services on exit. [Apple Silicon qualification](https://github.com/robertdevore/overwatch/actions/runs/46589594051)
+
+The extracted Apple Silicon archive passed the desktop and LaunchAgent checks. The Intel ZIP passed byte comparison against its resealed bundle. An additional on-disk extraction ran out of local space. See the [macOS sensor LaunchAgent receipt](../artifacts/macos-sensor-launchagents.json). LaunchAgent Wi-Fi and Bluetooth permission paths and physically separate sensor hosts still need qualification.
