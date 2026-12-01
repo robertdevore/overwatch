@@ -1,0 +1,34 @@
+{
+  "date": "2026-12-01",
+  "qualification_commit": "39893c9bda4d274354857cc8b0cdbd3a40a459c1",
+  "schema": {
+    "before": 35,
+    "after": 36
+  },
+  "checks": [
+    "An empty registry produces a valid snapshot. Enrolled, online, offline and revoked sensors retain their observed contact and backlog status.",
+    "The fixture confirms credential, scope and adapter fields stay excluded and read-only runs preserve receiver rows.",
+    "The supervised collector runs due sensor diagnostics and owners can enable and disable the schedule.",
+    "History and the run ID high-water mark survive migration. A retention receipt from the previous source revision is byte-identical after upgrading.",
+    "The authenticated loopback API and Chromium workflow panel display the stored JSON receipt."
+  ],
+  "local": [
+    "scheduled sensor diagnostics",
+    "scheduled retention and storage maintenance",
+    "schema 35 source migration",
+    "automatic collector execution",
+    "full API and Chromium integration",
+    "Spec validation"
+  ],
+  "hosted_runs": {
+    "apple_silicon": 46624268562,
+    "linux_x64_and_arm64": 46624268599,
+    "windows_x64_source_and_bundle": 46624268664
+  },
+  "schema_36_workload_smoke": {
+    "duration_seconds": 90.001,
+    "requests": 108,
+    "verified_restored_observations": 76,
+    "warning_codes": []
+  }
+}

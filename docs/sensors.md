@@ -49,7 +49,7 @@ Choose **Enrolled sensors** and open a sensor to see its authorized scope, curre
 
 The owner can schedule a snapshot of retained receiver data every 5 minutes to 30 days. Each `overwatch.sensor-diagnostics/v1` receipt counts enrolled, online, offline, and revoked sensors. Per-sensor fields include the enrollment ID, last authenticated contact, reported clock offset and backlog, and accepted good and limited reading counts. A sensor with no authenticated contact has no last-seen time or reported backlog. The online and offline states use the same 180-second freshness window as the sensor registry.
 
-The workflow reads the local registry and writes its result to private workflow history. The receipt fields above are the complete per-sensor record. Open a completed run under **Reports and workflows** in the authenticated dashboard or read the JSON receipt with the CLI.
+The workflow reads the local registry and writes its result to private workflow history. The receipt fields above are the complete per-sensor record. Open a completed run under **Reports and workflows** in the authenticated dashboard or read the JSON receipt with the CLI. [Scheduled sensor diagnostics verification](../artifacts/scheduled-sensor-diagnostics.json)
 
 ## Install macOS sensor and receiver LaunchAgents
 
