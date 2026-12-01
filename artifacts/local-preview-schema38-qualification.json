@@ -14,11 +14,16 @@
     "unauthenticated_result_status": 401
   },
   "persistent_preview": {
-    "schema": 34,
     "port": 8754,
-    "remained_available": true,
-    "upgrade": "deferred after the persistent volume rejected creation of the staging directory",
-    "storage_errno": 28
+    "schema_before": 34,
+    "schema_after": 38,
+    "preserved_tables": 42,
+    "verified_observations": 36,
+    "replacement_seconds": 6.39,
+    "initial_staging_error": 28,
+    "persistent_preflight_passed_after_space_recovered": true,
+    "prior_state_retained": true,
+    "existing_dashboard_key_verified": true
   },
   "synthetic_demo": {
     "schema": 38,
@@ -34,6 +39,7 @@
   },
   "browser_verification": {
     "demo_headless_chromium": "startup stopped before navigation because the system could not create its socket directory",
-    "schema_38_workflow_dashboard": "artifacts/scheduled-asset-availability.json"
+    "schema_38_workflow_dashboard": "artifacts/scheduled-asset-availability.json",
+    "demo_headless_chromium_retry": "passed; both completed synthetic examples displayed, with report export available"
   }
 }

@@ -251,7 +251,7 @@ Run the same workload for up to 48 hours on the development Mac with `python3 te
 
 An extended run reached a healthy checkpoint at 90 minutes before the sensor agent exited with status 1 and no captured output. Free disk space fell below the harness reserve around the same time. The cause remains undetermined. The replacement uses an isolated APFS RAM volume to measure workload endurance independently of host disk pressure. [Interrupted soak receipt](../artifacts/mixed-soak-sensor-exit.json)
 
-The RAM-backed extended run completed its 80-minute checkpoint before an authenticated dashboard request returned HTTP 408. The originating deadline and cause remain unverified. A fresh run uses the current schema 38 source and the same target duration. [Dashboard timeout evidence](../artifacts/mixed-soak-dashboard-timeout.json)
+The RAM-backed extended run completed its 80-minute checkpoint before an authenticated dashboard request returned HTTP 408. A later schema 38 run hit a socket connection timeout after its two-minute checkpoint. The originating failure and the relationship between those observations remain open. The instrumented 90-second workload subsequently completed 108 requests and restored 76 verified observations. [Dashboard timeout evidence](../artifacts/mixed-soak-dashboard-timeout.json)
 
 ## Observation activity checkpoint
 

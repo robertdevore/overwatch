@@ -37,7 +37,53 @@
     "source_commit": "798baddc1b58ce59c56baf8d509aee42ba70d61a",
     "started_at_utc": "2026-12-01T11:13:19.384095+00:00",
     "target_seconds": 172800,
-    "state_medium": "dedicated APFS RAM volume"
+    "state_medium": "dedicated APFS RAM volume",
+    "last_successful_checkpoint": {
+      "latest_observation_age_seconds": {
+        "local/bluetooth": 6.99,
+        "local/network": 4.99,
+        "local/wifi": 4.99,
+        "sensor/network": 9.99
+      },
+      "hourly_archived_observations": 0,
+      "workflow_completions": {
+        "mixed-report": 1,
+        "mixed-verify": 1,
+        "mixed-backup": 1
+      },
+      "elapsed_seconds": 120.28,
+      "sqlite_bytes": 434176,
+      "warning_codes": []
+    },
+    "result": "client socket connect timeout on the same route; causal relationship to HTTP 408 undetermined"
   },
-  "follow_up": "The harness reports the route, status when available, request duration and scheduled tick lag before propagating a dashboard failure."
+  "follow_up": "The harness reports the route, status when available, request duration and scheduled tick lag before propagating a dashboard failure.",
+  "follow_up_checks": {
+    "controlled_HTTP_408_log": "passed",
+    "unchanged_failure_criteria": true,
+    "diagnostic_smoke_failures": [
+      {
+        "elapsed_seconds": 55.002,
+        "request_ms": 6001.631,
+        "tick_lag_ms": 1.713,
+        "stage": "client socket connect"
+      },
+      {
+        "elapsed_seconds": 15.002,
+        "request_ms": 6002.961,
+        "tick_lag_ms": 2.475,
+        "stage": "client socket connect"
+      }
+    ],
+    "hosted_runs": {
+      "apple_silicon": 46634758197,
+      "linux_x64_and_arm64": 46634758097
+    },
+    "successful_schema38_smoke": {
+      "duration_seconds": 90.004,
+      "requests": 108,
+      "verified_restored_observations": 76,
+      "warning_codes": []
+    }
+  }
 }
