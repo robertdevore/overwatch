@@ -33,11 +33,20 @@ def free_port():
 
 @contextmanager
 def service(env, *args):
-    with subprocess.Popen(
-        [APP, *args], cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+    with tempfile.TemporaryFile() as log, subprocess.Popen(
+        [APP, *args], cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT
     ) as process:
         try:
             yield process
+        except Exception as error:
+            code = process.poll()
+            if code is not None:
+                log.seek(max(0, log.seek(0, os.SEEK_END) - 4096))
+                detail = log.read().decode("utf-8", errors="replace").strip()
+                raise AssertionError(
+                    f"{args[0]} exited with status {code}; last 4 KiB of output:\n{detail}"
+                ) from error
+            raise
         finally:
             if process.poll() is None:
                 process.terminate()
@@ -185,7 +194,8 @@ def main():
             next_tick = measurement_start
             next_checkpoint = measurement_start
             while time.monotonic() - measurement_start < args.seconds:
-                assert all(process.poll() is None for process in (parent, receiver, agent))
+                for role, process in (("workstation", parent), ("TLS receiver", receiver), ("sensor agent", agent)):
+                    assert process.poll() is None, f"{role} exited during the workload"
                 for name, path in routes.items():
                     headers = {"Accept": "text/event-stream"} if name == "event_page" else {}
                     if headers and cursor:
