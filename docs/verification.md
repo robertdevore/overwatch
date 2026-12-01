@@ -475,3 +475,9 @@ The downloaded ZIP matched both CI checksums. Hosted Linux and Apple Silicon qua
 The Windows Server 2025 x64 tests started the authenticated dashboard and passive collector together from the checkout and extracted ZIP. A stop file requested shutdown. The collector recorded its clean exit, the supervisor removed its private stop marker, and the TCP table confirmed that the dashboard listener closed. An invalid collector retention setting forced a separate startup failure, and the supervisor stopped the dashboard and returned an error. [Windows qualification run](https://github.com/robertdevore/overwatch/actions/runs/46569353224)
 
 The ZIP matched its transport and package checksums and contained three x64 executables. The shutdown check used the stop-file interface on the hosted runner. See the [Windows supervisor receipt](../artifacts/windows-supervisor.json).
+
+## Windows workstation resource checkpoint
+
+The hosted Windows Server 2025 x64 checkout and extracted ZIP sampled physical memory, the state volume and the collector’s working set. The diagnostic API left CPU unavailable on the first sample and reported host and collector CPU after the next scheduled sample. The native probe omitted volume fields for a missing state directory, and the API omitted the raw counters and process identity from retained measurements. [Windows qualification run](https://github.com/robertdevore/overwatch/actions/runs/46570085722)
+
+The Intel macOS diagnostic fixture and a separate continuous-collector smoke check passed. See the [Windows resource receipt](../artifacts/windows-resources.json).

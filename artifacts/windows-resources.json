@@ -1,0 +1,36 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "584ad6a703ef4bf084dee642f2d3196a7db2f134",
+  "qualification_commit": "4d413203e1b034380c8dc0e0eb2a783693ae0133",
+  "kujo": "1.10.0",
+  "schema": 32,
+  "windows": {
+    "host": "GitHub-hosted Windows Server 2025 x64",
+    "run_id": 46570085722,
+    "checks": [
+      "Windows native probe reports physical memory and working set, and omits missing volume readings",
+      "native state-volume total matches the Windows filesystem value returned by Python",
+      "continuous collector writes two samples at the ordinary production interval",
+      "authenticated diagnostics return memory, volume and interval CPU while omitting process identity and raw counters",
+      "first sample omits interval CPU and an independent dashboard without a collector reports unavailable",
+      "source and extracted ZIP, transport and archive checksums, and native x64 executable headers"
+    ],
+    "archive": {
+      "artifact_id": 15450126973,
+      "filename": "Overwatch-windows-x64.zip",
+      "sha256": "0f33d7142d092132a84e7532912514b64549b341c159999f7294732ea32fe5d4",
+      "bytes": 21798940,
+      "transport_digest": "sha256:45db7933bd548d735261029b784fd6ab6821d7fc1214f3ad63e79aa164d5f470",
+      "local_filename": "Overwatch-windows-x64-resources.zip"
+    }
+  },
+  "regression": {
+    "apple_silicon_run_id": 46570085616,
+    "apple_silicon_verdict": "pass",
+    "linux_run_id": 46570085606,
+    "linux_verdict": "pass for x64 and ARM64",
+    "intel_macos_diagnostics_fixture": "pass",
+    "intel_macos_native_collector_smoke": "pass",
+    "spec": "pass"
+  }
+}
