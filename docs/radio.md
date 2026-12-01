@@ -1,6 +1,6 @@
 # Radio replay and receiver qualification
 
-Select **Synthetic replay**, then **Radio**. Use the frame slider or **Play** to step through the validated demonstration. **From** and **Playback through** constrain the visible frames and their comparison history. The panel title, accessibility labels and exported image identify the source as synthetic.
+Select **Synthetic replay**, then **Radio**. Use the frame slider or **Play** to step through the validated demonstration. With the slider focused, use the arrow keys to step or Home and End to jump to the first and last frames. **From** and **Playback through** constrain the visible frames and their comparison history. The summary gives the current frame number within that window and its UTC timestamp. The panel title, accessibility labels and exported image identify the source as synthetic.
 
 Use the band presets or enter a custom frequency range. The custom range snaps inward to the captured bin centers and requires at least two bins. The pan controls move that window by roughly one quarter of its width. A comparison overlays the previous frame or the first frame within the selected playback interval. The waterfall supports thermal and grayscale palettes and configurable dark and bright power levels.
 

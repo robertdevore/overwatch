@@ -539,3 +539,13 @@ See the [native desktop focus receipt](../artifacts/native-desktop-focus.json). 
 A hosted run hit a SQLite lock during a fresh private desktop start. A controlled test on Intel macOS produced 11 lock errors across 40 concurrent opens of fresh databases and zero across 40 opens after serial WAL initialization. The Windows launcher now sets up storage and completes migrations before it spawns the dashboard and collector. An invalid page limit is rejected before either service starts. The desktop key is supplied after preflight. [Run that exposed the lock](https://github.com/robertdevore/overwatch/actions/runs/46579875835)
 
 The Windows checks passed on the source checkout and the extracted ZIP. [Windows preflight verification](https://github.com/robertdevore/overwatch/actions/runs/46580205920)
+
+## Dashboard control contrast and accessibility checkpoint
+
+The control border measures 4.00:1 against the page and 3.73:1 against a panel, up from 1.73:1 and 1.61:1. Chromium checks the computed contrast of the key field, observation source selector, clear-filter button and analyst-note field. [WCAG 2.2 non-text contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast)
+
+Chromium exposes the Network module as a named group on both dashboard variants. The radio slider exposes a one-based native value and a description of the current frame, including its UTC timestamp. The simulation exercises Home, End, a restricted playback range, autoplay and PNG export. [WAI-ARIA range values](https://www.w3.org/WAI/ARIA/apg/practices/range-related-properties/)
+
+The writable Chromium suite passed on Intel macOS. Windows Chromium passed against the read-only dashboard in the checkout and the extracted ZIP. The hosted Apple Silicon desktop and Linux x86-64 and ARM64 regression runs passed. [Windows run](https://github.com/robertdevore/overwatch/actions/runs/46581300437) · [Apple Silicon run](https://github.com/robertdevore/overwatch/actions/runs/46581300527) · [Linux run](https://github.com/robertdevore/overwatch/actions/runs/46581300456)
+
+See the [dashboard control accessibility receipt](../artifacts/dashboard-control-accessibility.json). Manual screen-reader and full-dashboard contrast review remain open.

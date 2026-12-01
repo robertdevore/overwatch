@@ -1,0 +1,54 @@
+{
+  "date": "2026-12-01",
+  "baseline_commit": "071526223967a781d46ef8c90e59b5c6b1951f7e",
+  "qualification_commit": "424369f33110fc9cdb53bc2b3e1841f36b55831d",
+  "kujo": "1.10.0",
+  "control_boundary_contrast": {
+    "method": "WCAG relative luminance of the dashboard colors",
+    "page": {
+      "before": 1.73,
+      "after": 4.002
+    },
+    "panel": {
+      "before": 1.611,
+      "after": 3.725
+    },
+    "placeholder_against_field": 9.09
+  },
+  "chromium": {
+    "read_write": [
+      "key, source, clear-filter and analyst-note boundaries meet 3:1",
+      "Network module group has an accessible name",
+      "synthetic radio slider exposes a one-based value, position and timestamp",
+      "Home and End reach first and last frames and update aria-valuetext",
+      "filtered replay, autoplay, comparisons and PNG export retain expected behavior"
+    ],
+    "read_only": [
+      "key, source and clear-filter boundaries meet 3:1",
+      "Network module group has an accessible name"
+    ]
+  },
+  "verification": {
+    "intel_macos_chromium_and_integration": "pass",
+    "apple_silicon_desktop_regression_run_id": 46581300527,
+    "linux_x64_and_arm64_regression_run_id": 46581300456,
+    "spec": "pass"
+  },
+  "windows": {
+    "host": "GitHub-hosted Windows Server 2025 x64",
+    "run_id": 46581300437,
+    "read_only_chromium_checkout_and_extracted_bundle": "pass",
+    "archive": {
+      "artifact_id": 15454359765,
+      "filename": "Overwatch-windows-x64.zip",
+      "sha256": "5c7a97a37e7a491f39e8cb5179119faab4a6f93cf6efd6b4dd022469c83298ef",
+      "bytes": 21938926,
+      "transport_digest": "sha256:f38879a3601eed7faf2dc18e70eb882840617fc28e765f215a36ee2f7acba4df",
+      "local_filename": "Overwatch-windows-x64-dashboard-accessibility.zip"
+    }
+  },
+  "remaining": [
+    "manual screen-reader review",
+    "contrast audit across all populated views and states"
+  ]
+}
