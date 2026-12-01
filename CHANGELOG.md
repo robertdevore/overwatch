@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- macOS can replace an unresponsive Bluetooth manager once before sampling and records successful startup recoveries.
 - macOS packaging validates system-only runtime linkage and supports a persistent WebKit event stream smoke check.
 - Stream authenticated local event pages over a persistent response on runtimes that support generated HTTP bodies.
 - The collector and scheduler stay available through failed writes when the state volume fills, then resume as space returns.

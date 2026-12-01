@@ -11,6 +11,20 @@ int main(void) {
         assert(bluetoothWindowAcceptsDiscovery(late, 15.74));
         assert([bluetoothWindowStatus(late, 15.75) isEqualToString:@"ready"]);
 
+        BluetoothWindow retry = bluetoothWindow(20.0);
+        assert(!bluetoothWindowRetryStartup(&retry, 21.24));
+        assert(bluetoothWindowRetryStartup(&retry, 21.25));
+        assert(!bluetoothWindowRetryStartup(&retry, 21.5));
+        assert(retry.deadline == 22.0);
+        assert(bluetoothWindowUpdate(&retry, CBManagerStatePoweredOn, 21.75));
+        assert(!bluetoothWindowRetryStartup(&retry, 22.0));
+        assert([bluetoothWindowStatus(retry, 25.75) isEqualToString:@"ready"]);
+
+        BluetoothWindow expired = bluetoothWindow(30.0);
+        assert(bluetoothWindowRetryStartup(&expired, 31.25));
+        assert(!bluetoothWindowUpdate(&expired, CBManagerStatePoweredOn, 32.0));
+        assert([bluetoothWindowStatus(expired, 32.0) isEqualToString:@"bluetooth-initialization-timeout"]);
+
         BluetoothWindow interrupted = bluetoothWindow(10.0);
         assert(bluetoothWindowUpdate(&interrupted, CBManagerStatePoweredOn, 10.25));
         assert(!bluetoothWindowUpdate(&interrupted, CBManagerStateResetting, 11.5));
@@ -29,6 +43,7 @@ int main(void) {
 
         BluetoothWindow unpowered = bluetoothWindow(10.0);
         assert(!bluetoothWindowUpdate(&unpowered, CBManagerStatePoweredOff, 10.1));
+        assert(!bluetoothWindowRetryStartup(&unpowered, 11.5));
         assert([bluetoothWindowStatus(unpowered, 12.0) isEqualToString:@"bluetooth-powered-off"]);
         assert(!bluetoothWindowUpdate(&unpowered, CBManagerStateUnauthorized, 10.2));
         assert([bluetoothWindowStatus(unpowered, 10.2) isEqualToString:@"bluetooth-permission-required"]);

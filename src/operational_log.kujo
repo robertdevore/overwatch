@@ -14,6 +14,7 @@ const events = {
     "OW-ADAPTER-DEGRADED":["collector","warn","Module poll did not produce a usable result","Check adapter availability, operating-system permissions, and module health."],
     "OW-ADAPTER-TIMEOUT":["collector","warn","Native poll exceeded its time budget","Review the module poll time limit and adapter health."],
     "OW-ADAPTER-OUTPUT-LIMIT":["collector","warn","Native poll exceeded its output budget","Review the module output limit and the authorized equipment selection."],
+    "OW-BLUETOOTH-STARTUP-RECOVERED":["collector","info","Bluetooth completed a full observation after retrying initial readiness","Review repeated recoveries alongside Bluetooth module health."],
     "OW-ADAPTER-READY":["collector","info","Module poll returned to ready","Inspect recent observations for resumed collection."],
     "OW-ADAPTER-TRANSITION":["collector","debug","Module entered a different non-ready state","Inspect module health for the current status."],
     "OW-COLLECTOR-POLL":["collector","error","Collector could not complete a poll cycle","Check storage health and available disk space."],
