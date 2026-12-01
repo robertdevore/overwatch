@@ -1,0 +1,36 @@
+{
+  "date": "2026-12-01",
+  "application_commit": "192709eba5035eecbf6eccb049e13719d4fe00ac",
+  "runtime_commit": "d10dcac0a6d54dbef78c562fd548fe9d13ed639d",
+  "platform": {
+    "architecture": "aarch64",
+    "userspace": "Debian 12.15 ARM64 under QEMU",
+    "isolation": "Unprivileged packaging in a loopback-only network and dedicated mount and PID namespaces"
+  },
+  "archive": {
+    "name": "Overwatch-linux-arm64-stream-192709e.tar.gz",
+    "bytes": 10801797,
+    "sha256": "255084605d96233995c6dcd8bf08dbe4dc20440cf18c24657d3ce90701e6936e",
+    "export_status": "Verified inside the VM. Export could not complete after VM filesystem I/O failures."
+  },
+  "runtime": {
+    "version": "1.10.0",
+    "compiler": "rustc 1.96.0",
+    "build": "cargo build --offline --locked --release --target aarch64-unknown-linux-gnu --no-default-features --features runtime-network,runtime-db --bin kujo",
+    "profile": "optimized release, LTO disabled, eight codegen units",
+    "highest_referenced_glibc_symbol_version": "2.34",
+    "openssl": "Debian 3.0.22, shared libssl and libcrypto",
+    "dynamic_dependencies": ["libssl.so.3", "libcrypto.so.3", "libgcc_s.so.1", "libm.so.6", "libc.so.6", "ld-linux-aarch64.so.1"],
+    "sha256": "57d5843ec2bb813d3e3bb116ecbe7b0b26692ea4d1f1a7261b0847da97d9c272"
+  },
+  "passed": [
+    "The optimized AArch64 runtime launched and reported kujo 1.10.0 in the Debian ARM64 userspace.",
+    "The ARM64 compiler built the native adapter and the Linux packager created the archive.",
+    "The extracted bundle matched its install.sha256. The fresh per-user install, version and native adapter capability checks passed before dashboard key initialization."
+  ],
+  "incomplete": [
+    "The initial installer test stopped at auth-init because the minimal Debian image lacked the openssl command. OpenSSL 3.0.22 was added and its command verified independently.",
+    "Colima filesystem I/O errors prevented the installer and event tests from rerunning and prevented archive export.",
+    "Upgrade, rollback, replay, authenticated persistent events, GTK delivery and physical ARM64 qualification remain unverified for this archive."
+  ]
+}
