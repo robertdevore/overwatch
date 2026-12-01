@@ -1,0 +1,36 @@
+{
+  "date": "2026-12-01",
+  "qualification_commit": "0c7a4aab2cbe944d553caa806d2b65bf9a5ac417",
+  "schema": {
+    "before": 36,
+    "after": 37
+  },
+  "checks": [
+    "The collector runs an explicitly source-scoped, due baseline evaluation and stores its JSON receipt.",
+    "The fixture distinguishes within baseline, outside baseline, insufficient data, and awaiting a post-reset reading.",
+    "Frozen membership, active policy version, finding exclusion, source separation, good numeric readings and rules-only mode govern the assessment.",
+    "Candidate series are bounded and the receipt identifies truncation.",
+    "The workflow leaves source readings, baseline policies, findings and alerts under their existing controls.",
+    "A stored sensor diagnostics receipt from the previous source revision is byte-identical after migrating to schema 37."
+  ],
+  "local": [
+    "scheduled baseline evaluation",
+    "scheduled retention and sensor diagnostics",
+    "storage maintenance",
+    "schema 36 source migration",
+    "automatic collector execution",
+    "authenticated API and Chromium workflow result",
+    "Spec validation"
+  ],
+  "hosted_runs": {
+    "apple_silicon": 46626615124,
+    "linux_x64_and_arm64": 46626615117,
+    "windows_x64_source_and_bundle": 46626615286
+  },
+  "schema_37_workload_smoke": {
+    "duration_seconds": 90.004,
+    "requests": 108,
+    "verified_restored_observations": 76,
+    "warning_codes": []
+  }
+}

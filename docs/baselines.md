@@ -36,7 +36,7 @@ Choose `local`, `sensor`, `router`, or `synthetic` to evaluate separately retain
 
 The receipt uses the current baseline policy, including frozen membership, calendar grouping, and the configured minimum. Each assessment identifies the measured observation and its policy version. A reset can yield `awaiting-new-reading`. A series below its sample minimum yields `insufficient-data`. The remaining assessments give the mean, delta, and threshold used for the comparison. The result indicates when the bounded observation window contains more candidate series than the run can assess.
 
-The scheduled evaluation reads retained observations and policies and writes to private workflow history. Findings, alert handling, and policy changes have their own controls. Read the JSON result from the CLI or open the completed run in the authenticated **Reports and workflows** panel.
+The scheduled evaluation reads retained observations and policies and writes to private workflow history. Findings, alert handling, and policy changes have their own controls. Read the JSON result from the CLI or open the completed run in the authenticated **Reports and workflows** panel. [Scheduled baseline evaluation verification](../artifacts/scheduled-baseline-evaluation.json)
 
 ## Finding deviation plot
 
