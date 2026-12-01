@@ -55,6 +55,16 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 xvfb xauth desktop-file-utils libglib2.0-bin
+      - name: Prepare the systemd user service fixture
+        run: |
+          sudo loginctl enable-linger "$(id -un)"
+          runtime="/run/user/$(id -u)"
+          for attempt in {1..20}; do
+            if XDG_RUNTIME_DIR="$runtime" systemctl --user show --property=Version --value; then break; fi
+            sleep 1
+          done
+          XDG_RUNTIME_DIR="$runtime" systemctl --user show --property=Version --value
+          printf 'XDG_RUNTIME_DIR=%s\n' "$runtime" >> "$GITHUB_ENV"
       - name: Build and qualify the source checkout
         run: |
           ./scripts/build-native
@@ -81,6 +91,7 @@ jobs:
           sudo unshare --net sh tests/linux_icmp_namespace.sh /usr/bin:/bin:/usr/sbin:/sbin "$RUNNER_TEMP/overwatch-linux/bin/overwatch"
           sudo unshare --mount --net --propagation private sh tests/linux_network_link.sh /usr/bin:/bin:/usr/sbin:/sbin "$RUNNER_TEMP/overwatch-linux/bin/overwatch"
           sudo unshare --net python3 tests/linux_sensor_link.py /usr/bin:/bin:/usr/sbin:/sbin "$installed/bin/overwatch"
+          python3 tests/linux_sensor_service.py "$installed"
           sha256sum "$archive"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
