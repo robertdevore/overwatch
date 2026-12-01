@@ -40,10 +40,11 @@ def verify_downgrade(outbox, port, cert, key, payload):
                 with protocol.makefile("rb") as request_stream:
                     request = json.loads(request_stream.readline(8193))
                 assert request["sequence"] == sequence and request["payload"] == message
-                assert ("pending_after_head" in request) == extended
+                assert ("pending_after_head" in request) == extended, (sequence, extended, sorted(request))
                 if extended:
                     assert request["pending_after_head"] == 1
                 protocol.sendall(json.dumps({"version": 1, "status": status, "sequence": sequence}).encode() + b"\n")
+                protocol.unwrap().close()
 
 
 def verify(root):
@@ -125,4 +126,4 @@ def verify(root):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="overwatch-sensor-backlog-") as directory:
         verify(Path(directory))
-    print("The sensor preserved a full FIFO offline, reconnected over pinned TLS, and reported zero pending batches after drain, and retried a legacy receiver without changing payloads")
+    print("Sensor FIFO recovery, negotiated queue depth, and legacy receiver fallback passed")

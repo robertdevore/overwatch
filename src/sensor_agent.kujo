@@ -167,7 +167,8 @@ func deliver_head(db,report_pending) {
         if has_key(response,"sequence")==0 || response["sequence"]!=item["seq"] || failed(db_execute(db,"DELETE FROM outbox WHERE seq=?",[item["seq"]])) {
             return {"status":"outbox-error"}
         }
-        return {"status":"delivered","report_pending":response["accepts_pending_after_head"]==true}
+        supports_pending := has_key(response,"accepts_pending_after_head")==1 && response["accepts_pending_after_head"]==true
+        return {"status":"delivered","report_pending":supports_pending}
     }
     if contains(["denied","scope-denied","observation-denied","sequence-conflict","clock-skew","invalid","retry","busy","untrusted-receiver"],status) {
         return {"status":status}
@@ -201,7 +202,7 @@ while stop_file=="" || !file_exists(stop_file) {
     collect(db)
     delivery := transmit(db,report_pending)
     status := delivery["status"]
-    if has_key(delivery,"report_pending") { report_pending = delivery["report_pending"] }
+    if has_key(delivery,"report_pending")==1 { report_pending = delivery["report_pending"] }
     blocked := contains(["denied","scope-denied","sequence-conflict","observation-denied","invalid","untrusted-receiver"],status)
     level := env("OVERWATCH_LOG_LEVEL")
     if status!=last_status && !contains(["delivered","idle"],status) && (blocked || level!="error") {

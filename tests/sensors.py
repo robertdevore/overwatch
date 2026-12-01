@@ -78,6 +78,7 @@ def main():
             outbox = Path(client["OVERWATCH_STATE"]) / "sensor-outbox.sqlite"
             with sqlite3.connect(outbox) as pending:
                 assert pending.execute("SELECT seq FROM outbox").fetchall() == [(1,)]
+                pending.execute("UPDATE identity SET next_sample=?", (int(time.time()) + 3600,))
         with subprocess.Popen([APP, "sensor-listen", "127.0.0.1", str(port), cert, key],
                               cwd=ROOT, env=central, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as receiver:
             try:
