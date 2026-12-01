@@ -29,6 +29,17 @@
     "Installed WebKit authenticated and validated a page on the persistent stream. The replay, fresh-state and process-cleanup checks passed.",
     "The extracted bundled CLI passed the authenticated event API suite with live delivery required. A separate stable-runtime bundle passed the ordinary desktop smoke suite."
   ],
+  "requalification": {
+    "application_commit": "17c1bd99e445280c79d2f1aca39da79001f378f8",
+    "archive": "Overwatch-macos-x86_64-stream-17c1bd9.zip",
+    "bytes": 24299573,
+    "sha256": "0fe8febd3a703033acd10802e1516fc63842b051117bdff1488988f8bdae8b0f",
+    "bundled_kujo_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "checks": [
+      "tests/desktop.py --stream --install passed installation, the authenticated persistent event page in WebKit, replay, and private service cleanup.",
+      "The ZIP integrity test passed. The extracted Overwatch.app passed deep and strict ad-hoc code signature validation."
+    ]
+  },
   "remaining": ["Developer ID signing and notarization", "Platform qualification beyond the tested Intel macOS host", "Optimized distributed Kujo runtime with persistent stream support"],
   "hosted_prior_source": {
     "commit": "d7434cc5085533c611541ee81d053b05b5d32c21",
