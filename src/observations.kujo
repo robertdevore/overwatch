@@ -120,11 +120,9 @@ export func valid_record(row, source) {
     return false
 }
 
-# Workstation defaults come from the process environment. Module overrides are
-# read inside the observation transaction because they can change at runtime.
-const retention_ceilings = {"raw_days":read_numeric_setting("OVERWATCH_RETENTION_DAYS"),
-    "raw_rows":read_numeric_setting("OVERWATCH_RAW_MAX_ROWS"),"hourly_days":read_numeric_setting("OVERWATCH_HOURLY_DAYS"),
-    "daily_days":read_numeric_setting("OVERWATCH_DAILY_DAYS")}
+# Cache process defaults on the first write. Evidence and backup readers also
+# load this module and can verify records without access to the environment.
+retention_ceilings := {}
 
 func acquisition(record) {
     source := record["source"]
@@ -162,6 +160,12 @@ func observation_provenance(record,retention) {
 }
 
 func retention_snapshot(policy) {
+    if len(retention_ceilings)==0 {
+        retention_ceilings["raw_days"] = read_numeric_setting("OVERWATCH_RETENTION_DAYS")
+        retention_ceilings["raw_rows"] = read_numeric_setting("OVERWATCH_RAW_MAX_ROWS")
+        retention_ceilings["hourly_days"] = read_numeric_setting("OVERWATCH_HOURLY_DAYS")
+        retention_ceilings["daily_days"] = read_numeric_setting("OVERWATCH_DAILY_DAYS")
+    }
     retained := {}
     for field in keys(retention_ceilings) {
         ceiling := retention_ceilings[field]
