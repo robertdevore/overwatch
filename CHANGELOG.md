@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Radio waterfalls show UTC and frequency axes. Selecting a cell pauses playback and shows its exact timestamp, frequency and power.
+- Dashboard launchers support a configurable concurrent request limit of 8–32. The default remains 8.
 - macOS can replace an unresponsive Bluetooth manager once before sampling and records successful startup recoveries.
 - macOS packaging validates system-only runtime linkage and supports a persistent WebKit event stream smoke check.
 - Stream authenticated local event pages over a persistent response on runtimes that support generated HTTP bodies.
