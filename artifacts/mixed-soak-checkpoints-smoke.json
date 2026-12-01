@@ -1,0 +1,27 @@
+{
+  "date": "2026-12-01",
+  "host": "Intel macOS 26.6.2",
+  "kujo": "1.10.0",
+  "scope": "short checkpoint and restore smoke; the 48-hour workload is a separate qualification",
+  "duration_seconds": 90.004,
+  "successful_profiled_requests": 108,
+  "mid_run_checkpoint": {
+    "latest_observation_age_seconds": {
+      "local/bluetooth": 10.0,
+      "local/network": 8.0,
+      "local/wifi": 8.0,
+      "sensor/network": 12.0
+    },
+    "hourly_archived_observations": 0,
+    "workflow_completions": {
+      "mixed-report": 1,
+      "mixed-verify": 1,
+      "mixed-backup": 1
+    },
+    "elapsed_seconds": 60.05,
+    "sqlite_bytes": 401408,
+    "warning_codes": []
+  },
+  "verified_restored_observations": 76,
+  "warning_codes": []
+}
