@@ -1,0 +1,43 @@
+{
+  "date": "2026-12-01",
+  "interrupted_run": {
+    "source_commit": "ac8305f557527c9773ee410763964257149c6c93",
+    "started_at_utc": "2026-12-01T09:49:59.415751+00:00",
+    "target_seconds": 172800,
+    "state_medium": "dedicated APFS RAM volume",
+    "last_successful_checkpoint": {
+      "latest_observation_age_seconds": {
+        "local/bluetooth": 12.9,
+        "local/network": 6.9,
+        "local/wifi": 4.9,
+        "sensor/network": 11.9
+      },
+      "hourly_archived_observations": 0,
+      "workflow_completions": {
+        "mixed-report": 16,
+        "mixed-verify": 16,
+        "mixed-backup": 2
+      },
+      "elapsed_seconds": 4800.28,
+      "sqlite_bytes": 3624960,
+      "warning_codes": [
+        "OW-ADAPTER-DEGRADED"
+      ]
+    }
+  },
+  "failure": {
+    "route": "/api/v1/modules",
+    "expected_http_status": 200,
+    "actual_http_status": 408,
+    "terminal_restore_completed": false,
+    "cause": "undetermined",
+    "runtime_evidence": "Kujo 1.10.0 can return 408 on request-head or body read deadlines; this bodyless GET was not attributed to a particular stage."
+  },
+  "replacement": {
+    "source_commit": "798baddc1b58ce59c56baf8d509aee42ba70d61a",
+    "started_at_utc": "2026-12-01T11:13:19.384095+00:00",
+    "target_seconds": 172800,
+    "state_medium": "dedicated APFS RAM volume"
+  },
+  "follow_up": "The harness reports the route, status when available, request duration and scheduled tick lag before propagating a dashboard failure."
+}

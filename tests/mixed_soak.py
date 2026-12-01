@@ -14,6 +14,7 @@ import sqlite3
 import ssl
 import statistics
 import subprocess
+import sys
 import tempfile
 from threading import Thread
 import time
@@ -99,6 +100,25 @@ def latency(samples):
         "p95_ms": round(ordered[math.ceil(len(ordered) * 0.95) - 1], 3),
         "max_ms": round(ordered[-1], 3),
     }
+
+
+def probe_dashboard(base, path, key, headers, planned, measurement_start):
+    started = time.monotonic()
+    try:
+        response = expect(base, path, 200, key, headers=headers)
+    except (AssertionError, OSError, ValueError) as error:
+        failure = {
+            "schema": "overwatch.soak-dashboard-failure/v1", "route": path,
+            "error_type": type(error).__name__, "elapsed_seconds": round(started - measurement_start, 3),
+            "request_ms": round((time.monotonic() - started) * 1000, 3),
+            "tick_lag_ms": round(max(0, started - planned) * 1000, 3),
+        }
+        detail = error.args[0] if error.args else None
+        if isinstance(detail, tuple) and len(detail) == 3 and detail[0] == path and isinstance(detail[1], int):
+            failure["http_status"] = detail[1]
+        print(json.dumps(failure), file=sys.stderr, flush=True)
+        raise
+    return response, (time.monotonic() - started) * 1000
 
 
 def signal_port(port):
@@ -221,9 +241,8 @@ def main():
                     headers = {"Accept": "text/event-stream"} if name == "event_page" else {}
                     if headers and cursor:
                         headers["Last-Event-ID"] = cursor
-                    begin = time.perf_counter()
-                    response = expect(base, path, 200, key, headers=headers)
-                    samples[name].append((time.perf_counter() - begin) * 1000)
+                    response, request_ms = probe_dashboard(base, path, key, headers, next_tick, measurement_start)
+                    samples[name].append(request_ms)
                     if name == "event_page":
                         ids = [line[4:] for line in response.decode().splitlines() if line.startswith("id: ")]
                         assert ids and ("event: checkpoint" in response.decode() or "event: reset" in response.decode())

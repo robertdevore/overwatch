@@ -1,15 +1,53 @@
-"""Exercise redacted sensor supervisor diagnostics when file logging is unavailable."""
+"""Exercise redacted sensor supervisor and dashboard failure diagnostics."""
+from contextlib import redirect_stderr
 import errno
+from http.server import BaseHTTPRequestHandler, HTTPServer
+import io
 import json
 import os
 from pathlib import Path
 import tempfile
+from threading import Thread
+import time
 from unittest.mock import patch
 
-from mixed_soak import service
+from mixed_soak import probe_dashboard, service
+
+
+def check_dashboard_failure():
+    class TimeoutHandler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response_only(408)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+    with HTTPServer(("127.0.0.1", 0), TimeoutHandler) as server:
+        server.timeout = 5
+        worker = Thread(target=server.handle_request)
+        worker.start()
+        key = "only-the-test-server-sees-this"
+        captured = io.StringIO()
+        clock = time.monotonic()
+        route = "/api/v1/modules"
+        try:
+            with redirect_stderr(captured):
+                probe_dashboard(f"http://127.0.0.1:{server.server_port}", route, key, {}, clock - 1, clock - 2)
+        except AssertionError as error:
+            assert error.args == ((route, 408, 200),)
+        else:
+            raise AssertionError("Dashboard timeout did not stop the probe")
+        finally:
+            worker.join(timeout=6)
+            assert not worker.is_alive()
+    assert key not in captured.getvalue()
+    record = json.loads(captured.getvalue())
+    assert record["schema"] == "overwatch.soak-dashboard-failure/v1"
+    assert record["route"] == route and record["http_status"] == 408
+    assert record["request_ms"] >= 0 and record["tick_lag_ms"] >= 1000 and record["elapsed_seconds"] >= 2
 
 
 def main():
+    check_dashboard_failure()
     with tempfile.TemporaryDirectory(prefix="overwatch-soak-diagnostics-") as folder:
         root = Path(folder)
         runtime = root / "kujo"
@@ -53,7 +91,7 @@ exit 71
                 }
             else:
                 raise AssertionError("sensor exit was not reported")
-    print("Bounded sensor exit diagnostics passed without temporary log files")
+    print("Bounded sensor exit and dashboard failure diagnostics passed")
 
 
 if __name__ == "__main__":
