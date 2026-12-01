@@ -1,0 +1,19 @@
+{
+  "date": "2026-12-01",
+  "qualification_commit": "ac8305f557527c9773ee410763964257149c6c93",
+  "schema": {"before": 34, "after": 35},
+  "checks": [
+    "The workflow migration preserves complete results, run IDs, the sequence high-water mark, audit triggers, and workflow events.",
+    "The singleton retention preset enforces the 60-minute minimum and supports owner-controlled enable and disable.",
+    "Expired raw observations are counted in a committed, JSON-only receipt that remains readable after a subsequent failed run.",
+    "Authenticated loopback API result and CLI receipt match on an isolated copy of the running preview database."
+  ],
+  "verification": {
+    "intel_macos": ["scheduled retention migration suite", "migration from the previous source revision with byte-identical stored result", "backup and compaction suite", "tiered and per-module retention suite", "full core and API integration", "Spec validation"],
+    "hosted_runs": {
+      "apple_silicon": 46619401648,
+      "linux_x64_and_arm64": 46619401633,
+      "windows_x64_source_and_bundle": 46619401680
+    }
+  }
+}

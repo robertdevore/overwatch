@@ -22,7 +22,7 @@ Archive windows use the measurement timestamp and UTC hour or day boundaries. Th
 ./overwatch job-result RUN_ID
 ```
 
-The owner can register one retention schedule with an interval of at least 60 minutes. The schedule adds an auditable pass alongside the collector’s startup and hourly retention. It uses the workstation settings and any stricter per-module limits when the job runs. Its JSON receipt records the effective workstation limits and how many raw observations the committed pass expired. An unsuccessful pass appears in workflow history with a failure status.
+The owner can register one retention schedule with an interval of at least 60 minutes. The schedule adds an auditable pass alongside the collector’s startup and hourly retention. It uses the workstation settings and any stricter per-module limits when the job runs. Its JSON receipt records the effective workstation limits and how many raw observations the committed pass expired. An unsuccessful pass appears in workflow history with a failure status. See the [scheduled retention verification](../artifacts/scheduled-retention.json).
 
 ### Retention by module
 
