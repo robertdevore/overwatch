@@ -4,6 +4,11 @@ on:
   push:
     branches: [main, 'codex/**']
   workflow_dispatch:
+    inputs:
+      stream:
+        description: Build the pinned Kujo runtime and require persistent event delivery
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -24,15 +29,18 @@ jobs:
             machine: aarch64
             runner: ubuntu-24.04-arm
             sha256: 8bb5ff20076ac268d8d6f7622d569bf4ae61b180ff67f40ffd53e54f147980f9
-    timeout-minutes: 12
+    timeout-minutes: ${{ inputs.stream && 45 || 12 }}
+    env:
+      STREAM_QUALIFICATION: ${{ inputs.stream }}
+      ARCHIVE_NAME: Overwatch-linux-${{ matrix.arch }}${{ inputs.stream && '-stream' || '' }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Verify Kujo 1.10.0 and prepare native tools
+      - name: Verify the released Kujo 1.10.0 runtime
+        if: ${{ !inputs.stream }}
         run: |
           set -euo pipefail
-          test "$(uname -m)" = "${{ matrix.machine }}"
           runtime="$RUNNER_TEMP/overwatch-kujo"
           mkdir "$runtime"
           release=https://github.com/kujolang/kujo/releases/download/v1.10.0
@@ -42,9 +50,39 @@ jobs:
           tar -xzf "$runtime/$archive" -C "$runtime"
           curl -fsSL --retry 3 "$release/THIRD_PARTY_NOTICES.md" -o "$runtime/THIRD_PARTY_NOTICES.md"
           curl -fsSL --retry 3 https://raw.githubusercontent.com/kujolang/kujo/v1.10.0/LICENSE -o "$runtime/LICENSE"
-          "$runtime/kujo" --version
           printf '%s\n' "$runtime" >> "$GITHUB_PATH"
+      - name: Build the pinned stream-capable Kujo runtime
+        if: ${{ inputs.stream }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libssl-dev
+          source="$RUNNER_TEMP/kujo-source"
+          runtime="$RUNNER_TEMP/overwatch-kujo"
+          revision=d10dcac0a6d54dbef78c562fd548fe9d13ed639d
+          mkdir "$source" "$runtime"
+          git -C "$source" init --quiet
+          git -C "$source" fetch --depth=1 https://github.com/kujolang/kujo "$revision"
+          git -C "$source" checkout --quiet --detach FETCH_HEAD
+          test "$(git -C "$source" rev-parse HEAD)" = "$revision"
+          rustup toolchain install 1.96.0 --profile minimal
+          cd "$source"
+          OPENSSL_NO_VENDOR=1 CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=8 \
+            rustup run 1.96.0 cargo build --locked --release --no-default-features \
+              --features runtime-network,runtime-db --bin kujo
+          install -m 755 target/release/kujo "$runtime/kujo"
+          install -m 644 LICENSE THIRD_PARTY_NOTICES.md "$runtime"
+          install -m 644 /usr/share/doc/libssl-dev/copyright "$runtime/OPENSSL-LICENSE"
+          dbus_license=$(find "${CARGO_HOME:-"$HOME/.cargo"}/registry/src" -path '*/libdbus-sys-0.2.7/vendor/dbus/COPYING' -print -quit)
+          install -m 644 "$dbus_license" "$runtime/DBUS-LICENSE"
+          printf '%s\n' "$runtime" >> "$GITHUB_PATH"
+      - name: Prepare native tools
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = "${{ matrix.machine }}"
+          test "$(kujo --version)" = "kujo 1.10.0"
           command -v cc
+          command -v readelf
           command -v ip
           command -v unshare
           if ! command -v sqlite3 || ! test -x /usr/bin/dig || ! test -x /usr/bin/ping || ! command -v iptables; then
@@ -94,14 +132,19 @@ jobs:
           xvfb-run -a /usr/bin/python3 tests/linux_desktop.py ./overwatch /usr/bin/python3 desktop/linux.py
       - name: Package and qualify the Linux archive
         run: |
-          archive="$RUNNER_TEMP/Overwatch-linux-${{ matrix.arch }}.tar.gz"
+          stream_args=()
+          if [[ "$STREAM_QUALIFICATION" == true ]]; then
+            stream_args+=(--stream)
+            OVERWATCH_REQUIRE_LIVE_EVENTS=1 python3 tests/event_feed.py
+          fi
+          archive="$RUNNER_TEMP/$ARCHIVE_NAME.tar.gz"
           ./scripts/package-linux "$archive"
           tar -xzf "$archive" -C "$RUNNER_TEMP"
-          python3 tests/linux_install.py "$RUNNER_TEMP/overwatch-linux"
+          python3 tests/linux_install.py "${stream_args[@]}" "$RUNNER_TEMP/overwatch-linux"
           installed="$RUNNER_TEMP/Installed Overwatch"
           "$RUNNER_TEMP/overwatch-linux/install.sh" "$installed"
           xvfb-run -a /usr/bin/python3 tests/linux_menu.py "$installed"
-          xvfb-run -a /usr/bin/python3 tests/linux_desktop.py "$installed/bin/overwatch" "$installed/bin/overwatch-desktop"
+          xvfb-run -a /usr/bin/python3 tests/linux_desktop.py "${stream_args[@]}" "$installed/bin/overwatch" "$installed/bin/overwatch-desktop"
           python3 tests/linux.py "$RUNNER_TEMP/overwatch-linux"
           python3 tests/dns_health.py "$RUNNER_TEMP/overwatch-linux/bin/overwatch"
           sudo unshare --net sh tests/linux_icmp_namespace.sh /usr/bin:/bin:/usr/sbin:/sbin "$RUNNER_TEMP/overwatch-linux/bin/overwatch"
@@ -111,6 +154,6 @@ jobs:
           sha256sum "$archive"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Overwatch-linux-${{ matrix.arch }}
-          path: ${{ runner.temp }}/Overwatch-linux-${{ matrix.arch }}.tar.gz
+          name: ${{ env.ARCHIVE_NAME }}
+          path: ${{ runner.temp }}/${{ env.ARCHIVE_NAME }}.tar.gz
           if-no-files-found: error

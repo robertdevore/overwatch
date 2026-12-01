@@ -95,6 +95,8 @@ Run `scripts/package-linux PATH.tar.gz` with a native Kujo runtime on `PATH` and
 
 The optimized stream-enabled x86-64 headless bundle was qualified on Debian 12. Its bundled Kujo runtime uses the system OpenSSL 3 and zlib libraries. See the [Linux package qualification receipt](../artifacts/linux-stream-package.json) for the runtime and archive hashes and the checks performed.
 
+To qualify a stream-enabled bundle on the hosted x64 and ARM64 runners, choose **Run workflow** under **Linux network qualification** and enable **stream**. That mode builds the pinned Kujo source with the locked dependencies and requires authenticated live events in the API, installed headless launcher, and installed WebKitGTK desktop. The successful archives have a `-stream` suffix. Ordinary pushes still exercise the released runtime.
+
 Extract the archive for your architecture and run the included installer with your regular user account. It uses GNU coreutils and prints the installed command path. The default application directory is `$XDG_DATA_HOME/overwatch` or `$HOME/.local/share/overwatch`. Pass a destination as an optional argument to choose another directory.
 
 ```sh
