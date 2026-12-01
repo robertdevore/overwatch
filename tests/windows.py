@@ -14,10 +14,12 @@ import urllib.error
 import urllib.request
 
 from recovery import wait_until
+from dns_health import Handler, Resolver, running_resolver, verify_windows_dns
 
 
 def verify(launcher):
-    with tempfile.TemporaryDirectory(prefix="Overwatch windows check ") as folder:
+    with tempfile.TemporaryDirectory(prefix="Overwatch windows check ") as folder, \
+            running_resolver(Resolver(("127.0.0.1", 0), Handler)) as dns:
         root = Path(folder)
         state = root / "private state"
         with socket.socket() as reserve:
@@ -45,6 +47,8 @@ def verify(launcher):
                 "requirement": "Windows workstation resource adapter"} in capability["features"]
         assert {"label": "Authorized ICMP echo checks", "status": "experimental",
                 "requirement": "Windows IP Helper adapter and explicit target authorization"} in capability["features"]
+        assert {"label": "Authorized DNS resolution checks", "status": "experimental",
+                "requirement": "Windows workstation adapter and explicit resolver authorization"} in capability["features"]
         key_path = state / "dashboard-key"
         assert "auth-init first" in cli("start", success=False)[1]
         reported, stderr = cli("auth-init")
@@ -55,6 +59,7 @@ def verify(launcher):
         cli("auth-init", success=False)
         assert key_path.read_text().strip() == key
         resource_command = [str(launcher.parent / ".build" / "workstation.exe"), "resources"]
+        verify_windows_dns(resource_command[0])
         denied = subprocess.run([resource_command[0], "icmp-health", "127.255.255.255", "3"], timeout=5,
                                 capture_output=True, check=False)
         assert denied.returncode == 64 and not denied.stdout
@@ -230,6 +235,14 @@ def verify(launcher):
                 request("api/v1/icmp-health?source=synthetic", 400, authorized=True)
                 request("api/v1/icmp-health", 405, authorized=True, body=b'{}')
                 assert request("api/v1/icmp-health", 200, authorized=True)["probe"] is None
+                request("api/v1/dns-health", 401)
+                request("api/v1/dns-health?source=synthetic", 400, authorized=True)
+                request("api/v1/dns-health", 405, authorized=True, body=b'{}')
+                assert request("api/v1/dns-health", 200, authorized=True)["probe"] is None
+                assert not dns.requests
+                cli("dns-health", "authorize", "127.0.0.1", str(dns.server_address[1]), "ready.example.", "A")
+                dns_profile = json.loads(cli("dns-health")[0])["probe"]
+                assert dns_profile["last_state"] is None
                 cli("icmp-health", "authorize", "224.0.0.1", "3", success=False)
                 cli("icmp-health", "authorize", "fe80::1%Ethernet", "3", success=False)
                 cli("icmp-health", "authorize", "fe80::1%4294967296", "3", success=False)
@@ -247,7 +260,8 @@ def verify(launcher):
                 def local_rows():
                     with closing(sqlite3.connect(state / "overwatch.sqlite")) as db:
                         return db.execute("SELECT subject,metric,value FROM observations WHERE source='local' "
-                                          "AND metric NOT IN ('icmp_latency','icmp_loss') ORDER BY seq").fetchall()
+                                          "AND metric NOT IN ('icmp_latency','icmp_loss','dns_resolution','dns_latency') "
+                                          "ORDER BY seq").fetchall()
 
                 initial = local_rows()
                 assert {metric for _, metric, _ in initial} == {"interface_state", "interfaces_up"}
@@ -279,6 +293,18 @@ def verify(launcher):
 
                         ipv4_metrics = wait_until(lambda: echo_result(ipv4), timeout=20)
                         assert ipv4_metrics["icmp_loss"] == 0 and ipv4_metrics["icmp_latency"] >= 0, ipv4_metrics
+                        dns_reading = request("api/v1/dns-health", 200, authorized=True)["probe"]
+                        assert dns_reading["last_state"] == 1 and dns_reading["series"] == dns_profile["series"]
+                        assert dns.requests
+                        with closing(sqlite3.connect(state / "overwatch.sqlite")) as db:
+                            samples = db.execute("SELECT metric,payload FROM observations WHERE subject=?",
+                                                 (dns_profile["series"],)).fetchall()
+                        assert {metric for metric, _ in samples} == {"dns_resolution", "dns_latency"}
+                        assert all(not any(value in payload for value in ("ready.example", "127.0.0.1", "192.0.2.27"))
+                                   for _, payload in samples)
+                        cli("dns-health", "disable")
+                        assert request("api/v1/dns-health", 200, authorized=True)["probe"] is None
+                        print("Windows scheduled DNS health and authenticated history passed")
                         cli("icmp-health", "authorize", "::1", "5")
                         ipv6 = json.loads(cli("icmp-health")[0])["probe"]
                         assert ipv6["series"] != ipv4["series"]

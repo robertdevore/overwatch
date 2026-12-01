@@ -7,7 +7,7 @@ if (!$IsWindows) { throw 'Use ./overwatch on this platform.' }
 $command = if ($args.Count) { $args[0] } else { 'help' }
 $cliCommands = @('version', 'capabilities', 'init', 'status', 'demo', 'observations', 'verify',
     'diagnostics', 'radio-replay', 'timeline', 'synthetic-report', 'network-configuration', 'network-routes',
-    'dns-configuration', 'module-interfaces', 'module', 'module-interface', 'icmp-health', 'availability', 'availability-disable')
+    'dns-configuration', 'module-interfaces', 'module', 'module-interface', 'icmp-health', 'dns-health', 'availability', 'availability-disable')
 if ($command -eq 'help') {
     'Overwatch Windows headless preview'
     'auth-init | start | dashboard | init | demo | status | verify | capabilities | diagnostics | version'
@@ -15,6 +15,7 @@ if ($command -eq 'help') {
     'network-configuration | network-routes | dns-configuration | module-interfaces network'
     'module network enable|disable SECONDS | module-interface network auto|if-INDEX | collect [once]'
     'icmp-health | icmp-health authorize TARGET_IP REQUESTS | icmp-health disable'
+    'dns-health | dns-health authorize RESOLVER_IP PORT ABSOLUTE_NAME A|AAAA | dns-health disable'
     'availability | availability icmp SERIES COUNT RANK | availability-disable icmp SERIES'
     exit 0
 }

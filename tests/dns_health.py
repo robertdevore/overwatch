@@ -1,4 +1,5 @@
 """Exercise real DNS probes only against controlled loopback resolvers."""
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
@@ -19,35 +20,53 @@ def name_wire(name):
     return b"".join(bytes([len(label)]) + label.encode() for label in name.rstrip(".").split(".")) + b"\0"
 
 
+def response_for(data, mode):
+    end = data.index(b"\0", 12) + 1
+    question = data[12:end + 4]
+    responses = {
+        "resolved": (0, b"\xc0\x0c" + struct.pack("!HHIH", 1, 1, 30, 4) + socket.inet_aton("192.0.2.27"), 1),
+        "ipv6": (0, b"\xc0\x0c" + struct.pack("!HHIH", 28, 1, 30, 16)
+                 + socket.inet_pton(socket.AF_INET6, "2001:db8::27"), 1),
+        "missing": (3, b"", 0),
+        "empty": (0, b"", 0),
+        "refused": (5, b"", 0),
+        "truncated": (0x0200, b"", 0),
+        "other-question": (0, b"", 0),
+    }
+    alias = name_wire("alias.example.")
+    cname = b"\xc0\x0c" + struct.pack("!HHIH", 5, 1, 30, len(alias)) + alias
+    other = alias + struct.pack("!HHIH", 1, 1, 30, 4) + socket.inet_aton("192.0.2.27")
+    responses["unrelated"] = (0, other, 1)
+    responses["alias"] = (0, other + cname, 2)
+    if mode == "other-question":
+        question = name_wire("other.example.") + question[-4:]
+    code, answer, count = responses[mode]
+    return data[:2] + struct.pack("!HHHHH", 0x8180 | code, 1, count, 0, 0) + question + answer
+
+
 class Handler(socketserver.BaseRequestHandler):
     def handle(self):
         data, conn = self.request
         end = data.index(b"\0", 12) + 1
-        question = data[12:end + 4]
-        responses = {
-            "resolved": (0, b"\xc0\x0c" + struct.pack("!HHIH", 1, 1, 30, 4) + socket.inet_aton("192.0.2.27"), 1),
-            "ipv6": (0, b"\xc0\x0c" + struct.pack("!HHIH", 28, 1, 30, 16)
-                     + socket.inet_pton(socket.AF_INET6, "2001:db8::27"), 1),
-            "missing": (3, b"", 0),
-            "empty": (0, b"", 0),
-            "refused": (5, b"", 0),
-        }
-        alias = name_wire("alias.example.")
-        cname = b"\xc0\x0c" + struct.pack("!HHIH", 5, 1, 30, len(alias)) + alias
-        other = alias + struct.pack("!HHIH", 1, 1, 30, 4) + socket.inet_aton("192.0.2.27")
-        responses["unrelated"] = (0, other, 1)
-        responses["alias"] = (0, other + cname, 2)
-        mode = self.server.mode
-        self.server.requests.append(question)
+        self.server.requests.append(data[12:end + 4])
         self.server.received.set()
+        mode = self.server.mode
         if mode == "silence":
             return
         if mode == "held":
             self.server.release.wait(1)
             mode = "resolved"
-        code, answer, count = responses[mode]
-        response = data[:2] + struct.pack("!HHHHH", 0x8180 | code, 1, count, 0, 0) + question + answer
-        conn.sendto(response, self.client_address)
+        conn.sendto(response_for(data, mode), self.client_address)
+
+
+class TCPHandler(socketserver.StreamRequestHandler):
+    def handle(self):
+        self.connection.settimeout(4)
+        length, = struct.unpack("!H", self.rfile.read(2))
+        data = self.rfile.read(length)
+        self.server.requests.append(data)
+        response = response_for(data, "alias")
+        self.wfile.write(struct.pack("!H", len(response)) + response)
 
 
 class Resolver(socketserver.UDPServer):
@@ -63,6 +82,56 @@ class Resolver(socketserver.UDPServer):
 
 class IPv6Resolver(Resolver):
     address_family = socket.AF_INET6
+
+
+@contextmanager
+def running_resolver(server):
+    with server:
+        thread = server.serve()
+        try:
+            yield server
+        finally:
+            server.shutdown()
+            thread.join(timeout=2)
+
+
+def verify_windows_dns(adapter):
+    name = "ready.example."
+
+    def resolve(resolver, record_type, mode, state):
+        host, port = resolver.server_address[:2]
+        resolver.mode = mode
+        result = subprocess.run([adapter, "dns-health", host, str(port), name, record_type],
+                                timeout=5, capture_output=True, text=True)
+        assert resolver.requests[-1] == name_wire(name) + struct.pack("!HH", 1 if record_type == "A" else 28, 1)
+        if state is None:
+            assert result.returncode != 0 and not result.stdout, (mode, result)
+            return
+        assert result.returncode == 0, (mode, result)
+        sample = json.loads(result.stdout)
+        assert sample["state"] == state, (mode, sample)
+        if state == 0:
+            assert sample["latency"] is None
+        else:
+            assert 0 <= sample["latency"] <= 2500
+
+    with running_resolver(Resolver(("127.0.0.1", 0), Handler)) as ipv4, \
+            running_resolver(IPv6Resolver(("::1", 0), Handler)) as ipv6:
+        for mode, state in (("resolved", 1), ("alias", 1), ("unrelated", 3), ("missing", 2), ("empty", 3),
+                            ("refused", 4), ("silence", 0), ("other-question", None)):
+            resolve(ipv4, "A", mode, state)
+        resolve(ipv6, "AAAA", "ipv6", 1)
+        with socketserver.TCPServer(ipv4.server_address, TCPHandler) as tcp:
+            tcp.requests = []
+            thread = threading.Thread(target=tcp.serve_forever, daemon=True)
+            thread.start()
+            try:
+                resolve(ipv4, "A", "truncated", 1)
+                assert len(tcp.requests) == 1 and tcp.requests[0][12:] == ipv4.requests[-1]
+            finally:
+                tcp.shutdown()
+                thread.join(timeout=2)
+    print("Windows direct DNS checked answer, alias, empty, error, timeout, question match and TCP fallback")
 
 
 def main():

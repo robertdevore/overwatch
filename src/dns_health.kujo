@@ -134,13 +134,17 @@ func run_dns_probe(profile) {
     if !valid_probe(address,port,name,record_type) {
         return {}
     }
-    command := ["/usr/bin/dig"]
-    if read_platform_capabilities()["platform"]=="linux" {
-        command = append(command,"-r")
-    }
-    for argument in [unicast_probe_transport(address),"@"+address,"-p",to_string(port),
-        "-q",name,"-t",record_type,"+time=1","+tries=1","+nosearch","+noedns","+noall","+comments","+answer","+stats"] {
-        command = append(command,argument)
+    windows := env("OVERWATCH_NATIVE_PLATFORM")=="windows-x64-preview"
+    command := ["./.build/workstation.exe","dns-health",address,to_string(port),name,record_type]
+    if !windows {
+        command = ["/usr/bin/dig"]
+        if read_platform_capabilities()["platform"]=="linux" {
+            command = append(command,"-r")
+        }
+        for argument in [unicast_probe_transport(address),"@"+address,"-p",to_string(port),
+            "-q",name,"-t",record_type,"+time=1","+tries=1","+nosearch","+noedns","+noall","+comments","+answer","+stats"] {
+            command = append(command,argument)
+        }
     }
     result := null
     try {
@@ -155,6 +159,19 @@ func run_dns_probe(profile) {
         return {"state":0,"latency":null}
     }
     if !result.success {
+        return {}
+    }
+    if windows {
+        reply := parse_json(result.stdout)
+        if type(reply)!="dict" || len(reply)!=2 || has_key(reply,"latency")==0 ||
+            type(reply["state"])!="int" || reply["state"]<0 || reply["state"]>4 {
+            return {}
+        }
+        latency := reply["latency"]
+        if (reply["state"]==0 && type(latency)=="null") ||
+            (reply["state"]>0 && type(latency)=="int" && latency>=0 && latency<=2500) {
+            return reply
+        }
         return {}
     }
     return parse_dns_reply(result.stdout,name,record_type)

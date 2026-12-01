@@ -17,7 +17,6 @@ if failed(db) || !migrate(db) {
     exit(1)
 }
 
-windows := env("OVERWATCH_NATIVE_PLATFORM")=="windows-x64-preview"
 
 func poll(db,previous,continuous) {
     history := previous
@@ -64,7 +63,7 @@ func poll(db,previous,continuous) {
             }
             if continuous {
                 history = poll_configuration_history(db,history,claim[0])
-                if !windows && !poll_dns_health(db,claim[0]["last_attempt"]) {
+                if !poll_dns_health(db,claim[0]["last_attempt"]) {
                     record_operational_event(db,"OW-DNS-PROBE","network")
                 }
                 if !poll_icmp_health(db,claim[0]["last_attempt"]) {

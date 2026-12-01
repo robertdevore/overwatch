@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/windows.yml'
       - 'adapters/windows.c'
+      - 'adapters/windows_dns.c'
       - 'adapters/windows_icmp.c'
       - 'adapters/windows_resources.c'
       - 'adapters/windows_supervisor.c'
@@ -15,6 +16,7 @@ on:
       - 'scripts/package-windows.ps1'
       - 'src/**'
       - 'tests/windows.py'
+      - 'tests/dns_health.py'
       - 'ui/**'
   workflow_dispatch:
 
