@@ -59,6 +59,7 @@ jobs:
           python3 tests/linux.py
           python3 tests/dns_health.py
           sudo unshare --net sh tests/linux_icmp_namespace.sh "$PATH" ./overwatch
+          sudo unshare --mount --net --propagation private sh tests/linux_network_link.sh "$PATH" ./overwatch
       - name: Package and qualify the Linux archive
         run: |
           archive="$RUNNER_TEMP/Overwatch-linux-${{ matrix.arch }}.tar.gz"
@@ -67,6 +68,7 @@ jobs:
           python3 tests/linux.py "$RUNNER_TEMP/overwatch-linux"
           python3 tests/dns_health.py "$RUNNER_TEMP/overwatch-linux/bin/overwatch"
           sudo unshare --net sh tests/linux_icmp_namespace.sh /usr/bin:/bin:/usr/sbin:/sbin "$RUNNER_TEMP/overwatch-linux/bin/overwatch"
+          sudo unshare --mount --net --propagation private sh tests/linux_network_link.sh /usr/bin:/bin:/usr/sbin:/sbin "$RUNNER_TEMP/overwatch-linux/bin/overwatch"
           sha256sum "$archive"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
