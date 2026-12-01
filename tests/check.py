@@ -511,7 +511,8 @@ def main():
         from_future = root / "future.sqlite"
         shutil.copyfile(backup, from_future)
         with sqlite3.connect(from_future) as database:
-            database.execute("PRAGMA user_version=30")
+            current_version = database.execute("PRAGMA user_version").fetchone()[0]
+            database.execute(f"PRAGMA user_version={current_version + 1}")
         unsupported = dict(env, OVERWATCH_STATE=str(root / "unsupported"))
         run(unsupported, APP, "restore", from_future, ok=False)
         assert not Path(unsupported["OVERWATCH_STATE"]).exists()
