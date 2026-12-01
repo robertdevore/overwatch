@@ -58,7 +58,7 @@ static int receive_tcp(SOCKET connection, const char *request, int size, union d
     if (result > 0) result = transfer_socket(connection, frame, 2, false);
     if (result <= 0) return result;
     int length = ((unsigned char)frame[0] << 8) | (unsigned char)frame[1];
-    if (length < header_size) return 1; /* A short frame is malformed, not a timeout. */
+    if (length < header_size) return 1; /* The DNS header is required. */
     result = transfer_socket(connection, response->bytes, length, false);
     return result > 0 ? length : result;
 }
@@ -67,7 +67,10 @@ static int receive_tcp(SOCKET connection, const char *request, int size, union d
 static int exchange(const SOCKADDR *resolver, int address_length, const char *request, int size,
                     union dns_message *response, bool stream) {
     SOCKET connection = socket(resolver->sa_family, stream ? SOCK_STREAM : SOCK_DGRAM, 0);
-    if (connection == INVALID_SOCKET) return -1;
+    if (connection == INVALID_SOCKET) {
+        fprintf(stderr, "DNS socket initialization failed (%d).\n", WSAGetLastError());
+        return -1;
+    }
     DWORD timeout = socket_wait_ms;
     int received = SOCKET_ERROR;
     if (setsockopt(connection, SOL_SOCKET, SO_RCVTIMEO, (const char *)&timeout, sizeof(timeout)) == 0 &&
@@ -84,6 +87,7 @@ static int exchange(const SOCKADDR *resolver, int address_length, const char *re
     if (received > 0) return received;
     if (received == SOCKET_ERROR &&
         (error == WSAETIMEDOUT || error == WSAECONNRESET || error == WSAECONNREFUSED)) return 0;
+    if (received == SOCKET_ERROR) fprintf(stderr, "DNS socket exchange failed (%d).\n", error);
     return -1;
 }
 
@@ -137,7 +141,10 @@ static int reply_state(union dns_message *response, int length, int question_end
 static int probe(const SOCKADDR *resolver, int address_length, const char *name, WORD type) {
     char request[udp_limit] = {0};
     unsigned int random;
-    if (rand_s(&random) != 0) return 1;
+    if (rand_s(&random) != 0) {
+        fputs("DNS transaction identifier generation failed.\n", stderr);
+        return 1;
+    }
     request[0] = (char)(random >> 8);
     request[1] = (char)random;
     request[2] = 1; /* Recursion desired. */
@@ -206,8 +213,19 @@ int run_windows_dns(const char *address, const char *port, const char *name, con
     } else {
         return 64;
     }
+    /* Winsock provider paths use SystemRoot after the launcher clears the environment. */
+    wchar_t root[MAX_PATH];
+    UINT root_length = GetSystemWindowsDirectoryW(root, ARRAYSIZE(root));
+    if (root_length == 0 || root_length >= ARRAYSIZE(root) || !SetEnvironmentVariableW(L"SystemRoot", root)) {
+        fputs("Windows system directory unavailable.\n", stderr);
+        return 1;
+    }
     WSADATA winsock;
-    if (WSAStartup(MAKEWORD(2, 2), &winsock) != 0) return 1;
+    int startup = WSAStartup(MAKEWORD(2, 2), &winsock);
+    if (startup != 0) {
+        fprintf(stderr, "Winsock initialization failed (%d).\n", startup);
+        return 1;
+    }
     int result = probe((const SOCKADDR *)&resolver, address_length, name, type);
     WSACleanup();
     return result;
