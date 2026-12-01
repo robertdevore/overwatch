@@ -1608,6 +1608,11 @@ byId("operational-diagnostics").addEventListener("toggle", () => {
 
 const dashboardLayout = createDashboardLayout({ api, isUnlocked: () => Boolean(key), onChange: refresh });
 
+byId("skip-to-filters").addEventListener("click", event => {
+  event.preventDefault();
+  byId("view-filters").focus();
+});
+
 byId("dashboard-navigation").addEventListener("submit", event => {
   event.preventDefault();
   const destination = byId("dashboard-destination").value;
@@ -1698,10 +1703,13 @@ async function refresh() {
     } else {
       radioReplay.hide();
     }
+    const moveFocus = byId("workspace").hidden &&
+      (document.activeElement === document.body || byId("unlock").contains(document.activeElement));
     byId("workspace").hidden = false;
     byId("unlock").hidden = true;
     byId("lock").hidden = false;
-    byId("connection").textContent = "Connected";
+    if (byId("connection").textContent !== "Connected") byId("connection").textContent = "Connected";
+    if (moveFocus) byId("dashboard-destination").focus();
     byId("source-status").textContent = source === "synthetic" ? "Synthetic replay" : params.has("until") ? "Historical playback" : source === "sensor" ? "Enrolled sensors" : source === "router" ? "Router telemetry" : "Local measurements";
     byId("observation-count").textContent = readings.length;
     diagnosticsPanel.load(params, module);
@@ -1754,6 +1762,10 @@ async function refresh() {
     followLiveEvents();
   } catch (error) {
     if (generation === requestGeneration) {
+      if (byId("workspace").hidden) {
+        key = "";
+        if (document.activeElement === document.body || byId("unlock").contains(document.activeElement)) byId("key").focus();
+      }
       showError(error.message);
       activityView.clear("Observation activity is unavailable.");
       historyChart.clear("Measurement history is unavailable.");
@@ -1770,6 +1782,7 @@ async function refresh() {
 
 byId("unlock").addEventListener("submit", event => {
   event.preventDefault();
+  generation++;
   key = byId("key").value.trim();
   byId("key").value = "";
   initialView = true;

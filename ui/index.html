@@ -26,7 +26,7 @@
 </header>
 <main>
   <section class="intro">
-    <div><h1>Command Center</h1><p>Wireless activity, equipment and infrastructure health</p></div>
+    <div><h1 tabindex="-1">Command Center</h1><p>Wireless activity, equipment and infrastructure health</p></div>
     <form id="unlock">
       <label for="key">Dashboard key</label>
       <div class="inline"><input type="password" id="key" required minlength="64" maxlength="64" spellcheck="false" autocomplete="off">
@@ -36,6 +36,7 @@
   </section>
   <p id="error" role="alert" hidden></p>
   <div id="workspace" hidden>
+    <a class="skip-link" id="skip-to-filters" href="#view-filters">Skip to observation filters</a>
     <p id="read-only-dashboard" class="note" hidden>Read-only dashboard. Use PowerShell to configure Network collection and health probes.</p>
     <nav class="workspace-navigation" aria-label="Command center navigation">
       <form id="dashboard-navigation" class="inline">
@@ -53,7 +54,7 @@
       <button id="dashboard-settings" class="secondary" type="button" data-dashboard-write>Layout settings</button>
       <p id="dashboard-navigation-status" class="note" role="status" hidden></p>
     </nav>
-    <nav class="filters" aria-label="Observation filters">
+    <nav class="filters" id="view-filters" aria-label="Observation filters" tabindex="-1">
       <div><label for="source">Source</label>
       <select id="source"><option value="local">Live workstation</option><option value="synthetic">Synthetic replay</option><option value="sensor">Enrolled sensors</option><option value="router">Router telemetry</option></select></div>
       <div><label for="module">Module</label>
@@ -383,9 +384,9 @@
   <p id="asset-status" class="note" role="status"></p>
   <div id="asset-content"></div>
 </dialog>
-<dialog id="evidence">
+<dialog id="evidence" aria-labelledby="evidence-title">
   <form method="dialog"><button class="secondary">Close</button></form>
-  <h2>Evidence record</h2>
+  <h2 id="evidence-title">Evidence record</h2>
   <pre id="evidence-body"></pre>
 </dialog>
 </body>

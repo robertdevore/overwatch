@@ -221,7 +221,7 @@ function createDashboardLayout({ api, isUnlocked, onChange }) {
     pendingJump = undefined;
     const panel = panels.get(destination);
     if (!panel) {
-      document.querySelector(".intro h1").scrollIntoView({ block: "start" });
+      document.querySelector(".intro h1").focus();
       return;
     }
     if (panel.hidden) {
@@ -232,7 +232,7 @@ function createDashboardLayout({ api, isUnlocked, onChange }) {
     panel.classList.remove("layout-hidden", "layout-collapsed");
     if (panel.tagName === "DETAILS") panel.open = true;
     const target = panel.querySelector("summary, h2");
-    target.tabIndex = 0;
+    if (target.tagName !== "SUMMARY") target.tabIndex = -1;
     target.focus({ preventScroll: true });
     const reduceMotion = current.motion === "reduced" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     panel.scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" });
