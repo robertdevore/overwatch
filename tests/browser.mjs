@@ -75,6 +75,8 @@ dashboard: try {
   await call("Input.dispatchKeyEvent", { type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9, modifiers: 8 });
   assert.equal(await evaluate('document.activeElement.id'), "skip-to-filters");
   assert.equal(await evaluate('document.activeElement.getBoundingClientRect().top >= 0'), true);
+  assert.equal(await evaluate('getComputedStyle(document.activeElement).outlineStyle'), "solid");
+  assert.equal(await evaluate('getComputedStyle(document.activeElement).outlineWidth'), "2px");
   await call("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" });
   await call("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
   await until(() => evaluate('document.activeElement.id === "view-filters"'));
@@ -84,6 +86,22 @@ dashboard: try {
   assert.equal(await evaluate('document.activeElement.id'), "source");
   await evaluate('document.getElementById("dashboard-navigation").requestSubmit()');
   assert.equal(await evaluate('document.activeElement.tagName'), "H1");
+  await call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  await evaluate(`{
+    const panel = document.getElementById("topology-tools");
+    const scrollIntoView = panel.scrollIntoView;
+    panel.scrollIntoView = function (options) {
+      window.networkJumpMotion = options.behavior;
+      return scrollIntoView.call(this, options);
+    };
+    document.getElementById("dashboard-destination").value = panel.id;
+    document.getElementById("dashboard-navigation").requestSubmit();
+  }`);
+  await until(() => evaluate('typeof window.networkJumpMotion === "string"'));
+  assert.equal(await evaluate('window.networkJumpMotion'), "auto");
+  assert.equal(await evaluate('document.activeElement === document.querySelector("#topology-tools > summary")'), true);
+  await evaluate('delete document.getElementById("topology-tools").scrollIntoView; document.getElementById("topology-tools").open = false; document.getElementById("dashboard-destination").value = "workspace"; document.getElementById("dashboard-navigation").requestSubmit()');
+  await call("Emulation.setEmulatedMedia", { features: [] });
   if (dashboardMode === "read-only") {
     assert.equal(await evaluate('document.documentElement.dataset.dashboardAccess'), "read-only");
     assert.match(await evaluate('document.getElementById("read-only-dashboard").innerText'), /PowerShell/);
