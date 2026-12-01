@@ -579,7 +579,7 @@ dashboard: try {
   assert.deepEqual(overflow, []);
   assert.equal(await evaluate('document.documentElement.scrollWidth <= 390'), true);
   await evaluate('document.getElementById("lock").click()');
-  assert.equal(await evaluate('document.querySelector("#radio-bin-table tbody").rows.length'), 0);
+  assert.equal(await evaluate('!document.querySelector("#radio-bin-table tbody").rows.length && !document.getElementById("radio-bin-reference").textContent'), true);
   assert.equal(await evaluate('document.getElementById("workspace").hidden'), true);
   assert.equal(await evaluate('document.getElementById("retention-module").options.length'), 0);
   assert.equal(await evaluate('document.getElementById("evidence-body").textContent'), "");

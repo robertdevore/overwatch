@@ -16,6 +16,7 @@ const radioReplay = (() => {
   const thresholdInput = get("radio-threshold");
   const binValues = get("radio-bin-values");
   const binTable = get("radio-bin-table");
+  const binReference = get("radio-bin-reference");
   let data;
   let frames = [];
   let rawRange = [];
@@ -201,9 +202,8 @@ const radioReplay = (() => {
     const threshold = occupancy ? ` · Occupancy at or above ${activeThreshold} ${unit} across ${sampleCount} ${sampleCount === 1 ? "frame" : "frames"}` : "";
     binTable.caption.textContent = `${source} · ${timestamp}${threshold}`;
     get("radio-bin-power").textContent = `Power (${unit})`;
-    const reference = get("radio-bin-reference");
-    reference.hidden = !compare;
-    reference.textContent = compare ? `Reference (${unit}) · ${referenceTimestamp}` : "";
+    binReference.hidden = !compare;
+    binReference.textContent = compare ? `Reference (${unit}) · ${referenceTimestamp}` : "";
     get("radio-bin-occupancy").hidden = !occupancy;
     const rows = values.map((power, index) => {
       const row = document.createElement("tr");
@@ -381,6 +381,7 @@ const radioReplay = (() => {
   function clearBinTable() {
     binTableState = undefined;
     binTable.caption.textContent = "";
+    binReference.textContent = "";
     binTable.tBodies[0].replaceChildren();
   }
 
