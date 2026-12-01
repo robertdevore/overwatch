@@ -6,19 +6,25 @@ test "$(readlink /proc/self/ns/net)" != "$(readlink /proc/1/ns/net)"
 test "$(readlink /proc/self/ns/mnt)" != "$(readlink /proc/1/ns/mnt)"
 test -n "${SUDO_USER:-}"
 scratch=$(mktemp -d)
-peer=ow-health-peer
+peer=ow-health-peer-$$
 resolver=
 created_run_dir=
+mounted=
+peer_added=
 cleanup() {
     if [ -n "$resolver" ]; then
         kill "$resolver" 2>/dev/null || :
         wait "$resolver" 2>/dev/null || :
     fi
-    for pid in $(ip netns pids "$peer" 2>/dev/null || :); do
-        kill "$pid" 2>/dev/null || :
-    done
-    ip netns del "$peer" 2>/dev/null || :
-    umount /run/netns 2>/dev/null || :
+    if [ -n "$peer_added" ]; then
+        for pid in $(ip netns pids "$peer" 2>/dev/null || :); do
+            kill "$pid" 2>/dev/null || :
+        done
+        ip netns del "$peer" 2>/dev/null || :
+    fi
+    if [ -n "$mounted" ]; then
+        umount /run/netns 2>/dev/null || :
+    fi
     if [ -n "$created_run_dir" ]; then
         rmdir /run/netns 2>/dev/null || :
     fi
@@ -34,7 +40,9 @@ if [ ! -d /run/netns ]; then
 fi
 mkdir "$scratch/netns"
 mount --bind "$scratch/netns" /run/netns
+mounted=1
 ip netns add "$peer"
+peer_added=1
 ip link set lo up
 ip link add ow-health0 type veth peer name ow-health1
 ip link set ow-health1 netns "$peer"
