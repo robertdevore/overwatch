@@ -40,7 +40,7 @@ def verify(archive):
                        settings=dict(os.environ, OVERWATCH_TEST_TASK=name))
 
         def task_info(name):
-            return json.loads(schedule(name, """
+            return json.loads(schedule(name, r"""
                 $task = Get-ScheduledTask -TaskName $env:OVERWATCH_TEST_TASK -TaskPath '\'
                 $info = $task | Get-ScheduledTaskInfo
                 @{
