@@ -70,7 +70,7 @@ def verify(launcher):
             return network, gateway if gateway is not None and not gateway.is_unspecified else None, interface
 
         route_query = (
-            "Get-NetRoute -PolicyStore ActiveStore | Select-Object DestinationPrefix,NextHop,InterfaceIndex | "
+            "Get-NetRoute -PolicyStore ActiveStore | Select-Object DestinationPrefix,NextHop,InterfaceIndex,RouteMetric | "
             "ConvertTo-Json -AsArray -Compress"
         )
         os_routes = json.loads(subprocess.check_output(
@@ -85,11 +85,29 @@ def verify(launcher):
         assert any(network.prefixlen > 0 and gateway is None for network, gateway, _ in matched_routes)
         assert all(row["state"] in ("active", "inactive") for row in routes["routes"])
         print("Windows route rows independently matched for IPv4, IPv6, default gateway and on-link entries")
+        metric_query = (
+            "Get-NetIPInterface -PolicyStore ActiveStore | Select-Object InterfaceIndex,InterfaceMetric,"
+            "@{Name='Family';Expression={[int]$_.AddressFamily}} | ConvertTo-Json -AsArray -Compress"
+        )
+        os_metrics = json.loads(subprocess.check_output(
+            ["pwsh", "-NoProfile", "-NonInteractive", "-Command", metric_query], text=True, timeout=15))
+        metrics = {(f'if-{row["InterfaceIndex"]}', {2: 4, 23: 6}[row["Family"]]): row["InterfaceMetric"]
+                   for row in os_metrics if row["Family"] in (2, 23)}
+        running = {row["name"] for row in snapshot["interfaces"] if row["link"] == "running"}
+        defaults = {}
+        for row in os_routes:
+            key = route_key(row["DestinationPrefix"], row["NextHop"], f'if-{row["InterfaceIndex"]}')
+            network, _, interface = key
+            metric = metrics.get((interface, network.version))
+            if network.prefixlen == 0 and interface in running and metric is not None:
+                defaults[key] = row["RouteMetric"] + metric
         assert snapshot["gateways"]
         for gateway in snapshot["gateways"]:
             address = ipaddress.ip_address(gateway["address"])
             unspecified = "0.0.0.0/0" if address.version == 4 else "::/0"
-            assert route_key(unspecified, str(address), gateway["interface"]) in matched_routes
+            key = route_key(unspecified, str(address), gateway["interface"])
+            assert key in matched_routes and key in defaults
+            assert defaults[key] == min(score for route, score in defaults.items() if route[0].version == address.version)
         dns_query = (
             "Get-DnsClientServerAddress | Select-Object InterfaceIndex,ServerAddresses | "
             "ConvertTo-Json -AsArray -Compress"
@@ -101,7 +119,7 @@ def verify(launcher):
             return ipaddress.ip_address(value.split("%", 1)[0])
 
         expected_dns = {(f'if-{row["InterfaceIndex"]}', ip(server))
-                        for row in os_dns for server in row["ServerAddresses"]}
+                        for row in os_dns for server in (row["ServerAddresses"] or [])}
         inspected_dns = {(row["interface"], ip(server)) for row in resolvers["resolvers"] for server in row["servers"]}
         assert inspected_dns & expected_dns
         assert all(row["scope"] == "interface" and row["interface"].startswith("if-") for row in resolvers["resolvers"])
