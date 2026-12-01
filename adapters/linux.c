@@ -15,6 +15,7 @@
 #include <time.h>
 
 bool write_linux_resources(void);
+void write_linux_routes(void);
 
 enum { max_interfaces = 32, max_addresses = 8 };
 
@@ -39,7 +40,7 @@ struct inventory {
     bool address_truncated;
 };
 
-static bool valid_name(const char *name) {
+bool valid_linux_interface_name(const char *name) {
     size_t length = strlen(name);
     return length > 0 && length < IF_NAMESIZE && length <= 15 &&
         strspn(name, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-") == length &&
@@ -80,7 +81,7 @@ static bool read_inventory(struct inventory *inventory, const char *selected) {
     if (getifaddrs(&list) != 0) return false;
     for (const struct ifaddrs *entry = list; entry; entry = entry->ifa_next) {
         const char *name = entry->ifa_name;
-        if (!name || !valid_name(name) || (entry->ifa_flags & IFF_LOOPBACK) ||
+        if (!name || !valid_linux_interface_name(name) || (entry->ifa_flags & IFF_LOOPBACK) ||
             (selected && strcmp(name, selected) != 0)) continue;
         struct interface *interface = find_interface(inventory, name);
         if (!interface) {
@@ -231,7 +232,7 @@ int main(int argc, char **argv) {
     bool poll = strcmp(mode, "network") == 0;
     bool discovery = strcmp(mode, "network-interfaces") == 0;
     bool configuration = strcmp(mode, "network-configuration") == 0;
-    if (selected && (!poll || !valid_name(selected))) return 64;
+    if (selected && (!poll || !valid_linux_interface_name(selected))) return 64;
     if (strcmp(mode, "capabilities") == 0) {
 #if defined(__x86_64__)
         const char *arch = "x86_64";
@@ -244,6 +245,10 @@ int main(int argc, char **argv) {
         return ferror(stdout) ? 1 : 0;
     }
     if (strcmp(mode, "resources") == 0) return write_linux_resources() ? 0 : 1;
+    if (strcmp(mode, "network-routes") == 0) {
+        write_linux_routes();
+        return ferror(stdout) ? 1 : 0;
+    }
     if (!poll && !discovery && !configuration) return 64;
 
     struct inventory inventory = {0};

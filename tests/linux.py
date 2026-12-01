@@ -26,7 +26,7 @@ def verify(root, launcher, native, env):
     architecture = {"aarch64": "arm64", "x86_64": "x86_64"}[platform.machine()]
     assert caps["platform"] == "linux" and caps["architecture"] == architecture and caps["native_adapter"] == "ready"
     experimental = {row["label"] for row in caps["features"] if row["status"] == "experimental"}
-    assert experimental == {"Passive interface state and throughput", "Resource sampling"}
+    assert experimental == {"Passive interface state and throughput", "Local routing table", "Resource sampling"}
     assert all(row["status"] == "unsupported" for row in caps["features"] if row["label"] not in experimental)
     state = Path(env["OVERWATCH_STATE"])
     assert not (state / "overwatch.sqlite").exists()
@@ -47,6 +47,11 @@ def verify(root, launcher, native, env):
     assert {row["name"] for row in snapshot["interfaces"]} == system_names
     assert any(entry["prefix_length"] is not None for row in snapshot["interfaces"] for entry in row["addresses"])
     assert not snapshot["gateways"] and not snapshot["dns_servers"]
+    routes = cli("network-routes")
+    assert routes["status"] == "ready" and routes["routes"]
+    assert all(row["interface"] in system_names or row["interface"] in (None, "lo") for row in routes["routes"])
+    assert any(row["prefix_length"] == 0 and row["gateway"] for row in routes["routes"])
+    assert not (state / "overwatch.sqlite").exists()
     native_poll = adapter("network")
     counters = native_poll["counters"]
     assert native_poll["rows"][0]["value"] == len(counters["interfaces"])
@@ -109,6 +114,24 @@ def verify(root, launcher, native, env):
                 assert error.code == 401
             else:
                 raise AssertionError("Linux diagnostics accepted an unauthenticated request")
+            route_url = f"http://127.0.0.1:{port}/api/v1/network-routes"
+            for url, provided_key, expected_status in [
+                (route_url, None, 401),
+                (route_url + "?source=synthetic", key, 400),
+                (route_url + "?since=1", key, 400),
+            ]:
+                route_req = urllib.request.Request(url, headers={"X-Overwatch-Key": provided_key} if provided_key else {})
+                try:
+                    urllib.request.urlopen(route_req, timeout=3)
+                except urllib.error.HTTPError as error:
+                    assert error.code == expected_status
+                else:
+                    raise AssertionError(f"Linux route access should have returned {expected_status}")
+            route_req = urllib.request.Request(route_url, headers={"X-Overwatch-Key": key})
+            with urllib.request.urlopen(route_req, timeout=3) as response:
+                assert response.headers["Cache-Control"] == "no-store"
+                assert json.load(response) == routes
+            assert cli("verify")["verified"] == 6
         finally:
             app.terminate()
             app.wait(timeout=17)

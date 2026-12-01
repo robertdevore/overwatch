@@ -51,7 +51,7 @@ Use `./overwatch network-configuration` to view current macOS link flags, addres
 
 Turn redacted change history on or off with `./overwatch network-configuration-history on` or `./overwatch network-configuration-history off`. An enabled Network module and the continuous collector are required.
 
-Use `./overwatch network-routes` or open **Routing table** within **Local network configuration** to inspect the active host routing table.
+Use `./overwatch network-routes` or open **Routing table** within **Local network configuration** to inspect the current routing table. Linux exposes the main IPv4 and IPv6 routing table.
 
 Use `./overwatch dns-configuration` or open **DNS resolvers** within **Local network configuration** to view the local system's resolver settings.
 

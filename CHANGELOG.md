@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Linux Network diagnostics now show an experimental read-only IPv4 and IPv6 main routing table.
+
 - Linux diagnostics now report host and collector CPU, memory, and state filesystem capacity.
 
 - Added hosted Apple Silicon desktop and Linux ARM64 headless qualification with native distribution archives.

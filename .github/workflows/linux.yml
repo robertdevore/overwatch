@@ -45,6 +45,8 @@ jobs:
           "$runtime/kujo" --version
           printf '%s\n' "$runtime" >> "$GITHUB_PATH"
           command -v cc
+          command -v ip
+          command -v unshare
           if ! command -v sqlite3; then
             sudo apt-get update
             sudo apt-get install -y --no-install-recommends sqlite3
@@ -52,6 +54,7 @@ jobs:
       - name: Build and qualify the source checkout
         run: |
           ./scripts/build-native
+          sudo unshare --net python3 tests/linux_routes.py .build/workstation
           python3 tests/linux.py
       - name: Package and qualify the Linux archive
         run: |
