@@ -1,0 +1,33 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "a1d9442aba0c3786cf5f234f80a52d47dec8c610",
+  "implementation_commit": "a3ec26bca54b5f9a667eeb1ee5ad989ed627c302",
+  "qualified_commit": "7d8d635ae82b6ce4b7091b4e1b3348450d0fc309",
+  "host": "Intel MacBookPro16,1 with macOS 26.6.2",
+  "kujo": "1.10.0",
+  "schema": 32,
+  "checks": {
+    "consecutive_no_echo_opens_only_one_interrupt_and_reply_resolves": "pass",
+    "observation_gap_and_policy_pause_clear_pending_batches": "pass",
+    "rule_retirement_preserves_replay_evidence": "pass",
+    "scoped_network_matrix_counts_impairments_and_honors_cutoffs": "pass",
+    "schema_31_upgrade_preserves_legacy_rule_and_sequence": "pass",
+    "backup_and_restore_preserve_paused_icmp_policy": "pass",
+    "authenticated_rule_controls_and_chromium_workflow": "pass",
+    "intel_desktop_install_and_signed_archive": "pass"
+  },
+  "chromium_integration_wall_seconds": 160.245,
+  "desktop_install_wall_seconds": 29.52,
+  "local_archive": {
+    "name": "Overwatch-macOS-x86_64-icmp-availability.tar.gz",
+    "bytes": 20651708,
+    "sha256": "bf39bd37d8f224a7b049c858d8bf42c88e8c8d0398552c8dd8d3c353f990273d",
+    "verified_files": 84
+  },
+  "eval": {
+    "run_id": "eval-4e347d7f-7ce2-4cea-aaa6-e100c6b2e40e",
+    "passed": 13,
+    "failed": 0,
+    "verdict": "pass"
+  }
+}
