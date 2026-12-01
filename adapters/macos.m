@@ -9,6 +9,7 @@
 #import <CoreWLAN/CoreWLAN.h>
 #import <IOKit/IOKitLib.h>
 #import <SystemConfiguration/SystemConfiguration.h>
+#import "macos_bluetooth_window.h"
 #include <arpa/inet.h>
 #include <ifaddrs.h>
 #include <net/if.h>
@@ -33,23 +34,29 @@ static void appendWifi(NSMutableArray *rows, NSString *metric, NSString *unit, N
     [rows addObject:readingAt(@"wifi", metric, unit, value, timestamp)];
 }
 
-@interface BluetoothCounter : NSObject <CBCentralManagerDelegate>
+@interface BluetoothCounter : NSObject <CBCentralManagerDelegate> {
+@public
+    BluetoothWindow window;
+}
 @property CBCentralManager *manager;
 @property NSUInteger count;
-@property BOOL scanned;
 @property NSDictionary<NSUUID *, NSString *> *allowed;
 @property NSMutableDictionary<NSString *, NSDictionary *> *matched;
 @end
 
+static NSTimeInterval bluetoothUptime(void) {
+    return (NSTimeInterval)clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) / NSEC_PER_SEC;
+}
+
 @implementation BluetoothCounter
 - (void)centralManagerDidUpdateState:(CBCentralManager *)manager {
-    if (manager.state == CBManagerStatePoweredOn && !self.scanned) {
-        self.scanned = YES;
+    if (bluetoothWindowUpdate(&window, manager.state, bluetoothUptime())) {
         [manager scanForPeripheralsWithServices:nil options:nil];
     }
 }
 - (void)centralManager:(CBCentralManager *)manager didDiscoverPeripheral:(CBPeripheral *)peripheral
     advertisementData:(NSDictionary *)advertisementData RSSI:(NSNumber *)RSSI {
+    if (!bluetoothWindowAcceptsDiscovery(window, bluetoothUptime())) return;
     self.count++;
     NSString *equipment = self.allowed[peripheral.identifier];
     if (!equipment) return;
@@ -480,13 +487,24 @@ static NSDictionary *bluetooth(NSDictionary<NSUUID *, NSString *> *allowed) {
     BluetoothCounter *counter = [BluetoothCounter new];
     counter.allowed = allowed;
     counter.matched = [NSMutableDictionary dictionary];
+    counter->window = bluetoothWindow(bluetoothUptime());
     counter.manager = [[CBCentralManager alloc] initWithDelegate:counter queue:nil
         options:@{CBCentralManagerOptionShowPowerAlertKey: @NO}];
-    [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:4]];
-    if (!counter.scanned || counter.manager.state != CBManagerStatePoweredOn) {
-        return @{@"status": @"bluetooth-unavailable-or-permission-required", @"rows": @[], @"matches": @[]};
+    while (!counter->window.interrupted && counter->window.state != CBManagerStateUnsupported &&
+           counter->window.state != CBManagerStateUnauthorized) {
+        NSTimeInterval remaining = counter->window.deadline - bluetoothUptime();
+        if (remaining <= 0 || CFRunLoopRunInMode(kCFRunLoopDefaultMode, remaining, true) == kCFRunLoopRunFinished) break;
     }
-    [counter.manager stopScan];
+    NSString *status = bluetoothWindowStatus(counter->window, bluetoothUptime());
+    if ([status isEqualToString:@"ready"] && !counter.manager.isScanning) {
+        status = @"bluetooth-scan-incomplete";
+    }
+    if (counter.manager.isScanning && counter.manager.state == CBManagerStatePoweredOn) {
+        [counter.manager stopScan];
+    }
+    if (![status isEqualToString:@"ready"]) {
+        return @{@"status": status, @"rows": @[], @"matches": @[]};
+    }
     return @{@"status": @"ready", @"rows": @[reading(@"bluetooth", @"advertisements", @"count", counter.count)],
              @"matches": counter.matched.allValues};
 }

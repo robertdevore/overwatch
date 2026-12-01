@@ -1,0 +1,48 @@
+#pragma once
+
+#import <CoreBluetooth/CoreBluetooth.h>
+
+static const NSTimeInterval BluetoothStartupLimit = 2.0;
+static const NSTimeInterval BluetoothObservationDuration = 4.0;
+
+typedef struct {
+    NSTimeInterval deadline;
+    CBManagerState state;
+    BOOL observing;
+    BOOL interrupted;
+} BluetoothWindow;
+
+static inline BluetoothWindow bluetoothWindow(NSTimeInterval start) {
+    return (BluetoothWindow){ .deadline = start + BluetoothStartupLimit, .state = CBManagerStateUnknown };
+}
+
+// Return YES once, when an on-time powered-on transition starts the observation.
+static inline BOOL bluetoothWindowUpdate(BluetoothWindow *window, CBManagerState state, NSTimeInterval now) {
+    if (window->interrupted || now >= window->deadline) return NO;
+    window->state = state;
+    if (window->observing) {
+        if (state != CBManagerStatePoweredOn) window->interrupted = YES;
+        return NO;
+    }
+    if (state != CBManagerStatePoweredOn) return NO;
+    window->observing = YES;
+    window->deadline = now + BluetoothObservationDuration;
+    return YES;
+}
+
+static inline BOOL bluetoothWindowAcceptsDiscovery(BluetoothWindow window, NSTimeInterval now) {
+    return window.observing && !window.interrupted && now < window.deadline;
+}
+
+static inline NSString *bluetoothWindowStatus(BluetoothWindow window, NSTimeInterval now) {
+    if (window.observing && !window.interrupted && now >= window.deadline) return @"ready";
+    switch (window.state) {
+        case CBManagerStateResetting: return @"bluetooth-controller-resetting";
+        case CBManagerStateUnsupported: return @"bluetooth-unsupported";
+        case CBManagerStateUnauthorized: return @"bluetooth-permission-required";
+        case CBManagerStatePoweredOff: return @"bluetooth-powered-off";
+        case CBManagerStatePoweredOn: return @"bluetooth-scan-incomplete";
+        case CBManagerStateUnknown: return @"bluetooth-initialization-timeout";
+    }
+    return @"bluetooth-initialization-timeout";
+}

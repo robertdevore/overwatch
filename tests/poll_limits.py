@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import sqlite3
 import subprocess
 import tempfile
 
@@ -73,6 +74,24 @@ esac
         run("module-interface", "network", "auto")
         run("collect", "once")
         assert {row["subject"] for row in json.loads(run("observations"))} == {"workstation", "if-en7", "if-en9"}
+
+        run("module", "wifi", "disable", "15")
+        run("module", "network", "disable", "15")
+        for reported, rows, expected in (
+            ("bluetooth-controller-resetting", [], "bluetooth-controller-resetting"),
+            ("bluetooth-permission-required", [], "bluetooth-permission-required"),
+            ("bluetooth-powered-off", [], "bluetooth-powered-off"),
+            ("bluetooth-unavailable-or-permission-required", [], "bluetooth-unavailable-or-permission-required"),
+            ("bluetooth-initialization-timeout", ["partial"], "invalid-adapter-reading"),
+        ):
+            payload = json.dumps({"status": reported, "rows": rows, "matches": []})
+            native.write_text(f"#!/bin/sh\nprintf '%s\\n' '{payload}'\n")
+            with sqlite3.connect(root / "state/overwatch.sqlite") as db:
+                db.execute("UPDATE modules SET last_attempt=NULL WHERE id='bluetooth'")
+            run("collect", "once")
+            bluetooth = next(row for row in json.loads(run("status"))["modules"] if row["id"] == "bluetooth")
+            assert bluetooth["health"] == expected
+        assert all(row["module"] != "bluetooth" for row in json.loads(run("observations")))
     print("Overwatch isolated adapter poll limits and interface selection passed")
 
 

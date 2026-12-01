@@ -28,6 +28,8 @@ on:
       - 'tests/scheduled_sensor_diagnostics.py'
       - 'tests/scheduled_baseline.py'
       - 'tests/scheduled_asset_availability.py'
+      - 'tests/macos_bluetooth_window.m'
+      - 'tests/poll_limits.py'
       - 'tests/mixed_soak.py'
       - 'tests/soak_diagnostics.py'
       - 'tests/macos_sensor_service.py'
@@ -60,6 +62,11 @@ jobs:
           "$runtime/kujo" --version
           printf 'OVERWATCH_PACKAGE_KUJO=%s\n' "$runtime/kujo" >> "$GITHUB_ENV"
           printf '%s\n' "$runtime" >> "$GITHUB_PATH"
+      - name: Qualify Bluetooth timing and poll outcomes
+        run: |
+          clang -Wall -Wextra -Werror -fobjc-arc -framework Foundation -framework CoreBluetooth tests/macos_bluetooth_window.m -o "$RUNNER_TEMP/bluetooth-window"
+          "$RUNNER_TEMP/bluetooth-window"
+          python3 tests/poll_limits.py
       - name: Qualify backup and restore
         run: |
           python3 tests/config_validation.py
