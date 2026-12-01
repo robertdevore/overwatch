@@ -4,12 +4,13 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <iphlpapi.h>
+#include <netioapi.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-enum { max_interfaces = 32, max_addresses = 8, max_adapter_bytes = 1024 * 1024 };
+enum { max_interfaces = 32, max_addresses = 8, max_routes = 128, max_adapter_bytes = 1024 * 1024 };
 
 struct address {
     int family;
@@ -126,6 +127,68 @@ static void write_interfaces(const struct inventory *inventory, bool configurati
     puts("]}");
 }
 
+static const void *route_address(const SOCKADDR_INET *address) {
+    if (address->si_family == AF_INET) return &address->Ipv4.sin_addr;
+    if (address->si_family == AF_INET6) return &address->Ipv6.sin6_addr;
+    return NULL;
+}
+
+static bool write_route(const MIB_IPFORWARD_ROW2 *row, size_t emitted) {
+    const SOCKADDR_INET *destination = &row->DestinationPrefix.Prefix;
+    int family = destination->si_family;
+    unsigned int prefix = row->DestinationPrefix.PrefixLength;
+    const void *bytes = route_address(destination);
+    char address[INET6_ADDRSTRLEN];
+    if (!bytes || prefix > (family == AF_INET ? 32U : 128U) ||
+        !InetNtopA(family, bytes, address, sizeof(address))) return false;
+
+    const SOCKADDR_INET *hop = &row->NextHop;
+    const void *hop_bytes = route_address(hop);
+    if (hop->si_family != AF_UNSPEC && hop->si_family != family) return false;
+    const unsigned char zero[16] = {0};
+    bool has_gateway = hop_bytes && memcmp(hop_bytes, zero, family == AF_INET ? 4U : 16U) != 0;
+    char gateway[INET6_ADDRSTRLEN];
+    if (has_gateway && !InetNtopA(family, hop_bytes, gateway, sizeof(gateway))) return false;
+    bool zoned = family == AF_INET6 &&
+        (destination->Ipv6.sin6_scope_id != 0 || (has_gateway && hop->Ipv6.sin6_scope_id != 0));
+    printf("%s{\"family\":\"%s\",\"destination\":\"%s\",\"prefix_length\":%u,\"gateway\":",
+        emitted ? "," : "", family == AF_INET ? "IPv4" : "IPv6", address, prefix);
+    if (has_gateway) printf("\"%s\"", gateway);
+    else printf("null");
+    printf(",\"interface\":");
+    if (row->InterfaceIndex) printf("\"if-%lu\"", (unsigned long)row->InterfaceIndex);
+    else printf("null");
+    printf(",\"scoped\":%s,\"state\":\"%s\"}", zoned ? "true" : "false",
+        row->Immortal || row->ValidLifetime ? "active" : "inactive");
+    return true;
+}
+
+static void write_routes(void) {
+    MIB_IPFORWARD_TABLE2 *table = NULL;
+    DWORD status = GetIpForwardTable2(AF_UNSPEC, &table);
+    if (status == ERROR_NOT_FOUND) {
+        puts("{\"version\":1,\"status\":\"ready\",\"rows\":[],\"truncated\":false}");
+        return;
+    }
+    if (status != NO_ERROR || !table) {
+        puts("{\"version\":1,\"status\":\"route-query-failed\",\"rows\":[]}");
+        return;
+    }
+    printf("{\"version\":1,\"status\":\"ready\",\"rows\":[");
+    size_t emitted = 0;
+    bool truncated = false;
+    for (ULONG i = 0; i < table->NumEntries; i++) {
+        if (emitted == max_routes) {
+            truncated = true;
+            break;
+        }
+        if (write_route(&table->Table[i], emitted)) emitted++;
+        else truncated = true;
+    }
+    printf("],\"truncated\":%s}\n", truncated ? "true" : "false");
+    FreeMibTable(table);
+}
+
 int main(int argc, char **argv) {
     if (argc != 2) return 64;
     if (strcmp(argv[1], "capabilities") == 0) {
@@ -140,15 +203,17 @@ int main(int argc, char **argv) {
         return ferror(stdout) ? 1 : 0;
     }
     bool configuration = strcmp(argv[1], "network-configuration") == 0;
-    if (!configuration && strcmp(argv[1], "network-interfaces") != 0) return 64;
+    bool routes = strcmp(argv[1], "network-routes") == 0;
+    if (!configuration && !routes && strcmp(argv[1], "network-interfaces") != 0) return 64;
     WSADATA winsock;
-    struct inventory inventory = {0};
-    bool ready = WSAStartup(MAKEWORD(2, 2), &winsock) == 0;
-    if (ready) {
-        ready = read_inventory(&inventory);
-        WSACleanup();
+    if (WSAStartup(MAKEWORD(2, 2), &winsock) != 0) return 1;
+    if (routes) {
+        write_routes();
+    } else {
+        struct inventory inventory = {0};
+        if (read_inventory(&inventory)) write_interfaces(&inventory, configuration);
+        else puts("{\"version\":1,\"status\":\"interface-query-failed\",\"rows\":[]}");
     }
-    if (!ready) puts("{\"version\":1,\"status\":\"interface-query-failed\",\"rows\":[]}");
-    else write_interfaces(&inventory, configuration);
+    WSACleanup();
     return ferror(stdout) ? 1 : 0;
 }

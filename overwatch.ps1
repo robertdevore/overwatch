@@ -6,12 +6,12 @@ if (!$IsWindows) { throw 'Use ./overwatch on this platform.' }
 
 $command = if ($args.Count) { $args[0] } else { 'help' }
 $cliCommands = @('version', 'capabilities', 'init', 'status', 'demo', 'observations', 'verify',
-    'diagnostics', 'radio-replay', 'timeline', 'synthetic-report', 'network-configuration', 'module-interfaces')
+    'diagnostics', 'radio-replay', 'timeline', 'synthetic-report', 'network-configuration', 'network-routes', 'module-interfaces')
 if ($command -eq 'help') {
     'Overwatch Windows headless preview'
     'auth-init | dashboard | init | demo | status | verify | capabilities | diagnostics | version'
     'observations [module] | timeline SOURCE [SINCE UNTIL] | radio-replay | synthetic-report'
-    'network-configuration | module-interfaces network'
+    'network-configuration | network-routes | module-interfaces network'
     exit 0
 }
 if ($command -notin (@('auth-init', 'dashboard') + $cliCommands)) {

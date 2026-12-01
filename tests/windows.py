@@ -37,6 +37,8 @@ def verify(launcher):
         assert capability["native_adapter"] == "ready", capability
         assert {"label": "Local interface and address inspection", "status": "experimental",
                 "requirement": "Windows IP Helper adapter"} in capability["features"]
+        assert {"label": "Local routing table", "status": "experimental",
+                "requirement": "Windows IP Helper adapter"} in capability["features"]
         assert {feature["status"] for feature in capability["features"]} == {"experimental", "unsupported"}
         key_path = state / "dashboard-key"
         reported, stderr = cli("auth-init")
@@ -53,7 +55,31 @@ def verify(launcher):
         snapshot = json.loads(cli("network-configuration")[0])
         assert snapshot["status"] == "ready" and snapshot["configuration"] == "unavailable"
         assert snapshot["interfaces"] and not snapshot["truncated"]
+        routes = json.loads(cli("network-routes")[0])
+        assert routes["status"] == "ready" and 0 < len(routes["routes"]) <= 128
         assert not (state / "overwatch.sqlite").exists()
+
+        def route_key(prefix, next_hop, interface):
+            network = ipaddress.ip_network(prefix, strict=False)
+            gateway = ipaddress.ip_address(next_hop.split("%", 1)[0]) if next_hop else None
+            return network, gateway if gateway else None, interface
+
+        route_query = (
+            "Get-NetRoute -PolicyStore ActiveStore | Select-Object DestinationPrefix,NextHop,InterfaceIndex | "
+            "ConvertTo-Json -AsArray -Compress"
+        )
+        os_routes = json.loads(subprocess.check_output(
+            ["pwsh", "-NoProfile", "-NonInteractive", "-Command", route_query], text=True, timeout=15))
+        expected_routes = {route_key(row["DestinationPrefix"], row["NextHop"], f'if-{row["InterfaceIndex"]}')
+                           for row in os_routes}
+        read_routes = {route_key(f'{row["destination"]}/{row["prefix_length"]}', row["gateway"], row["interface"])
+                       for row in routes["routes"]}
+        matched_routes = read_routes & expected_routes
+        assert {network.version for network, _, _ in matched_routes} == {4, 6}
+        assert any(network.prefixlen == 0 and gateway for network, gateway, _ in matched_routes)
+        assert any(network.prefixlen > 0 and gateway is None for network, gateway, _ in matched_routes)
+        assert all(row["state"] in ("active", "inactive") for row in routes["routes"])
+        print("Windows route rows independently matched for IPv4, IPv6, default gateway and on-link entries")
         native_interfaces = {row["name"] for row in snapshot["interfaces"]}
         interface_query = (
             "Get-NetIPAddress | Select-Object InterfaceIndex,IPAddress,PrefixLength | ConvertTo-Json -AsArray -Compress"
@@ -115,6 +141,10 @@ def verify(launcher):
                 assert request("api/v1/observations?source=synthetic", 200, authorized=True)
                 request("api/v1/network-configuration", 401)
                 assert request("api/v1/network-configuration", 200, authorized=True) == snapshot
+                request("api/v1/network-routes", 401)
+                assert request("api/v1/network-routes", 200, authorized=True) == routes
+                request("api/v1/network-routes?source=synthetic", 400, authorized=True)
+                request("api/v1/network-routes?since=1", 400, authorized=True)
                 request("api/v1/network-configuration?source=synthetic", 400, authorized=True)
                 assert request("api/v1/dns-configuration", 200, authorized=True) == {"status": "resolver-state-unavailable"}
                 request("api/v1/dashboard-layouts", 401, body=b'{}')
