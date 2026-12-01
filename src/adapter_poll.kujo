@@ -49,7 +49,11 @@ export func configure_adapter_poll(db,module,timeout,output) {
 }
 
 export func run_native_poll(mode,options) {
-    return run_adapter(["./.build/workstation",mode],options)
+    binary := "./.build/workstation"
+    if env("OVERWATCH_NATIVE_PLATFORM")=="windows-x64-preview" {
+        binary = "./.build/workstation.exe"
+    }
+    return run_adapter([binary,mode],options)
 }
 
 export func run_selected_native_poll(mode,options,interface) {

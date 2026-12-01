@@ -5,6 +5,8 @@ on:
     branches: [main, 'codex/**']
     paths:
       - '.github/workflows/windows.yml'
+      - 'adapters/windows.c'
+      - 'scripts/build-windows.ps1'
       - 'fixtures/**'
       - 'overwatch.ps1'
       - 'scripts/package-windows.ps1'
@@ -46,6 +48,8 @@ jobs:
           "OVERWATCH_WINDOWS_KUJO=$($exe[0].FullName)" >> $env:GITHUB_ENV
           "OVERWATCH_WINDOWS_NOTICES=$runtime" >> $env:GITHUB_ENV
           $exe[0].DirectoryName >> $env:GITHUB_PATH
+      - name: Build the native Windows adapter
+        run: ./scripts/build-windows.ps1
       - name: Qualify the Windows source checkout
         run: python tests/windows.py ./overwatch.ps1
       - name: Package and qualify the Windows archive

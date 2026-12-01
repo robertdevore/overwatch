@@ -17,14 +17,17 @@ if ((& $runtimePath --version) -cne 'kujo 1.10.0' -or $LASTEXITCODE -ne 0) {
 }
 $noticePath = (Resolve-Path -LiteralPath $Notices).ProviderPath
 $project = Split-Path -Parent $PSScriptRoot
+$adapter = Join-Path $project '.build/workstation.exe'
+if (!(Test-Path -LiteralPath $adapter -PathType Leaf)) { throw 'Run scripts/build-windows.ps1 first.' }
 $parent = Split-Path -Parent $destinationPath
 $null = [IO.Directory]::CreateDirectory($parent)
 $stage = Join-Path $parent ".overwatch-package-$([Guid]::NewGuid().ToString('N'))"
 $bundle = Join-Path $stage 'overwatch-windows'
 try {
-    foreach ($folder in @('src', 'ui', 'fixtures', 'kujo-runtime-notices')) {
+    foreach ($folder in @('src', 'ui', 'fixtures', 'kujo-runtime-notices', '.build')) {
         $null = [IO.Directory]::CreateDirectory((Join-Path $bundle $folder))
     }
+    Copy-Item -LiteralPath $adapter -Destination (Join-Path $bundle '.build/workstation.exe')
     Copy-Item -LiteralPath $runtimePath -Destination (Join-Path $bundle 'kujo.exe')
     foreach ($name in @('overwatch.ps1', 'LICENSE')) {
         Copy-Item -LiteralPath (Join-Path $project $name) -Destination $bundle

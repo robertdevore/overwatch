@@ -1,5 +1,6 @@
 """Qualify the native Windows runtime, private state, and loopback dashboard."""
 from contextlib import closing
+import ipaddress
 import json
 import os
 from pathlib import Path
@@ -33,7 +34,9 @@ def verify(launcher):
         assert cli("version")[0] == "0.1.0"
         capability = json.loads(cli("capabilities")[0])
         assert capability["platform"] == "windows" and capability["architecture"] == "x86_64"
-        assert capability["native_adapter"] == "adapter-unavailable"
+        assert capability["native_adapter"] == "ready", capability
+        assert {"label": "Local interface and address inspection", "status": "experimental",
+                "requirement": "Windows IP Helper adapter"} in capability["features"]
         assert {feature["status"] for feature in capability["features"]} == {"experimental", "unsupported"}
         key_path = state / "dashboard-key"
         reported, stderr = cli("auth-init")
@@ -47,7 +50,31 @@ def verify(launcher):
         public.mkdir()
         assert "must be limited to its owner" in cli("init", success=False,
                                                       settings=dict(env, OVERWATCH_STATE=str(public)))[1]
+        snapshot = json.loads(cli("network-configuration")[0])
+        assert snapshot["status"] == "ready" and snapshot["configuration"] == "unavailable"
+        assert snapshot["interfaces"] and not snapshot["truncated"]
+        assert not (state / "overwatch.sqlite").exists()
+        native_interfaces = {row["name"] for row in snapshot["interfaces"]}
+        interface_query = (
+            "Get-NetIPAddress | Select-Object InterfaceIndex,IPAddress,PrefixLength | ConvertTo-Json -AsArray -Compress"
+        )
+        os_addresses = json.loads(subprocess.check_output(
+            ["pwsh", "-NoProfile", "-NonInteractive", "-Command", interface_query], text=True, timeout=15))
+        expected = {(f'if-{row["InterfaceIndex"]}', ipaddress.ip_address(row["IPAddress"].split("%")[0]),
+                     row["PrefixLength"]) for row in os_addresses}
+        observed = {(row["name"], ipaddress.ip_address(address["address"]), address["prefix_length"])
+                    for row in snapshot["interfaces"] for address in row["addresses"]}
+        seen = observed & expected
+        assert any(address.version == 4 and not address.is_loopback for _, address, _ in seen)
+        assert all(address.version in (4, 6) and not address.is_loopback for _, address, _ in observed)
+        for family in {address.version for name, address, _ in expected if name in native_interfaces}:
+            assert any(address.version == family for _, address, _ in seen)
         assert json.loads(cli("init")[0]) == {"status": "ready", "schema": 32}
+        discovery = json.loads(cli("module-interfaces", "network")[0])
+        assert discovery["status"] == "ready" and set(discovery["interfaces"]) == native_interfaces
+        print("Windows IP Helper address families independently matched:", ",".join(map(str, sorted({
+            address.version for _, address, _ in seen
+        }))))
         cli("demo")
         evidence = json.loads(cli("verify")[0])
         assert evidence["verified"] > 0
@@ -86,6 +113,9 @@ def verify(launcher):
                 request("api/v1/diagnostics", 401)
                 assert request("api/v1/diagnostics", 200, authorized=True)["platform"] == capability
                 assert request("api/v1/observations?source=synthetic", 200, authorized=True)
+                request("api/v1/network-configuration", 401)
+                assert request("api/v1/network-configuration", 200, authorized=True) == snapshot
+                request("api/v1/network-configuration?source=synthetic", 400, authorized=True)
                 request("api/v1/dashboard-layouts", 401, body=b'{}')
                 assert request("api/v1/dashboard-layouts", 405, authorized=True, body=b'{}') == {
                     "error": "The Windows preview dashboard is read-only."

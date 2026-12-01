@@ -6,11 +6,12 @@ if (!$IsWindows) { throw 'Use ./overwatch on this platform.' }
 
 $command = if ($args.Count) { $args[0] } else { 'help' }
 $cliCommands = @('version', 'capabilities', 'init', 'status', 'demo', 'observations', 'verify',
-    'diagnostics', 'radio-replay', 'timeline', 'synthetic-report')
+    'diagnostics', 'radio-replay', 'timeline', 'synthetic-report', 'network-configuration', 'module-interfaces')
 if ($command -eq 'help') {
     'Overwatch Windows headless preview'
     'auth-init | dashboard | init | demo | status | verify | capabilities | diagnostics | version'
     'observations [module] | timeline SOURCE [SINCE UNTIL] | radio-replay | synthetic-report'
+    'network-configuration | module-interfaces network'
     exit 0
 }
 if ($command -notin (@('auth-init', 'dashboard') + $cliCommands)) {
@@ -119,7 +120,7 @@ foreach ($name in $settings.Keys) {
 }
 Push-Location -LiteralPath $project
 try {
-    $permissions = @('--untrusted', '--allow-clock', '--allow-env-read', '--allow-database', '--allow-fs-read')
+    $permissions = @('--untrusted', '--allow-clock', '--allow-env-read', '--allow-database', '--allow-fs-read', '--allow-process-exec')
     if ($command -eq 'dashboard') {
         if (!(Test-Path -LiteralPath $key -PathType Leaf)) { throw 'Run .\overwatch.ps1 auth-init first.' }
         $null = Initialize-PrivateDirectory (Join-Path $state 'request-spool')
