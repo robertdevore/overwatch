@@ -1,0 +1,42 @@
+{
+  "date": "2026-12-01",
+  "current_source_commit": "de06ff6695a261ad5aa45e2352bb2cf629b3b941",
+  "prior_source_commit": "c2db72ccbdfb4369f740241b916031cbce90a5c6",
+  "related_artifact": "artifacts/mixed-soak-bluetooth-degradation.json",
+  "warning": "OW-ADAPTER-DEGRADED",
+  "native_health": "bluetooth-initialization-timeout",
+  "failed_at_utc": "2026-12-01T12:54:36+00:00",
+  "recovered_at_utc": "2026-12-01T12:54:55+00:00",
+  "recovery_seconds": 19,
+  "first_warning_checkpoint_seconds": 1500.12,
+  "seconds_since_supervisor_start": {
+    "prior_warning": 1458.653,
+    "current_warning": 1458.428
+  },
+  "host_log_timing_only": [
+    {
+      "event_class": "Stack.LE connection setup with a 360 ms timeout parameter",
+      "at_utc": "2026-12-01T12:54:28.772996Z"
+    },
+    {
+      "event_class": "CBStackBLEScanner rescan timer reset",
+      "at_utc": "2026-12-01T12:54:36.602708Z"
+    },
+    {
+      "event_class": "CBStackBLEScanner rescan timer reset during the prior trial",
+      "at_utc": "2026-12-01T12:12:34.851416Z"
+    }
+  ],
+  "qualification": "Zero-warning gate cannot pass. The run remains active as endurance evidence.",
+  "cause": "Overwatch did not observe CoreBluetooth readiness within its startup window. The reason for the missing readiness callback remains unresolved.",
+  "audit_timestamp_resolution_seconds": 1,
+  "bluetooth_sample_timing": {
+    "retained_successful_windows_before_warning": 94,
+    "nearest_sample_before_seconds": 12,
+    "nearest_sample_after_seconds": 19
+  },
+  "recent_workflow_timing": {
+    "runs_starting_within_80_seconds_before_warning": 0,
+    "seconds_from_warning_to_next_report_start": 64
+  }
+}
