@@ -1,0 +1,20 @@
+{
+  "date": "2026-12-01",
+  "qualification_commit": "9c5b075d159d0faad4931d74d0d2a571c4232ba1",
+  "read_only_guard_test_commit": "339609f72a122339f615a5fa05574886e3e827b8",
+  "checks": [
+    "doctor checks the live SQLite database and reads committed schema changes still in WAL",
+    "missing, outdated, unfamiliar, structurally invalid and unreadable databases return nonzero",
+    "doctor omits diagnostic detail from failed SQLite checks and leaves the application database unchanged",
+    "read-only inspection handle rejects a fixture write",
+    "authenticated diagnostics and local diagnostic reports expose logical SQLite write headroom"
+  ],
+  "verification": {
+    "intel_macos": ["SQLite integrity and read-only fixtures", "diagnostics fixtures", "Spec validation"],
+    "hosted_runs": {
+      "apple_silicon": 46611489753,
+      "linux_x64_and_arm64": 46611489632,
+      "windows_x64": 46611489650
+    }
+  }
+}

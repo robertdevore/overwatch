@@ -498,7 +498,7 @@ def main():
         cells = list(csv.reader(io.StringIO(csv_report)))
         assert any(cell[2:] == ["label", "'=1+1, <img src=x>"] for cell in cells)
         diagnostic = json.loads(run(env, APP, "brief", "diagnostics", "local", recent, end))
-        assert any(row["id"] == "storage" and row["pages"] > 0 for row in diagnostic["operational_records"])
+        assert any(row["id"] == "storage" and row["pages"] > 0 and row["write_headroom_pages"] > 0 for row in diagnostic["operational_records"])
         html = run(env, APP, "brief", "equipment", "local", recent, end, "html")
         assert "&lt;img src=x&gt;" in html and "<img" not in html
         assert "# Radio Activity Assessment" in run(env, APP, "brief", "radio", "synthetic", "1780000000", "1780000700", "markdown")

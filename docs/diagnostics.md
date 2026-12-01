@@ -36,7 +36,7 @@ The workstation summary shows current sensor contact and the most recent reporte
 
 Run `overwatch doctor` on a workstation database, or `pwsh -File ./overwatch.ps1 doctor` on Windows. It opens the existing database in SQLite read-only mode, includes committed WAL pages, and runs `PRAGMA quick_check(1)`. It reports the observed schema, when available, and returns zero when the check and current schema pass. For an older supported schema it returns `upgrade-required` without migrating. Other nonzero outcomes distinguish missing, unreadable, unsupported, or structurally invalid storage. The report omits raw SQLite errors and internal details from failed checks.
 
-The dashboard and diagnostics reports use inexpensive page counters. Free space on the state volume is a separate resource measurement. Run `verify` to validate normalized evidence digests and indexed values.
+The dashboard and diagnostics reports use inexpensive page counters. Free space on the state volume is a separate resource measurement. Run `verify` to validate normalized evidence digests and indexed values. [Storage health verification](../artifacts/storage-health.json)
 
 ## Health history and recovery
 
