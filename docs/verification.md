@@ -409,3 +409,9 @@ Hosted Ubuntu 24.04.5 x86-64 and ARM64 runners measured CPU deltas, host physica
 The ad-hoc signed bundle passed installation and embedded WebKit on Intel macOS. Hosted Apple Silicon desktop qualification also passed. [Apple Silicon qualification run](https://github.com/robertdevore/overwatch/actions/runs/46555278650)
 
 All 13 Intel macOS Eval checks passed, including the Chromium dashboard flow. See the [workstation resource diagnostics receipt](../artifacts/linux-resources.json).
+
+## Linux local routing table checkpoint
+
+Unprivileged native reads in disposable Linux network namespaces passed on Ubuntu x86-64 and ARM64. The fixture checked on-link and gateway routes for both address families, reject and blackhole state, exclusion of local and separate policy tables, and incomplete snapshots for unsupported multipath and the 128-row limit. The source and extracted bundle passed authenticated current-view API checks and an uninitialized-state CLI check. Route reads left the observation count unchanged. [Linux qualification run](https://github.com/robertdevore/overwatch/actions/runs/46556726394)
+
+All 13 Intel macOS Eval checks passed, including Chromium. Intel desktop install and embedded WebKit passed in 35.25 seconds. The dashboard renderer reported incomplete snapshots when the adapter returned either zero rows or a usable subset. The Apple Silicon runner passed the extracted desktop application checks. See the [Linux route receipt](../artifacts/linux-routes.json). [Apple Silicon qualification run](https://github.com/robertdevore/overwatch/actions/runs/46556726452)

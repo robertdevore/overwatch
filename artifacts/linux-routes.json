@@ -1,0 +1,53 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "67bf1a091be5f94321f1a179a8fb6a4d6e876aab",
+  "implementation_commit": "1b84908953c350f63b4249c4a4a3a252782ad9bf",
+  "kujo": "1.10.0",
+  "schema": 32,
+  "linux": {
+    "host": "GitHub-hosted Ubuntu 24.04.5, x86-64 and ARM64",
+    "run_id": 46556726394,
+    "checks": [
+      "IPv4 and IPv6 default and on-link routes in a disposable network namespace",
+      "unprivileged adapter read",
+      "reject and blackhole states and exclusion of separate tables",
+      "incomplete flag for unsupported multipath and the 128-row cap",
+      "uninitialized-state CLI, authenticated current-view API, and unchanged observation evidence",
+      "source checkout and extracted bundle",
+      "archive SHA-256 and ELF machines"
+    ],
+    "archives": [
+      {
+        "artifact_id": 15442944026,
+        "filename": "Overwatch-linux-arm64.tar.gz",
+        "local_filename": "Overwatch-linux-arm64-routes.tar.gz",
+        "sha256": "fd01131b8fd92c3842e0f7026f5a8b378098438ec4e4af1491118a2c7d7c4ba7",
+        "bytes": 20496917,
+        "transport_digest": "sha256:f4e5763ab5a6395dbfd4e344943534f6c1485128ab70eea6c0874631a9031e68"
+      },
+      {
+        "artifact_id": 15442809364,
+        "filename": "Overwatch-linux-x64.tar.gz",
+        "local_filename": "Overwatch-linux-x64-routes.tar.gz",
+        "sha256": "6414fe898564291423282b52414387defd66cb475391655170dbb8cd23ee2da0",
+        "bytes": 21285771,
+        "transport_digest": "sha256:9cb588ef6fa5d575d3ffaf9612cb411f12b51a3f5c7ce245e9f6ca0456cbcec8"
+      }
+    ]
+  },
+  "macos": {
+    "intel_desktop_install_and_webkit": "pass",
+    "intel_desktop_wall_seconds": 35.25,
+    "arm64_desktop_run_id": 46556726452,
+    "arm64_extracted_bundle": "pass",
+    "eval": {
+      "run_id": "eval-de02cf03-7168-4957-b6e8-89cde3fc8806",
+      "total": 13,
+      "passed": 13,
+      "failed": 0,
+      "verdict": "pass",
+      "chromium_dashboard": "pass"
+    },
+    "partial_route_snapshot_rendering": "pass"
+  }
+}
