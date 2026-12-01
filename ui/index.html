@@ -296,7 +296,24 @@
     </details>
     <section class="panel alerts-panel" id="sensor-panel" hidden><header><h2>Enrolled sensors</h2></header><div id="sensor-list"></div></section>
     <section class="panel alerts-panel" id="timeline-panel"><header><h2>Intelligence timeline</h2></header><div id="timeline"></div></section>
-    <section class="panel alerts-panel" id="alert-panel"><header><h2>Current alerts</h2></header><div id="alerts"></div></section>
+    <section class="panel alerts-panel" id="alert-panel">
+      <header><h2>Current alerts</h2></header><div id="alerts"></div>
+      <details id="alert-webhook-settings" data-dashboard-write hidden>
+        <summary>Local alert webhook</summary>
+        <div class="note">
+          <p id="alert-webhook-guide">Send alert metadata to a trusted HTTP receiver on 127.0.0.1.</p>
+          <form id="alert-webhook-form" class="inline" aria-describedby="alert-webhook-guide" hidden>
+            <label>Port <input name="port" type="number" min="1024" max="65535" required></label>
+            <label>Path <input name="path" value="/alerts" maxlength="121" required></label>
+            <label>Alert source <select name="source"><option value="local">Local</option><option value="sensor">Sensors</option><option value="router">Routers</option><option value="synthetic">Synthetic</option></select></label>
+            <label>Minimum priority <select name="min_rank"><option value="0">Informational</option><option value="1">Advisory</option><option value="2" selected>Elevated</option><option value="3">High</option><option value="4">Critical</option></select></label>
+            <button type="submit" value="enable">Enable webhook</button>
+            <button type="submit" value="disable" class="secondary" formnovalidate disabled>Disable webhook</button>
+          </form>
+          <p id="alert-webhook-status" role="status"></p>
+        </div>
+      </details>
+    </section>
     <details class="panel alerts-panel" id="alert-history"><summary>Alert history</summary><div id="alert-history-list"></div></details>
     <section class="panel" id="observation-panel">
       <header><h2>Observation log</h2></header>

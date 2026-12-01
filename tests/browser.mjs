@@ -136,6 +136,7 @@ dashboard: try {
     assert.equal(await evaluate('document.getElementById("read-only-dashboard").hidden'), false);
     assert.equal(await evaluate('getComputedStyle(document.getElementById("dashboard-settings")).display'), "none");
     assert.equal(await evaluate('getComputedStyle(document.getElementById("asset-register")).display'), "none");
+    assert.equal(await evaluate('getComputedStyle(document.getElementById("alert-webhook-settings")).display'), "none");
     assert.match(await evaluate('document.getElementById("modules").innerText'), /Enabled · 15s interval/);
     assert.equal(await evaluate('document.querySelectorAll("#modules button, #modules select, #modules input").length'), 0);
     await evaluate('document.getElementById("observation-settings").open = true; document.getElementById("retention-settings").open = true');
@@ -158,6 +159,17 @@ dashboard: try {
   }
   assert.equal(await evaluate('document.documentElement.dataset.dashboardAccess'), "read-write");
   assert.equal(await evaluate('document.getElementById("read-only-dashboard").hidden'), true);
+  await evaluate('document.querySelector("#alert-webhook-settings summary").click()');
+  await until(() => evaluate('!document.getElementById("alert-webhook-form").hidden && document.getElementById("alert-webhook-form").elements.port.value === "18726"'));
+  await evaluate('(() => { const form = document.getElementById("alert-webhook-form"); form.elements.port.value = "18727"; form.elements.source.value = "local"; form.elements.min_rank.value = "2"; form.requestSubmit(form.querySelector(\'button[value="enable"]\')); })()');
+  await until(() => evaluate('document.getElementById("alert-webhook-status").textContent === "Webhook enabled." && !document.querySelector(\'#alert-webhook-form button[value="disable"]\').disabled'));
+  await evaluate('document.querySelector("#alert-webhook-settings summary").click();');
+  await until(() => evaluate('document.getElementById("alert-webhook-form").hidden'));
+  await evaluate('document.querySelector("#alert-webhook-settings summary").click()');
+  await until(() => evaluate('(() => { const form = document.getElementById("alert-webhook-form"); return !form.hidden && form.elements.port.value === "18727" && form.elements.source.value === "local"; })()'));
+  await evaluate('document.querySelector(\'#alert-webhook-form button[value="disable"]\').click()');
+  await until(() => evaluate('document.getElementById("alert-webhook-status").textContent === "Webhook disabled." && document.getElementById("alert-webhook-form").elements.port.value === ""'));
+  await evaluate('document.querySelector("#alert-webhook-settings summary").click()');
   await until(() => evaluate('!document.getElementById("observation-rate-tile").hidden && document.getElementById("observation-rate").textContent !== "Unavailable"'));
   await evaluate('document.querySelector("#operational-diagnostics summary").click()');
   await until(() => evaluate('document.getElementById("diagnostics-content").textContent.includes("Collector resident memory") && document.getElementById("diagnostics-events").textContent.includes("receiving updates")'));
@@ -440,6 +452,7 @@ dashboard: try {
   await until(() => evaluate('document.getElementById("alert-history-list").textContent.includes("Webhook delivered · 1 attempt")'));
   await evaluate('const until = document.getElementById("until"); const cutoff = new Date(1780000700 * 1000); until.value = new Date(cutoff.getTime() - cutoff.getTimezoneOffset() * 60000).toISOString().slice(0, 19); until.dispatchEvent(new Event("change"));');
   await until(() => evaluate('document.getElementById("alert-panel").hidden && document.getElementById("findings").textContent.includes("Review activity after the playback cutoff")'));
+  assert.equal(await evaluate('document.getElementById("alert-webhook-settings").hidden'), true);
   await until(() => evaluate('document.getElementById("alert-history-list").textContent.includes("No alert events in this view.")'));
   assert.match(await evaluate('document.getElementById("activity-status").textContent'), /Synthetic replay playback/);
   await until(() => evaluate('document.getElementById("baseline-comparison").textContent.includes("Default rolling policy")'));

@@ -949,7 +949,23 @@ def main():
                 expect(base, alert_history_path, 401)
                 assert expect(base, alert_history_path + "&until=1", 200, key) == []
                 expect(base, "/api/v1/alert-history?source=unknown", 400, key)
-                run(env, APP, "alert-webhook", "enable", "18726", "/fixture", "synthetic", "0")
+                webhook_path = "/api/v1/alert-webhook"
+                expect(base, webhook_path, 401)
+                assert expect(base, webhook_path, 200, key) == {"enabled": False}
+                expect(base, webhook_path + "?until=1", 400, key)
+                expect(base, webhook_path + "?since=1", 400, key)
+                expect(base, webhook_path + "?source=synthetic", 400, key)
+                settings = {"enabled": True, "port": 18726, "path": "/fixture", "source": "synthetic", "min_rank": 0}
+                settings_body = json.dumps(settings).encode()
+                expect(base, webhook_path, 401, data=settings_body)
+                expect(base, webhook_path, 401, key, settings_body, headers={"Origin": "http://example.invalid"})
+                expect(base, webhook_path + "?until=1", 400, key, settings_body)
+                expect(base, webhook_path, 400, key, json.dumps(dict(settings, path=["/invalid"])).encode())
+                expect(base, webhook_path, 400, key, json.dumps(dict(settings, host="example.invalid")).encode())
+                expect(base, webhook_path, 400, key, b'{"enabled":false,"port":443}')
+                expect(base, webhook_path, 200, key, settings_body)
+                assert expect(base, webhook_path, 200, key) == settings
+                assert json.loads(run(env, APP, "alert-webhook")) == settings
                 update = json.dumps({"id": alerts[0]["id"], "state": "resolved"}).encode()
                 expect(base, "/api/v1/alerts?source=local", 404, key, update)
                 expect(base, "/api/v1/alerts?source=synthetic&until=1", 400, key, update)

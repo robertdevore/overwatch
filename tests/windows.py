@@ -234,6 +234,8 @@ def verify(launcher):
                 request("api/v1/icmp-health", 401)
                 request("api/v1/icmp-health?source=synthetic", 400, authorized=True)
                 request("api/v1/icmp-health", 405, authorized=True, body=b'{}')
+                assert request("api/v1/alert-webhook", 200, authorized=True) == {"enabled": False, "supported": False}
+                request("api/v1/alert-webhook", 405, authorized=True, body=b'{"enabled":false}')
                 assert request("api/v1/icmp-health", 200, authorized=True)["probe"] is None
                 request("api/v1/dns-health", 401)
                 request("api/v1/dns-health?source=synthetic", 400, authorized=True)

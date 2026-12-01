@@ -1,12 +1,15 @@
 from src.store import failed
 
 func valid_port_path(port,path) {
-    return type(port)=="int" && port>=1024 && port<=65535 && regex_match(path,"^/[A-Za-z0-9/_-]{0,120}$")
+    return type(port)=="int" && port>=1024 && port<=65535 && type(path)=="string" && regex_match(path,"^/[A-Za-z0-9/_-]{0,120}$")
 }
 
 export func webhook_settings(db) {
     rows := db_query(db,"SELECT port,path,source,min_rank FROM alert_webhook WHERE id=1",[])
-    if failed(rows) || len(rows)==0 {
+    if failed(rows) {
+        return rows
+    }
+    if len(rows)==0 {
         return {"enabled":false}
     }
     return {"enabled":true,"port":rows[0]["port"],"path":rows[0]["path"],"source":rows[0]["source"],"min_rank":rows[0]["min_rank"]}

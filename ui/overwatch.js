@@ -1520,6 +1520,78 @@ byId("alert-history").addEventListener("toggle", () => {
   if (byId("alert-history").open) refresh();
 });
 
+const webhookPanel = byId("alert-webhook-settings");
+const webhookForm = byId("alert-webhook-form");
+const webhookStatus = byId("alert-webhook-status");
+const webhookEnable = webhookForm.querySelector('button[value="enable"]');
+const webhookDisable = webhookForm.querySelector('button[value="disable"]');
+let webhookRequest = 0;
+
+function currentWebhookView() {
+  const view = query();
+  return !!key && dashboardWritable && view.get("source") === "local" && !view.has("since") && !view.has("until");
+}
+
+function clearWebhookSettings() {
+  webhookRequest++;
+  webhookPanel.open = false;
+  webhookStatus.textContent = "";
+  webhookForm.reset();
+  webhookForm.hidden = true;
+  webhookEnable.disabled = false;
+  webhookDisable.disabled = true;
+}
+
+function showWebhookSettings(settings) {
+  webhookForm.reset();
+  if (settings.enabled) {
+    for (const name of ["port", "path", "source", "min_rank"]) webhookForm.elements[name].value = settings[name];
+  }
+  webhookEnable.textContent = settings.enabled ? "Save webhook" : "Enable webhook";
+  webhookEnable.disabled = false;
+  webhookDisable.disabled = !settings.enabled;
+  webhookStatus.textContent = settings.enabled ? "Webhook enabled." : "Webhook disabled.";
+  webhookForm.hidden = false;
+}
+
+webhookPanel.addEventListener("toggle", async () => {
+  if (!webhookPanel.open) {
+    clearWebhookSettings();
+    return;
+  }
+  if (!currentWebhookView()) return;
+  const request = ++webhookRequest;
+  webhookStatus.textContent = "Loading webhook settings…";
+  try {
+    const settings = await api("alert-webhook");
+    if (request === webhookRequest && webhookPanel.open && currentWebhookView()) showWebhookSettings(settings);
+  } catch (error) {
+    if (request === webhookRequest) webhookStatus.textContent = error.message;
+  }
+});
+
+webhookForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!currentWebhookView() || !webhookPanel.open || webhookForm.hidden || webhookEnable.disabled) return;
+  const enabled = event.submitter?.value !== "disable";
+  const request = ++webhookRequest;
+  const fields = webhookForm.elements;
+  const payload = enabled ? { enabled, port: fields.port.valueAsNumber,
+    path: fields.path.value, source: fields.source.value, min_rank: Number(fields.min_rank.value) } : { enabled };
+  const couldDisable = !webhookDisable.disabled;
+  webhookEnable.disabled = webhookDisable.disabled = true;
+  try {
+    await api("alert-webhook", payload);
+    if (request === webhookRequest && webhookPanel.open && currentWebhookView()) showWebhookSettings(payload);
+  } catch (error) {
+    if (request === webhookRequest) {
+      webhookStatus.textContent = error.message;
+      webhookEnable.disabled = false;
+      webhookDisable.disabled = !couldDisable;
+    }
+  }
+});
+
 function seriesKey(row) {
   return `${names[row.module]} · ${row.sensor} · ${row.subject} · ${row.metric} (${row.unit})`;
 }
@@ -1693,6 +1765,7 @@ async function refresh() {
     wifiPanel.load(rows, params);
     const historical = params.has("until");
     for (const id of ["alert-summary","alert-panel","module-panel"]) byId(id).hidden = historical;
+    webhookPanel.hidden = !currentWebhookView();
     const source = params.get("source");
     retentionPanel.hidden = observationPanel.hidden = historical || source !== "local";
     byId("asset-panel").hidden = source !== "local";
@@ -1804,6 +1877,7 @@ byId("lock").addEventListener("click", () => {
   diagnosticsPanel.reset();
   clearRetentionSettings();
   clearObservationPolicy();
+  clearWebhookSettings();
   activityView.clear();
   byId("activity-view").open = false;
   availabilityMatrix.clear();
@@ -1863,6 +1937,7 @@ byId("lock").addEventListener("click", () => {
 });
 function redraw() {
   generation++;
+  if (!currentWebhookView()) clearWebhookSettings();
   clearRetentionSettings();
   clearObservationPolicy();
   activityView.clear("Loading observation activity…");

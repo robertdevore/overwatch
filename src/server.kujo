@@ -16,6 +16,7 @@ from src.registry import asset_list, asset_detail, revise_asset, change_asset_ev
 from src.store import connection, migrate, failed
 from src.observations import verify_record, valid_identifier
 from src.alerts import alert_list, update_alert_scoped, alert_history
+from src.alert_webhook import webhook_settings, enable_webhook, disable_webhook
 from src.correlation import valid_source
 from src.service import module_list, configure_module, configure_module_intelligence, register_asset, observation_page, finding_page, history_filter, rollup_span, archived_measurements, configure_module_identity_policy
 from src.reviews import add_review, review_entries
@@ -603,6 +604,35 @@ server := server.route("GET", "/api/v1/availability-history", func(req) {
 func current_local_probe_view(req) {
     return source_for(req)=="local" && has_key(req["query"],"since")==0 && has_key(req["query"],"until")==0
 }
+
+server := server.route("GET", "/api/v1/alert-webhook", func(req) {
+    if !authorized(req) {
+        return denied()
+    }
+    if !current_local_probe_view(req) {
+        return respond(400,{"error":"Webhook settings require the current workstation view"})
+    }
+    if !dashboard_writable {
+        return respond(200,{"enabled":false,"supported":false})
+    }
+    return deliver(webhook_settings(db))
+})
+server := server.route_upload("POST", "/api/v1/alert-webhook", spool, 1024, authorize_write, func(req) {
+    if !current_local_probe_view(req) {
+        return respond(400,{"error":"Webhook settings require the current workstation view"})
+    }
+    data := body(req)
+    if !has_key(data,"enabled") || type(data["enabled"])!="bool" {
+        return write_result("invalid")
+    }
+    if !data["enabled"] && len(data)==1 {
+        return write_result(disable_webhook(db))
+    }
+    if !data["enabled"] || len(data)!=5 || !has_key(data,"port") || !has_key(data,"path") || !has_key(data,"source") || !has_key(data,"min_rank") {
+        return write_result("invalid")
+    }
+    return write_result(enable_webhook(db,data["port"],data["path"],data["source"],data["min_rank"]))
+})
 
 server := server.route("GET", "/api/v1/icmp-health", func(req) {
     if !authorized(req) {
