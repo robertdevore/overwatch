@@ -18,7 +18,7 @@ export func read_numeric_setting(name) {
             value = to_int(raw)
         }
     } else if raw!="" {
-        if !regex_match(raw,"^[+-]?[0-9]{1,18}$") { return null }
+        if !regex_match(raw,"^[+-]?0*[0-9]{1,18}$") { return null }
         value = to_int(raw)
     }
     if type(value)!="int" || value<rule["min"] || value>rule["max"] {

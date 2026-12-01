@@ -35,7 +35,7 @@ def verify(launcher, state):
     default = json.loads(call("config-validate"))
     assert default == {"schema": "overwatch.config-validation/v1", "status": "valid", "settings": DEFAULTS}
     assert not state.exists()
-    overrides = json.loads(call("config-validate", OVERWATCH_PORT="65535", OVERWATCH_DB_MAX_PAGES="1024",
+    overrides = json.loads(call("config-validate", OVERWATCH_PORT="+" + "0" * 20 + "65535", OVERWATCH_DB_MAX_PAGES="1024",
                                 OVERWATCH_RETENTION_DAYS=" 001 ", OVERWATCH_RAW_MAX_ROWS="1000",
                                 OVERWATCH_HOURLY_DAYS="0", OVERWATCH_DAILY_DAYS="1095", OVERWATCH_LOG_LEVEL="warn"))
     assert overrides["settings"] == dict(zip(DEFAULTS, (65535, 1024, 1, 1000, 0, 1095, "warn")))
