@@ -18,6 +18,11 @@ int main(void) {
         assert(!bluetoothWindowAcceptsDiscovery(interrupted, 12.0));
         assert([bluetoothWindowStatus(interrupted, 14.25) isEqualToString:@"bluetooth-controller-resetting"]);
 
+        BluetoothWindow lostState = bluetoothWindow(10.0);
+        assert(bluetoothWindowUpdate(&lostState, CBManagerStatePoweredOn, 10.25));
+        assert(!bluetoothWindowUpdate(&lostState, CBManagerStateUnknown, 11.5));
+        assert([bluetoothWindowStatus(lostState, 11.5) isEqualToString:@"bluetooth-controller-state-unknown"]);
+
         BluetoothWindow timeout = bluetoothWindow(10.0);
         assert(!bluetoothWindowUpdate(&timeout, CBManagerStatePoweredOn, 12.0));
         assert([bluetoothWindowStatus(timeout, 12.0) isEqualToString:@"bluetooth-initialization-timeout"]);

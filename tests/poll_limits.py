@@ -79,6 +79,7 @@ esac
         run("module", "network", "disable", "15")
         for reported, rows, expected in (
             ("bluetooth-controller-resetting", [], "bluetooth-controller-resetting"),
+            ("bluetooth-controller-state-unknown", [], "bluetooth-controller-state-unknown"),
             ("bluetooth-permission-required", [], "bluetooth-permission-required"),
             ("bluetooth-powered-off", [], "bluetooth-powered-off"),
             ("bluetooth-unavailable-or-permission-required", [], "bluetooth-unavailable-or-permission-required"),

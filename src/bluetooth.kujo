@@ -153,7 +153,7 @@ export func bluetooth_poll(db,options) {
     if envelope["status"]!="ready" {
         if contains(["bluetooth-unavailable-or-permission-required","bluetooth-controller-resetting","bluetooth-unsupported",
                      "bluetooth-permission-required","bluetooth-powered-off","bluetooth-scan-incomplete",
-                     "bluetooth-initialization-timeout"],envelope["status"]) && type(envelope["rows"])=="array" && len(envelope["rows"])==0 &&
+                     "bluetooth-initialization-timeout","bluetooth-controller-state-unknown"],envelope["status"]) && type(envelope["rows"])=="array" && len(envelope["rows"])==0 &&
             (has_key(envelope,"matches")==0 || (type(envelope["matches"])=="array" && len(envelope["matches"])==0)) {
             return envelope["status"]
         }

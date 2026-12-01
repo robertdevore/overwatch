@@ -42,7 +42,8 @@ static inline NSString *bluetoothWindowStatus(BluetoothWindow window, NSTimeInte
         case CBManagerStateUnauthorized: return @"bluetooth-permission-required";
         case CBManagerStatePoweredOff: return @"bluetooth-powered-off";
         case CBManagerStatePoweredOn: return @"bluetooth-scan-incomplete";
-        case CBManagerStateUnknown: return @"bluetooth-initialization-timeout";
+        case CBManagerStateUnknown:
+            return window.interrupted ? @"bluetooth-controller-state-unknown" : @"bluetooth-initialization-timeout";
     }
     return @"bluetooth-initialization-timeout";
 }
