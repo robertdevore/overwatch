@@ -4,13 +4,38 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <iphlpapi.h>
+#include <netioapi.h>
 #include <icmpapi.h>
 #include <errno.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 enum { reply_timeout_ms = 750, reply_spacing_ms = 250, payload_size = 16 };
+
+static int check_ipv4_destination(IN_ADDR destination) {
+    unsigned char first = destination.S_un.S_un_b.s_b1;
+    if (first == 0 || first >= 224) return 64;
+
+    MIB_UNICASTIPADDRESS_TABLE *table = NULL;
+    if (GetUnicastIpAddressTable(AF_INET, &table) != NO_ERROR) return 1;
+    uint32_t target = ntohl(destination.s_addr);
+    int result = 0;
+    for (ULONG i = 0; i < table->NumEntries; i++) {
+        const MIB_UNICASTIPADDRESS_ROW *row = &table->Table[i];
+        unsigned int prefix = row->OnLinkPrefixLength;
+        if (prefix == 0 || prefix > 30) continue;
+        uint32_t local = ntohl(row->Address.Ipv4.sin_addr.s_addr);
+        uint32_t broadcast = local | (UINT32_MAX >> prefix);
+        if (target == broadcast) {
+            result = 64;
+            break;
+        }
+    }
+    FreeMibTable(table);
+    return result;
+}
 
 static int ipv6_destination(const char *address, SOCKADDR_IN6 *destination) {
     const char *separator = strchr(address, '%');
@@ -83,8 +108,8 @@ int run_windows_icmp(const char *address, const char *count) {
     SOCKADDR_IN6 ipv6 = {0};
     int v4 = InetPtonA(AF_INET, address, &ipv4) == 1;
     if (v4) {
-        unsigned char first = ipv4.S_un.S_un_b.s_b1;
-        if (first == 0 || first >= 224) return 64;
+        int result = check_ipv4_destination(ipv4);
+        if (result != 0) return result;
     } else if (!ipv6_destination(address, &ipv6)) {
         return 64;
     }

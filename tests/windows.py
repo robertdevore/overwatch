@@ -55,6 +55,9 @@ def verify(launcher):
         cli("auth-init", success=False)
         assert key_path.read_text().strip() == key
         resource_command = [str(launcher.parent / ".build" / "workstation.exe"), "resources"]
+        denied = subprocess.run([resource_command[0], "icmp-health", "127.255.255.255", "3"], timeout=5,
+                                capture_output=True, check=False)
+        assert denied.returncode == 64 and not denied.stdout
         raw = json.loads(subprocess.check_output(
             resource_command, env=dict(env, OVERWATCH_RESOURCE_STATE=str(state)), timeout=5))
         assert raw["monotonic_ns"] > 0 and raw["collector_resident_bytes"] > 0
