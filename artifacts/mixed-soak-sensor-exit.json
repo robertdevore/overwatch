@@ -1,0 +1,38 @@
+{
+  "date": "2026-12-01",
+  "run": {
+    "started_at_utc": "2026-12-01T08:17:43.205705+00:00",
+    "source_commit": "7fa78814da85e7e3299b40d25cb5c72c32fa05cf",
+    "target_seconds": 172800
+  },
+  "verdict": "interrupted",
+  "last_successful_checkpoint": {
+    "latest_observation_age_seconds": {
+      "local/bluetooth": 16.22,
+      "local/network": 12.22,
+      "local/wifi": 8.22,
+      "sensor/network": 13.22
+    },
+    "hourly_archived_observations": 0,
+    "workflow_completions": {
+      "mixed-report": 18,
+      "mixed-verify": 18,
+      "mixed-backup": 2
+    },
+    "elapsed_seconds": 5400.29,
+    "sqlite_bytes": 3821568,
+    "warning_codes": []
+  },
+  "failure": {
+    "process": "sensor-agent",
+    "exit_status": 1,
+    "captured_child_output_bytes": 0,
+    "host_free_space_mib_sampled_near_exit": 117,
+    "cause": "undetermined"
+  },
+  "replacement": {
+    "source_commit": "ac8305f557527c9773ee410763964257149c6c93",
+    "state_medium": "dedicated 512 MiB APFS RAM volume",
+    "status": "started, no full-duration result"
+  }
+}
