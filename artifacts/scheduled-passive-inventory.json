@@ -1,0 +1,40 @@
+{
+  "date": "2026-12-01",
+  "qualification_commit": "e082f5310940af1b0980da4b4536adca954a6e88",
+  "runtime_commit": "2559f710e73f57949043cb7bda8b71d4f6d9f642",
+  "schema": {
+    "before": 39,
+    "after": 40
+  },
+  "checks": [
+    "Unauthenticated API requests cannot read the inventory result. Authenticated JSON exposes permission, authorized prefix, and the bounded receipt.",
+    "The CLI rejects public, link-local and broader-than-/16 scopes and canonicalizes equivalent authorized prefixes to one schedule.",
+    "Both cache formats filter incomplete entries and out-of-scope addresses. Results omit link-layer identifiers and include at most 250 local cache entries.",
+    "A genuine schema 39 state retained the active notification grant, alert-history floor, due time and byte-identical digest receipt. Endpoint changes still pause the digest.",
+    "A copy of the existing schema 38 dashboard state preserved observation and workflow history after migration to 40, and passed foreign-key and SQLite checks.",
+    "An independent collector ran the authorized schedule. Disabling it stopped subsequent jobs, and the exact receipt survived backup and restore.",
+    "Both hosted Linux architectures read an authorized positive cache entry and excluded a neighboring private prefix in the isolated network namespace.",
+    "Windows rejects the unsupported inventory job in both the source and packaged launcher.",
+    "The local Chromium workflow list shows the prefix and permissions and renders the authenticated JSON receipt."
+  ],
+  "schema_40_workload_smoke": {
+    "duration_seconds": 90.002,
+    "requests": 108,
+    "verified_restored_observations": 76,
+    "warning_codes": []
+  },
+  "hosted_runs": {
+    "apple_silicon": {
+      "id": 46643907668,
+      "tested_commit": "e082f5310940af1b0980da4b4536adca954a6e88"
+    },
+    "linux_x64_and_arm64": {
+      "id": 46643907377,
+      "tested_commit": "e082f5310940af1b0980da4b4536adca954a6e88"
+    },
+    "windows_x64_source_and_bundle": {
+      "id": 46643836279,
+      "tested_commit": "130b320d8d6679783caa4edecccb981b8da87900"
+    }
+  }
+}

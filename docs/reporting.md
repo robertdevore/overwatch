@@ -63,7 +63,7 @@ On macOS and Linux, a [notification digest](alerts.md#schedule-an-authorized-not
 
 On macOS or Linux, explicitly authorize an RFC 1918 IPv4 prefix with length 16–32. The workflow reads the operating system's cached neighbor entries and sends no discovery traffic. It resolves host bits to the network prefix and allows one configured schedule per prefix. The collector cannot broaden that scope. Disable a schedule with `./overwatch job-enable lab-neighbors off`.
 
-Each run saves an `overwatch.inventory-scan/v1` JSON receipt under the normal workflow retention limits. It contains the authorized prefix, collection time, and at most 250 complete cached entries with IPv4 address and local interface. Entries may be stale. An empty receipt means the cache had no matching entries. Link-layer identifiers are excluded, and the receipt stays in the private workstation database. A read already in progress can finish after a schedule is disabled.
+Each run saves an `overwatch.inventory-scan/v1` JSON receipt under the normal workflow retention limits. It contains the authorized prefix, collection time, and at most 250 complete cached entries with IPv4 address and local interface. Entries may be stale. An empty receipt means the cache had no matching entries. Link-layer identifiers are excluded, and the receipt stays in the private workstation database. A read already in progress can finish after a schedule is disabled. [Scheduled inventory verification](../artifacts/scheduled-passive-inventory.json)
 
 ## Preview saved synthetic workflows
 
