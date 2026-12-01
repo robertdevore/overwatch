@@ -204,6 +204,7 @@ const radioReplay = (() => {
 
     const bounds = `${displayMHz(from)}–${displayMHz(until)} MHz`;
     const timestamp = frameTime(frames[index].ts);
+    slider.setAttribute("aria-valuetext", `Frame ${index + 1} of ${frames.length}, ${timestamp}`);
     let label = `${timestamp} · ${bounds} · Peak ${peak} dBFS at ${displayMHz(from + values.indexOf(peak))} MHz · Occupancy ${occupied.toFixed(1)}% · Noise floor ${floor} dBFS`;
     if (index > 0) {
       const prior = selection[index - 1];

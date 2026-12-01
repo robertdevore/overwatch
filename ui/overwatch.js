@@ -1018,7 +1018,11 @@ function renderInterfaceSelection(module) {
 function renderModule(module) {
   const container = element("div", "", "row");
   const label = element("div");
-  label.append(element("strong", names[module.id]), element("p", module.id === "radio" ? "Synthetic replay available" : module.health));
+  const title = element("strong", names[module.id]);
+  title.id = "module-title-" + module.id;
+  container.setAttribute("role", "group");
+  container.setAttribute("aria-labelledby", title.id);
+  label.append(title, element("p", module.id === "radio" ? "Synthetic replay available" : module.health));
   container.append(label);
   if (!dashboardWritable) {
     if (module.id !== "radio") {

@@ -25,6 +25,15 @@ async function until(check) {
   throw new Error("Browser condition did not become true");
 }
 
+function contrast(first, second) {
+  const luminance = rgb => rgb.match(/\d+/g).slice(0, 3).map(component => {
+    const srgb = Number(component) / 255;
+    return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+  }).reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0);
+  const [a, b] = [luminance(first), luminance(second)];
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
 dashboard: try {
   const port = await until(async () => {
     try {
@@ -59,9 +68,23 @@ dashboard: try {
     if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
     return result.result.value;
   }
+  async function accessibleNode(selector) {
+    const { root } = await call("DOM.getDocument");
+    const { nodeId } = await call("DOM.querySelector", { nodeId: root.nodeId, selector });
+    const { nodes: [node] } = await call("Accessibility.getPartialAXTree", { nodeId });
+    return node;
+  }
+  async function checkBoundary(selector, surface) {
+    const [border, background] = await evaluate(`[
+      getComputedStyle(document.querySelector(${JSON.stringify(selector)})).borderTopColor,
+      getComputedStyle(document.querySelector(${JSON.stringify(surface)})).backgroundColor,
+    ]`);
+    assert.ok(contrast(border, background) >= 3, `${selector} border contrasts with ${surface}`);
+  }
   await call("Runtime.enable");
   await call("Page.navigate", { url: base });
   await until(() => evaluate('!!document.getElementById("unlock") && document.readyState === "complete"'));
+  await checkBoundary("#key", "body");
   const key = (await readFile(keyFile, "utf8")).trim();
   await evaluate('document.getElementById("key").focus(); document.getElementById("key").value = "0".repeat(64); document.getElementById("unlock").requestSubmit()');
   await until(() => evaluate('!document.getElementById("error").hidden'));
@@ -84,6 +107,11 @@ dashboard: try {
   await call("Input.dispatchKeyEvent", { type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
   await call("Input.dispatchKeyEvent", { type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
   assert.equal(await evaluate('document.activeElement.id'), "source");
+  await checkBoundary("#source", "body");
+  await checkBoundary("#return-live", "body");
+  const networkGroup = await accessibleNode('#modules [aria-labelledby="module-title-network"]');
+  assert.equal(networkGroup.role.value, "group");
+  assert.equal(networkGroup.name.value, "Network");
   await evaluate('document.getElementById("dashboard-navigation").requestSubmit()');
   assert.equal(await evaluate('document.activeElement.tagName'), "H1");
   await call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
@@ -150,10 +178,9 @@ dashboard: try {
   await call("Input.dispatchKeyEvent", { type: "keyDown", key: " ", code: "Space", windowsVirtualKeyCode: 32 });
   await call("Input.dispatchKeyEvent", { type: "keyUp", key: " ", code: "Space", windowsVirtualKeyCode: 32 });
   await until(() => evaluate('document.getElementById("evidence").open && document.getElementById("evidence-body").textContent.includes("local")'));
-  const { root } = await call("DOM.getDocument");
-  const { nodeId } = await call("DOM.querySelector", { nodeId: root.nodeId, selector: "#evidence" });
-  const { nodes } = await call("Accessibility.getPartialAXTree", { nodeId });
-  assert.ok(nodes.some(node => node.role?.value === "dialog" && node.name?.value === "Evidence record"));
+  const evidence = await accessibleNode("#evidence");
+  assert.equal(evidence.role.value, "dialog");
+  assert.equal(evidence.name.value, "Evidence record");
   await call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
   await call("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
   await until(() => evaluate('!document.getElementById("evidence").open && document.getElementById("activity-rows").contains(document.activeElement)'));
@@ -403,7 +430,9 @@ dashboard: try {
   await call("Input.dispatchKeyEvent", { type: "keyUp", key: " ", code: "Space", windowsVirtualKeyCode: 32 });
   await until(() => evaluate('document.getElementById("evidence").open && JSON.parse(document.getElementById("evidence-body").textContent).verified'));
   await evaluate('document.getElementById("evidence").close()');
-  await evaluate('const action = document.getElementById("review-action"); action.value = "note"; action.dispatchEvent(new Event("change")); document.getElementById("review-value").value = "Synthetic analyst note"; document.getElementById("add-review").requestSubmit();');
+  await evaluate('const action = document.getElementById("review-action"); action.value = "note"; action.dispatchEvent(new Event("change"))');
+  await checkBoundary("#review-value", "#review");
+  await evaluate('document.getElementById("review-value").value = "Synthetic analyst note"; document.getElementById("add-review").requestSubmit()');
   await until(() => evaluate('document.getElementById("review-entries").textContent.includes("Synthetic analyst note")'));
   await evaluate('document.getElementById("review").close()');
   await evaluate('document.querySelector("#alert-history summary").click()');
@@ -429,6 +458,17 @@ dashboard: try {
   await evaluate('const moduleFilter = document.getElementById("module"); moduleFilter.value = "radio"; moduleFilter.dispatchEvent(new Event("change"));');
   await until(() => evaluate('!document.getElementById("radio-replay").hidden'));
   assert.match(await evaluate('document.getElementById("spectrum").getAttribute("aria-label")'), /Synthetic spectrum/);
+  const frame = await accessibleNode("#radio-frame");
+  assert.equal(frame.role.value, "slider");
+  assert.equal(frame.name.value, "Frame");
+  assert.match(frame.properties.find(property => property.name === "valuetext").value.value, /^Frame 18 of 18, 2026-.*Z$/);
+  await evaluate('document.getElementById("radio-frame").focus()');
+  await call("Input.dispatchKeyEvent", { type: "keyDown", key: "Home", code: "Home", windowsVirtualKeyCode: 36 });
+  assert.match(await evaluate('document.getElementById("radio-frame").getAttribute("aria-valuetext")'), /^Frame 1 of 18, 2026-.*Z$/);
+  await call("Input.dispatchKeyEvent", { type: "keyUp", key: "Home", code: "Home", windowsVirtualKeyCode: 36 });
+  await call("Input.dispatchKeyEvent", { type: "keyDown", key: "End", code: "End", windowsVirtualKeyCode: 35 });
+  await call("Input.dispatchKeyEvent", { type: "keyUp", key: "End", code: "End", windowsVirtualKeyCode: 35 });
+  assert.match(await evaluate('document.getElementById("radio-frame").getAttribute("aria-valuetext")'), /^Frame 18 of 18, 2026-.*Z$/);
   assert.equal(await evaluate('document.querySelector("#activity-rows tr td").textContent'), "Radio");
   assert.equal(await evaluate('document.querySelectorAll("#activity-rows tr").length'), 1);
   await evaluate('(() => { const picker = document.getElementById("activity-window"); picker.value = "300"; picker.dispatchEvent(new Event("change")); })()');
