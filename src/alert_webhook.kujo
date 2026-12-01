@@ -1,7 +1,10 @@
 from src.store import failed
 
 func valid_port_path(port,path) {
-    return type(port)=="int" && port>=1024 && port<=65535 && type(path)=="string" && regex_match(path,"^/[A-Za-z0-9/_-]{0,120}$")
+    if type(port)!="int" || type(path)!="string" {
+        return false
+    }
+    return port>=1024 && port<=65535 && regex_match(path,"^/[A-Za-z0-9/_-]{0,120}$")
 }
 
 export func webhook_settings(db) {
@@ -16,7 +19,10 @@ export func webhook_settings(db) {
 }
 
 export func enable_webhook(db,port,path,source,rank) {
-    if !valid_port_path(port,path) || !contains(["local","sensor","router","synthetic"],source) || type(rank)!="int" || rank<0 || rank>4 {
+    if type(rank)!="int" || type(source)!="string" {
+        return "invalid"
+    }
+    if !valid_port_path(port,path) || !contains(["local","sensor","router","synthetic"],source) || rank<0 || rank>4 {
         return "invalid"
     }
     result := db_execute(db,"INSERT INTO alert_webhook (id,port,path,source,min_rank) VALUES(1,?,?,?,?) ON CONFLICT(id) DO UPDATE SET port=excluded.port,path=excluded.path,source=excluded.source,min_rank=excluded.min_rank",[port,path,source,rank])

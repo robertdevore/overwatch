@@ -960,8 +960,9 @@ def main():
                 expect(base, webhook_path, 401, data=settings_body)
                 expect(base, webhook_path, 401, key, settings_body, headers={"Origin": "http://example.invalid"})
                 expect(base, webhook_path + "?until=1", 400, key, settings_body)
-                expect(base, webhook_path, 400, key, json.dumps(dict(settings, path=["/invalid"])).encode())
-                expect(base, webhook_path, 400, key, json.dumps(dict(settings, host="example.invalid")).encode())
+                for invalid in ({}, dict(settings, path=["/invalid"]), dict(settings, port=[]),
+                                dict(settings, min_rank={}), dict(settings, host="example.invalid")):
+                    expect(base, webhook_path, 400, key, json.dumps(invalid).encode())
                 expect(base, webhook_path, 400, key, b'{"enabled":false,"port":443}')
                 expect(base, webhook_path, 200, key, settings_body)
                 assert expect(base, webhook_path, 200, key) == settings

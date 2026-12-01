@@ -622,13 +622,16 @@ server := server.route_upload("POST", "/api/v1/alert-webhook", spool, 1024, auth
         return respond(400,{"error":"Webhook settings require the current workstation view"})
     }
     data := body(req)
-    if !has_key(data,"enabled") || type(data["enabled"])!="bool" {
+    if has_key(data,"enabled")==0 {
+        return write_result("invalid")
+    }
+    if type(data["enabled"])!="bool" {
         return write_result("invalid")
     }
     if !data["enabled"] && len(data)==1 {
         return write_result(disable_webhook(db))
     }
-    if !data["enabled"] || len(data)!=5 || !has_key(data,"port") || !has_key(data,"path") || !has_key(data,"source") || !has_key(data,"min_rank") {
+    if !data["enabled"] || len(data)!=5 || has_key(data,"port")==0 || has_key(data,"path")==0 || has_key(data,"source")==0 || has_key(data,"min_rank")==0 {
         return write_result("invalid")
     }
     return write_result(enable_webhook(db,data["port"],data["path"],data["source"],data["min_rank"]))
