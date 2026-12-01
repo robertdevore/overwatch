@@ -1,4 +1,5 @@
 from src.store import connection,migrate,failed
+from src.storage_health import open_storage_for_check
 from src.diagnostics import summarize_resources,operational_diagnostics
 from src.service import configure_module
 from src.observations import ingest
@@ -29,6 +30,17 @@ assert(type(summarize_resources(wide_current,wide_before)["host_memory_available
 
 db := connection()
 assert(!failed(db) && migrate(db),"initialize diagnostics fixture")
+
+check := open_storage_for_check(env("OVERWATCH_STATE")+"/overwatch.sqlite")
+assert(check!=null && !failed(check),"inspect the existing database")
+write_denied := false
+try {
+    write_denied = failed(db_execute(check,"CREATE TABLE diagnostic_write_guard (value INTEGER)",[]))
+} except err {
+    write_denied = true
+}
+assert(write_denied,"reject writes using the inspection handle")
+
 now_s := to_int(now())
 assert(configure_module(db,"network",1,15)=="updated","enable local fixture metrics")
 for sample_row in [[50,0],[60,0],[270,0],[301,0],[1,10]] {
