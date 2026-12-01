@@ -15,7 +15,8 @@ export func read_platform_capabilities() {
     out["platform"] = data["platform"]
     out["architecture"] = data["architecture"]
     network := "supported"
-    probes := "supported"
+    dns := "supported"
+    icmp := "supported"
     configuration := "supported"
     routes := "supported"
     resources := "supported"
@@ -27,7 +28,10 @@ export func read_platform_capabilities() {
         routes = "experimental"
         resources = "experimental"
         configuration = "experimental"
-        probes = "unsupported"
+        dns = "unsupported"
+        icmp = "unsupported"
+        if file_exists("/usr/bin/dig") { dns = "experimental" }
+        if file_exists("/usr/bin/ping") { icmp = "experimental" }
         wifi = "unsupported"
         bluetooth = "unsupported"
         radio = "unsupported"
@@ -36,7 +40,8 @@ export func read_platform_capabilities() {
         routes = "experimental"
         resources = "experimental"
         configuration = "experimental"
-        probes = "experimental"
+        dns = "experimental"
+        icmp = "experimental"
         wifi = "experimental"
         bluetooth = "experimental"
         radio = "experimental"
@@ -45,7 +50,8 @@ export func read_platform_capabilities() {
         {"label":"Passive interface state and throughput","status":network,"requirement":"Local interface enumeration and byte counters"},
         {"label":"Local routing table","status":routes,"requirement":"Native operating system route snapshot"},
         {"label":"Configured gateways and system DNS","status":configuration,"requirement":"Native operating system network configuration"},
-        {"label":"Authorized ICMP and DNS checks","status":probes,"requirement":"System probe utilities and explicit target authorization"},
+        {"label":"Authorized ICMP echo checks","status":icmp,"requirement":"System ping utility and explicit target authorization"},
+        {"label":"Authorized DNS resolution checks","status":dns,"requirement":"BIND dig and explicit resolver authorization"},
         {"label":"Resource sampling","status":resources,"requirement":"Native workstation resource adapter"},
         {"label":"Wi-Fi link measurements","status":wifi,"requirement":"Compatible associated interface and OS permissions"},
         {"label":"Bluetooth observations","status":bluetooth,"requirement":"Compatible adapter and Bluetooth permission"},

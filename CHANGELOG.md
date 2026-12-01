@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Linux Network diagnostics support opt-in DNS resolution, ICMP latency, packet loss, and interruption alerts.
+
 - Linux Network diagnostics now show main-table default gateways and resolver file settings.
 
 - Linux Network diagnostics now show an experimental read-only IPv4 and IPv6 main routing table.

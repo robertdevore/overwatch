@@ -1,4 +1,5 @@
 from src.network_configuration import address_family
+from src.platform_capabilities import read_platform_capabilities
 from src.network_probe import unicast_probe_transport
 from src.observations import store_measurement
 from src.store import failed
@@ -133,12 +134,17 @@ func run_dns_probe(profile) {
     if !valid_probe(address,port,name,record_type) {
         return {}
     }
+    command := ["/usr/bin/dig"]
+    if read_platform_capabilities()["platform"]=="linux" {
+        command = append(command,"-r")
+    }
+    for argument in [unicast_probe_transport(address),"@"+address,"-p",to_string(port),
+        "-q",name,"-t",record_type,"+time=1","+tries=1","+nosearch","+noedns","+noall","+comments","+answer","+stats"] {
+        command = append(command,argument)
+    }
     result := null
     try {
-        # macOS dig reads its user configuration only when HOME is inherited.
-        result = spawn_process(["/usr/bin/dig",unicast_probe_transport(address),"@"+address,"-p",to_string(port),
-            "-q",name,"-t",record_type,"+time=1","+tries=1","+nosearch","+noedns","+noall","+comments","+answer","+stats"],
-            {"timeout_ms":2500,"max_output_bytes":8192,"inherit_env":false})
+        result = spawn_process(command,{"timeout_ms":2500,"max_output_bytes":8192,"inherit_env":false})
     } except err {
         return {}
     }

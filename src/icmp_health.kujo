@@ -1,3 +1,4 @@
+from src.platform_capabilities import read_platform_capabilities
 from src.network_configuration import address_family
 from src.network_probe import unicast_probe_transport
 from src.observations import store_measurement
@@ -73,18 +74,34 @@ export func icmp_health_settings(db) {
 }
 
 export func parse_icmp_summary(output,requests,exitcode) {
+    return parse_ping_summary(output,requests,exitcode,false)
+}
+
+export func parse_linux_icmp_summary(output,requests,exitcode) {
+    return parse_ping_summary(output,requests,exitcode,true)
+}
+
+func parse_ping_summary(output,requests,exitcode,linux) {
     transmitted := 0
     received := 0
     latency := null
+    counts_pattern := "^[0-9]{1,2} packets transmitted, [0-9]{1,2} packets received, (\\+[0-9]{1,6} duplicates, )?[0-9]{1,3}[.][0-9]% packet loss$"
+    timing_prefix := "round-trip min/avg/max/std-dev = "
+    no_reply_exit := 2
+    if linux {
+        counts_pattern = "^[0-9]{1,2} packets transmitted, [0-9]{1,2} received, (\\+[0-9]{1,6} duplicates, )?(\\+[0-9]{1,2} errors, )?[0-9]{1,3}([.][0-9]{1,6})?% packet loss, time [0-9]{1,6}ms$"
+        timing_prefix = "rtt min/avg/max/mdev = "
+        no_reply_exit = 1
+    }
     for line in split(output,"\n") {
-        if regex_match(line,"^[0-9]{1,2} packets transmitted, [0-9]{1,2} packets received, (\\+[0-9]{1,6} duplicates, )?[0-9]{1,3}[.][0-9]% packet loss$") {
+        if regex_match(line,counts_pattern) {
             if transmitted!=0 {
                 return {}
             }
             counts := split(line," ")
             transmitted = to_int(counts[0])
             received = to_int(counts[3])
-        } else if starts_with(line,"round-trip min/avg/max/std-dev = ") || starts_with(line,"round-trip min/avg/max/stddev = ") {
+        } else if starts_with(line,timing_prefix) || (!linux && starts_with(line,"round-trip min/avg/max/stddev = ")) {
             if type(latency)!="null" {
                 return {}
             }
@@ -102,7 +119,7 @@ export func parse_icmp_summary(output,requests,exitcode) {
     if transmitted!=requests || received>requests {
         return {}
     }
-    if received==0 && exitcode==2 && type(latency)=="null" {
+    if received==0 && exitcode==no_reply_exit && type(latency)=="null" {
         return {"loss":100.0,"latency":null}
     }
     if received>0 && exitcode==0 && type(latency)=="float" && latency>=0.0 && latency<=12000.0 {
@@ -124,6 +141,11 @@ func run_icmp_probe(profile) {
         command = ["/sbin/ping","-n","-q","-c",to_string(requests),"-i","0.25","-t","2","--apple-connect",address]
         timeout = 3000
     }
+    linux := read_platform_capabilities()["platform"]=="linux"
+    if linux {
+        command = ["/usr/bin/ping",transport,"-n","-q","-C","-c",to_string(requests),"-i","0.25","-W","1",address]
+        timeout = 3500
+    }
     result := null
     try {
         result = spawn_process(command,{"timeout_ms":timeout,"max_output_bytes":4096,"inherit_env":false})
@@ -133,7 +155,7 @@ func run_icmp_probe(profile) {
     if failed(result) || result.timed_out || result.stdout_truncated || result.stderr_truncated || trim(result.stderr)!="" {
         return {}
     }
-    return parse_icmp_summary(result.stdout,requests,result.exitcode)
+    return parse_ping_summary(result.stdout,requests,result.exitcode,linux)
 }
 
 export func poll_icmp_health(db,attempt) {

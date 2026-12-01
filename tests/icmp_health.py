@@ -6,6 +6,7 @@ from pathlib import Path
 import socket
 import sqlite3
 import subprocess
+import sys
 import tempfile
 
 from check import APP, ROOT, expect, run
@@ -13,15 +14,20 @@ from recovery import wait_until
 
 
 def main():
+    launcher = Path(sys.argv[1]).resolve(strict=True) if len(sys.argv) == 2 else APP
+    isolated_drop = os.environ.get("OVERWATCH_TEST_LINUX_ICMP_LOSS") == "1"
+    if isolated_drop:
+        assert os.readlink("/proc/self/ns/net") != os.readlink("/proc/1/ns/net")
     with tempfile.TemporaryDirectory(prefix="overwatch-icmp-health-") as temp, socket.socket() as reserve:
         reserve.bind(("127.0.0.1", 0))
         port = reserve.getsockname()[1]
         reserve.close()
         state = Path(temp)
         env = dict(os.environ, OVERWATCH_STATE=temp, OVERWATCH_PORT=str(port), KUJO_MODULE_PATH=str(ROOT))
-        assert "Overwatch bounded ICMP summary checks passed" in run(env, "kujo", "run", "tests/icmp_health.kujo")
-        run(env, APP, "auth-init")
-        run(env, APP, "module", "network", "enable", "60")
+        if launcher == APP:
+            assert "Overwatch bounded ICMP summary checks passed" in run(env, "kujo", "run", "tests/icmp_health.kujo")
+        run(env, launcher, "auth-init")
+        run(env, launcher, "module", "network", "enable", "60")
         key = (state / "dashboard-key").read_text().strip()
         database = state / "overwatch.sqlite"
         base, path = f"http://127.0.0.1:{port}", "/api/v1/icmp-health"
@@ -50,7 +56,7 @@ def main():
                 assert "icmp_latency" not in by_metric, results
             return settings()["probe"]["series"]
 
-        with subprocess.Popen([APP, "start"], cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as supervisor:
+        with subprocess.Popen([launcher, "start"], cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as supervisor:
             try:
                 wait_until(settings)
                 assert settings() == {"status": "ready", "probe": None, "results": []}
@@ -76,19 +82,23 @@ def main():
                 assert history["rows"][0]["cells"][-1]["impairments"] == 0
                 put(probe)
                 assert settings()["probe"]["series"] == first
-                run(env, APP, "icmp-health", "authorize", "::1", "5")
+                run(env, launcher, "icmp-health", "authorize", "::1", "5")
                 assert check_sample(0, True) != first
                 assert settings()["monitor"] is None
                 expect(base, monitor, 404, key, policy)
-                # An unassigned IPv4 loopback address keeps this test wholly local.
-                with socket.socket() as local:
-                    try:
-                        local.bind(("127.0.0.2", 0))
-                    except OSError as error:
-                        if error.errno != errno.EADDRNOTAVAIL:
-                            raise
-                        put({**probe, "address": "127.0.0.2"})
-                        check_sample(100, False)
+                # Linux CI drops only this loopback destination inside a private namespace.
+                if isolated_drop:
+                    put({**probe, "address": "127.0.0.2"})
+                    check_sample(100, False)
+                else:
+                    with socket.socket() as local:
+                        try:
+                            local.bind(("127.0.0.2", 0))
+                        except OSError as error:
+                            if error.errno != errno.EADDRNOTAVAIL:
+                                raise
+                            put({**probe, "address": "127.0.0.2"})
+                            check_sample(100, False)
                 put({"enabled": False})
                 assert settings()["probe"] is None
                 with sqlite3.connect(database) as db:
@@ -100,7 +110,7 @@ def main():
                 assert all(address not in json.dumps(rows + audit) for address in ("127.0.0.1", "127.0.0.2", "::1"))
                 timeline = expect(base, "/api/v1/timeline?source=local&module=network", 200, key)
                 assert {"icmp-health-enabled", "icmp-health-updated", "icmp-health-disabled"} <= {row["detail"] for row in timeline}
-                assert json.loads(run(env, APP, "verify"))["verified"] >= len(rows)
+                assert json.loads(run(env, launcher, "verify"))["verified"] >= len(rows)
             finally:
                 supervisor.terminate()
                 supervisor.wait(timeout=17)

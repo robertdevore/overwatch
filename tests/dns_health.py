@@ -7,6 +7,7 @@ import socketserver
 import sqlite3
 import struct
 import subprocess
+import sys
 import tempfile
 import threading
 
@@ -65,11 +66,12 @@ class IPv6Resolver(Resolver):
 
 
 def main():
+    launcher = Path(sys.argv[1]).resolve(strict=True) if len(sys.argv) == 2 else APP
     with tempfile.TemporaryDirectory(prefix="overwatch-dns-health-") as folder, \
             Resolver(("127.0.0.1", 0), Handler) as resolver, IPv6Resolver(("::1", 0), Handler) as ipv6:
         threads = (resolver.serve(), ipv6.serve())
         try:
-            qualify(Path(folder), resolver, ipv6)
+            qualify(Path(folder), resolver, ipv6, launcher)
         finally:
             for server, thread in zip((resolver, ipv6), threads):
                 server.shutdown()
@@ -77,13 +79,13 @@ def main():
     print("Overwatch authorized DNS health checks passed")
 
 
-def qualify(state, resolver, ipv6):
+def qualify(state, resolver, ipv6, launcher):
     with socket.socket() as reserve:
         reserve.bind(("127.0.0.1", 0))
         port = reserve.getsockname()[1]
     env = dict(os.environ, OVERWATCH_STATE=str(state), OVERWATCH_PORT=str(port))
-    run(env, APP, "auth-init")
-    run(env, APP, "module", "network", "enable", "60")
+    run(env, launcher, "auth-init")
+    run(env, launcher, "module", "network", "enable", "60")
     key = (state / "dashboard-key").read_text().strip()
     base, path = f"http://127.0.0.1:{port}", "/api/v1/dns-health"
     database = state / "overwatch.sqlite"
@@ -120,7 +122,7 @@ def qualify(state, resolver, ipv6):
         assert current["last_state"] == state and current["last_sample"]
         return series
 
-    with subprocess.Popen([APP, "start"], cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as supervisor:
+    with subprocess.Popen([launcher, "start"], cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as supervisor:
         try:
             wait_until(lambda: expect(base, path, 200, key))
             wait_until(lambda: expect(base, "/api/v1/observations?source=local&module=network", 200, key))
@@ -143,7 +145,7 @@ def qualify(state, resolver, ipv6):
                                 ("refused", 4), ("silence", 0)):
                 assert check_sample(mode, state) == first
             # Replacing the target gives its history a separate anonymous series.
-            run(env, APP, "dns-health", "authorize", "::1", str(ipv6.server_address[1]), "v6.example.", "AAAA")
+            run(env, launcher, "dns-health", "authorize", "::1", str(ipv6.server_address[1]), "v6.example.", "AAAA")
             second = check_sample("ipv6", 1, ipv6, "v6.example.", 28)
             assert second != first
             filtered = "/api/v1/module-observations"
@@ -189,7 +191,7 @@ def qualify(state, resolver, ipv6):
             assert "dns-health-enabled" in audit and "dns-health-disabled" in audit
             timeline = expect(base, "/api/v1/timeline?source=local&module=network", 200, key)
             assert {"dns-health-enabled", "dns-health-updated", "dns-health-disabled"} <= {row["detail"] for row in timeline}
-            assert json.loads(run(env, APP, "verify"))["verified"] >= len(observed(first)) + len(before)
+            assert json.loads(run(env, launcher, "verify"))["verified"] >= len(observed(first)) + len(before)
             assert observed(second) == before
             assert len(ipv6.requests) == 2
         finally:
