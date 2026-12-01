@@ -1,0 +1,47 @@
+{
+  "date": "2026-12-01",
+  "prior_failed_run": 46647395914,
+  "prior_failed_attempt": 1,
+  "prior_failure": "WinError 32 cleaning the temporary WebView2 profile after the native host exited",
+  "qualified_behavior": [
+    "The smoke test registers Microsoft WebView2 browser-process exit before starting its private controller.",
+    "It matches the notification to the browser process attached to the controller and requires a normal exit.",
+    "The host stops its private backend and pumps Windows messages for up to 15 seconds while awaiting the browser notification.",
+    "The test requires the release marker before cleaning its isolated temporary state."
+  ],
+  "api_reference": "https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/process-related-events#clearing-the-user-data-folder",
+  "windows_source_check": {
+    "run_id": 46651297740,
+    "commit": "ca3df4679f4676a9e04e87a8eb1fbb83450d07f5",
+    "step": "Open the source command center in WebView2",
+    "conclusion": "success"
+  },
+  "prior_packaged_case": {
+    "run_id": 46651297740,
+    "failed_before_profile_check": "Chromium DevTools returned a stale live DOM node identifier during the accessibility check."
+  },
+  "windows_packaged_check": {
+    "run_id": 46652651239,
+    "commit": "37dfa6aa46bd3fe4678e31c326425e712b7ba9e8",
+    "status": "pending",
+    "blocker": "GitHub Actions rejected the Windows job before any steps began, citing failed account payments or a spending limit."
+  },
+  "browser_regression": {
+    "known_failure": "Chrome discarded a live dashboard element between DOM lookup and the accessibility request.",
+    "checks": [
+      "Local Chromium explicitly removed the first DOM node and returned the Network group from its replacement using the retry.",
+      "A deterministic protocol fixture also confirmed that unrelated CDP errors propagate.",
+      "Hosted Apple Silicon completed the full Chromium dashboard test on the candidate commit."
+    ],
+    "other_hosted_runs": {
+      "apple_silicon": {
+        "id": 46652651346,
+        "status": "success"
+      },
+      "linux": {
+        "id": 46652651473,
+        "status": "failure"
+      }
+    }
+  }
+}

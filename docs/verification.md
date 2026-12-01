@@ -538,6 +538,8 @@ Hosted Windows Server 2025 x64 opened the native window from the source build an
 
 See the [Windows desktop receipt](../artifacts/windows-desktop.json). Windows client hardware, signing and a full assistive-technology review remain open.
 
+Windows desktop qualification waits for the matching WebView2 browser process to report normal exit before removing the temporary profile. WebView2 provides that event after releasing its resources and data folder. The source smoke passed. The archived desktop still needs verification after GitHub rejected the latest Windows job before it began. [WebView2 process events](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/process-related-events#clearing-the-user-data-folder) · [Profile release verification](../artifacts/windows-webview-profile-release.json)
+
 ## Windows desktop installer checkpoint
 
 Hosted Windows Server 2025 x64 installed the extracted desktop bundle into a per-user test directory. It rejected a modified source file and a destination inside private state. A staged upgrade retained the previous build, and rollback recovered both a normal upgrade and an interrupted layout with no current application folder. The native window opened from the installed application before and after upgrade. Synthetic records remained verifiable in the separate state directory. [Windows qualification run](https://github.com/robertdevore/overwatch/actions/runs/46577934811)
