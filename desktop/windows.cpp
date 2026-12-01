@@ -248,6 +248,13 @@ public:
         web.Reset();
         controller.Reset();
         if (stop) SetEvent(stop);
+        if (smoke && status == 0) {
+            wait_for_browser_exit();
+        }
+        if (environment_with_exit) {
+            environment_with_exit->remove_BrowserProcessExited(browser_exit_token);
+            environment_with_exit.Reset();
+        }
         if (backend) {
             WaitForSingleObject(backend, 12000);
             CloseHandle(backend);
@@ -282,6 +289,52 @@ private:
     const wchar_t *message = L"Starting the local workstation…";
     ComPtr<ICoreWebView2Controller> controller;
     ComPtr<ICoreWebView2> web;
+    ComPtr<ICoreWebView2Environment5> environment_with_exit;
+    EventRegistrationToken browser_exit_token{};
+    UINT32 browser_pid = 0;
+    bool browser_exited = false;
+    bool browser_exit_normal = false;
+
+    bool watch_browser_exit(ICoreWebView2Environment *environment) {
+        ComPtr<ICoreWebView2Environment5> events;
+        if (FAILED(environment->QueryInterface(IID_PPV_ARGS(&events)))) return false;
+        auto exited = Callback<ICoreWebView2BrowserProcessExitedEventHandler>(
+            [this](ICoreWebView2Environment *, ICoreWebView2BrowserProcessExitedEventArgs *args) {
+                UINT32 exited_pid = 0;
+                if (!args || !browser_pid || FAILED(args->get_BrowserProcessId(&exited_pid)) || exited_pid != browser_pid) {
+                    return S_OK;
+                }
+                COREWEBVIEW2_BROWSER_PROCESS_EXIT_KIND kind{};
+                browser_exit_normal = SUCCEEDED(args->get_BrowserProcessExitKind(&kind)) &&
+                                      kind == COREWEBVIEW2_BROWSER_PROCESS_EXIT_KIND_NORMAL;
+                browser_exited = true;
+                return S_OK;
+            });
+        if (FAILED(events->add_BrowserProcessExited(exited.Get(), &browser_exit_token))) return false;
+        environment_with_exit = events;
+        return true;
+    }
+
+    void wait_for_browser_exit() {
+        const ULONGLONG shutdown_deadline = GetTickCount64() + 15000;
+        while (!browser_exited) {
+            const ULONGLONG now = GetTickCount64();
+            if (now >= shutdown_deadline) break;
+            const DWORD remaining = static_cast<DWORD>(shutdown_deadline - now);
+            if (MsgWaitForMultipleObjectsEx(0, nullptr, remaining, QS_ALLINPUT, MWMO_INPUTAVAILABLE) != WAIT_OBJECT_0) break;
+            MSG message{};
+            if (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE) && message.message != WM_QUIT) {
+                TranslateMessage(&message);
+                DispatchMessageW(&message);
+            }
+        }
+        if (browser_exited && browser_exit_normal) {
+            puts("WebView2 private profile released");
+        } else {
+            fputs("WebView2 did not confirm normal release of the private profile.\n", stderr);
+            status = 1;
+        }
+    }
 
     void open_view() {
         auto completed = Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>(
@@ -293,6 +346,10 @@ private:
                     FAILED(profiles->CreateCoreWebView2ControllerOptions(&options)) ||
                     FAILED(options->put_IsInPrivateModeEnabled(TRUE))) {
                     fail(L"Install or update the Microsoft Edge WebView2 Runtime.");
+                    return S_OK;
+                }
+                if (smoke && !watch_browser_exit(environment)) {
+                    fail(L"Could not monitor WebView2 profile shutdown.");
                     return S_OK;
                 }
                 HRESULT created = profiles->CreateCoreWebView2ControllerWithOptions(window, options.Get(),
@@ -320,6 +377,9 @@ private:
             return fail(L"Could not configure the embedded dashboard.");
         }
         EventRegistrationToken navigation{}, popup{}, frame{}, completed{}, process{};
+        if (smoke && (FAILED(web->get_BrowserProcessId(&browser_pid)) || !browser_pid)) {
+            return fail(L"Could not identify the private WebView2 browser process.");
+        }
         auto restrict_url = Callback<ICoreWebView2NavigationStartingEventHandler>(
             [this](ICoreWebView2 *, ICoreWebView2NavigationStartingEventArgs *args) {
                 LPWSTR uri = nullptr;

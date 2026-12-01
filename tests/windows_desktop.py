@@ -26,7 +26,7 @@ def native_desktop_directory():
     try:
         yield directory.name
     finally:
-        # WebView2 can finish closing its profile after the desktop host exits.
+        # Other processes on a shared runner can briefly keep test files open.
         deadline = time.monotonic() + 5
         while True:
             try:
@@ -153,8 +153,9 @@ if __name__ == "__main__":
             env = dict(os.environ, OVERWATCH_STATE=str(state),
                        WEBVIEW2_BROWSER_EXECUTABLE_FOLDER=str(Path(folder) / "ignored"))
             result = subprocess.run([executable, "--smoke"], cwd=folder, env=env,
-                                    capture_output=True, text=True, timeout=52)
+                                    capture_output=True, text=True, timeout=70)
             assert result.returncode == 0, (result.returncode, result.stdout, result.stderr)
+            assert "WebView2 private profile released" in result.stdout.splitlines()
             assert not (state / "dashboard-key").exists()
             with closing(sqlite3.connect(state / "overwatch.sqlite")) as db:
                 codes = {row[0] for row in db.execute("SELECT code FROM operational_log")}
