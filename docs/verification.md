@@ -576,6 +576,8 @@ The writable Chromium suite passed on Intel macOS. Windows Chromium passed again
 
 See the [dashboard control accessibility receipt](../artifacts/dashboard-control-accessibility.json). Manual screen-reader and full-dashboard contrast review remain open.
 
+On Intel macOS, Chromium exercised the populated availability matrix at 390 and 320 CSS pixels and kept its wide table inside the scrolling container. At 320 pixels, the page stayed within the viewport when switching to synthetic activity replay.
+
 ## Linux per-user installer checkpoint
 
 Hosted Ubuntu x86-64 and ARM64 installed the extracted archives into per-user paths containing spaces, using the bundled runtime on a system-only PATH. The tests rejected a changed file, an extra file, a symlink, a competing installation lock and paths overlapping private state. They staged an upgrade, restored the previous application, recovered a missing current directory, and verified all 36 synthetic records over the installed dashboard's authenticated loopback API. [Linux qualification run](https://github.com/robertdevore/overwatch/actions/runs/46582425052)

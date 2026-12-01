@@ -14,6 +14,8 @@ The feed records observation, finding, alert, review, hypothesis, baseline, topo
 
 Read at most 64 changes per response. Reconnect immediately at a paced rate while `more` is true. An idle page includes a checkpoint and a one-second retry hint. The server allows 40 requests per source in each five-second window and returns HTTP 429 with `Retry-After` when the budget is used. Journal pruning keeps the latest 4,096–4,223 events at capacity and also applies the raw retention period. Lagging clients resynchronize through ordinary reads after a reset. Requests use the same loopback, host and origin checks as the rest of the dashboard.
 
+The event-feed regression test reads a page and then saves authenticated dashboard settings on the same running service.
+
 Streaming leases last up to 60 seconds. The server checks for committed changes about once a second and sends a checkpoint at least every five seconds when idle. A live connection holds its own read-only SQLite handle and releases the read transaction before sending any page. The runtime pulls data as the client consumes it and reserves capacity for ordinary routes. Slow clients can close and resume. The streaming path and the existing page path share the same per-source admission budget and journal.
 
 The compatibility path `GET /api/v1/events?source=local` sends one complete page. A capable runtime advertises the streaming path through the capabilities endpoint and the `X-Overwatch-Event-Stream` header on successful event pages. Stable runtimes without generated response support continue to serve the page path. While paging, the dashboard increases the delay between idle requests to five seconds and drains backlog at 150-millisecond intervals.

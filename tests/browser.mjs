@@ -207,7 +207,11 @@ dashboard: try {
   await evaluate('const level = document.getElementById("diagnostic-level"); level.value = "error"; level.dispatchEvent(new Event("change"))');
   await until(() => evaluate('!document.getElementById("diagnostic-log").textContent.includes("OW-COLLECTOR-RETRY")'));
   await evaluate('document.querySelector("#operational-diagnostics summary").click()');
-  await until(() => evaluate('performance.getEntriesByType("resource").filter(entry => entry.name.includes("/api/v1/events")).length >= 2'));
+  const delivery = await evaluate('document.getElementById("diagnostics-events").dataset.delivery');
+  assert.ok(["paged", "stream"].includes(delivery));
+  if (delivery === "paged") {
+    await until(() => evaluate('performance.getEntriesByType("resource").filter(entry => new URL(entry.name).pathname === "/api/v1/events").length >= 2'));
+  }
   await evaluate('document.querySelector("#activity-view summary").click()');
   await until(() => evaluate('document.getElementById("activity-asset-list").textContent.includes("Activity fixture workstation")'));
   assert.match(await evaluate('document.getElementById("activity-status").textContent'), /Live workstation/);
@@ -688,12 +692,16 @@ dashboard: try {
   await evaluate('document.getElementById("availability-matrix").open = true');
   await until(() => evaluate('!document.getElementById("availability-table").hidden'));
   assert.equal(await evaluate('(() => { const matrix = document.getElementById("availability-table").parentElement; return matrix.scrollWidth > matrix.clientWidth && document.documentElement.scrollWidth <= 390; })()'), true);
+  await call("Emulation.setDeviceMetricsOverride", { width: 320, height: 720, deviceScaleFactor: 2, mobile: true });
+  await until(() => evaluate("screen.width === 320"));
+  const reflow = await evaluate('(() => { const matrix = document.getElementById("availability-table").parentElement; return [matrix.scrollWidth > matrix.clientWidth, document.documentElement.scrollWidth]; })()');
+  assert.deepEqual(reflow, [true, 320], "the availability matrix scrolls inside the dashboard at 320px");
   await evaluate('(() => { const source = document.getElementById("source"); source.value = "synthetic"; source.dispatchEvent(new Event("change")); document.getElementById("activity-view").open = true; })()');
   await until(() => evaluate('!document.getElementById("activity-chart").hidden && document.getElementById("activity-chart").width > 0'));
   assert.match(await evaluate('document.getElementById("activity-status").textContent'), /Synthetic replay/);
-  const overflow = await evaluate('Array.from(document.querySelectorAll("main, .summary, .summary > div, .filters, .filters > div, .panels, .panel, .panel header select, .intro, .row")).filter(node => node.getBoundingClientRect().right > 390).map(node => [node.tagName, node.className, node.id, node.getBoundingClientRect().right])');
+  const overflow = await evaluate('Array.from(document.querySelectorAll("main, .summary, .summary > div, .filters, .filters > div, .panels, .panel, .panel header select, .intro, .row")).filter(node => node.getBoundingClientRect().right > 320).map(node => [node.tagName, node.className, node.id, node.getBoundingClientRect().right])');
   assert.deepEqual(overflow, []);
-  assert.equal(await evaluate('document.documentElement.scrollWidth <= 390'), true);
+  assert.equal(await evaluate('document.documentElement.scrollWidth <= 320'), true);
   await evaluate('document.getElementById("lock").click()');
   assert.equal(await evaluate('!document.querySelector("#radio-bin-table tbody").rows.length && !document.getElementById("radio-bin-reference").textContent'), true);
   assert.equal(await evaluate('document.getElementById("workspace").hidden'), true);
