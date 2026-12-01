@@ -18,7 +18,7 @@ def main():
         port = reserve.getsockname()[1]
         reserve.close()
         state = Path(temp)
-        env = dict(os.environ, OVERWATCH_STATE=temp, OVERWATCH_PORT=str(port))
+        env = dict(os.environ, OVERWATCH_STATE=temp, OVERWATCH_PORT=str(port), KUJO_MODULE_PATH=str(ROOT))
         assert "Overwatch bounded ICMP summary checks passed" in run(env, "kujo", "run", "tests/icmp_health.kujo")
         run(env, APP, "auth-init")
         run(env, APP, "module", "network", "enable", "60")
