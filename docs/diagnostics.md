@@ -54,7 +54,7 @@ Set a module's recording threshold in **Collection modules → Log level**, or u
 
 The supervisor restarts collection after eligible fatal signals, up to twice per invocation. It waits two seconds for the first restart and four for the second. The dashboard stays on its original listener during collector recovery. Each restart uses the same private database, and the existing workflow lease handles interrupted work. Exhausted retries end the supervisor and shut down the dashboard. Collector configuration failures and dashboard failures end the supervised run. A sensor agent pauses on blocked enrollment, scope or trust and preserves queued observations.
 
-On shutdown the supervisor gives the collector up to ten seconds to stop cooperatively. If it cannot create the stop file, it terminates the collector immediately. The dashboard receives a termination signal, with a three-second bounded wait once collector shutdown finishes.
+A foreground workstation also accepts a cooperative stop request through its private run directory. On shutdown the supervisor gives the collector up to ten seconds to stop cooperatively. If it cannot create the stop file, it terminates the collector immediately. The dashboard receives a termination signal, with a three-second bounded wait once collector shutdown finishes.
 
 If the native runtime cannot create temporary input for an adapter, the collector reports the affected poll as unavailable and continues serving the dashboard. The recovery fixture uses a non-directory temporary path and checks that the collector reports both an unavailable registered Bluetooth adapter and an unavailable resource sample.
 

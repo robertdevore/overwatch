@@ -79,7 +79,7 @@ if len(argv) > 0 {
 }
 if command == "help" {
     print("Overwatch 0.1.0")
-    print("init | start | dashboard | collect [once] | demo | status | observations [module] | report | synthetic-report")
+    print("init | start | stop [PID] | dashboard | collect [once] | demo | status | observations [module] | report | synthetic-report")
     print("module ID enable|disable INTERVAL_SECONDS | assets | register ID LABEL CATEGORY SCOPE")
     print("module-intelligence ID full|deviation|rules | module-log ID inherit|debug|info|warn|error")
     print("module-observations [ID all|none|METRIC [METRIC...]]")

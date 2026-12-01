@@ -73,6 +73,7 @@ jobs:
           python3 tests/radio_monitor.py
           python3 tests/config_validation.py
           python3 tests/storage_health.py
+          python3 tests/workstation_stop.py
           python3 tests/maintenance.py
           python3 tests/backup_recovery.py
           sudo unshare --mount --propagation private env "PATH=$PATH" python3 tests/backup_recovery.py --full-volume

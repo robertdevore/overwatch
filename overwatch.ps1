@@ -11,7 +11,7 @@ $cliCommands = @('version', 'capabilities', 'config-validate', 'init', 'status',
     'sensors', 'sensor-enroll', 'sensor-rotate', 'sensor-revoke', 'sensor-readings')
 if ($command -eq 'help') {
     'Overwatch Windows headless preview'
-    'auth-init | start | dashboard | init | demo | status | doctor | verify | capabilities | diagnostics | config-validate | version'
+    'auth-init | start | stop [PID] | dashboard | init | demo | status | doctor | verify | capabilities | diagnostics | config-validate | version'
     'observations [module] | timeline SOURCE [SINCE UNTIL] | radio-replay | synthetic-report'
     'network-configuration | network-routes | dns-configuration | module-interfaces network'
     'module network enable|disable SECONDS | module-interface network auto|if-INDEX | collect [once]'
@@ -23,7 +23,7 @@ if ($command -eq 'help') {
     'sensor-listen PRIVATE_BIND PORT CERT_PEM KEY_PEM | sensor-agent ID HOST PORT CA_PEM CERT_SHA256 TOKEN_FILE network SECONDS [once]'
     exit 0
 }
-if ($command -notin (@('auth-init', 'sensor-token-init', 'start', 'dashboard', 'collect', 'desktop-session', 'sensor-agent', 'sensor-listen') + $cliCommands)) {
+if ($command -notin (@('auth-init', 'sensor-token-init', 'start', 'stop', 'dashboard', 'collect', 'desktop-session', 'sensor-agent', 'sensor-listen') + $cliCommands)) {
     throw 'Run .\overwatch.ps1 help for the Windows preview commands.'
 }
 $sensorCounts = @{'sensors' = 1; 'sensor-readings' = 2; 'sensor-enroll' = 6; 'sensor-rotate' = 3; 'sensor-revoke' = 2; 'sensor-listen' = 5}
@@ -161,6 +161,60 @@ $directory = Initialize-PrivateDirectory $state
 foreach ($entry in $directory.EnumerateFileSystemInfos()) {
     Assert-OwnerOnly $entry
 }
+function Get-WorkstationRun([IO.DirectoryInfo] $Ticket) {
+    try {
+        Assert-OwnerOnly $Ticket
+        $record = [IO.FileInfo]::new((Join-Path $Ticket.FullName 'owner.json'))
+        Assert-OwnerOnly $record
+        $owner = Get-Content -LiteralPath $record.FullName -Raw | ConvertFrom-Json -AsHashtable
+        $processId = 0
+        if (![int]::TryParse([string]$owner['pid'], [ref]$processId) -or $processId -le 0) { return }
+        $process = Get-Process -Id $processId -ErrorAction Stop
+        if ($process.StartTime.ToUniversalTime().Ticks -ne $owner['birthTicks']) { return }
+        return @{ ticket = $Ticket.FullName; process = $process; id = $processId }
+    } catch {
+        return
+    }
+}
+
+if ($command -eq 'stop') {
+    $requestedId = 0
+    if ($args.Count -gt 2 -or ($args.Count -eq 2 -and
+        ($args[1] -cnotmatch '^[1-9][0-9]*$' -or ![int]::TryParse($args[1], [ref]$requestedId)))) {
+        '{"error":"use stop [PID]"}'
+        exit 1
+    }
+    $runs = @(foreach ($ticket in $directory.EnumerateDirectories('.workstation-run.*')) {
+        $run = Get-WorkstationRun $ticket
+        if ($run -and ($requestedId -eq 0 -or $requestedId -eq $run.id)) { $run }
+    })
+    if (!$runs.Count) {
+        '{"status":"not-running"}'
+        exit 0
+    }
+    if ($runs.Count -gt 1) {
+        @{error='multiple-workstations';pids=@($runs.ForEach({ $_.id }))} | ConvertTo-Json -Compress
+        exit 1
+    }
+    $run = $runs[0]
+    $request = Join-Path $run.ticket 'stop-request'
+    try {
+        [IO.File]::Open($request, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write).Dispose()
+    } catch [IO.IOException] {
+        if ([IO.Directory]::Exists($run.ticket) -and ![IO.File]::Exists($request)) { throw }
+    }
+    $deadline = [Diagnostics.Stopwatch]::StartNew()
+    while ([IO.Directory]::Exists($run.ticket) -and !$run.process.HasExited) {
+        if ($deadline.Elapsed.TotalSeconds -ge 20) {
+            '{"error":"stop-timeout"}'
+            exit 1
+        }
+        Start-Sleep -Milliseconds 200
+    }
+    @{status='stopped';pid=$run.id} | ConvertTo-Json -Compress
+    exit 0
+}
+
 $arguments = @($args)
 switch ($command) {
     'sensor-enroll' { $arguments[5] = Resolve-SensorFile $arguments[5] -Private }
@@ -214,6 +268,7 @@ $settings = @{
     OVERWATCH_DESKTOP_KEY = $null
     OVERWATCH_DESKTOP_STOP_EVENT = $desktopStop
     OVERWATCH_DESKTOP_PARENT = $desktopParent
+    OVERWATCH_WORKSTATION_REQUEST = $null
     KUJO_MODULE_PATH = $project
     KUJO_HTTP_SERVER_MAX_IN_FLIGHT = '8'
     KUJO_HTTP_SERVER_READ_TIMEOUT_MS = '2500'
@@ -227,6 +282,7 @@ foreach ($name in $settings.Keys) {
     $previous[$name] = [Environment]::GetEnvironmentVariable($name)
     [Environment]::SetEnvironmentVariable($name, $settings[$name])
 }
+$workstationTicket = $null
 Push-Location -LiteralPath $project
 try {
     $permissions = @('--untrusted', '--allow-clock', '--allow-env-read', '--allow-database', '--allow-fs-read', '--allow-process-exec')
@@ -239,7 +295,16 @@ try {
         # Set up WAL and finish migrations before the two children open the database.
         & $runtime run @permissions src/cli.kujo -- init | Out-Null
         if ($LASTEXITCODE -ne 0) { throw 'Could not initialize Overwatch storage before starting the services.' }
-        if ($desktopSession) { $env:OVERWATCH_DESKTOP_KEY = $desktopKey }
+        if ($desktopSession) {
+            $env:OVERWATCH_DESKTOP_KEY = $desktopKey
+        } else {
+            $workstationTicket = Join-Path $state ".workstation-run.$([Guid]::NewGuid().ToString('N'))"
+            [IO.Directory]::CreateDirectory($workstationTicket) | Out-Null
+            $owner = @{pid=$PID;birthTicks=(Get-Process -Id $PID).StartTime.ToUniversalTime().Ticks}
+            [IO.File]::WriteAllText((Join-Path $workstationTicket '.owner.json'), ($owner | ConvertTo-Json -Compress))
+            [IO.File]::Move((Join-Path $workstationTicket '.owner.json'), (Join-Path $workstationTicket 'owner.json'))
+            $env:OVERWATCH_WORKSTATION_REQUEST = Join-Path $workstationTicket 'stop-request'
+        }
         $stop = Join-Path $state ".collector-$([Guid]::NewGuid().ToString('N')).stop"
         & $supervisor $runtime $stop ($dashboardArguments -join ' ') ($collectorArguments -join ' ')
     } elseif ($command -eq 'dashboard') {
@@ -261,6 +326,12 @@ try {
     }
     $status = $LASTEXITCODE
 } finally {
+    if ($workstationTicket) {
+        foreach ($name in @('owner.json', '.owner.json', 'stop-request')) {
+            try { [IO.File]::Delete((Join-Path $workstationTicket $name)) } catch {}
+        }
+        try { [IO.Directory]::Delete($workstationTicket) } catch {}
+    }
     Pop-Location
     foreach ($name in $previous.Keys) {
         [Environment]::SetEnvironmentVariable($name, $previous[$name])

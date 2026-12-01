@@ -153,10 +153,62 @@ supervisor_event() {
     fi
 }
 
+workstation_stamp() {
+    LC_ALL=C TZ=UTC ps -p "$1" -o lstart= 2>/dev/null
+}
+
+stop_workstation() {
+    if [ "$#" -gt 1 ]; then
+        printf '%s\n' '{"error":"use stop [PID]"}'
+        return 1
+    fi
+    requested_pid=${1:-}
+    if [ "$#" -eq 1 ]; then
+        case "$requested_pid" in ''|0*|*[!0-9]*) printf '%s\n' '{"error":"invalid PID"}'; return 1 ;; esac
+    fi
+    selected=""
+    selected_pid=""
+    selected_stamp=""
+    pids=""
+    for entry in "$OVERWATCH_STATE"/.workstation-run.*; do
+        [ -d "$entry" ] && [ ! -L "$entry" ] && [ -O "$entry" ] &&
+            [ -f "$entry/owner" ] && [ ! -L "$entry/owner" ] || continue
+        { IFS= read -r owner_pid && IFS= read -r owner_stamp; } 2>/dev/null < "$entry/owner" || continue
+        case "$owner_pid" in ''|0*|*[!0-9]*) continue ;; esac
+        [ -z "$requested_pid" ] || [ "$owner_pid" = "$requested_pid" ] || continue
+        [ -n "$owner_stamp" ] && [ "$(workstation_stamp "$owner_pid")" = "$owner_stamp" ] || continue
+        pids="${pids:+$pids,}$owner_pid"
+        selected="$entry"
+        selected_pid="$owner_pid"
+        selected_stamp="$owner_stamp"
+    done
+    case "$pids" in
+        '') printf '%s\n' '{"status":"not-running"}'; return 0 ;;
+        *,*) printf '{"error":"multiple-workstations","pids":[%s]}\n' "$pids"; return 1 ;;
+    esac
+    if ! mkdir -m 700 "$selected/stop-request" 2>/dev/null && [ ! -d "$selected/stop-request" ]; then
+        if [ -d "$selected" ]; then
+            printf '%s\n' '{"error":"could-not-request-stop"}'
+            return 1
+        fi
+    fi
+    remaining=20
+    while [ -d "$selected" ] && [ "$(workstation_stamp "$selected_pid")" = "$selected_stamp" ]; do
+        if [ "$remaining" -eq 0 ]; then
+            printf '%s\n' '{"error":"stop-timeout"}'
+            return 1
+        fi
+        sleep 1
+        remaining=$((remaining - 1))
+    done
+    printf '{"status":"stopped","pid":%s}\n' "$selected_pid"
+}
+
 supervise() {
     mode=$1
     shift
     control=""
+    workstation_run=""
     if [ "$mode" != dashboard ]; then
         control=$(mktemp -d "$OVERWATCH_STATE/.collector.XXXXXXXX")
         OVERWATCH_STOP_FILE="$control/stop"
@@ -206,9 +258,20 @@ supervise() {
             rm -f "$OVERWATCH_STOP_FILE" 2>/dev/null || :
             rmdir "$control" 2>/dev/null || :
         fi
+        if [ -n "$workstation_run" ]; then
+            rm -f "$workstation_run/owner" "$workstation_run/.owner" 2>/dev/null || :
+            rmdir "$workstation_run/stop-request" 2>/dev/null || :
+            rmdir "$workstation_run" 2>/dev/null || :
+        fi
     }
     trap stop EXIT
     trap 'exit 0' INT TERM HUP
+    if [ "$mode" = start ] && [ -z "${OVERWATCH_DESKTOP_KEY:-}" ]; then
+        workstation_run=$(mktemp -d "$OVERWATCH_STATE/.workstation-run.XXXXXXXX")
+        stamp=$(workstation_stamp "$$")
+        printf '%s\n%s\n' "$$" "$stamp" > "$workstation_run/.owner"
+        mv "$workstation_run/.owner" "$workstation_run/owner"
+    fi
     if [ "$mode" != dashboard ]; then
         start_child "$@"
     fi
@@ -224,6 +287,9 @@ supervise() {
     fi
 
     while :; do
+        if [ -n "$workstation_run" ] && [ -d "$workstation_run/stop-request" ]; then
+            exit 0
+        fi
         if [ -n "$dashboard_pid" ] && ! kill -0 "$dashboard_pid" 2>/dev/null; then
             wait "$dashboard_pid" 2>/dev/null || :
             dashboard_pid=""
@@ -338,6 +404,11 @@ case "${1:-}" in
             (unset OVERWATCH_DESKTOP_KEY; "$project/overwatch" init >/dev/null)
         fi
         supervise start
+        ;;
+    stop)
+        shift
+        stop_workstation "$@"
+        exit $?
         ;;
     auth-init)
         [ "$#" -eq 1 ] || { echo "auth-init takes no arguments" >&2; exit 1; }

@@ -24,6 +24,7 @@ The collector takes an SQLite claim for each scheduled sample, calls the fixed a
 | `init`, `version`, `help` | Initialize and migrate the database, print version, or show usage |
 | `auth-init` | Create a private dashboard key once and report its path |
 | `start` | Run dashboard and collector in the foreground with coordinated shutdown |
+| `stop [PID]` | Request shutdown of a headless `start` in the selected workstation state |
 | `dashboard`, `collect [once]` | Run one service or a single due collection pass |
 | `status` | Show current module and database status using the normal initialization path |
 | `doctor` | Check the existing SQLite database, including committed WAL pages, without migrating it |
@@ -49,6 +50,8 @@ The collector takes an SQLite claim for each scheduled sample, calls the fixed a
 | `exchange SOURCE`, `exchange-verify PATH` | Create a redacted summary envelope or inspect its integrity and schema |
 
 Successful data commands emit JSON. Failed validation, rejected mutations and storage errors return nonzero. Asset categories are computer, router, access-point, sensor, peripheral, receiver and other. An assigned asset ID or scope label records the operator's declaration. The inventory command has its own explicit network boundary and does not match assets to cached entries.
+
+From another terminal, run `overwatch stop` with the same `OVERWATCH_STATE`. On Windows, use `pwsh -File ./overwatch.ps1 stop`. A successful request waits for the supervised run to finish. If several headless starts share that state, the command returns their supervisor-launcher PIDs and requires an explicit one. Use the window's close control for desktop sessions and the service manager for installed sensor services.
 
 Run `./overwatch config-validate` before starting with changed environment settings. On Windows, use `pwsh -File ./overwatch.ps1 config-validate`. Success reports the effective values and defaults as `overwatch.config-validation/v1`. Failure returns a nonzero exit code with setting names and supported ranges or choices. Rejected values are omitted. The check works without an initialized state directory or dashboard key. The dashboard rejects invalid ports before opening the database, and the collector reports invalid retention configuration before its first collection pass. [Storage limits](storage.md#retention-and-archival) · [Configuration verification](../artifacts/workstation-config-validation.json)
 

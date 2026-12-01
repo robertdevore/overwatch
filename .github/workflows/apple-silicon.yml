@@ -19,6 +19,7 @@ on:
       - 'tests/check.py'
       - 'tests/config_validation.py'
       - 'tests/storage_health.py'
+      - 'tests/workstation_stop.py'
       - 'tests/radio_receiver.py'
       - 'tests/radio_monitor.py'
       - 'tests/fixtures/rtl_power'
@@ -56,6 +57,7 @@ jobs:
         run: |
           python3 tests/config_validation.py
           python3 tests/storage_health.py
+          python3 tests/workstation_stop.py
           python3 tests/maintenance.py
           python3 tests/backup_recovery.py
           python3 tests/alert_webhook.py

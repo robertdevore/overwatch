@@ -158,9 +158,13 @@ int wmain(int argc, wchar_t **argv)
     int status = 1;
     wchar_t *external_stop = NULL;
     size_t external_length = 0;
+    wchar_t *workstation_request = NULL;
+    size_t workstation_length = 0;
     HANDLE dashboard = NULL;
     HANDLE collector = NULL;
     if (_wdupenv_s(&external_stop, &external_length, L"OVERWATCH_STOP_FILE") != 0 ||
+        _wdupenv_s(&workstation_request, &workstation_length, L"OVERWATCH_WORKSTATION_REQUEST") != 0 ||
+        (workstation_length > 1 && !SetEnvironmentVariableW(L"OVERWATCH_WORKSTATION_REQUEST", NULL)) ||
         !SetEnvironmentVariableW(L"OVERWATCH_STOP_FILE", argv[2])) {
         fputws(L"Overwatch: could not configure the collector stop file.\n", stderr);
         goto cleanup;
@@ -180,10 +184,13 @@ int wmain(int argc, wchar_t **argv)
 
     HANDLE watched[] = {stop_event, dashboard, collector, desktop_parent};
     for (;;) {
-        DWORD result = WaitForMultipleObjects(desktop ? 4 : 3, watched, FALSE, external_length > 1 ? 200 : INFINITE);
+        DWORD wait_ms = external_length > 1 || workstation_length > 1 ? 200 : INFINITE;
+        DWORD result = WaitForMultipleObjects(desktop ? 4 : 3, watched, FALSE, wait_ms);
         if (result == WAIT_OBJECT_0 ||
             (desktop && result == WAIT_OBJECT_0 + 3) ||
-            (result == WAIT_TIMEOUT && GetFileAttributesW(external_stop) != INVALID_FILE_ATTRIBUTES)) {
+            (result == WAIT_TIMEOUT &&
+             ((external_length > 1 && GetFileAttributesW(external_stop) != INVALID_FILE_ATTRIBUTES) ||
+              (workstation_length > 1 && GetFileAttributesW(workstation_request) != INVALID_FILE_ATTRIBUTES)))) {
             status = stop_collector(collector, argv[2]) ? 0 : 1;
             break;
         }
@@ -203,6 +210,7 @@ int wmain(int argc, wchar_t **argv)
     }
 
 cleanup:
+    free(workstation_request);
     free(external_stop);
     CloseHandle(job);
     if (dashboard) {
