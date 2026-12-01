@@ -592,6 +592,12 @@ Hosted Windows Server 2025 x64 ran both the enrolled Network sender and TLS rece
 
 The receiver verified the retained evidence and denied a new batch after revocation. The transport ran over IPv4 loopback. See the [Windows sensor receipt](../artifacts/windows-tls-sensors.json). Physical Windows client and multi-host deployment remain open.
 
+## Windows sensor tasks checkpoint
+
+The Windows Server 2025 x64 test installed the extracted desktop bundle into a path containing spaces and an ampersand. Task Scheduler registered both tasks disabled with limited interactive privileges and no automatic retries. After explicit activation, the native Network sender delivered evidence over pinned loopback TLS. The sender exited through its stop file, and stopping the receiver task released the listener. Restarting the receiver preserved verified evidence. [Windows Task Scheduler qualification](https://github.com/robertdevore/overwatch/actions/runs/46591594589)
+
+See the [Windows sensor tasks receipt](../artifacts/windows-sensor-tasks.json) for the archive checksums. Sign-in startup on a physical Windows client and separate-host sensor delivery remain open.
+
 ## macOS sensor LaunchAgent checkpoint
 
 Intel macOS and hosted Apple Silicon loaded the bundled agent and receiver in a logged-in user's launchd domain. Both verified a native Network observation over pinned TLS, cooperative sender shutdown, receiver port release, retained evidence after receiver restart, and a stopped agent with a preserved outbox after revocation. The test loaded temporary LaunchAgent files and removed its services on exit. [Apple Silicon qualification](https://github.com/robertdevore/overwatch/actions/runs/46589594051)

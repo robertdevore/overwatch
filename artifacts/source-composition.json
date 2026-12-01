@@ -1,6 +1,6 @@
 {
   "production": {
-    "C": 1996,
+    "C": 2023,
     "C++": 428,
     "CSS": 217,
     "HTML": 393,
@@ -8,13 +8,13 @@
     "Kujo": 9877,
     "Objective-C": 936,
     "POSIX shell": 933,
-    "PowerShell": 555,
+    "PowerShell": 654,
     "Python": 478
   },
   "verification": {
     "JavaScript": 559,
     "Kujo": 1222,
     "POSIX shell": 98,
-    "Python": 5191
+    "Python": 5340
   }
 }

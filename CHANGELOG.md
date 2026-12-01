@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Windows x64 bundles include opt-in Task Scheduler setup for the enrolled Network agent and TLS receiver.
 - macOS bundles include a LaunchAgent installer for enrolled sensors and the TLS receiver.
 - Windows x64 supports enrolled Network sensor agents and the pinned TLS receiver, with an owner-only credential generator.
 - The Linux sensor service installer also supports running the TLS receiver under systemd.

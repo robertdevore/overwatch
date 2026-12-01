@@ -97,6 +97,31 @@ $env:OVERWATCH_STATE = Join-Path $env:LOCALAPPDATA 'Overwatch'
 
 The PowerShell launcher checks the ACLs of the token and TLS private key. Store those files under owner-only access. In the sender's PowerShell session, set `OVERWATCH_STATE` to a separate sensor outbox directory and pass the approved CA, pin and credential to `sensor-agent ID HOST PORT CA_PEM CERT_SHA256 TOKEN_FILE network SECONDS`. Append `once` for a single cycle. For a cooperative stop of a continuous agent, set `OVERWATCH_STOP_FILE` to a fresh absolute path in the agent's private state before starting it, then create that file from a second session. Windows batches identify the native adapter as `windows-host-v1`.
 
+### Install Windows sensor and receiver tasks
+
+From the installed Windows bundle, register the receiver under the current Windows account. Use the same receiver state as enrollment. Stop any foreground listener before starting the task on the same address and port.
+
+```powershell
+$receiver = .\install-sensor-task.ps1 -Receiver -Id bench-receiver -Address 127.0.0.1 `
+    -Port 18725 -Certificate receiver.cert.pem -Credential receiver.key.pem
+Enable-ScheduledTask -TaskName $receiver
+Start-ScheduledTask -TaskName $receiver
+```
+
+On the sender, replace `CERTIFICATE_SHA256` with the lowercase SHA-256 fingerprint of the receiver's DER-encoded certificate and use the approved receiver address, CA and token file.
+
+```powershell
+$agent = .\install-sensor-task.ps1 -Agent -Id bench-one -Address 127.0.0.1 `
+    -Port 18725 -Certificate receiver-ca.pem -Credential bench-sensor.token `
+    -Pin CERTIFICATE_SHA256 -Interval 30
+Enable-ScheduledTask -TaskName $agent
+Start-ScheduledTask -TaskName $agent
+```
+
+Tasks are registered disabled. Once enabled, each task starts on the account's next sign-in and runs with limited privileges in its interactive session. The receiver defaults to `%LOCALAPPDATA%\Overwatch` and the agent defaults to `%LOCALAPPDATA%\Overwatch Sensor bench-one`. Pass `-State` to use an existing role-specific directory. Use paths without percent signs because Task Scheduler expands environment references. Tasks reference the credential files by path. Credential rejection and certificate pin mismatch stop the agent until an operator starts it again. [Microsoft Task Scheduler settings](https://learn.microsoft.com/en-us/powershell/module/scheduledtasks/new-scheduledtasksettingsset?view=windowsserver2025-ps)
+
+For a cooperative agent stop, create an empty `sensor-stop` file in its state directory. Remove it before deliberately restarting the agent. Use `Stop-ScheduledTask -TaskName $receiver` to stop the receiver and release the listener. To remove a task, disable it with `Disable-ScheduledTask`, stop any running instance, then run `Unregister-ScheduledTask`. Keep the state directory to retain the queue or received evidence.
+
 ## Wire protocol v1
 
 Transport uses TLS 1.3. Each connection carries one newline-terminated JSON request and one JSON response. A frame is limited to 8,192 bytes and four reads. Send canonical ASCII JSON for protocol identifiers and measurements. Persistent TCP sessions and pipelining are outside this protocol. Bearer credentials are never persisted by the receiver or logged by the protocol handlers.

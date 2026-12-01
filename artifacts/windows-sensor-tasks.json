@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-01",
+  "baseline_commit": "d1ed428a69c4e79b591d093000197f79d9f2e418",
+  "qualification_commit": "6908925497079196d86671759051525001eff744",
+  "kujo": "1.10.0",
+  "windows": {
+    "host": "GitHub-hosted Windows Server 2025 x64",
+    "run_id": 46591594589,
+    "run_attempt": 2,
+    "transport": "IPv4 loopback with pinned TLS and separate state for agent and receiver",
+    "checks": [
+      "installs from the verified desktop archive into a path with spaces and an ampersand",
+      "registers disabled limited interactive tasks with no restart and no duplicate instances",
+      "rejects a wildcard receiver bind and an existing task name without replacing its task",
+      "task actions reference credentials by path and the supervisor owns its child processes",
+      "explicit activation delivers a windows-host-v1 observation and verifies evidence",
+      "the agent exits cooperatively after its stop file appears",
+      "stopping the receiver releases the listener and its restart preserves the verified evidence",
+      "both qualification tasks are unregistered after the test",
+      "Windows source and extracted package regressions and independent manifest and archive checks pass"
+    ],
+    "archive": {
+      "artifact_id": 15459558401,
+      "filename": "Overwatch-windows-x64.zip",
+      "sha256": "0078ccc5b2a1b523743e3b90b6695750dbf5e937f9f7e2d0796e091e3c2ac197",
+      "bytes": 21942173,
+      "transport_digest": "sha256:c2abcad440f2303824366f6ac58d88beff151d3a5088db424105a1c387f1dee0"
+    }
+  },
+  "regressions": {
+    "linux_x64_and_arm64_run_id": 46591594625,
+    "apple_silicon_desktop_run_id": 46590853084,
+    "spec": "pass"
+  },
+  "remaining_qualification": [
+    "sign-in startup on a physical Windows client",
+    "physical multi-host sensor deployment"
+  ]
+}

@@ -135,6 +135,6 @@ Run `.\overwatch.ps1 dns-health authorize RESOLVER_IP PORT ABSOLUTE_NAME A` to m
 
 The optional [Windows desktop package](desktop.md#windows-x64-desktop-preview) opens the same command center in a native window. Windows wireless collection remains open.
 
-For a separate enrolled sensor or receiver, use the [Windows TLS sensor commands](sensors.md#windows-sensor-preview) with distinct agent and receiver state directories.
+For a separate enrolled sensor or receiver, use the [Windows TLS sensor commands](sensors.md#windows-sensor-preview) or [register per-user tasks](sensors.md#install-windows-sensor-and-receiver-tasks). Use distinct agent and receiver state directories.
 
 To build the ZIP, compile the adapter and supervisor with `scripts/build-windows.ps1`, then run `scripts/package-windows.ps1` with a new ZIP path, the Kujo executable and the directory containing its release notices.
