@@ -1,0 +1,34 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "b6abffa9ee67beecfe928b98957c12eb8c103c3e",
+  "implementation_commit": "4b96fdddf38e36b941defb5f7303fcd8527586c6",
+  "kujo": "1.10.0",
+  "schema": 32,
+  "linux": {
+    "host": "GitHub-hosted Ubuntu 24.04.5, x86-64 and ARM64",
+    "run_id": 46560376121,
+    "checks": [
+      "two private dual-stack network namespaces joined by virtual Ethernet and no default route",
+      "unprivileged collector and peer resolver",
+      "exactly one UDP question and one TCP fallback to the same peer for each family",
+      "A and AAAA resolution, DNS round trip, ICMP latency and zero packet loss",
+      "observation evidence verifies without literal addresses, answer values or query name",
+      "source checkout and extracted headless bundle",
+      "transport and package SHA-256"
+    ],
+    "archives": [
+      {
+        "artifact_id": 15444748669,
+        "filename": "Overwatch-linux-arm64.tar.gz",
+        "sha256": "d32a35a8cf1378a8e5eb5de837a459f26aa457a11f4cbd661ac411bf707895df",
+        "bytes": 20499762
+      },
+      {
+        "artifact_id": 15444813512,
+        "filename": "Overwatch-linux-x64.tar.gz",
+        "sha256": "574d6ae36cd6264c91d2dca55dd14c203db654b27b0310d84e875b0023f16bc1",
+        "bytes": 21288228
+      }
+    ]
+  }
+}

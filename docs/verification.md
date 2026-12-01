@@ -431,3 +431,9 @@ The Ubuntu x86-64 and ARM64 runners verified explicitly authorized BIND queries 
 An unprivileged collector in a disposable network namespace received IPv4 and IPv6 echo replies and observed complete loss at one filtered loopback address. Two consecutive lost batches opened one interruption alert. Parser fixtures distinguished partial reply loss from unsent requests and local failures. Both probe suites ran through the source and extracted package launchers. [Linux qualification run](https://github.com/robertdevore/overwatch/actions/runs/46559028008)
 
 All 13 Intel macOS Eval checks passed, including Chromium. The Intel desktop install and embedded WebKit smoke passed in 52.72 seconds. The Apple Silicon desktop build passed with the same probe code. See the [Linux network health receipt](../artifacts/linux-network-health.json). [Apple Silicon qualification run](https://github.com/robertdevore/overwatch/actions/runs/46558835193)
+
+## Linux isolated Ethernet health checkpoint
+
+Ubuntu x86-64 and ARM64 ran the same collector across a virtual Ethernet pair joining two private network namespaces with no default routes. Both the source checkout and the extracted headless bundle measured IPv4 and IPv6 echo replies and resolved controlled A and AAAA records. The peer fixture counted one truncated UDP response and one TCP retry at the same address for each family. Evidence verification passed and the new observation payloads omitted resolver addresses, the query, and returned addresses. The fixture ran the collector and resolver without elevated privileges. Qualification of deployed resolvers and physical network paths remains open. [Linux qualification run](https://github.com/robertdevore/overwatch/actions/runs/46560376121) · [Linux virtual Ethernet documentation](https://man7.org/linux/man-pages/man4/veth.4.html)
+
+See the [isolated Ethernet qualification receipt](../artifacts/linux-network-link.json).
