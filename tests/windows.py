@@ -43,6 +43,8 @@ def verify(launcher):
         assert {feature["status"] for feature in capability["features"]} == {"experimental", "unsupported"}
         assert {"label": "Resource sampling", "status": "experimental",
                 "requirement": "Windows workstation resource adapter"} in capability["features"]
+        assert {"label": "Authorized ICMP echo checks", "status": "experimental",
+                "requirement": "Windows IP Helper adapter and explicit target authorization"} in capability["features"]
         key_path = state / "dashboard-key"
         assert "auth-init first" in cli("start", success=False)[1]
         reported, stderr = cli("auth-init")
@@ -221,6 +223,15 @@ def verify(launcher):
                     "error": "The Windows preview dashboard is read-only."
                 }
                 assert request("api/v1/dashboard-layouts", 200, authorized=True) == {"revision": 0, "preferences": None}
+                request("api/v1/icmp-health", 401)
+                request("api/v1/icmp-health?source=synthetic", 400, authorized=True)
+                request("api/v1/icmp-health", 405, authorized=True, body=b'{}')
+                assert request("api/v1/icmp-health", 200, authorized=True)["probe"] is None
+                cli("icmp-health", "authorize", "224.0.0.1", "3", success=False)
+                cli("icmp-health", "authorize", "fe80::1%Ethernet", "3", success=False)
+                cli("icmp-health", "authorize", "fe80::1%4294967296", "3", success=False)
+                cli("icmp-health", "authorize", "127.0.0.1", "3")
+                ipv4 = json.loads(cli("icmp-health")[0])["probe"]
                 cli("module", "wifi", "enable", "15", success=False)
                 cli("module", "network", "enable", "15")
                 configured = next(row["name"] for row in snapshot["interfaces"]
@@ -230,7 +241,8 @@ def verify(launcher):
 
                 def local_rows():
                     with closing(sqlite3.connect(state / "overwatch.sqlite")) as db:
-                        return db.execute("SELECT subject,metric,value FROM observations WHERE source='local' ORDER BY seq").fetchall()
+                        return db.execute("SELECT subject,metric,value FROM observations WHERE source='local' "
+                                          "AND metric NOT IN ('icmp_latency','icmp_loss') ORDER BY seq").fetchall()
 
                 initial = local_rows()
                 assert {metric for _, metric, _ in initial} == {"interface_state", "interfaces_up"}
@@ -252,6 +264,27 @@ def verify(launcher):
                         assert all(subject == "if-" + configured for subject, _, _ in rows)
                         assert all(value >= 0 for _, metric, value in rows if "throughput" in metric)
                         assert request("api/v1/observations?source=local&module=network", 200, authorized=True)
+
+                        def echo_result(profile):
+                            if collector.poll() is not None:
+                                raise AssertionError(log.read_text(errors="replace"))
+                            state = request("api/v1/icmp-health", 200, authorized=True)
+                            assert state["probe"]["series"] == profile["series"]
+                            return {row["metric"]: row["value"] for row in state["results"]}
+
+                        ipv4_metrics = wait_until(lambda: echo_result(ipv4), timeout=20)
+                        assert ipv4_metrics["icmp_loss"] == 0 and ipv4_metrics["icmp_latency"] >= 0, ipv4_metrics
+                        cli("icmp-health", "authorize", "::1", "5")
+                        ipv6 = json.loads(cli("icmp-health")[0])["probe"]
+                        assert ipv6["series"] != ipv4["series"]
+                        ipv6_metrics = wait_until(lambda: echo_result(ipv6), timeout=25)
+                        assert ipv6_metrics["icmp_loss"] == 0 and ipv6_metrics["icmp_latency"] >= 0, ipv6_metrics
+                        cli("icmp-health", "disable")
+                        assert request("api/v1/icmp-health", 200, authorized=True)["probe"] is None
+                        with closing(sqlite3.connect(state / "overwatch.sqlite")) as db:
+                            subjects = db.execute("SELECT DISTINCT subject FROM observations WHERE metric='icmp_loss'").fetchall()
+                        assert {subject for subject, in subjects} == {ipv4["series"], ipv6["series"]}
+                        print("Windows authorized IPv4 and IPv6 loopback ICMP diagnostics passed")
 
                         def interval_ready():
                             if collector.poll() is not None:

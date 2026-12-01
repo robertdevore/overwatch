@@ -67,7 +67,7 @@ func poll(db,previous,continuous) {
                 if !windows && !poll_dns_health(db,claim[0]["last_attempt"]) {
                     record_operational_event(db,"OW-DNS-PROBE","network")
                 }
-                if !windows && !poll_icmp_health(db,claim[0]["last_attempt"]) {
+                if !poll_icmp_health(db,claim[0]["last_attempt"]) {
                     record_operational_event(db,"OW-ICMP-PROBE","network")
                 }
             }

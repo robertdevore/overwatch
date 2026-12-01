@@ -15,6 +15,7 @@
 #include <time.h>
 
 bool write_windows_resources(void);
+int run_windows_icmp(const char *address, const char *count);
 
 enum { max_interfaces = 32, max_addresses = 8, max_routes = 128, max_adapter_bytes = 1024 * 1024 };
 
@@ -486,6 +487,7 @@ static bool valid_selection(const char *selected) {
 }
 
 int main(int argc, char **argv) {
+    if (argc == 4 && strcmp(argv[1], "icmp-health") == 0) return run_windows_icmp(argv[2], argv[3]);
     if (argc < 2 || argc > 3) return 64;
     bool poll = strcmp(argv[1], "network") == 0;
     const char *selected = argc == 3 ? argv[2] : NULL;

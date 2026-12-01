@@ -6,13 +6,14 @@ if (!$IsWindows) { throw 'Use ./overwatch on this platform.' }
 
 $command = if ($args.Count) { $args[0] } else { 'help' }
 $cliCommands = @('version', 'capabilities', 'init', 'status', 'demo', 'observations', 'verify',
-    'diagnostics', 'radio-replay', 'timeline', 'synthetic-report', 'network-configuration', 'network-routes', 'dns-configuration', 'module-interfaces', 'module', 'module-interface')
+    'diagnostics', 'radio-replay', 'timeline', 'synthetic-report', 'network-configuration', 'network-routes', 'dns-configuration', 'module-interfaces', 'module', 'module-interface', 'icmp-health')
 if ($command -eq 'help') {
     'Overwatch Windows headless preview'
     'auth-init | start | dashboard | init | demo | status | verify | capabilities | diagnostics | version'
     'observations [module] | timeline SOURCE [SINCE UNTIL] | radio-replay | synthetic-report'
     'network-configuration | network-routes | dns-configuration | module-interfaces network'
     'module network enable|disable SECONDS | module-interface network auto|if-INDEX | collect [once]'
+    'icmp-health | icmp-health authorize TARGET_IP REQUESTS | icmp-health disable'
     exit 0
 }
 if ($command -notin (@('auth-init', 'start', 'dashboard', 'collect') + $cliCommands)) {

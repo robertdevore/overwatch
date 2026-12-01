@@ -11,6 +11,12 @@ func icmp_transport(address) {
         return transport
     }
     if address_family(address)=="IPv6" && contains(address,"%") && regex_match(lower(address),"^fe[89ab][0-9a-f]:") {
+        if env("OVERWATCH_NATIVE_PLATFORM")=="windows-x64-preview" {
+            index := split(address,"%")[1]
+            if !regex_match(index,"^[1-9][0-9]{0,9}$") || to_int(index)>4294967295 {
+                return ""
+            }
+        }
         return "-6"
     }
     return ""
@@ -81,6 +87,25 @@ export func parse_linux_icmp_summary(output,requests,exitcode) {
     return parse_ping_summary(output,requests,exitcode,true)
 }
 
+export func parse_windows_icmp_summary(output,requests,exitcode) {
+    if exitcode!=0 || requests<3 || requests>5 {
+        return {}
+    }
+    data := parse_json(output)
+    if type(data)!="dict" || len(data)!=3 || data["requests"]!=requests {
+        return {}
+    }
+    replies := data["replies"]
+    total := data["total_ms"]
+    if type(replies)!="int" || replies<0 || replies>requests || type(total)!="int" || total<0 || total>12000*replies {
+        return {}
+    }
+    if replies==0 {
+        return {"loss":100.0,"latency":null}
+    }
+    return {"loss":100.0*(requests-replies)/requests,"latency":1.0*total/replies}
+}
+
 func parse_ping_summary(output,requests,exitcode,linux) {
     transmitted := 0
     received := 0
@@ -141,8 +166,12 @@ func run_icmp_probe(profile) {
         command = ["/sbin/ping","-n","-q","-c",to_string(requests),"-i","0.25","-t","2","--apple-connect",address]
         timeout = 3000
     }
-    linux := read_platform_capabilities()["platform"]=="linux"
-    if linux {
+    windows := env("OVERWATCH_NATIVE_PLATFORM")=="windows-x64-preview"
+    linux := !windows && read_platform_capabilities()["platform"]=="linux"
+    if windows {
+        command = ["./.build/workstation.exe","icmp-health",address,to_string(requests)]
+        timeout = 6000
+    } else if linux {
         command = ["/usr/bin/ping",transport,"-n","-q","-C","-c",to_string(requests),"-i","0.25","-W","1",address]
         timeout = 3500
     }
@@ -154,6 +183,9 @@ func run_icmp_probe(profile) {
     }
     if failed(result) || result.timed_out || result.stdout_truncated || result.stderr_truncated || trim(result.stderr)!="" {
         return {}
+    }
+    if windows {
+        return parse_windows_icmp_summary(result.stdout,requests,result.exitcode)
     }
     return parse_ping_summary(result.stdout,requests,result.exitcode,linux)
 }
