@@ -55,5 +55,17 @@
     "highest_referenced_glibc_symbol_version": "2.34",
     "execution": "The cross-built adapter ran under QEMU and reported schema version 1, status ready, platform linux and architecture arm64.",
     "scope": "Native adapter build and execution. Installed ARM64 application and physical hardware qualification are separate gates."
+  },
+  "ram_builder_initial_attempt": {
+    "application_commit": "239a30c076a58d118ed727e93eaa04313186bae4",
+    "configuration": "Debian 12 private RAM filesystem in the 4 GiB Colima guest. Rust 1.96.0, optimized release profile, LTO disabled and eight codegen units.",
+    "outcome": "The locked dependencies finished building. During Kujo library code generation the guest kernel OOM killer sent SIGKILL to rustc. Cargo returned 101 and no runtime was exported.",
+    "verified_kernel_event": {
+      "process": "rustc",
+      "pid": 28620,
+      "anonymous_resident_kib": 1457840,
+      "shared_resident_kib": 189660
+    },
+    "recovery": "The idle Colima guest restarted with 6.5 GiB configured memory. It reported 6426 MiB visible. A fresh build started with the same source and optimized profile using the verified Rust toolchain on a read-only RAM-backed mount. Installer and GTK qualification remain queued behind the next verified export."
   }
 }
