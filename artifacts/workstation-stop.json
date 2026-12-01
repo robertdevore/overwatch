@@ -1,0 +1,26 @@
+{
+  "date": "2026-12-01",
+  "qualification_commit": "345ed56cf25c02667b80ec037612a2afd4cc477f",
+  "checks": [
+    "no active headless run is an idempotent success",
+    "stop discovery is scoped to the selected private state and live process identity",
+    "multiple headless runs require explicit PID selection",
+    "a selected workstation closes its listener and collector and removes its stop controls",
+    "stale process identity records are ignored",
+    "desktop and sensor lifecycle controls retain their own shutdown paths"
+  ],
+  "verification": {
+    "intel_macos": [
+      "headless lifecycle fixture",
+      "bounded supervised recovery fixture",
+      "Spec validation",
+      "74.6-second native network startup and shutdown smoke"
+    ],
+    "hosted_runs": {
+      "apple_silicon": 46613014950,
+      "linux_x64_and_arm64": 46613014955,
+      "windows_x64": 46613425074
+    }
+  },
+  "windows_gate_commit": "1e2da675e4a7fa5a67406c670abb90ca9d09c649"
+}
