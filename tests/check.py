@@ -868,6 +868,10 @@ def main():
                 assert len(report["measurements"]) == 4
                 assert b"section,record,field,value" in expect(base, "/api/v1/reports?" + report_selector + "&format=csv", 200, key)
                 assert len(expect(base, "/api/v1/jobs", 200, key)) == 2
+                expect(base, "/api/v1/jobs?name=verify-workstation", 401)
+                expect(base, "/api/v1/jobs?name=bad~name", 400, key)
+                assert [row["status"] for row in expect(base, "/api/v1/jobs?name=verify-workstation", 200, key)] == ["completed", "interrupted"]
+                assert expect(base, "/api/v1/jobs?name=missing-fixture", 200, key) == []
                 assert expect(base, f"/api/v1/job-result?id={snapshot}", 200, key)["schema"] == "overwatch.report/v1"
                 expect(base, "/api/v1/modules", 401, "0" * 64)
                 expect(base, "/api/v1/modules", 401, key, headers={"Origin": "https://example.invalid"})
@@ -999,6 +1003,12 @@ def main():
                     run(env, APP, "availability", "sensor", "fixture-sensor", "60", "3")
                     run(env, APP, "sensor-enroll", "never-contacted", "Unseen sensor", "inspection-lab", "network", remote_key)
                     with sqlite3.connect(state / "overwatch.sqlite") as database:
+                        timestamp = int(time.time())
+                        database.execute(
+                            "INSERT INTO job_runs(name,kind,report_kind,source,started,deadline,finished,status,summary) "
+                            "VALUES('verify-workstation','verify','','local',?,?,?,'failed','Fixture failure')",
+                            (timestamp - 1, timestamp + 59, timestamp),
+                        )
                         database.execute(
                             "UPDATE sensors SET last_seen=?,clock_offset=-4,queue_depth=2,adapter='fixture-adapter',"
                             "software='fixture-1',capabilities=?,good_rows=8,limited_rows=2 WHERE id='fixture-sensor'",

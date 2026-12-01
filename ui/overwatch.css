@@ -85,6 +85,10 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere }
 #report-tools select { display: block; max-width: 100%; margin-top: .3rem }
 #report-preview { overflow-wrap: anywhere }
 #job-list li { margin: .4rem 0 }
+#job-list summary { overflow-wrap: anywhere }
+#job-list dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: .35rem .75rem }
+#job-list dd { margin: 0; overflow-wrap: anywhere }
+#job-list li p { margin: .2rem 0 }
 
 .topology-panel > summary { cursor: pointer; padding: .8rem 1rem; font-weight: 650 }
 .topology-panel form { align-items: end }

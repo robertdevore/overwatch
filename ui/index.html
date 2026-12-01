@@ -228,9 +228,10 @@
         </form>
         <p>Reports use the selected data source and date range. Without dates, the report type supplies its standard window.</p>
         <p id="report-status" role="status"></p>
-        <div id="report-preview" hidden></div>
+        <div id="report-preview" role="region" aria-label="Report or workflow result" tabindex="-1" hidden></div>
         <h3>Scheduled workflows</h3>
         <button class="secondary" id="reload-jobs" type="button">Refresh workflows</button>
+        <p id="workflow-status" role="status"></p>
         <ul id="job-list"></ul>
       </div>
     </details>

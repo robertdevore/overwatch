@@ -822,8 +822,11 @@ byId("archive-tier").addEventListener("change", loadArchive);
 let reportTypes = [];
 let generatedReport;
 let catalogRequest;
+let workflowRequest = 0;
+let reportRequest = 0;
 
 function clearReport() {
+  reportRequest++;
   generatedReport = undefined;
   byId("export-report").disabled = true;
   byId("report-preview").hidden = true;
@@ -831,26 +834,91 @@ function clearReport() {
   byId("report-status").textContent = "";
 }
 
-async function loadJobs() {
-  const requestGeneration = generation;
-  const jobs = await api("jobs");
-  if (generation !== requestGeneration || !key) return;
-  list(byId("job-list"), jobs, job => {
-    const node = element("li", `${job.name} · ${job.kind} · ${job.enabled ? "Next due " + time(job.next_due) : "Disabled"} · ${job.last_status ?? "No runs"}`);
-    if (job.last_status === "completed") {
-      node.append(" ", button("View result", async () => {
-        try {
-          const result = await api("job-result?id=" + job.last_run_id);
-          if (!key || generation !== requestGeneration) return;
-          const report = result.schema === "overwatch.report/v1";
-          showReport(result, report ? "job-result?id=" + job.last_run_id : undefined);
-        } catch (error) {
-          byId("report-status").textContent = error.message;
-        }
+async function viewWorkflowResult(name, id) {
+  clearReport();
+  const requested = reportRequest;
+  const current = () => key && byId("report-tools").open && reportRequest === requested;
+  const status = byId("report-status");
+  status.textContent = "Loading workflow result…";
+  const path = "job-result?id=" + encodeURIComponent(id);
+  try {
+    const result = await api(path);
+    if (!current()) return;
+    showReport(result, result.schema === "overwatch.report/v1" ? path : undefined);
+    status.textContent = `Viewing run ${id} of ${name}.`;
+    byId("report-preview").focus();
+  } catch (error) {
+    if (current()) status.textContent = error.message;
+  }
+}
+
+function workflowDetails(job) {
+  const item = element("li");
+  const details = element("details");
+  details.dataset.workflow = job.name;
+  const summary = element("summary", `${job.name} · ${job.enabled ? (job.last_status ?? "No runs") : "Disabled"}`);
+  const configuration = element("dl");
+  const fields = [
+    ["Workflow type", job.kind], ["Data source", job.source],
+    ...(job.report_kind ? [["Report type", job.report_kind]] : []),
+    ["Trigger", `Every ${job.every_min} minutes`],
+    ["Next run", job.enabled ? time(job.next_due) : "Disabled"],
+    ["Permissions", job.permission === "private-state-read-write" ? "Private workstation state read and write" : job.permission],
+    ["Execution lease", `${job.lease_seconds} s`], ["Stored result limit", `${job.result_limit_bytes / 1024} KiB`],
+    ...(job.max_local_snapshots == null ? [] : [["Maximum local snapshots", job.max_local_snapshots]]),
+  ];
+  for (const [label, value] of fields) configuration.append(element("dt", label), element("dd", String(value)));
+  const status = element("p", "", "note");
+  status.setAttribute("role", "status");
+  const history = element("ul");
+  let request = 0;
+  details.addEventListener("toggle", async () => {
+    const requested = ++request;
+    const current = () => key && details.isConnected && details.open && byId("report-tools").open && request === requested;
+    if (!current()) return;
+    status.textContent = "Loading run history…";
+    try {
+      const runs = await api("jobs?" + new URLSearchParams({ name: job.name }));
+      if (!current()) return;
+      history.replaceChildren(...runs.map(run => {
+        const row = element("li");
+        row.dataset.runStatus = run.status;
+        row.append(element("strong", `Run ${run.id} · ${run.status}`),
+          element("p", `Started ${time(run.started)}${run.finished == null ? "" : ` · Finished ${time(run.finished)}`}`));
+        if (run.summary) row.append(element("p", run.summary));
+        if (run.status === "completed") row.append(button(`View run ${run.id}`, () => viewWorkflowResult(job.name, run.id)));
+        return row;
       }));
+      status.textContent = runs.length ? "" : "No retained runs.";
+    } catch {
+      if (!current()) return;
+      history.replaceChildren();
+      status.textContent = "Run history is unavailable.";
     }
-    return node;
-  }, "No scheduled workflows.");
+  });
+  details.append(summary, element("p", job.description), configuration, element("h4", "Recent runs"), status, history);
+  item.append(details);
+  return item;
+}
+
+async function loadJobs() {
+  const requested = ++workflowRequest;
+  const current = () => key && byId("report-tools").open && workflowRequest === requested;
+  const container = byId("job-list");
+  const status = byId("workflow-status");
+  if (!current()) return;
+  status.textContent = "Loading workflows…";
+  try {
+    const jobs = await api("jobs");
+    if (!current()) return;
+    const open = new Set(Array.from(container.querySelectorAll("details[open]"), details => details.dataset.workflow));
+    container.replaceChildren(...jobs.map(workflowDetails));
+    for (const details of container.querySelectorAll("details")) details.open = open.has(details.dataset.workflow);
+    status.textContent = jobs.length ? "" : "No scheduled workflows.";
+  } catch {
+    if (!current()) return;
+    status.textContent = "Scheduled workflows are unavailable.";
+  }
 }
 
 function showReport(report, path) {
@@ -913,22 +981,20 @@ byId("report-tools").addEventListener("toggle", async () => {
     catalogRequest = undefined;
   }
 });
-byId("reload-jobs").addEventListener("click", () => loadJobs().catch(error => {
-  byId("report-status").textContent = error.message;
-}));
+byId("reload-jobs").addEventListener("click", loadJobs);
 byId("generate-report").addEventListener("submit", async event => {
   event.preventDefault();
   const kind = reportTypes.find(type => type.id === byId("report-type").value);
   if (!kind) return;
-  const requested = generation;
   clearReport();
+  const requested = reportRequest;
   byId("report-status").textContent = "Generating report…";
   try {
     const path = await reportQuery(kind);
     const report = await api(path);
-    if (generation === requested && key) showReport(report, path);
+    if (reportRequest === requested && key) showReport(report, path);
   } catch (error) {
-    if (generation === requested) byId("report-status").textContent = error.message;
+    if (reportRequest === requested && key) byId("report-status").textContent = error.message;
   }
 });
 byId("export-report").addEventListener("click", async () => {
@@ -1990,6 +2056,8 @@ byId("lock").addEventListener("click", () => {
   bluetoothPanel.clear();
   byId("bluetooth-tools").open = false;
   clearReport();
+  workflowRequest++;
+  byId("workflow-status").textContent = "";
   byId("job-list").replaceChildren();
   byId("report-tools").open = false;
   byId("archive-tools").open = false;

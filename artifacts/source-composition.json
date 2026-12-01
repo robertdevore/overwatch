@@ -2,9 +2,9 @@
   "production": {
     "C": 2031,
     "C++": 428,
-    "CSS": 228,
-    "HTML": 424,
-    "JavaScript": 4590,
+    "CSS": 232,
+    "HTML": 425,
+    "JavaScript": 4658,
     "Kujo": 10610,
     "Objective-C": 936,
     "POSIX shell": 1098,
@@ -12,9 +12,9 @@
     "Python": 478
   },
   "verification": {
-    "JavaScript": 701,
+    "JavaScript": 723,
     "Kujo": 1236,
     "POSIX shell": 106,
-    "Python": 6602
+    "Python": 6612
   }
 }
