@@ -16,7 +16,7 @@ The desktop app starts and stops the original Kujo services. It presents the com
 
 The build produces `.build/Overwatch.app` by default and accepts an alternate `.app` path. Extract a supplied desktop archive into a fresh directory and pass its Overwatch.app to the installer. The installer verifies a finished bundle and copies it to `~/Applications` by default. It also accepts an explicit source and installation directory. The build and installation use temporary staging space on the destination filesystem.
 
-The desktop bundle, bundled runtime and native adapter use local ad-hoc signing. Developer ID signing, notarization, Apple Silicon qualification, and distribution to unmanaged Macs remain open. Build and test on the intended host before distributing.
+The desktop bundle, bundled runtime and native adapter use local ad-hoc signing. The hosted Apple Silicon runner passed the packaged desktop smoke test. Developer ID signing, notarization, live Apple Silicon hardware checks, and distribution to unmanaged Macs remain open.
 
 ## State, CLI and services
 
@@ -42,6 +42,8 @@ Move the application bundle to Trash to uninstall it. State and backups are sepa
 ## Qualification
 
 Run `python3 tests/desktop.py` after building. It verifies the code seal, uses the bundled CLI with system-only PATH, opens the authenticated synthetic replay through AppKit and WebKit, and checks service cleanup. Add `--install` to exercise copying and preserving an older installation in isolated temporary state. A logged-in macOS session is required for the WebKit test.
+
+After the native window unlocks, focus starts at the command center’s destination selector. The skip link moves focus to the observation filters. These focus targets work in the macOS WebKit and Windows WebView2 previews. [Desktop focus verification](verification.md#native-desktop-focus-checkpoint)
 
 Kennel can handle deterministic source and registry packages. The inspected Kennel workflow does not assemble native macOS bundles, embed a WebKit host, or sign Apple code. Overwatch uses a local platform build script for this native distribution step.
 

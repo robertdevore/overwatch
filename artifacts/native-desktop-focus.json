@@ -1,0 +1,77 @@
+{
+  "date": "2026-12-01",
+  "baseline_commit": "7b653531774a0a72a21e655b6de9f28e10815290",
+  "native_focus_commit": "d39c7531aabe7d25db44ec8d702f65008ab40415",
+  "qualification_commit": "979c9b8f4f5efed7859163a1ef3f9e8497750d3c",
+  "kujo": "1.10.0",
+  "native_embedded_checks": [
+    "automatic unlock focuses the command center destination control",
+    "activating the skip link inside the embedded browser focuses the observation filters without changing URL"
+  ],
+  "chromium_checks": [
+    "Shift+Tab makes the solid 2px focus outline visible on the skip link",
+    "emulated OS reduced motion selects nonanimated panel navigation and focuses the panel heading"
+  ],
+  "intel_macos": {
+    "qualifications": [
+      "writable Chromium and integration",
+      "ad hoc signed desktop bundle",
+      "install and run from extracted ZIP"
+    ],
+    "archive": {
+      "filename": "Overwatch-macos-x86_64-native-focus.zip",
+      "bytes": 20786422,
+      "sha256": "635bb988e72812219ccc303c6de5a8d371db51d62d2a538aef6a320f1ba6cf26"
+    }
+  },
+  "apple_silicon": {
+    "host": "GitHub-hosted macOS 15 ARM64",
+    "run_id": 46579745761,
+    "archive": {
+      "artifact_id": 15454735694,
+      "filename": "Overwatch-macos-arm64-native-focus.zip",
+      "bytes": 19600353,
+      "sha256": "bf0e9195732f3e6c63286083601780b9fdbc2556b9b3e29571f73030054ff435",
+      "transport_digest": "sha256:4e6219f1b2a2c6b242829465c5d34268766ed5d6976b62b713361284be9e1b17"
+    }
+  },
+  "windows": {
+    "host": "GitHub-hosted Windows Server 2025 x64",
+    "run_id": 46580205920,
+    "qualifications": [
+      "read-only Chromium checkout and extracted bundle",
+      "native WebView2 checkout and extracted bundle",
+      "storage preflight, supervisor and installer"
+    ],
+    "archive": {
+      "artifact_id": 15454387824,
+      "filename": "Overwatch-windows-x64.zip",
+      "sha256": "11b5a4c86ca02e14ed41020b5cee485e4d23d6aebbf32ce17f92bdd3bdb1263f",
+      "bytes": 21938808,
+      "transport_digest": "sha256:936fb2983d1925a015d0f3d64302af1f8d1cbc6e8e7d62275a03ffbabe539bd9",
+      "local_filename": "Overwatch-windows-x64-native-focus.zip"
+    }
+  },
+  "windows_storage_preflight": {
+    "observed_failure_run_id": 46579875835,
+    "local_sqlite_simultaneous_open_experiment": {
+      "lock_errors_without_preflight": 11,
+      "lock_errors_after_serial_wal_preflight": 0,
+      "connection_attempts_per_condition": 40
+    },
+    "windows_qualification": "startup passed on fresh separate states; invalid database page cap was rejected before launching services"
+  },
+  "linux": {
+    "run_id": 46580205823,
+    "qualifications": [
+      "x86-64 network",
+      "ARM64 network"
+    ]
+  },
+  "spec": "pass",
+  "remaining": [
+    "manual native Tab order coverage",
+    "screen-reader review",
+    "Windows client hardware"
+  ]
+}

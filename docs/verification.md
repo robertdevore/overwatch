@@ -525,3 +525,17 @@ Chromium exercised failed and successful sign-in, reverse Tab to the skip link, 
 The Intel macOS integration suite used the writable dashboard. The hosted Windows source and extracted ZIP used the read-only dashboard and also passed native WebView2 launch checks. The Linux x86-64, Linux ARM64 and Apple Silicon regression runs passed. [Windows run](https://github.com/robertdevore/overwatch/actions/runs/46578912215) · [Linux run](https://github.com/robertdevore/overwatch/actions/runs/46578912189) · [Apple Silicon run](https://github.com/robertdevore/overwatch/actions/runs/46578912104)
 
 See the [keyboard navigation receipt](../artifacts/keyboard-navigation.json). Screen-reader testing and desktop keyboard navigation across every view remain open.
+
+## Native desktop focus checkpoint
+
+The macOS window makes its WebKit view the first responder. The Windows host routes keyboard focus into WebView2 when its window receives focus and the command center is ready. [AppKit first responder](https://developer.apple.com/documentation/appkit/nswindow/makefirstresponder%28_%3A%29) · [WebView2 controller focus](https://learn.microsoft.com/en-us/microsoft-edge/webview2/reference/win32/icorewebview2controller#movefocus)
+
+The native smoke checks passed on local Intel macOS, hosted Apple Silicon and hosted Windows x64. They use the embedded engines to confirm that startup selects the destination control and that activating the skip link focuses the filters without changing the document URL. Separate Chromium checks use Shift+Tab to verify the visible outline and emulate the system reduced-motion preference to confirm that panel navigation avoids smooth scrolling. [Apple Silicon run](https://github.com/robertdevore/overwatch/actions/runs/46579745761) · [Windows run](https://github.com/robertdevore/overwatch/actions/runs/46580205920)
+
+See the [native desktop focus receipt](../artifacts/native-desktop-focus.json). Native operating-system key delivery across the full interface and live screen-reader workflows still require manual qualification.
+
+## Windows storage preflight checkpoint
+
+A hosted run hit a SQLite lock during a fresh private desktop start. A controlled test on Intel macOS produced 11 lock errors across 40 concurrent opens of fresh databases and zero across 40 opens after serial WAL initialization. The Windows launcher now sets up storage and completes migrations before it spawns the dashboard and collector. An invalid page limit is rejected before either service starts. The desktop key is supplied after preflight. [Run that exposed the lock](https://github.com/robertdevore/overwatch/actions/runs/46579875835)
+
+The Windows checks passed on the source checkout and the extracted ZIP. [Windows preflight verification](https://github.com/robertdevore/overwatch/actions/runs/46580205920)
