@@ -33,6 +33,17 @@
     "linux_run_id": 46562313215,
     "linux_verdict": "pass",
     "apple_silicon_run_id": 46562313179,
-    "apple_silicon_verdict": "pass"
+    "apple_silicon_verdict": "pass",
+    "intel_eval": {
+      "run_id": "eval-99520a54-4e19-4928-8fc7-7bb55de606d7",
+      "total": 13,
+      "passed_in_suite": 10,
+      "verdict": "inconclusive",
+      "standalone_passed": [
+        "workstation integration and Chromium",
+        "Citadel exchange",
+        "local network configuration"
+      ]
+    }
   }
 }
