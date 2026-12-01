@@ -47,5 +47,13 @@
     "execution_probe": "ARM64 Debian booted under Docker Desktop emulation and uname -m returned aarch64.",
     "outcome": "No rebuilt runtime or package was produced. Cargo stopped before compilation because the staged source omitted a manifest-listed benchmark. The missing directory was staged from the same pinned revision. A rerun was deferred after free host storage fell to 120 MiB during preparation.",
     "resume": "Build with adequate storage. Export the runtime and archive to persistent storage before repeating the unprivileged installer and authenticated live-event tests."
+  },
+  "ram_builder_adapter_probe": {
+    "application_commit": "239a30c076a58d118ed727e93eaa04313186bae4",
+    "builder": "Debian 12 x86-64 in a private RAM filesystem using the GNU aarch64-linux-gnu cross-compiler.",
+    "adapter_elf_machine": "AArch64",
+    "highest_referenced_glibc_symbol_version": "2.34",
+    "execution": "The cross-built adapter ran under QEMU and reported schema version 1, status ready, platform linux and architecture arm64.",
+    "scope": "Native adapter build and execution. Installed ARM64 application and physical hardware qualification are separate gates."
   }
 }
