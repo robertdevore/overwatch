@@ -20,6 +20,8 @@ export func read_platform_capabilities() {
             {"label":"Configured gateways and system DNS","status":interfaces,"requirement":"Windows IP Helper adapter"},
             {"label":"Dashboard changes","status":"unsupported","requirement":"Windows routed request body support"},
             {"label":"Passive interface state and throughput","status":interfaces,"requirement":"IP Helper adapter, collector and Windows boot timestamp"},
+            {"label":"Authorized ICMP and DNS checks","status":"unsupported","requirement":"Windows health probe qualification"},
+            {"label":"Resource sampling","status":"unsupported","requirement":"Windows workstation resource adapter"},
             {"label":"Wi-Fi, Bluetooth and radio collection","status":"unsupported","requirement":"Windows wireless and radio adapters"}
         ]}
     }

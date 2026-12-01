@@ -27,8 +27,8 @@ func throughput(offset) {
     return db_query(db,"SELECT subject,metric,value FROM observations WHERE ts=? AND module='network' AND metric LIKE '%_throughput' ORDER BY metric",[start+offset])
 }
 
-a := {"en1":[1,9000000000,10000000000],"en2":[2,100,10]}
-b := {"en1":[1,9020000000,10010000000],"en2":[2,5000100,10]}
+a := {"en1":[1,9000000000,10000000000],"en2":[9007199254740992,100,10]}
+b := {"en1":[1,9020000000,10010000000],"en2":[9007199254740992,5000100,10]}
 assert(ingest_network_poll(db,poll(0,2,counters(1,100000,a)),null,null)=="ready","seed two 64-bit interface counters")
 assert(len(throughput(0))==0,"first capture has no rate interval")
 assert(ingest_network_poll(db,poll(20,2,counters(1,120000,b)),null,null)=="ready","derive rates from matching interface counters")
@@ -38,8 +38,8 @@ assert(abs(rate[0]["value"]-10)<0.00001 && abs(rate[1]["value"]-4)<0.00001,"use 
 assert(ingest_network_poll(db,poll(22,1,counters(1,122000,b)),null,null)=="invalid-adapter-reading","reject mismatched active interface count")
 assert(ingest_network_poll(db,poll(40,2,counters(1,140000,a)),null,null)=="ready" && len(throughput(40))==0,"reseed after counters decrease")
 assert(ingest_network_poll(db,poll(60,2,counters(2,80000,b)),null,null)=="ready" && len(throughput(60))==0,"reseed after boot changes")
-b["en2"][0] = 99
-assert(ingest_network_poll(db,poll(80,2,counters(2,100000,b)),null,null)=="ready" && len(throughput(80))==0,"reseed after the interface index changes")
+b["en2"][0] = 9007199254740993
+assert(ingest_network_poll(db,poll(80,2,counters(2,100000,b)),null,null)=="ready" && len(throughput(80))==0,"reseed when an interface identity changes by one above the floating-point precision boundary")
 assert(ingest_network_poll(db,poll(120,2,counters(2,140000,b)),null,null)=="ready" && len(throughput(120))==0,"skip gaps longer than two poll intervals")
 assert(ingest_network_poll(db,poll(141,1,counters(2,161000,{"en1":b["en1"]})),null,null)=="ready" && len(throughput(141))==0,"reseed after the active set changes")
 assert(ingest_network_poll(db,poll(142,1,null),null,null)=="ready","older adapter still retains interface count")
