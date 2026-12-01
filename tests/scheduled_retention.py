@@ -20,7 +20,7 @@ def verify(launcher, state):
         assert (result.returncode == 0) == ok, (args, result.stdout, result.stderr)
         return json.loads(result.stdout)
 
-    assert call("init")["schema"] == 36
+    assert call("init")["schema"] == 37
     call("demo")
     call("schedule", "previous", "verify", "60")
     assert call("jobs-tick") == {"id": 1, "name": "previous", "status": "completed"}
@@ -35,7 +35,7 @@ def verify(launcher, state):
         # The jobs constraint and singleton index are the only workflow definitions changed since v34.
         db.execute("PRAGMA writable_schema=ON")
         for name, kind in (("jobs", "retain"), ("job_singleton_maintenance", "retain"),
-                           ("jobs", "sensor-diagnostics")):
+                           ("jobs", "sensor-diagnostics"), ("jobs", "baseline-evaluation"), ("jobs", "router")):
             term = f",'{kind}'"
             changed = db.execute("UPDATE sqlite_schema SET sql=replace(sql, ?, '') WHERE name=? AND instr(sql, ?) > 0",
                                  (term, name, term))
@@ -44,7 +44,7 @@ def verify(launcher, state):
         db.execute("PRAGMA user_version=34")
         old_events = db.execute("SELECT count(*) FROM event_log WHERE kind='workflow'").fetchone()[0]
 
-    assert call("init")["schema"] == 36
+    assert call("init")["schema"] == 37
     assert call("job-runs", "previous") == previous_runs
     assert call("job-result", "1") == previous_result
     call("schedule", "too-fast", "retain", "59", ok=False)

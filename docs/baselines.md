@@ -24,6 +24,20 @@ Consult the returned version for `baseline-freeze` or `baseline-reset`, which ta
 
 The finding records the policy version and selected observation digests. Reproduction checks the policy active at the observation sequence and recomputes the same detector. Retention can make evidence unavailable later. Early readings can include abnormal conditions before a series matures. Review initial samples and reset the baseline after a confirmed environmental change.
 
+## Schedule a baseline evaluation
+
+```sh
+./overwatch schedule baseline-health baseline-evaluation local 60
+./overwatch job-runs baseline-health
+./overwatch job-result RUN_ID
+```
+
+Choose `local`, `sensor`, `router`, or `synthetic` to evaluate separately retained measurements every 5 minutes to 30 days. A run examines the most recent 1,024 stored observations in the selected source and evaluates the latest good numeric reading in up to 32 eligible series from the preceding 24 hours. Synthetic replay uses its latest retained measurement as the window endpoint. Modules in rules-only mode are excluded.
+
+The receipt uses the current baseline policy, including frozen membership, calendar grouping, and the configured minimum. Each assessment identifies the measured observation and its policy version. A reset can yield `awaiting-new-reading`. A series below its sample minimum yields `insufficient-data`. The remaining assessments give the mean, delta, and threshold used for the comparison. The result indicates when the bounded observation window contains more candidate series than the run can assess.
+
+The scheduled evaluation reads retained observations and policies and writes to private workflow history. Findings, alert handling, and policy changes have their own controls. Read the JSON result from the CLI or open the completed run in the authenticated **Reports and workflows** panel.
+
 ## Finding deviation plot
 
 Open a rolling-deviation finding for review and select **Reproduce analysis**. The plot shows the original baseline observations and the finding observation against a zero line at the reproduced mean. Dashed lines show the detector's positive and negative trigger bounds. The horizontal axis uses measurement time and the vertical axis expresses deviation in the series unit. Hover on a point or select a reading from the evidence table to inspect the underlying observation.

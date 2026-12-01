@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Scheduled baseline evaluations record bounded comparisons against current policies for a selected source.
 - Scheduled sensor diagnostics record retained contact and delivery health in private workflow history.
 - Sensor supervision on macOS and Linux reports the underlying exit status. Mixed workload tests keep a bounded log tail even when temporary log files are unavailable.
 - Owner-managed retention schedules record the applied workstation policy and the number of expired observations in workflow history.

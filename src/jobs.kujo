@@ -4,16 +4,18 @@ from src.observations import valid_identifier, verify_record
 from src.reporting import report_definition, generate_report
 from src.backups import valid_backup_receipt
 from src.sensors import sensor_diagnostics
+from src.analysis import scheduled_baseline_evaluation
 
 const result_schemas = {"report":"overwatch.report/v1","verify":"overwatch.verification/v1",
     "backup":"overwatch.backup/v1","compact":"overwatch.compaction/v1","retain":"overwatch.retention/v1",
-    "sensor-diagnostics":"overwatch.sensor-diagnostics/v1"}
+    "sensor-diagnostics":"overwatch.sensor-diagnostics/v1","baseline-evaluation":"overwatch.baseline-evaluation/v1"}
 
 export func schedule_job(db,name,kind,report,source,minutes) {
-    if !valid_identifier(name) || has_key(result_schemas,kind)==0 || !contains(["local","synthetic","sensor"],source) || type(minutes)!="int" || minutes<5 || minutes>43200 {
+    if !valid_identifier(name) || has_key(result_schemas,kind)==0 || !contains(["local","synthetic","sensor","router"],source) || type(minutes)!="int" || minutes<5 || minutes>43200 {
         return "invalid"
     }
-    if (kind=="report" && len(report_definition(report))==0) || (kind!="report" && (source!="local" || report!="")) || (contains(["backup","compact","retain"],kind) && minutes<60) {
+    if (kind=="report" && (source=="router" || len(report_definition(report))==0)) || (kind!="report" && report!="") ||
+        (!contains(["report","baseline-evaluation"],kind) && source!="local") || (contains(["backup","compact","retain"],kind) && minutes<60) {
         return "invalid"
     }
     result := db_query(db,"INSERT INTO jobs(name,kind,report_kind,source,every_min,enabled,next_due) SELECT ?,?,?,?,?,1,? WHERE (SELECT count(*) FROM jobs)<24 ON CONFLICT DO NOTHING RETURNING name",[name,kind,report,source,minutes,to_int(now())])
@@ -41,7 +43,7 @@ export func job_enabled(db,name,enabled) {
 }
 
 export func jobs(db) {
-    return db_query(db,"SELECT j.*,CASE j.kind WHEN 'report' THEN 'Generate a retained-data report' WHEN 'backup' THEN 'Create a checked local SQLite backup' WHEN 'compact' THEN 'Checkpoint and compact local SQLite storage' WHEN 'retain' THEN 'Enforce the configured observation and archive retention policy' WHEN 'sensor-diagnostics' THEN 'Record retained contact and delivery health for enrolled sensors' ELSE 'Verify the most recent local observation digests' END AS description,'interval' AS trigger_type,'private-state-read-write' AS permission,60 AS lease_seconds,65536 AS result_limit_bytes,CASE WHEN j.kind='backup' THEN 3 END AS max_local_snapshots,(SELECT status FROM job_runs r WHERE r.name=j.name ORDER BY r.id DESC LIMIT 1) AS last_status,(SELECT id FROM job_runs r WHERE r.name=j.name ORDER BY r.id DESC LIMIT 1) AS last_run_id FROM jobs j ORDER BY j.name",[])
+    return db_query(db,"SELECT j.*,CASE j.kind WHEN 'report' THEN 'Generate a retained-data report' WHEN 'backup' THEN 'Create a checked local SQLite backup' WHEN 'compact' THEN 'Checkpoint and compact local SQLite storage' WHEN 'retain' THEN 'Enforce the configured observation and archive retention policy' WHEN 'sensor-diagnostics' THEN 'Record retained contact and delivery health for enrolled sensors' WHEN 'baseline-evaluation' THEN 'Assess recent retained measurements against current baseline policies' ELSE 'Verify the most recent local observation digests' END AS description,'interval' AS trigger_type,'private-state-read-write' AS permission,60 AS lease_seconds,65536 AS result_limit_bytes,CASE WHEN j.kind='backup' THEN 3 END AS max_local_snapshots,(SELECT status FROM job_runs r WHERE r.name=j.name ORDER BY r.id DESC LIMIT 1) AS last_status,(SELECT id FROM job_runs r WHERE r.name=j.name ORDER BY r.id DESC LIMIT 1) AS last_run_id FROM jobs j ORDER BY j.name",[])
 }
 
 export func job_history(db,name) {
@@ -191,6 +193,8 @@ export func run_due_job(db) {
         }
     } else if claim["kind"]=="sensor-diagnostics" {
         result = sensor_diagnostics(db)
+    } else if claim["kind"]=="baseline-evaluation" {
+        result = scheduled_baseline_evaluation(db,claim["source"],stamp)
     } else if contains(["backup","compact"],claim["kind"]) {
         result = perform_maintenance(claim["kind"],claim["run_id"])
     } else {

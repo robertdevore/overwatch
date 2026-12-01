@@ -26,6 +26,7 @@ on:
       - 'tests/maintenance.py'
       - 'tests/scheduled_retention.py'
       - 'tests/scheduled_sensor_diagnostics.py'
+      - 'tests/scheduled_baseline.py'
       - 'tests/mixed_soak.py'
       - 'tests/soak_diagnostics.py'
       - 'tests/macos_sensor_service.py'
@@ -66,6 +67,7 @@ jobs:
           python3 tests/maintenance.py
           python3 tests/scheduled_retention.py
           python3 tests/scheduled_sensor_diagnostics.py
+          python3 tests/scheduled_baseline.py
           python3 tests/soak_diagnostics.py
           python3 tests/backup_recovery.py
           python3 tests/alert_webhook.py

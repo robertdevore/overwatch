@@ -1,6 +1,6 @@
 from src.workstation_settings import read_numeric_setting
 
-export const current_schema_version = 36
+export const current_schema_version = 37
 
 const workflows_table_v6 = "CREATE TABLE jobs (name TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('report','verify','backup','compact')), report_kind TEXT NOT NULL, source TEXT NOT NULL CHECK(source IN ('local','synthetic','sensor')), every_min INTEGER NOT NULL CHECK(every_min BETWEEN 5 AND 43200), enabled INTEGER NOT NULL CHECK(enabled IN (0,1)), next_due INTEGER NOT NULL)"
 const workflow_runs_table = "CREATE TABLE job_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL REFERENCES jobs(name), kind TEXT NOT NULL, report_kind TEXT NOT NULL, source TEXT NOT NULL, started INTEGER NOT NULL, deadline INTEGER NOT NULL, finished INTEGER, status TEXT NOT NULL CHECK(status IN ('running','completed','failed','interrupted')), summary TEXT NOT NULL DEFAULT '', result TEXT, digest TEXT)"
@@ -494,11 +494,12 @@ export func migrate(db) {
     ] {
         statements = append(statements,sql)
     }
-    if current[0]["user_version"] < 36 {
+    if current[0]["user_version"] < 37 {
+        workflows_table := replace(workflows_table_v6,"'backup','compact'","'backup','compact','retain','sensor-diagnostics','baseline-evaluation'")
         for sql in [
             "ALTER TABLE job_runs RENAME TO job_runs_previous",
             "ALTER TABLE jobs RENAME TO jobs_previous",
-            replace(workflows_table_v6,"'backup','compact'","'backup','compact','retain','sensor-diagnostics'"),
+            replace(workflows_table,"'local','synthetic','sensor'","'local','synthetic','sensor','router'"),
             workflow_runs_table,
             "INSERT INTO jobs SELECT * FROM jobs_previous",
             "INSERT INTO job_runs SELECT * FROM job_runs_previous",
@@ -512,7 +513,7 @@ export func migrate(db) {
             workflow_created_audit,
             workflow_enabled_audit,
             workflow_status_event,
-            "PRAGMA user_version=36"
+            "PRAGMA user_version=37"
         ] {
             statements = append(statements,sql)
         }

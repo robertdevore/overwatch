@@ -460,6 +460,11 @@ dashboard: try {
   await until(() => evaluate('document.getElementById("report-preview").textContent.includes("overwatch.sensor-diagnostics/v1")'));
   assert.match(await evaluate('document.getElementById("report-preview").textContent'), /fixture-sensor/);
   assert.equal(await evaluate('document.getElementById("export-report").disabled'), true);
+  await evaluate('document.querySelector("#job-list [data-workflow=fixture-baseline] summary").click()');
+  await until(() => evaluate('!!document.querySelector("#job-list [data-workflow=fixture-baseline] [data-run-status=completed] button")'));
+  await evaluate('document.querySelector("#job-list [data-workflow=fixture-baseline] [data-run-status=completed] button").click()');
+  await until(() => evaluate('document.getElementById("report-preview").textContent.includes("overwatch.baseline-evaluation/v1")'));
+  assert.equal(await evaluate('document.getElementById("export-report").disabled'), true);
   await evaluate('document.querySelector("#job-list [data-workflow=fixture-brief] summary").click()');
   await until(() => evaluate('!!document.querySelector("#job-list [data-workflow=fixture-brief] [data-run-status=completed] button")'));
   await evaluate('document.querySelector("#job-list [data-workflow=fixture-brief] [data-run-status=completed] button").click()');

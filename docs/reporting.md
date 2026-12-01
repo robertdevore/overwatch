@@ -42,6 +42,7 @@ JSON preserves the full typed report. CSV is a section/record/field/value export
 ./overwatch schedule check-evidence verify 60
 ./overwatch schedule enforce-retention retain 1440
 ./overwatch schedule sensor-health sensor-diagnostics 60
+./overwatch schedule baseline-health baseline-evaluation local 60
 ./overwatch jobs
 ./overwatch job-runs evening-brief
 ./overwatch job-result 1 markdown
@@ -52,4 +53,4 @@ Creating or reenabling a job makes it due for the next collector pass. Intervals
 
 Local report jobs use the current clock. Synthetic report jobs use the latest retained fixture timestamp when available. The verification preset checks the most recent 1,024 retained local observation digests. Use `overwatch verify` for a full observation scan. Existing collector settings continue to control native acquisition and retention. Report jobs never start collection themselves.
 
-Jobs are limited to 24 configured names, eight retained runs per job and 64 KiB per stored result. A 60-second claim lease detects interrupted workers. Claims and due times are updated atomically across collectors. Result digests are checked when read. Results expire under the workstation retention policy. Schedule controls require access to the owner-only state directory via the CLI. Jobs have fixed local operations, with no executable templates, arbitrary shell commands, automatic external notification or disclosure. The [storage maintenance presets](storage.md) cover retention, managed backups, and compaction. The [sensor diagnostic preset](sensors.md#schedule-sensor-diagnostics) records a local fleet snapshot. Windows supports report, verification, retention, and sensor diagnostic schedules. Distributed scheduling and additional workflow actions remain open.
+Jobs are limited to 24 configured names, eight retained runs per job and 64 KiB per stored result. A 60-second claim lease detects interrupted workers. Claims and due times are updated atomically across collectors. Result digests are checked when read. Results expire under the workstation retention policy. Schedule controls require access to the owner-only state directory via the CLI. Jobs have fixed local operations, with no executable templates, arbitrary shell commands, automatic external notification or disclosure. The [storage maintenance presets](storage.md) cover retention, managed backups, and compaction. The [sensor diagnostic preset](sensors.md#schedule-sensor-diagnostics) records a local fleet snapshot. Windows supports report, verification, retention, sensor diagnostic, and baseline evaluation schedules. Distributed scheduling and additional workflow actions remain open.

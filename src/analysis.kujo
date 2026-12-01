@@ -1,9 +1,9 @@
-from src.metric_fields import categorical_metric
+from src.metric_fields import categorical_metric, numeric_metric_sql
 from src.store import failed
 from src.alerts import observe_finding, alert_severity
 from src.thresholds import advance_threshold
 from src.availability import availability_kind, evaluate_availability
-from src.baselines import baseline_for_evaluation, baseline_samples
+from src.baselines import baseline_default, baseline_for_evaluation, baseline_samples, baseline_versions
 from src.correlation import correlate
 
 export func deviation(record, rows) {
@@ -28,6 +28,78 @@ export func deviation(record, rows) {
     threshold := max(floor, 3.0 * sd)
     delta := record["value"] - mean
     return {"sample_count":len(rows),"mean":mean,"sd":sd,"delta":delta,"threshold":threshold,"triggered":abs(delta)>=threshold}
+}
+
+func assess_baseline_series(db, row, stamp) {
+    versions := baseline_versions(db,row,stamp,1)
+    if failed(versions) {
+        return versions
+    }
+    policy := baseline_default()
+    if len(versions)>0 {
+        policy = versions[0]
+    }
+    result := {"module":row["module"],"sensor":row["sensor"],"subject":row["subject"],
+        "metric":row["metric"],"unit":row["unit"],"observed_at":row["ts"],"observation_digest":row["digest"],
+        "value":row["value"],"policy_version":policy["id"],"policy_action":policy["action"],
+        "calendar":policy["calendar"],"hours":policy["window_hours"],"minimum":policy["minimum"],"samples":0,"status":"awaiting-new-reading"}
+    if row["seq"]<=policy["reset_seq"] {
+        return result
+    }
+    samples := baseline_samples(db,row,policy,row["ts"],stamp)
+    if failed(samples) {
+        return samples
+    }
+    result["status"] = "insufficient-data"
+    result["samples"] = len(samples)
+    if len(samples)>=policy["minimum"] {
+        score := deviation(row,samples)
+        result["status"] = "within-baseline"
+        if score["triggered"] {
+            result["status"] = "outside-baseline"
+        }
+        result["mean"] = score["mean"]
+        result["delta"] = score["delta"]
+        result["threshold"] = score["threshold"]
+    }
+    return result
+}
+
+func scheduled_baseline_snapshot(db, source, stamp) {
+    observation_limit := 1024
+    series_limit := 32
+    window_seconds := 86400
+    sql := "WITH recent AS MATERIALIZED (SELECT seq,source,module,sensor,subject,metric,unit,ts,value,digest,quality FROM observations WHERE source=? ORDER BY seq DESC LIMIT ?), " +
+        "range_end AS (SELECT CASE WHEN ?='synthetic' THEN MAX(ts) ELSE ? END AS until FROM recent), " +
+        "ranked AS (SELECT o.*,ROW_NUMBER() OVER (PARTITION BY o.module,o.sensor,o.subject,o.metric ORDER BY o.ts DESC,o.seq DESC) AS position FROM recent o JOIN modules m ON m.id=o.module CROSS JOIN range_end WHERE m.intelligence!='rules' AND o.quality='good' AND o.ts BETWEEN until-? AND until AND " + numeric_metric_sql() + ") " +
+        "SELECT * FROM ranked WHERE position=1 ORDER BY ts DESC,seq DESC LIMIT ?"
+    rows := db_query(db,sql,[source,observation_limit,source,stamp,window_seconds,series_limit+1])
+    if failed(rows) {
+        return {"error":"baseline-evaluation-unavailable"}
+    }
+    assessments := []
+    for index in range(0,to_int(min(len(rows),series_limit))) {
+        assessment := assess_baseline_series(db,rows[index],stamp)
+        if failed(assessment) {
+            return {"error":"baseline-evaluation-unavailable"}
+        }
+        assessments = append(assessments,assessment)
+    }
+    return {"schema":"overwatch.baseline-evaluation/v1","generated_at":stamp,"source":source,
+        "method":"rolling-sample-deviation-v1","window_seconds":window_seconds,"observation_limit":observation_limit,"series_limit":series_limit,
+        "more_candidate_series":len(rows)>series_limit,"assessments":assessments}
+}
+
+export func scheduled_baseline_evaluation(db, source, stamp) {
+    if failed(db_begin(db)) {
+        return {"error":"baseline-evaluation-unavailable"}
+    }
+    snapshot := scheduled_baseline_snapshot(db,source,stamp)
+    if has_key(snapshot,"error")==1 || failed(db_commit(db)) {
+        db_rollback(db)
+        return {"error":"baseline-evaluation-unavailable"}
+    }
+    return snapshot
 }
 
 # Earlier, good measurements from the same source and subject are candidate evidence.
