@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added an experimental Linux x86-64 headless bundle with passive network monitoring and a workstation capability registry.
+
 - Network availability history distinguishes missing, inactive, and active selected interfaces.
 
 - Schema 32 adds optional ICMP interruption alerts with recovery and playback, plus a local network availability matrix.

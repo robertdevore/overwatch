@@ -77,3 +77,12 @@ Backups include authorized history and the asset registry. Restrict folder acces
 - **Bluetooth unavailable**. Check Bluetooth power and System Settings permission for the adapter or launching terminal. Collection can remain disabled.
 - **HTTP 401**. Use the exact IPv4 loopback URL and the key from the corresponding state directory.
 - **Storage unavailable**. Check disk space and directory permissions. Run `doctor` and `verify`. Restore into a fresh directory from a known backup if needed.
+
+
+## Linux headless preview
+
+On Linux x86-64, install Kujo 1.10.0, a C compiler, Python 3 for qualification, and the SQLite CLI for backup and restore. Run `./scripts/build-native` for a source checkout. Run `./overwatch capabilities` or open **Workstation diagnostics** for the current adapter's support and requirements. [Kujo v1.10.0 releases](https://github.com/kujolang/kujo/releases/tag/v1.10.0)
+
+Run `scripts/package-linux PATH.tar.gz` with the native release runtime on `PATH`. Set `OVERWATCH_PACKAGE_KUJO_NOTICES` to the directory containing the release's `LICENSE` and `THIRD_PARTY_NOTICES.md` when they are stored separately. The archive includes the required Kujo executable and the Linux network adapter. Extract it and run `overwatch-linux/bin/overwatch auth-init`, then `overwatch-linux/bin/overwatch start`. The dashboard binds to loopback. The packaged launcher defaults its private state to `$XDG_STATE_HOME/overwatch` or `$HOME/.local/state/overwatch`.
+
+The experimental Linux adapter reads eligible interface names, IPv4 and IPv6 addresses and prefixes, link flags, and 64-bit receive and transmit counters. Counter files are sampled separately and unavailable counters leave throughput unsampled. This adapter reads operating-system metadata without sending probes. Linux routes, gateways, DNS configuration and probes, resource metrics, Wi-Fi, Bluetooth and radio require further adapter work. [Linux kernel interface statistics](https://docs.kernel.org/networking/statistics.html)

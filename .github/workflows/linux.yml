@@ -1,0 +1,53 @@
+name: Linux network qualification
+
+on:
+  push:
+    branches: [main, 'codex/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux-x64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify Kujo 1.10.0 and prepare native tools
+        run: |
+          set -euo pipefail
+          runtime="$RUNNER_TEMP/overwatch-kujo"
+          mkdir "$runtime"
+          release=https://github.com/kujolang/kujo/releases/download/v1.10.0
+          archive=kujo-v1.10.0-linux-x64.tar.gz
+          curl -fsSL --retry 3 "$release/$archive" -o "$runtime/$archive"
+          printf '%s  %s\n' a2ad3ebb599ef860281f3b30fa229586c2131b1cdd3bffba636ae8cb256b967a "$runtime/$archive" | sha256sum -c -
+          tar -xzf "$runtime/$archive" -C "$runtime"
+          curl -fsSL --retry 3 "$release/THIRD_PARTY_NOTICES.md" -o "$runtime/THIRD_PARTY_NOTICES.md"
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/kujolang/kujo/v1.10.0/LICENSE -o "$runtime/LICENSE"
+          "$runtime/kujo" --version
+          printf '%s\n' "$runtime" >> "$GITHUB_PATH"
+          command -v cc
+          if ! command -v sqlite3; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends sqlite3
+          fi
+      - name: Build and qualify the source checkout
+        run: |
+          ./scripts/build-native
+          python3 tests/linux.py
+      - name: Package and qualify the Linux archive
+        run: |
+          archive="$RUNNER_TEMP/Overwatch-linux-x64.tar.gz"
+          ./scripts/package-linux "$archive"
+          tar -xzf "$archive" -C "$RUNNER_TEMP"
+          python3 tests/linux.py "$RUNNER_TEMP/overwatch-linux"
+          sha256sum "$archive"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Overwatch-linux-x64
+          path: ${{ runner.temp }}/Overwatch-linux-x64.tar.gz
+          if-no-files-found: error

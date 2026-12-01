@@ -1,0 +1,46 @@
+from src.adapter_poll import run_native_poll
+
+export func read_platform_capabilities() {
+    result := run_native_poll("capabilities",{"inherit_env":false,"timeout_ms":1000,"max_output_bytes":512})
+    out := {"platform":"unknown","architecture":"unknown","native_adapter":result["status"],"features":[]}
+    if result["status"]!="ready" {
+        return out
+    }
+    data := result["envelope"]
+    if len(data)!=5 || data["status"]!="ready" || data["version"]!=1 || type(data["rows"])!="array" || len(data["rows"])!=0 ||
+        !contains(["macos","linux"],data["platform"]) || !contains(["x86_64","arm64","other"],data["architecture"]) {
+        out["native_adapter"] = "invalid-adapter-reading"
+        return out
+    }
+    out["platform"] = data["platform"]
+    out["architecture"] = data["architecture"]
+    network := "supported"
+    extended := "supported"
+    wifi := "hardware-dependent"
+    bluetooth := "hardware-dependent"
+    radio := "hardware-dependent"
+    if data["platform"]=="linux" {
+        network = "experimental"
+        extended = "unsupported"
+        wifi = "unsupported"
+        bluetooth = "unsupported"
+        radio = "unsupported"
+    } else if data["architecture"]!="x86_64" {
+        network = "experimental"
+        extended = "experimental"
+        wifi = "experimental"
+        bluetooth = "experimental"
+        radio = "experimental"
+    }
+    out["features"] = [
+        {"label":"Passive interface state and throughput","status":network,"requirement":"Local interface enumeration and byte counters"},
+        {"label":"Routes, gateways and system DNS configuration","status":extended,"requirement":"Native operating system network configuration"},
+        {"label":"Authorized ICMP and DNS checks","status":extended,"requirement":"System probe utilities and explicit target authorization"},
+        {"label":"Resource sampling","status":extended,"requirement":"Native workstation resource adapter"},
+        {"label":"Wi-Fi link measurements","status":wifi,"requirement":"Compatible associated interface and OS permissions"},
+        {"label":"Bluetooth observations","status":bluetooth,"requirement":"Compatible adapter and Bluetooth permission"},
+        {"label":"USB radio candidate identification","status":radio,"requirement":"A supported USB device identifier"},
+        {"label":"Live radio samples","status":"unsupported","requirement":"A receiver adapter and hardware qualification"}
+    ]
+    return out
+}

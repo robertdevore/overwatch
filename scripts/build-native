@@ -1,8 +1,18 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-[ "$(uname -s)" = Darwin ] || { echo "Native adapter requires macOS" >&2; exit 1; }
 mkdir -p .build
-clang -Wall -Wextra -Werror -Wno-unused-parameter -fobjc-arc -fmodules-cache-path=.build/module-cache \
-  -framework Foundation -framework CoreWLAN -framework CoreBluetooth -framework IOKit -framework SystemConfiguration \
-  -Wl,-sectcreate,__TEXT,__info_plist,adapters/Info.plist adapters/macos.m -o .build/workstation
+case "$(uname -s)" in
+    Darwin)
+        clang -Wall -Wextra -Werror -Wno-unused-parameter -fobjc-arc -fmodules-cache-path=.build/module-cache \
+            -framework Foundation -framework CoreWLAN -framework CoreBluetooth -framework IOKit -framework SystemConfiguration \
+            -Wl,-sectcreate,__TEXT,__info_plist,adapters/Info.plist adapters/macos.m -o .build/workstation
+        ;;
+    Linux)
+        "${CC:-cc}" -std=c11 -O2 -Wall -Wextra -Werror adapters/linux.c -o .build/workstation
+        ;;
+    *)
+        echo "Native adapter unavailable for this platform" >&2
+        exit 1
+        ;;
+esac

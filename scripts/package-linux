@@ -1,0 +1,51 @@
+#!/bin/sh
+set -eu
+umask 022
+[ "$(uname -s)" = Linux ] || { echo "Linux is required to build the Linux bundle" >&2; exit 1; }
+[ "$#" -eq 1 ] || { echo "Usage: scripts/package-linux OUTPUT.tar.gz" >&2; exit 1; }
+caller=$(pwd -P)
+case "$1" in /*) destination=$1 ;; *) destination="$caller/$1" ;; esac
+case "$destination" in *.tar.gz) ;; *) echo "Output must end in .tar.gz" >&2; exit 1 ;; esac
+[ ! -e "$destination" ] && [ ! -L "$destination" ] || { echo "Output already exists" >&2; exit 1; }
+
+cd "$(dirname "$0")/.."
+runtime=${OVERWATCH_PACKAGE_KUJO:-$(command -v kujo)}
+case "$runtime" in /*) ;; *) runtime="$caller/$runtime" ;; esac
+[ -x "$runtime" ] && [ "$("$runtime" --version)" = 'kujo 1.10.0' ] ||
+    { echo "Supply the native Kujo 1.10.0 release runtime" >&2; exit 1; }
+notices=${OVERWATCH_PACKAGE_KUJO_NOTICES:-$(dirname "$runtime")}
+case "$notices" in /*) ;; *) notices="$caller/$notices" ;; esac
+for file in LICENSE THIRD_PARTY_NOTICES.md; do
+    [ -f "$notices/$file" ] || { echo "Supply the Kujo release notices directory" >&2; exit 1; }
+done
+
+./scripts/build-native
+parent=$(dirname "$destination")
+mkdir -p "$parent"
+stage=$(mktemp -d "$parent/.overwatch-package.XXXXXXXX")
+trap 'find "$stage" -depth -delete' EXIT
+trap 'exit 1' HUP INT TERM
+bundle="$stage/overwatch-linux"
+assets="$bundle/lib/overwatch"
+mkdir -p "$bundle/bin" "$assets/src" "$assets/ui" "$assets/fixtures" "$assets/scripts" "$assets/.build" "$assets/kujo-runtime-notices"
+cp "$runtime" "$bundle/bin/kujo"
+cp "$notices/LICENSE" "$notices/THIRD_PARTY_NOTICES.md" "$assets/kujo-runtime-notices/"
+cp overwatch LICENSE "$assets/"
+cp src/*.kujo "$assets/src/"
+cp ui/*.html ui/*.css ui/*.js "$assets/ui/"
+cp fixtures/scenario.json fixtures/spectrum.json "$assets/fixtures/"
+cp scripts/managed-backup "$assets/scripts/"
+cp .build/workstation "$assets/.build/"
+cat >"$bundle/bin/overwatch" <<'LAUNCHER'
+#!/bin/sh
+set -eu
+bundle=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)
+PATH="$bundle/bin:$PATH"
+OVERWATCH_STATE=${OVERWATCH_STATE:-${XDG_STATE_HOME:-"$HOME/.local/state"}/overwatch}
+export PATH OVERWATCH_STATE
+exec "$bundle/lib/overwatch/overwatch" "$@"
+LAUNCHER
+chmod 755 "$bundle/bin/kujo" "$bundle/bin/overwatch"
+tar -C "$stage" -czf "$stage/archive.tar.gz" overwatch-linux
+ln "$stage/archive.tar.gz" "$destination"
+printf '%s\n' "$destination"

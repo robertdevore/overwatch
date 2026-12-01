@@ -97,7 +97,16 @@ function createDiagnosticsPanel(api) {
       history.append(list);
       system.append(history);
     }
-    content.replaceChildren(arrivals, system, measurements("Workstation queues and storage", [
+    const platform = data.platform;
+    const platformName = { macos: "macOS", linux: "Linux", unknown: "Unknown" };
+    const support = { supported: "Supported", experimental: "Experimental",
+      unsupported: "Unsupported", "hardware-dependent": "Hardware dependent" };
+    const capabilities = measurements("Platform capabilities", [
+      ["Workstation", `${platformName[platform.platform]} · ${platform.architecture}`],
+      ["Native adapter", platform.native_adapter === "ready" ? "Available" : "Unavailable"],
+      ...platform.features.map(feature => [feature.label, `${support[feature.status]} · ${feature.requirement}`]),
+    ]);
+    content.replaceChildren(arrivals, capabilities, system, measurements("Workstation queues and storage", [
       ["Recently connected sensors", `${sensors.recently_connected} of ${sensors.enrolled}`],
       ["Sensors with stale contact", sensors.stale],
       ["Reported queue depth · connected sensors", sensors.reported_queue_depth],

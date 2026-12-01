@@ -40,7 +40,7 @@ Requests must target `127.0.0.1:<port>`. Static UI files require the expected Ho
 | POST | `/api/v1/icmp-health` | Authorize one current local ICMP target with a literal unicast `address`, integer `requests` from 3 to 5, and `authorized: true`. Send `enabled: false` alone to remove the settings and stop probes. |
 | POST | `/api/v1/icmp-availability` | Set the interruption rule for the current opaque `series` with `required` consecutive missed batches from 2 to 10 and `priority` from 0 to 4. Send `series` and `enabled: false` to disable the rule. The current ICMP settings include `monitor` when a target is configured. |
 | GET | `/api/v1/network-routes` | Read the current local IPv4 and IPv6 route table. The response includes `routes` and the `truncated` flag. |
-| GET | `/api/v1/network-configuration` | Read the current macOS IPv4/IPv6 interface configuration, default gateways, and primary DNS settings. Requires the current local view. |
+| GET | `/api/v1/network-configuration` | Read current local IPv4/IPv6 interface configuration. The macOS adapter also supplies default gateways and primary DNS settings. Requires the current local view. |
 | GET | `/api/v1/module-interfaces` | Discover local interface names for `id=wifi` or `id=network` in the current workstation view. |
 | POST | `/api/v1/module-identity-policy` | Set the current workstation policy with `id` (`wifi` or `bluetooth`) and `policy` (`authorized` or `aggregate-only`). The modules response returns the active `identity_policy`. |
 | POST | `/api/v1/module-interface` | Set `id` and `interface` for Wi-Fi or network. Use `null` for automatic selection. |
@@ -106,3 +106,7 @@ The authenticated endpoint returns an `overwatch.availability-history/v1` object
 For each row, `sensor` and `subject` identify the registered series and `label` is its authorized display label. `retired` applies at the cutoff. Nonempty `cells` carry the zero-based `bucket` index, the latest retained sample's `state`, `quality`, `ts`, `observed_at`, `digest`, and the number of retained `samples` in that bucket. Buckets use measurement time for Bluetooth and gateways and ingestion time for sensor contact evidence. The digest opens the corresponding observation from the same source. Every sample must have been ingested by the cutoff.
 
 Use `local` for registered Bluetooth detection, `sensor` for enrolled sensor contact, and `router` for monitored gateway states. A module filter can restrict the matrix to Bluetooth or network respectively. Synthetic data yields an empty matrix. A registered Bluetooth device or sensor can appear with no retained cells. Live router history can include a configured gateway with no retained samples, while cutoff playback includes gateway rows only when retained samples establish they were known then.
+
+## Platform capabilities
+
+`GET /api/v1/diagnostics` includes a `platform` object for the workstation running the local adapter. `./overwatch capabilities` returns the same object. Each feature identifies whether the adapter supports it, requires compatible hardware, remains experimental, or reports it as unsupported. Device-specific collection modes still report their own live health and availability.

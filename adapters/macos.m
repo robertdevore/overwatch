@@ -597,6 +597,16 @@ int main(int argc, const char **argv) {
         if ([module isEqualToString:@"network-routes"]) result = networkRoutes();
         if ([module isEqualToString:@"radio"]) result = radio();
         if ([module isEqualToString:@"resources"]) result = resources();
+        if ([module isEqualToString:@"capabilities"]) {
+#if defined(__arm64__)
+            NSString *architecture = @"arm64";
+#elif defined(__x86_64__)
+            NSString *architecture = @"x86_64";
+#else
+            NSString *architecture = @"other";
+#endif
+            result = @{@"version": @1, @"status": @"ready", @"rows": @[], @"platform": @"macos", @"architecture": architecture};
+        }
         if (!result) return 64;
         if (selected) {
             NSMutableDictionary *versioned = [result mutableCopy];

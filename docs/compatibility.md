@@ -12,7 +12,8 @@
 | Live radio sampling | Unavailable | No receiver verified. Synthetic power history is labeled separately. |
 | macOS desktop bundle | Local Intel build and WebKit smoke verified | Ad-hoc code seal, embedded CLI, synthetic playback and supervised shutdown. Finder-launched collector prompts and Developer ID distribution remain unqualified. |
 | Apple Silicon macOS | Unverified | Native adapter uses the local SDK and architecture. Needs build, permission and workload checks. |
-| Linux and Windows | Unverified | No native adapters or packaging qualification. |
+| Linux x86-64 | Experimental | Headless bundle, passive interface enumeration, scoped interface state, and byte-counter throughput. See the Linux qualification workflow. Linux gateway, route, resolver, resource, Wi-Fi, Bluetooth and radio adapters remain open. |
+| Windows | Unverified | Native adapters and packaging remain open. |
 | Enrolled macOS sensors | Verified over loopback TLS | Native host measurement, buffered reconnect and isolated storage verified on Intel macOS. Multi-host deployment is unqualified. |
 | OPNsense router API | HTTPS fixture qualified | Live appliance, account permissions and firmware qualification remain open. |
 | Optional local Ollama | Verified for one installed model | Native local discovery, structured interpretation and evidence references were exercised with synthetic input. External providers and wider model coverage remain unqualified. |
