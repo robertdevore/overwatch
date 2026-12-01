@@ -4,6 +4,7 @@ import ipaddress
 import json
 import os
 from pathlib import Path
+import shutil
 import socket
 import sqlite3
 import subprocess
@@ -40,6 +41,8 @@ def verify(launcher):
         assert {"label": "Local routing table", "status": "experimental",
                 "requirement": "Windows IP Helper adapter"} in capability["features"]
         assert {feature["status"] for feature in capability["features"]} == {"experimental", "unsupported"}
+        assert {"label": "Resource sampling", "status": "experimental",
+                "requirement": "Windows workstation resource adapter"} in capability["features"]
         key_path = state / "dashboard-key"
         assert "auth-init first" in cli("start", success=False)[1]
         reported, stderr = cli("auth-init")
@@ -49,6 +52,16 @@ def verify(launcher):
         assert len(key) == 64 and set(key) <= set("0123456789abcdef")
         cli("auth-init", success=False)
         assert key_path.read_text().strip() == key
+        resource_command = [str(launcher.parent / ".build" / "workstation.exe"), "resources"]
+        raw = json.loads(subprocess.check_output(
+            resource_command, env=dict(env, OVERWATCH_RESOURCE_STATE=str(state)), timeout=5))
+        assert raw["monotonic_ns"] > 0 and raw["collector_resident_bytes"] > 0
+        assert 0 <= raw["host_memory_available_bytes"] <= raw["host_memory_bytes"]
+        no_volume = json.loads(subprocess.check_output(
+            resource_command, env=dict(env, OVERWATCH_RESOURCE_STATE=str(root / "missing")), timeout=5))
+        assert no_volume["monotonic_ns"] >= raw["monotonic_ns"] and "volume_bytes" not in no_volume
+        volume = shutil.disk_usage(state)
+        assert raw["volume_bytes"] == volume.total and 0 <= raw["volume_available_bytes"] <= volume.total
         public = root / "public state"
         public.mkdir()
         assert "must be limited to its owner" in cli("init", success=False,
@@ -189,7 +202,8 @@ def verify(launcher):
                 assert b'Overwatch' in wait_until(ready, timeout=20)
                 assert request("overwatch.js", 200)
                 request("api/v1/diagnostics", 401)
-                assert request("api/v1/diagnostics", 200, authorized=True)["platform"] == capability
+                diagnostics = request("api/v1/diagnostics", 200, authorized=True)
+                assert diagnostics["platform"] == capability and diagnostics["resources"]["status"] == "unavailable"
                 assert request("api/v1/observations?source=synthetic", 200, authorized=True)
                 request("api/v1/network-configuration", 401)
                 assert request("api/v1/network-configuration", 200, authorized=True) == snapshot
@@ -238,6 +252,32 @@ def verify(launcher):
                         assert all(subject == "if-" + configured for subject, _, _ in rows)
                         assert all(value >= 0 for _, metric, value in rows if "throughput" in metric)
                         assert request("api/v1/observations?source=local&module=network", 200, authorized=True)
+
+                        def interval_ready():
+                            if collector.poll() is not None:
+                                raise AssertionError(log.read_text(errors="replace"))
+                            with closing(sqlite3.connect(state / "overwatch.sqlite")) as db:
+                                return db.execute("SELECT count(*) FROM resource_samples").fetchone()[0] >= 2
+
+                        wait_until(interval_ready, timeout=75)
+                        resources = request("api/v1/diagnostics", 200, authorized=True)["resources"]
+                        assert resources["status"] == "sampled" and len(resources["history"]) >= 2
+                        latest, first = resources["latest"]["metrics"], resources["history"][1]["metrics"]
+                        assert first["interval_seconds"] is None and first["host_cpu_percent"] is None
+                        assert first["collector_cpu_percent_of_core"] is None
+                        assert latest["host_memory_bytes"] == raw["host_memory_bytes"]
+                        assert 0 <= latest["host_memory_available_bytes"] <= latest["host_memory_bytes"]
+                        assert latest["volume_bytes"] == volume.total and 0 <= latest["volume_available_bytes"] <= volume.total
+                        assert 0 < latest["collector_resident_bytes"] <= latest["host_memory_bytes"]
+                        assert 55 <= latest["interval_seconds"] <= 80
+                        if "host_cpu_ticks" in raw:
+                            assert 0 <= latest["host_cpu_percent"] <= 100
+                        else:
+                            assert latest["host_cpu_percent"] is None
+                        assert latest["collector_cpu_percent_of_core"] >= 0
+                        assert not ({"collector_started", "host_cpu_ticks", "monotonic_ns"} & latest.keys())
+                        assert latest["collector_footprint_bytes"] is None
+                        print("Windows resource diagnostics retained host memory, state volume, and interval CPU metrics")
                         stop.touch()
                         assert collector.wait(timeout=12) == 0
                     finally:

@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/windows.yml'
       - 'adapters/windows.c'
+      - 'adapters/windows_resources.c'
       - 'adapters/windows_supervisor.c'
       - 'scripts/build-windows.ps1'
       - 'fixtures/**'

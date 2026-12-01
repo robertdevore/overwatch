@@ -14,6 +14,8 @@
 #include <string.h>
 #include <time.h>
 
+bool write_windows_resources(void);
+
 enum { max_interfaces = 32, max_addresses = 8, max_routes = 128, max_adapter_bytes = 1024 * 1024 };
 
 struct address {
@@ -488,6 +490,7 @@ int main(int argc, char **argv) {
     bool poll = strcmp(argv[1], "network") == 0;
     const char *selected = argc == 3 ? argv[2] : NULL;
     if (selected && (!poll || !valid_selection(selected))) return 64;
+    if (strcmp(argv[1], "resources") == 0) return write_windows_resources() ? 0 : 1;
     if (strcmp(argv[1], "capabilities") == 0) {
 #if defined(_M_X64)
         const char *architecture = "x86_64";

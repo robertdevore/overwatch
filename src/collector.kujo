@@ -127,7 +127,7 @@ while stop_file == "" || !file_exists(stop_file) {
         record_operational_event(db,"OW-COLLECTOR-POLL","")
         next_poll_log = now()+60
     }
-    if !windows && now()>=next_resources {
+    if now()>=next_resources {
         previous_resources = collect_resources(db,previous_resources)
         if len(previous_resources)==0 {
             record_operational_event(db,"OW-RESOURCES","")
