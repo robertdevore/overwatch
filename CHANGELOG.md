@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Explicitly authorized macOS and Linux notification workflows can send scoped alert counts to a configured local webhook.
 - Scheduled asset availability checks record freshness and status for configured monitors.
 - Scheduled baseline evaluations record bounded comparisons against current policies for a selected source.
 - Scheduled sensor diagnostics record retained contact and delivery health in private workflow history.

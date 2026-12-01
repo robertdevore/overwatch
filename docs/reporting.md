@@ -56,6 +56,8 @@ Local report jobs use the current clock. Synthetic report jobs use the latest re
 
 Jobs are limited to 24 configured names, eight retained runs per job and 64 KiB per stored result. A 60-second claim lease detects interrupted workers. Claims and due times are updated atomically across collectors. Result digests are checked when read. Results expire under the workstation retention policy. Schedule controls require access to the owner-only state directory via the CLI. Jobs have fixed local operations, with no executable templates, arbitrary shell commands, automatic external notification or disclosure. The [storage maintenance presets](storage.md) cover retention, managed backups, and compaction. The [sensor diagnostic preset](sensors.md#schedule-sensor-diagnostics) records a local fleet snapshot. Windows supports report, verification, retention, sensor diagnostic, baseline evaluation, and asset availability schedules. Distributed scheduling and additional workflow actions remain open.
 
+On macOS and Linux, a [notification digest](alerts.md#schedule-an-authorized-notification-digest) can send alert counts on an explicitly authorized loopback schedule.
+
 ## Preview saved synthetic workflows
 
 On macOS or Linux, run these commands from the checkout in a separate terminal. The demo uses a fresh private state directory and a separate key. Choose an unused loopback port if 8765 is busy.

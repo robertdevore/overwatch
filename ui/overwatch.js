@@ -858,12 +858,16 @@ function workflowDetails(job) {
   details.dataset.workflow = job.name;
   const summary = element("summary", `${job.name} · ${job.enabled ? (job.last_status ?? "No runs") : "Disabled"}`);
   const configuration = element("dl");
+  const permissions = {
+    "private-state-read-write": "Private workstation state read and write",
+    "authorized-loopback-webhook": "Authorized local webhook",
+  };
   const fields = [
     ["Workflow type", job.kind], ["Data source", job.source],
     ...(job.report_kind ? [["Report type", job.report_kind]] : []),
     ["Trigger", `Every ${job.every_min} minutes`],
     ["Next run", job.enabled ? time(job.next_due) : "Disabled"],
-    ["Permissions", job.permission === "private-state-read-write" ? "Private workstation state read and write" : job.permission],
+    ["Permissions", permissions[job.permission] ?? job.permission],
     ["Execution lease", `${job.lease_seconds} s`], ["Stored result limit", `${job.result_limit_bytes / 1024} KiB`],
     ...(job.max_local_snapshots == null ? [] : [["Maximum local snapshots", job.max_local_snapshots]]),
   ];

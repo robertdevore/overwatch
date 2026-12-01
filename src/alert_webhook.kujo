@@ -44,12 +44,11 @@ export func webhook_deliveries(db) {
     return db_query(db,"SELECT id,alert_id,recorded_at,source,module,event,priority,status,attempts FROM alert_deliveries ORDER BY id DESC LIMIT 256",[])
 }
 
-func send(item) {
-    if !valid_port_path(item["port"],item["path"]) {
+func post_webhook(port,path,body) {
+    if !valid_port_path(port,path) {
         return false
     }
-    body := to_json({"schema":"overwatch.alert-webhook/v1","event_id":item["id"],"alert_id":item["alert_id"],"recorded_at":item["recorded_at"],"source":item["source"],"module":item["module"],"event":item["event"],"priority":item["priority"]})
-    url := "http://127.0.0.1:"+to_string(item["port"])+item["path"]
+    url := "http://127.0.0.1:"+to_string(port)+path
     command := ["/usr/bin/curl","--disable","--silent","--noproxy","*","--proto","=http","--connect-timeout","1","--max-time","2","--output","/dev/null","--write-out","%{http_code}","--header","Content-Type: application/json","--data-binary","@-",url]
     try {
         result := spawn_process(command,{"stdin":body,"inherit_env":false,"timeout_ms":2500,"max_output_bytes":64})
@@ -57,6 +56,47 @@ func send(item) {
     } except err {
         return false
     }
+}
+
+func send(item) {
+    body := to_json({"schema":"overwatch.alert-webhook/v1","event_id":item["id"],"alert_id":item["alert_id"],"recorded_at":item["recorded_at"],"source":item["source"],"module":item["module"],"event":item["event"],"priority":item["priority"]})
+    return post_webhook(item["port"],item["path"],body)
+}
+
+export func scheduled_notification_digest(db,job,stamp) {
+    if env("OVERWATCH_NATIVE_PLATFORM")=="windows-x64-preview" {
+        return {"error":"notification-platform-unavailable"}
+    }
+    since := to_int(max(0,stamp-job["every_min"]*60))
+    # Select the authorized recipient and qualifying counts from the same database snapshot.
+    sql := "SELECT w.port,w.path,COUNT(CASE WHEN h.event='opened' THEN 1 END) AS opened, " +
+        "COUNT(CASE WHEN h.event='escalated' THEN 1 END) AS escalated,COUNT(CASE WHEN h.event='resolved' THEN 1 END) AS resolved " +
+        "FROM jobs j JOIN alert_webhook w ON w.id=1 AND w.source=j.source " +
+        "JOIN alert_webhook_authorization a ON a.id=1 AND a.generation=j.notification_generation " +
+        "JOIN job_runs r ON r.id=? AND r.name=j.name AND r.status='running' AND r.deadline>unixepoch() " +
+        "LEFT JOIN alert_history h ON h.source=w.source AND h.id>j.notification_floor AND h.recorded_at>=? AND h.recorded_at<? " +
+        "AND h.priority>=w.min_rank AND h.alert_id IS NOT NULL AND h.event IN ('opened','escalated','resolved') " +
+        "WHERE j.name=? AND j.enabled=1 AND j.notification_generation=? AND j.notification_floor=? AND j.next_due=? GROUP BY w.id"
+    rows := db_query(db,sql,[job["run_id"],since,stamp,job["name"],job["notification_generation"],job["notification_floor"],stamp+job["every_min"]*60])
+    if failed(rows) {
+        return {"error":"notification-digest-unavailable"}
+    }
+    if len(rows)==0 {
+        return {"error":"notification-not-authorized"}
+    }
+    row := rows[0]
+    counts := {"opened":row["opened"],"escalated":row["escalated"],"resolved":row["resolved"]}
+    delivery := "empty"
+    if counts["opened"]+counts["escalated"]+counts["resolved"]>0 {
+        message := {"schema":"overwatch.alert-digest/v1","run_id":job["run_id"],"source":job["source"],
+            "since":since,"until_exclusive":stamp,"counts":counts}
+        if !post_webhook(row["port"],row["path"],to_json(message)) {
+            return {"error":"notification-delivery-failed"}
+        }
+        delivery = "sent"
+    }
+    return {"schema":"overwatch.notification-digest/v1","source":job["source"],"since":since,
+        "until_exclusive":stamp,"counts":counts,"delivery":delivery}
 }
 
 export func tick_webhook(db) {

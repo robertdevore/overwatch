@@ -4,17 +4,17 @@
     "C++": 428,
     "CSS": 232,
     "HTML": 425,
-    "JavaScript": 4658,
-    "Kujo": 10812,
+    "JavaScript": 4662,
+    "Kujo": 10924,
     "Objective-C": 936,
     "POSIX shell": 1098,
     "PowerShell": 748,
     "Python": 478
   },
   "verification": {
-    "JavaScript": 755,
+    "JavaScript": 761,
     "Kujo": 1236,
     "POSIX shell": 106,
-    "Python": 7146
+    "Python": 7234
   }
 }

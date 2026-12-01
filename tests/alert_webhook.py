@@ -1,4 +1,5 @@
-"""Qualify opt-in local alert metadata delivery and bounded retry."""
+"""Qualify opt-in local alert metadata, scheduled digests and bounded retry."""
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -8,6 +9,7 @@ import sqlite3
 import subprocess
 import tempfile
 from threading import Thread
+import time
 
 from check import APP, ROOT, run
 from recovery import wait_until
@@ -87,6 +89,77 @@ def verify(root, port, received):
     assert cli("alert-deliveries")[0]["status"] == "cancelled"
 
 
+def verify_digest(root, port, received):
+    state = root / "digest state"
+    env = dict(os.environ, OVERWATCH_STATE=str(state))
+    database = state / "overwatch.sqlite"
+
+    def cli(*args, ok=True):
+        result = run(env, APP, *args, ok=ok)
+        assert all(text not in result for text in ("notification_generation", "notification_floor", "private-test-reason"))
+        return json.loads(result)
+
+    def add(*events):
+        with sqlite3.connect(database) as db:
+            stamp = int(time.time()) - 2
+            db.executemany("INSERT INTO alert_history(recorded_at,source,module,event,priority,alert_id,reason) "
+                           "VALUES(?, ?,'network',?,?,?,'private-test-reason')", [(stamp, *event) for event in events])
+
+    def metadata():
+        digest, = cli("jobs")
+        assert digest["kind"] == "notification-digest" and digest["permission"] == "authorized-loopback-webhook"
+        return digest
+
+    schedule = ("schedule", "fixture-notifications", "notification-digest", "synthetic", "5")
+    assert cli(*schedule, ok=False) == {"error": "notification-not-authorized"}
+    cli("alert-webhook", "enable", str(port), "/digest", "synthetic", "2")
+    assert cli("schedule", "wrong-source", "notification-digest", "local", "5", ok=False) == {
+        "error": "notification-not-authorized"}
+    add(("synthetic", "opened", 4, 200))
+    cli(*schedule)
+    cli("schedule", "duplicate-digest", "notification-digest", "synthetic", "5", ok=False)
+    assert metadata()["enabled"] == 1
+    add(("synthetic", "opened", 2, 201), ("synthetic", "escalated", 3, 201), ("synthetic", "resolved", 4, 201),
+        ("synthetic", "opened", 1, 202), ("local", "opened", 4, 203), ("synthetic", "grouped", 4, 201),
+        ("synthetic", "opened", 4, None))
+
+    first_index = len(received)
+    with ThreadPoolExecutor(2) as pool:
+        reports = list(pool.map(lambda _: cli("jobs-tick"), range(2)))
+    assert sorted(report["status"] for report in reports) == ["completed", "idle"]
+    first_run = next(report["id"] for report in reports if report["status"] == "completed")
+    first = cli("job-result", str(first_run))
+    assert first["schema"] == "overwatch.notification-digest/v1" and first["delivery"] == "sent"
+    assert first["counts"] == {"opened": 1, "escalated": 1, "resolved": 1}
+    assert received[first_index:] == [("/digest", {"schema": "overwatch.alert-digest/v1", "run_id": first_run,
+                                                    **{key: first[key] for key in ("source", "since", "until_exclusive", "counts")}})]
+    cli("job-result", str(first_run), "csv", ok=False)
+    cli("alert-webhook", "enable", str(port), "/digest", "synthetic", "2")
+    assert metadata()["enabled"] == 1
+
+    cli("alert-webhook", "enable", str(port), "/digest-new", "synthetic", "2")
+    assert metadata()["enabled"] == 0
+    add(("synthetic", "opened", 4, 204))
+    assert cli("jobs-tick") == {"status": "idle"}
+    cli("job-enable", "fixture-notifications", "on")
+    empty = cli("jobs-tick")
+    assert cli("job-result", str(empty["id"]))["delivery"] == "empty" and len(received) == first_index + 1
+
+    cli("alert-webhook", "enable", str(port), "/digest-failure", "synthetic", "2")
+    assert metadata()["enabled"] == 0
+    cli("job-enable", "fixture-notifications", "on")
+    add(("synthetic", "resolved", 4, 205))
+    failed = cli("jobs-tick", ok=False)
+    assert failed["status"] == "failed" and len(received) == first_index + 2
+    assert received[-1][0] == "/digest-failure" and received[-1][1]["counts"]["resolved"] == 1
+    assert cli("job-runs", "fixture-notifications")[0]["summary"] == "notification-delivery-failed"
+    assert cli("jobs-tick") == {"status": "idle"}
+    cli("alert-webhook", "disable")
+    assert metadata()["enabled"] == 0
+    assert cli("job-enable", "fixture-notifications", "on", ok=False) == {"error": "notification-not-authorized"}
+    assert cli("job-result", str(first_run)) == first
+
+
 def main():
     received = []
 
@@ -97,9 +170,11 @@ def main():
         def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             received.append((self.path, body))
-            if len(received) == 1:
+            if self.path == "/alerts" and len(received) == 1:
                 self.send_response(307)
                 self.send_header("Location", "/unexpected-redirect")
+            elif self.path == "/digest-failure":
+                self.send_response(503)
             else:
                 self.send_response(204)
             self.end_headers()
@@ -110,10 +185,11 @@ def main():
         try:
             with tempfile.TemporaryDirectory(prefix="overwatch-alert-webhook-") as directory:
                 verify(Path(directory), server.server_port, received)
+                verify_digest(Path(directory), server.server_port, received)
         finally:
             server.shutdown()
             worker.join()
-    print("Local alert webhook verified scoped metadata, ignored redirects, retried, and cancelled pending delivery")
+    print("Local alert webhook verified scoped event delivery, retry and separately authorized notification digests")
 
 
 if __name__ == "__main__":

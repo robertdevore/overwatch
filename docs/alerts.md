@@ -85,6 +85,22 @@ The body contains `schema` (`overwatch.alert-webhook/v1`), `event_id`, `alert_id
 
 Open **Alert history** in the command center to see webhook status and attempts alongside the alert decision. Live changes trigger an alert event and refresh the panel. Historical playback shows the last recorded delivery state at the selected time. Status is available for retained delivery records. An upgrade from schema 33 records each existing delivery state at migration time, so earlier playback shows the alert decision alone.
 
+## Schedule an authorized notification digest
+
+On macOS or Linux, configure the local receiver and then explicitly authorize a digest for the same source.
+
+```sh
+./overwatch alert-webhook enable 18726 /alerts local 2
+./overwatch schedule alert-digest notification-digest local 15
+./overwatch job-runs alert-digest
+```
+
+The receiver continues to get individually queued alert events through the existing webhook. The scheduled workflow sends a separate aggregate after its due time. It uses the webhook’s source and minimum rank, and counts opening, escalation, and resolution decisions recorded after workflow authorization and within the most recent interval. Choose a cadence from 5 minutes to 30 days. A missed interval coalesces into one current window. An empty window records a receipt without a POST.
+
+The receiver gets `overwatch.alert-digest/v1` with `run_id`, `source`, `since`, `until_exclusive`, and `counts` for `opened`, `escalated`, and `resolved`. Each run makes at most one POST attempt, using the loopback-only destination, two-second request deadline, and 2xx success rule. A failed request appears in workflow history. The authenticated dashboard shows the result in **Reports and workflows**.
+
+Changing the endpoint, source, or minimum rank, or disabling the webhook, pauses associated digest schedules. To authorize the current configuration for a paused schedule with a matching source, run `./overwatch job-enable alert-digest on`. This starts a fresh history boundary. A POST already selected under the previous permission may finish at its original destination.
+
 ## Monitor an ICMP path
 
 Authorize a target in **Network → Local network configuration → Latency and packet loss**, then choose **Save interruption alert**. Set the consecutive missed-batch count and alert severity. A received echo reply resolves an open interruption. Use the opaque `series` from `./overwatch icmp-health` for the equivalent CLI control.
