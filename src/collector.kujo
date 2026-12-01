@@ -4,7 +4,7 @@ from src.network_configuration_history import poll_configuration_history
 from src.adapter_poll import adapter_poll_options, run_selected_native_poll
 from src.store import connection, migrate, failed, retain
 from src.resource_collector import collect_resources
-from src.operational_log import record_operational_event, emit_startup_error
+from src.operational_log import record_operational_event, emit_startup_error, emit_collection_storage_error
 from src.observations import ingest_network_poll
 from src.bluetooth import bluetooth_poll
 from src.wifi_collect import wifi_poll
@@ -94,6 +94,16 @@ func poll(db,previous,continuous) {
     return {"ok":scan_sensor_contact(db,to_int(now())),"history":history}
 }
 
+func release_storage(db) {
+    try {
+        if db!=null && !failed(db) {
+            db_close(db)
+        }
+    } except err {
+        # Dropping the handle also releases a connection that cannot be closed explicitly.
+    }
+}
+
 if len(args()) > 0 && args()[0] == "once" {
     if !poll(db,{},false)["ok"] {
         exit(1)
@@ -115,38 +125,67 @@ next_poll_log := 0
 next_scheduler_log := 0
 record_operational_event(db,"OW-COLLECTOR-STARTED","")
 while stop_file == "" || !file_exists(stop_file) {
-    cycle := poll(db,configuration_history,true)
-    configuration_history = cycle["history"]
-    if !cycle["ok"] && now()>=next_poll_log {
-        record_operational_event(db,"OW-COLLECTOR-POLL","")
-        next_poll_log = now()+60
-    }
-    if now()>=next_resources {
-        previous_resources = collect_resources(db,previous_resources)
-        if len(previous_resources)==0 {
-            record_operational_event(db,"OW-RESOURCES","")
+    recycle_storage := false
+    try {
+        if db==null {
+            db = connection()
+            if failed(db) {
+                throw "Workstation storage is unavailable"
+            }
         }
-        next_resources = now()+60
-    }
-    if now() >= next_retention {
-        if !retain(db, days) {
-            record_operational_event(db,"OW-RETENTION","")
+        cycle := poll(db,configuration_history,true)
+        configuration_history = cycle["history"]
+        recycle_storage = !cycle["ok"]
+        if recycle_storage && now()>=next_poll_log {
+            record_operational_event(db,"OW-COLLECTOR-POLL","")
+            next_poll_log = now()+60
         }
-        if !prune_backups() {
-            record_operational_event(db,"OW-BACKUP-PRUNE","")
+        if now()>=next_resources {
+            next_resources = now()+60
+            previous_resources = collect_resources(db,previous_resources)
+            if len(previous_resources)==0 {
+                record_operational_event(db,"OW-RESOURCES","")
+            }
         }
-        next_retention = now() + 3600
+        if now()>=next_retention {
+            next_retention = now()+3600
+            if !retain(db, days) {
+                recycle_storage = true
+                record_operational_event(db,"OW-RETENTION","")
+            }
+            if !prune_backups() {
+                record_operational_event(db,"OW-BACKUP-PRUNE","")
+            }
+        }
+        step := run_due_job(db)
+        if has_key(step,"error") {
+            recycle_storage = true
+            if now()>=next_scheduler_log {
+                record_operational_event(db,"OW-WORKFLOW-SCHEDULER","")
+                next_scheduler_log = now()+60
+            }
+        } else if has_key(step,"status") && contains(["failed","interrupted"],step["status"]) {
+            record_operational_event(db,"OW-WORKFLOW-FAILURE","")
+        }
+        if env("OVERWATCH_NATIVE_PLATFORM")!="windows-x64-preview" {
+            tick_webhook(db)
+        }
+    } except err {
+        recycle_storage = true
+        if now()>=next_poll_log {
+            emit_collection_storage_error()
+            next_poll_log = now()+60
+        }
     }
-    step := run_due_job(db)
-    if has_key(step,"error") && now()>=next_scheduler_log {
-        record_operational_event(db,"OW-WORKFLOW-SCHEDULER","")
-        next_scheduler_log = now()+60
-    } else if has_key(step,"status") && contains(["failed","interrupted"],step["status"]) {
-        record_operational_event(db,"OW-WORKFLOW-FAILURE","")
-    }
-    if env("OVERWATCH_NATIVE_PLATFORM")!="windows-x64-preview" {
-        tick_webhook(db)
+    if recycle_storage {
+        # SQLite may automatically roll back a failed write while Kujo still tracks a transaction.
+        release_storage(db)
+        db = null
+        previous_resources = {}
+        configuration_history = {}
     }
     sleep(2000)
 }
-record_operational_event(db,"OW-COLLECTOR-STOPPED","")
+if db!=null {
+    record_operational_event(db,"OW-COLLECTOR-STOPPED","")
+}

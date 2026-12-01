@@ -52,6 +52,10 @@ export func emit_startup_error() {
     emit_event("OW-STORAGE-STARTUP","",to_int(now()))
 }
 
+export func emit_collection_storage_error() {
+    emit_event("OW-COLLECTOR-POLL","",to_int(now()))
+}
+
 func emit_event(code,module,stamp) {
     entry := events[code]
     print(to_json({"schema":"overwatch.operational-log/v1","level":entry[1],"code":code,"at":stamp,"component":entry[0],"module":module}))
@@ -86,7 +90,12 @@ export func record_operational_event(db,code,module) {
     }
     bucket := to_int(stamp/60)
     sql := "INSERT INTO operational_log(bucket,code,module,level,first_at,last_at,occurrences) VALUES(?,?,?,?,?,?,1) ON CONFLICT(bucket,code,module) DO UPDATE SET last_at=MAX(last_at,excluded.last_at),occurrences=occurrences+1 RETURNING id,occurrences"
-    saved := db_query(db,sql,[bucket,code,module,levels[entry[1]],stamp,stamp])
+    saved := null
+    try {
+        saved = db_query(db,sql,[bucket,code,module,levels[entry[1]],stamp,stamp])
+    } except err {
+        return emit_storage_error(entry[0],stamp)
+    }
     if failed(saved) {
         return emit_storage_error(entry[0],stamp)
     }

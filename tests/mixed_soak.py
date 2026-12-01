@@ -34,9 +34,10 @@ def free_port():
 
 
 @contextmanager
-def service(env, *args):
+def service(env, *args, tail=None):
     output, writer = socket.socketpair()
-    tail = bytearray()
+    if tail is None:
+        tail = bytearray()
 
     def drain_output():
         while chunk := output.recv(4096):

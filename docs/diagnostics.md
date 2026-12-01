@@ -56,6 +56,8 @@ The supervisor restarts collection after eligible fatal signals, up to twice per
 
 A foreground workstation also accepts a cooperative stop request through its private run directory. On shutdown the supervisor gives the collector up to ten seconds to stop cooperatively. If it cannot create the stop file, it terminates the collector immediately. The dashboard receives a termination signal, with a three-second bounded wait once collector shutdown finishes.
 
+If the state volume fills, a failed collection poll, resource sample or workflow write can roll back without ending the workstation. Committed evidence remains available through read-only dashboard requests. Polls retry on the normal collector cadence. A workflow whose claim was rolled back remains due. When the operational log cannot persist an entry, the collector emits `OW-LOG-STORAGE` to the console. See the [storage pressure qualification](verification.md#workstation-storage-pressure-checkpoint).
+
 If the native runtime cannot create temporary input for an adapter, the collector reports the affected poll as unavailable and continues serving the dashboard. The recovery fixture uses a non-directory temporary path and checks that the collector reports both an unavailable registered Bluetooth adapter and an unavailable resource sample.
 
 The operational log records stable categories and timestamps. Command arguments, credentials, remote addresses, identifiers from observations, and raw adapter error text are omitted. A standalone sensor uses redacted console events and its existing outbox. When workstation storage is unavailable, startup and supervisor failures still include a fixed identifier in console output.
