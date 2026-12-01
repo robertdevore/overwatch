@@ -1,0 +1,35 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "417f942adccb4e715f26c692f6372493550ed481",
+  "implementation_commit": "20694d1dd6f553c904eff93e548f59d55ad0140d",
+  "qualification_commit": "bffd1387602030a036389a81a13969279751764d",
+  "kujo": "1.10.0",
+  "schema": 32,
+  "windows": {
+    "host": "GitHub-hosted Windows Server 2025 x64",
+    "run_id": 46566842449,
+    "checks": [
+      "source and extracted package native gateway and per-interface DNS checks",
+      "eligible minimum combined metric compared with Get-NetRoute and Get-NetIPInterface",
+      "per-interface server matches against Get-DnsClientServerAddress",
+      "read before SQLite initialization and authenticated current-view API agreement",
+      "transport SHA-256, package SHA-256 and both native x64 PE headers"
+    ],
+    "archive": {
+      "artifact_id": 15448391722,
+      "filename": "Overwatch-windows-x64.zip",
+      "sha256": "058b8999c0fa3e6f140ab32c5efde89d6b844a524352e681041ca94babf201bc",
+      "bytes": 21714999,
+      "transport_digest": "sha256:a5f75d101d7d0126c1214945a938cec3062d0bf8042471f03822456ca8de20be",
+      "local_filename": "Overwatch-windows-x64-gateway-dns.zip"
+    }
+  },
+  "regression": {
+    "apple_silicon_run_id": 46566599691,
+    "apple_silicon_verdict": "pass",
+    "linux_run_id": 46566599571,
+    "linux_verdict": "pass",
+    "intel_macos_network_configuration": "pass",
+    "spec": "pass"
+  }
+}

@@ -457,3 +457,9 @@ Intel macOS passed the targeted network configuration and resolver checks. Hoste
 On Windows Server 2025 x64, the source launcher and extracted ZIP read IPv4 and IPv6 routes through IP Helper. The test matched route rows for both families against `Get-NetRoute -PolicyStore ActiveStore`, including an IP default gateway and an on-link route. The standalone command read routes before SQLite initialization. The authenticated current-view API matched the CLI snapshot and rejected requests without a key, synthetic-source requests, and historical queries. The downloaded archive matched both CI checksums and contained the native x64 Kujo and IP Helper adapter. [Windows qualification run](https://github.com/robertdevore/overwatch/actions/runs/46565745831)
 
 Hosted Apple Silicon desktop and Linux x86-64 and ARM64 qualification passed. See the [Windows routing-table receipt](../artifacts/windows-routes.json).
+
+## Windows default gateway and resolver checkpoint
+
+Windows Server 2025 x64 passed the IP Helper gateway and per-interface DNS views from the checkout and the extracted package. The IPv4 and IPv6 routing-table checks pass independently of the summary. The reported default gateway matched an eligible entry with the lowest combined route and interface metric, and DNS addresses matched the Windows DNS Client query. The standalone reads preceded SQLite initialization. The authenticated API matched the CLI and rejected nonlocal, historical, or unauthenticated requests. [Windows qualification run](https://github.com/robertdevore/overwatch/actions/runs/46566674344)
+
+The downloaded ZIP matched the transport and package checksums and contained both native x64 executables. Intel macOS network configuration, hosted Apple Silicon desktop, and Linux x86-64 and ARM64 checks passed. See the [Windows gateway and resolver receipt](../artifacts/windows-gateway-dns.json).
