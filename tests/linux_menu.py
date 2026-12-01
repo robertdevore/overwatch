@@ -23,6 +23,8 @@ def verify(installed):
         assert run(register, "install") == str(entry)
         assert str(installed / "bin/overwatch-desktop") in entry.read_text()
         run("desktop-file-validate", entry)
+        discovery = "from gi.repository import Gio; print(Gio.DesktopAppInfo.new('local.overwatch.workstation.desktop').get_filename())"
+        assert run("/usr/bin/python3", "-c", discovery) == str(entry)
         assert run(register, "install") == str(entry)
 
         alternate = root / 'Overwatch "space" %f $literal `name` \\ home'
