@@ -32,6 +32,7 @@ from src.topology import registry_topology, router_topology
 from src.event_feed import setup_feed, charge_feed, parse_feed_cursor, event_page
 from src.radio_replay import load_radio_replay
 from src.radio_receiver import latest_radio_capture
+from src.radio_history import recent_radio_history
 from src.wifi import wifi_overview, wifi_ap_overview
 from src.wifi_identity import list_wifi_aps, wifi_ap_status
 from src.bluetooth import valid_equipment_id, equipment_list, equipment_history
@@ -269,6 +270,17 @@ server := server.route("GET", "/api/v1/radio/capture", func(req) {
         return respond(503,captured)
     }
     return deliver(captured)
+})
+server := server.route("GET", "/api/v1/radio/history", func(req) {
+    if !authorized(req) { return denied() }
+    since := to_int(param(req,"since","0"))
+    until := to_int(param(req,"until",to_string(to_int(now()))))
+    if source_for(req)!="local" || failed(since) || failed(until) || since<0 || until<since {
+        return respond(400,{"error":"Invalid local radio history filter"})
+    }
+    result := recent_radio_history(since,until)
+    if has_key(result,"error") { return respond(503,result) }
+    return deliver(result)
 })
 server := server.route("GET", "/api/v1/desktop-proof", func(req) {
     challenge := param(req,"challenge","")

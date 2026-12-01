@@ -139,15 +139,27 @@ export func latest_radio_capture() {
         return {"error":"invalid-receiver-capture"}
     }
     wrapper := parse_json(raw)
-    if type(wrapper)!="dict" || len(wrapper)!=3 || has_key(wrapper,"schema")==0 || has_key(wrapper,"sha256")==0 || has_key(wrapper,"capture_json")==0 {
-        return {"error":"invalid-receiver-capture"}
-    }
-    if wrapper["schema"]!=schema || type(wrapper["capture_json"])!="string" || sha256(wrapper["capture_json"])!=wrapper["sha256"] {
-        return {"error":"invalid-receiver-capture"}
-    }
-    value := parse_json(wrapper["capture_json"])
-    if !complete_capture(value) {
+    if decode_radio_capture(wrapper)==null {
         return {"error":"invalid-receiver-capture"}
     }
     return wrapper
+}
+
+export func decode_radio_capture(wrapper) {
+    if type(wrapper)!="dict" || len(wrapper)!=3 || has_key(wrapper,"schema")==0 || has_key(wrapper,"sha256")==0 || has_key(wrapper,"capture_json")==0 {
+        return null
+    }
+    if wrapper["schema"]!=schema || type(wrapper["capture_json"])!="string" || sha256(wrapper["capture_json"])!=wrapper["sha256"] {
+        return null
+    }
+    value := parse_json(wrapper["capture_json"])
+    if !complete_capture(value) {
+        return null
+    }
+    return value
+}
+
+export func same_radio_grid(first,next) {
+    return first["start_hz"]==next["start_hz"] && first["end_hz"]==next["end_hz"] &&
+        first["step_hz"]==next["step_hz"] && len(first["bins"])==len(next["bins"])
 }

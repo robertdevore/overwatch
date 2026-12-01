@@ -513,10 +513,13 @@ dashboard: try {
   assert.match(await evaluate('window.spectrumExportName'), /^overwatch-synthetic-spectrum-1780000[0-9]+\.png$/);
   await evaluate('URL.createObjectURL = originalCreate; HTMLAnchorElement.prototype.click = originalAnchor');
   await evaluate('(() => { for (const id of ["since", "until"]) document.getElementById(id).value = ""; const source = document.getElementById("source"); source.value = "local"; source.dispatchEvent(new Event("change")); })()');
-  await until(() => evaluate('!document.getElementById("radio-replay").hidden && document.getElementById("radio-title").textContent === "RTL-SDR receiver capture"'));
+  await until(() => evaluate('!document.getElementById("radio-replay").hidden && document.getElementById("radio-title").textContent === "RTL-SDR receiver history"'));
   assert.match(await evaluate('document.getElementById("spectrum").getAttribute("aria-label")'), /RTL-SDR receiver spectrum.*Peak -80 relative dB/);
   assert.match(await evaluate('document.getElementById("radio-legend").textContent'), /Uncalibrated receiver power/);
-  assert.equal(await evaluate('document.getElementById("waterfall").hidden && document.getElementById("radio-play").hidden'), true);
+  assert.equal(await evaluate('!document.getElementById("waterfall").hidden && !document.getElementById("radio-play").hidden'), true);
+  assert.match(await evaluate('document.getElementById("waterfall").getAttribute("aria-label")'), /2 retained frames/);
+  await evaluate('const timeline = document.getElementById("radio-frame"); timeline.value = "1"; timeline.dispatchEvent(new Event("input"))');
+  assert.match(await evaluate('document.getElementById("radio-summary").textContent'), /Frame 1 of 2/);
   await evaluate('(() => { const source = document.getElementById("source"); source.value = "synthetic"; source.dispatchEvent(new Event("change")); })()');
   await until(() => evaluate('document.getElementById("radio-title").textContent === "Synthetic spectrum replay" && !document.getElementById("waterfall").hidden'));
   await evaluate('document.getElementById("dashboard-settings").click()');

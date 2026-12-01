@@ -27,6 +27,7 @@ A desktop host starts a private dashboard session with a fresh key and an IPv4 l
 | POST | `/api/v1/alert-webhook` | Current local workstation view. Enable or update with `enabled: true`, `port`, `path`, `source` and `min_rank`. Disable with `enabled: false`. The body’s `source` selects which alerts to send. The destination host is fixed to `127.0.0.1`. |
 | GET | `/api/v1/radio/replay` | Validated synthetic dBFS spectrum frames and bundled fixture SHA-256 |
 | GET | `/api/v1/radio/capture` | Current local workstation view. Returns the latest explicit RTL-SDR capture as `overwatch.radio-capture/v1`, with exact `capture_json` bytes and SHA-256. Returns 404 before capture and 503 for invalid saved data. |
+| GET | `/api/v1/radio/history` | Current or time-filtered local workstation view. Accepts inclusive `since` and `until` Unix-second bounds. Returns `overwatch.radio-history/v1` with retained frames in ascending capture order, exact `capture_json` plus SHA-256 for each, and a digest for the nonempty result. Returns an empty list before recording and 503 for unreadable or invalid saved history. |
 | GET | `/api/v1/assets` | Up to 250 local asset summaries with optional `scope` and Unix `until` |
 | POST | `/api/v1/assets` | Register an asset using `id`, `label`, `category` and `scope`. Current local registry only. |
 | GET | `/api/v1/asset` | Local `id` and optional `until`. Returns the profile, revisions and observation links. |

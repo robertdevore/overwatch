@@ -1783,18 +1783,27 @@ async function refresh() {
       if (generation !== requestGeneration) return;
       radioScenario = scenario;
       radioReplay.show(scenario, Number(params.get("since") || 0), Number(params.get("until") || Infinity));
-    } else if (source === "local" && module === "radio" && !historical && !params.has("since")) {
-      const capture = await api("radio/capture").catch(error => {
+    } else if (source === "local" && module === "radio") {
+      const optionalRadio = path => api(path).catch(error => {
         if (["receiver-capture-unavailable", "Request failed (404)"].includes(error.message)) return null;
         throw error;
       });
+      const [history, shot] = await Promise.all([
+        optionalRadio("radio/history?" + params),
+        historical || params.has("since") ? null : optionalRadio("radio/capture"),
+      ]);
       if (generation !== requestGeneration) return;
-      if (capture) {
-        if (receiverScenario?.capture_sha256 !== capture.sha256) {
-          const sample = JSON.parse(capture.capture_json);
-          receiverScenario = { source: "local", capture_sha256: capture.sha256,
-            start_mhz: sample.frame.start_hz / 1e6, step_mhz: sample.frame.step_hz / 1e6,
-            frames: [{ ts: sample.captured_at, bins: sample.frame.bins }] };
+      const snapshots = history?.captures ?? [];
+      const latest = snapshots.at(-1);
+      const single = shot && (!latest || JSON.parse(shot.capture_json).captured_at > JSON.parse(latest.capture_json).captured_at);
+      const captures = single ? [shot] : snapshots;
+      const digest = single ? shot.sha256 : history?.sha256;
+      if (captures.length) {
+        if (receiverScenario?.capture_sha256 !== digest) {
+          const samples = captures.map(capture => JSON.parse(capture.capture_json));
+          receiverScenario = { source: "local", recorded: !single, capture_sha256: digest,
+            start_mhz: samples[0].frame.start_hz / 1e6, step_mhz: samples[0].frame.step_hz / 1e6,
+            frames: samples.map(sample => ({ ts: sample.captured_at, bins: sample.frame.bins })) };
         }
         radioReplay.show(receiverScenario, 0, Infinity);
       } else {

@@ -261,21 +261,33 @@ supervise() {
     done
 }
 
+radio_driver() {
+    case "$1" in
+        rtl_power) receiver=$(command -v rtl_power) || { echo 'Install the RTL-SDR rtl_power tool' >&2; return 1; } ;;
+        /*/rtl_power) receiver=$1 ;;
+        *) echo 'Specify rtl_power or its absolute executable path' >&2; return 1 ;;
+    esac
+    case "$receiver" in
+        /*/rtl_power) [ -f "$receiver" ] && [ -x "$receiver" ] || return 1 ;;
+        *) return 1 ;;
+    esac
+}
+
+radio_history_path() {
+    history="$OVERWATCH_STATE/radio-history.sqlite"
+    if [ -L "$history" ] || { [ -e "$history" ] && [ ! -f "$history" ]; }; then
+        echo 'Invalid radio history destination' >&2
+        return 1
+    fi
+}
+
 case "${1:-}" in
     radio-capture)
         if [ "$#" -ne 6 ] && [ "$#" -ne 7 ]; then
             echo 'Use radio-capture RTL_POWER DEVICE LOW_HZ HIGH_HZ MAX_BIN_HZ [auto|GAIN_DB]' >&2
             exit 1
         fi
-        case "$2" in
-            rtl_power) receiver=$(command -v rtl_power) || { echo 'Install the RTL-SDR rtl_power tool' >&2; exit 1; } ;;
-            /*/rtl_power) receiver=$2 ;;
-            *) echo 'Specify rtl_power or its absolute executable path' >&2; exit 1 ;;
-        esac
-        case "$receiver" in
-            /*/rtl_power) [ -f "$receiver" ] && [ -x "$receiver" ] || exit 1 ;;
-            *) exit 1 ;;
-        esac
+        radio_driver "$2"
         target="$OVERWATCH_STATE/radio-capture.json"
         if [ -L "$target" ] || { [ -e "$target" ] && [ ! -f "$target" ]; }; then
             echo 'Invalid receiver capture destination' >&2
@@ -300,6 +312,19 @@ case "${1:-}" in
         if [ -e "$target" ] || [ -L "$target" ]; then unlink "$target"; fi
         printf '%s\n' '{"status":"cleared"}'
         exit 0
+        ;;
+    radio-monitor)
+        [ "$#" -eq 9 ] || { echo 'Use radio-monitor RTL_POWER DEVICE LOW_HZ HIGH_HZ MAX_BIN_HZ GAIN_DB SECONDS FRAMES' >&2; exit 1; }
+        radio_driver "$2"
+        radio_history_path
+        exec kujo run --scheduler-no-timeout --untrusted --allow-clock --allow-env-read --allow-fs-read \
+            --allow-database --allow-process-exec src/radio_monitor.kujo -- "$receiver" "$3" "$4" "$5" "$6" "$7" "$8" "$9"
+        ;;
+    radio-monitor-stop|radio-monitor-clear)
+        [ "$#" -eq 1 ] || { echo 'This radio monitor action takes no arguments' >&2; exit 1; }
+        radio_history_path
+        exec kujo run --untrusted --allow-clock --allow-env-read --allow-fs-read --allow-database \
+            src/radio_monitor.kujo -- "${1#radio-monitor-}"
         ;;
     start)
         [ "$#" -eq 1 ] || { echo "start takes no arguments" >&2; exit 1; }

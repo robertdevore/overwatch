@@ -3,6 +3,7 @@
 ## Unreleased
 
 - macOS and Linux can acquire an explicit RTL-SDR spectrum snapshot and show uncalibrated receiver power in the local Radio view.
+- An opt-in RTL-SDR monitor retains a bounded history for the local waterfall, frequency occupancy and noise-floor charts.
 - The current workstation dashboard can enable, edit or disable the local alert webhook.
 - Alert history shows webhook status and attempts in live and historical dashboard views.
 - macOS and Linux collectors can deliver scoped alert metadata to an opt-in local webhook and retain delivery status.

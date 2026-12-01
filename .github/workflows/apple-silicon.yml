@@ -17,6 +17,7 @@ on:
       - 'tests/browser.mjs'
       - 'tests/check.py'
       - 'tests/radio_receiver.py'
+      - 'tests/radio_monitor.py'
       - 'tests/fixtures/rtl_power'
       - 'tests/maintenance.py'
       - 'tests/macos_sensor_service.py'
@@ -54,6 +55,7 @@ jobs:
           python3 tests/backup_recovery.py
           python3 tests/alert_webhook.py
           python3 tests/radio_receiver.py
+          python3 tests/radio_monitor.py
       - name: Qualify dashboard history in Chromium
         run: |
           ./scripts/build-native

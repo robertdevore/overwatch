@@ -28,6 +28,18 @@ On macOS or Linux, install the trusted `rtl_power` driver tool and connect an au
 
 Use `rtl_power` from `PATH` or its absolute executable path. Select an index from 0 through 15, a band of 100 kHz through 2.8 MHz within 24 MHz through 1.7 GHz, and a maximum bin width of at least 1 kHz that yields two through 256 requested bins. The command asks the driver for one second of integration and allows at most 6.5 seconds and 16 KiB of output. Overwatch retains the latest successful set of averaged power bins in the private state directory. A failed acquisition preserves the previous capture. Capture clearance removes the saved snapshot.
 
-Choose **Local measurements → Radio** to display the latest capture with its timestamp, range, peak power and lower-quartile noise-floor estimate. Axis labels and PNG exports identify uncalibrated relative dB. A single capture shows the proportion of bins above the chosen threshold. Continuous receiver history and a live waterfall still require a collection path. Raw I/Q recording and decoding stay outside this capture mode. The API and UI keep receiver snapshots separate from the synthetic replay.
+Choose **Local measurements → Radio** to display the latest capture with its timestamp, range, peak power and lower-quartile noise-floor estimate. Axis labels and PNG exports identify uncalibrated relative dB. A single capture shows the proportion of bins above the chosen threshold. The API and UI keep receiver snapshots separate from the synthetic replay.
+
+## Record rolling RTL-SDR power history
+
+Run the monitor in a terminal to retain recent spectrum frames. Use the same device and frequency arguments as a snapshot, specify a fixed tuner gain, then choose the interval in seconds (10–120) and the number of frames to retain (2–60). This example requests 12.5 dB gain every 15 seconds and retains the latest 40 frames.
+
+```sh
+./overwatch radio-monitor rtl_power 0 100000000 100100000 25000 12.5 15 40
+```
+
+In **Local measurements → Radio**, the latest frame and waterfall update with the dashboard. Use the time range and frame slider to inspect earlier retained frames. The history uses one frequency grid and its power remains uncalibrated. A newer explicit snapshot takes precedence in the current view. Time-filtered playback uses the retained frames.
+
+Run `./overwatch radio-monitor-stop` from another terminal to request a clean stop. Use `./overwatch radio-monitor-clear` after the monitor stops to remove its frames. Only one monitor can write to the private history database. A new session replaces the existing history when it saves its first successful frame. A failed acquisition leaves prior data available. The monitor retains averaged power bins exclusively.
 
 The subprocess, parsing, storage, display and source boundaries were checked with a simulated driver. Physical receiver operating range, gain and bandwidth behavior, calibration, and signal accuracy still require qualification.

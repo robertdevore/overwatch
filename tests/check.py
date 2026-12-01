@@ -992,6 +992,9 @@ def main():
                 assert (past["webhook_status"], past["webhook_attempts"]) == ("pending", 0)
                 assert all(row["webhook_status"] is None for row in expect(base, "/api/v1/alert-history?source=local", 200, key))
                 if os.environ.get("OVERWATCH_BROWSER"):
+                    from radio_monitor import recording, retained_frames
+                    from recovery import wait_until
+
                     run(env, APP, "radio-capture", ROOT / "tests/fixtures/rtl_power", "0", "100000000", "100100000", "25000")
                     run(env, APP, "availability", "sensor", "fixture-sensor", "60", "3")
                     with sqlite3.connect(state / "overwatch.sqlite") as database:
@@ -1015,6 +1018,8 @@ def main():
                     with sqlite3.connect(state / "overwatch.sqlite") as database:
                         database.execute("INSERT INTO audit(ts,action,subject) VALUES(?,'network-configuration-change:addresses,primary-dns','network')", (int(time.time()),))
                         database.execute("INSERT INTO audit(ts,action,subject) VALUES(?,'network-configuration-change:routes','network')", (int(time.time()),))
+                    with recording(env):
+                        wait_until(lambda: len(retained_frames(state)) == 2, timeout=25)
                     print(run(env, "node", "tests/browser.mjs", base, str(key_file), timeout=60).strip())
             finally:
                 server.terminate()

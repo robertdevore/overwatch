@@ -24,6 +24,7 @@ const radioReplay = (() => {
   let frameEnd;
 
   const receiverMode = () => data?.source === "local";
+  const hasTimeline = () => !receiverMode() || !!data.recorded;
   const powerUnit = () => receiverMode() ? "relative dB" : "dBFS";
   const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
   const mhz = bin => data.start_mhz + data.step_mhz * bin;
@@ -181,7 +182,7 @@ const radioReplay = (() => {
     drawGrid(view, [lo, hi], y);
     line(context, values, x, y, "#9fb0da");
     context.fillStyle = "#adb9b1";
-    context.fillText("Noise floor estimate (dBFS)", left, 13);
+    context.fillText(`Noise floor estimate (${powerUnit()})`, left, 13);
     context.fillText(frameTime(frames[0].ts).slice(11), left, height - 6);
     context.textAlign = "right";
     context.fillText(frameTime(frames[index].ts).slice(11), right, height - 6);
@@ -202,9 +203,10 @@ const radioReplay = (() => {
     const occupied = activeFraction(values) * 100;
     const receiver = receiverMode();
     const unit = powerUnit();
-    const floor = receiver ? estimateNoise(values) : drawNoise(selection, index);
+    const timeline = hasTimeline();
+    const floor = timeline ? drawNoise(selection, index) : estimateNoise(values);
     drawSpectrum(values, compare, from, until);
-    if (!receiver) {
+    if (timeline) {
       drawWaterfall(selection);
       drawOccupancy(selection, from, until);
     }
@@ -220,10 +222,15 @@ const radioReplay = (() => {
       label += ` · Threshold crossings since previous frame ${appeared} above, ${cleared} below`;
     }
     if (compare) label += ` · Compared with ${frameTime(frames[otherIndex].ts)} (dashed) · Occupancy change ${(occupied - activeFraction(compare) * 100).toFixed(1)} percentage points · Noise change ${(floor - estimateNoise(compare)).toFixed(1)} dB`;
-    summary.textContent = receiver ? label : `Frame ${index + 1} of ${frames.length} · ${label}`;
+    summary.textContent = timeline ? `Frame ${index + 1} of ${frames.length} · ${label}` : label;
     if (receiver) {
       legend.textContent = `Uncalibrated receiver power · Scale ${displayScale[0]} to ${displayScale[1]} relative dB · Threshold ${activeThreshold} relative dB`;
       canvases[0].setAttribute("aria-label", `RTL-SDR receiver spectrum. ${label}. ${peaks.length} marked local peaks.`);
+      if (timeline) {
+        canvases[1].setAttribute("aria-label", `RTL-SDR receiver waterfall. ${selection.length} retained frames ending at ${timestamp}.`);
+        canvases[2].setAttribute("aria-label", `RTL-SDR frequency occupancy across ${selection.length} frames in ${bounds}.`);
+        canvases[3].setAttribute("aria-label", `RTL-SDR estimated noise floor. Latest ${floor} relative dB.`);
+      }
       return;
     }
     legend.textContent = `Waterfall scale ${displayScale[0]} to ${displayScale[1]} dBFS · Newest frame at top · Active bin threshold ${activeThreshold} dBFS`;
@@ -307,7 +314,7 @@ const radioReplay = (() => {
     const scale = Math.min(window.devicePixelRatio || 1, 2);
     const header = Math.round(90 * scale);
     const receiver = receiverMode();
-    const charts = receiver ? canvases.slice(0, 1) : canvases;
+    const charts = hasTimeline() ? canvases : canvases.slice(0, 1);
     snapshot.width = canvases[0].width;
     snapshot.height = header + charts.reduce((height, canvas) => height + canvas.height, 0);
     const context = snapshot.getContext("2d");
@@ -319,7 +326,7 @@ const radioReplay = (() => {
     context.font = `${11 * scale}px ui-monospace`;
     context.fillText(summary.textContent, 12 * scale, 46 * scale, snapshot.width - 24 * scale);
     context.fillText(legend.textContent, 12 * scale, 63 * scale, snapshot.width - 24 * scale);
-    context.fillText(receiver ? `Capture SHA-256 ${data.capture_sha256}` : `Fixture SHA-256 ${data.fixture_sha256}`, 12 * scale, 79 * scale, snapshot.width - 24 * scale);
+    context.fillText(receiver ? `${data.recorded ? "History" : "Capture"} SHA-256 ${data.capture_sha256}` : `Fixture SHA-256 ${data.fixture_sha256}`, 12 * scale, 79 * scale, snapshot.width - 24 * scale);
     let top = header;
     for (const canvas of charts) {
       context.drawImage(canvas, 0, top);
@@ -349,12 +356,16 @@ const radioReplay = (() => {
         return;
       }
       const changed = data !== scenario;
+      const sameGrid = data?.source === scenario.source && data.start_mhz === scenario.start_mhz &&
+        data.step_mhz === scenario.step_mhz && data.frames[0].bins.length === scenario.frames[0].bins.length;
+      const selected = frames[slider.valueAsNumber - 1]?.ts;
+      const followLatest = slider.valueAsNumber === frames.length;
       if (changed) {
         const sourceChanged = data?.source !== scenario.source;
         data = scenario;
         const receiver = receiverMode();
-        get("radio-title").textContent = receiver ? "RTL-SDR receiver capture" : "Synthetic spectrum replay";
-        for (const control of replayOnly) control.hidden = receiver;
+        get("radio-title").textContent = receiver ? (data.recorded ? "RTL-SDR receiver history" : "RTL-SDR receiver capture") : "Synthetic spectrum replay";
+        for (const control of replayOnly) control.hidden = !hasTimeline();
         thresholdInput.setAttribute("aria-label", `Occupancy threshold in ${powerUnit()}`);
         if (sourceChanged) {
           for (const field of [darkInput, brightInput, thresholdInput]) {
@@ -369,10 +380,12 @@ const radioReplay = (() => {
           brightInput.value = displayScale[1];
           thresholdInput.value = activeThreshold;
         }
-        preset.value = "all";
-        rawRange = [0, scenario.frames[0].bins.length - 1];
-        get("radio-low").value = displayMHz(rawRange[0]);
-        get("radio-high").value = displayMHz(rawRange[1]);
+        if (!sameGrid) {
+          preset.value = "all";
+          rawRange = [0, scenario.frames[0].bins.length - 1];
+          get("radio-low").value = displayMHz(rawRange[0]);
+          get("radio-high").value = displayMHz(rawRange[1]);
+        }
       }
       if (changed || frameStart !== start || frameEnd !== end || !frames.length) {
         pause();
@@ -380,7 +393,8 @@ const radioReplay = (() => {
         frameStart = start;
         frameEnd = end;
         slider.max = frames.length;
-        slider.value = frames.length;
+        const retainedIndex = sameGrid && receiverMode() && !followLatest ? frames.findIndex(frame => frame.ts === selected) : -1;
+        slider.value = retainedIndex < 0 ? frames.length : retainedIndex + 1;
         play.disabled = frames.length < 2;
       }
       panel.hidden = false;
