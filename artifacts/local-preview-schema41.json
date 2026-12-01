@@ -38,5 +38,20 @@
     "dashboard_and_waterfall_asset_match_package": true,
     "private_snapshot_retained": true,
     "replacement_listener_ready_ms_from_stop_request": 12183
+  },
+  "poll_timing_refresh": {
+    "completed_at_utc": "2026-12-01T23:35:10.390811+00:00",
+    "application_commit": "f939bb9f4d49e9b0258f89bb5feeded169d53780",
+    "listener": "127.0.0.1:8754",
+    "schema": 41,
+    "observations_preserved": 36,
+    "workflow_runs_preserved": 0,
+    "existing_dashboard_key_authenticated": true,
+    "authenticated_live_checkpoint": true,
+    "dashboard_and_diagnostics_asset_match_source": true,
+    "private_snapshot_retained": true,
+    "replacement_listener_ready_ms_from_stop_request": 4888,
+    "runtime_and_adapter_source": "The previously verified Intel application bundle. The preview serves the pinned application source separately.",
+    "copied_state_preflight": "SQLite integrity, retained observations, authenticated diagnostics, and a live event checkpoint passed."
   }
 }
