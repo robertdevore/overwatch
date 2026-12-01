@@ -335,11 +335,11 @@ func deliver_events(req,streaming) {
         state := {"db":reader,"session":feed_session,"source":source,"cursor":cursor,"delay_ms":0,"heartbeat":0}
         response = http_stream_response(200,next_event_page,state)
     } else {
-        body := event_page(db,feed_session,source,cursor)
-        if failed(body) {
+        page := event_page(db,feed_session,source,cursor)
+        if failed(page) {
             return respond(503,{"error":"Event storage unavailable"})
         }
-        response = http_response(200,body)
+        response = http_response(200,page)
     }
     headers := {"Content-Type":"text/event-stream; charset=utf-8"}
     if feed_streaming {

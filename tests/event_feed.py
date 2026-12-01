@@ -103,6 +103,9 @@ def main():
                 local = event_page(base, key)[0]
                 synthetic = event_page(base, key, source="synthetic")[0]
                 assert local[0] == synthetic[0] == "checkpoint"
+                webhook = "/api/v1/alert-webhook"
+                expect(base, webhook, 200, key, b'{"enabled":false}')
+                assert expect(base, webhook, 200, key) == {"enabled": False}
                 run(env, APP, "demo")
                 run(env, APP, "register", "feed-fixture", "Omit this asset label", "computer", "feed-lab")
                 first = event_page(base, key, local[1])
