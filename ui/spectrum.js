@@ -9,6 +9,8 @@ const radioReplay = (() => {
   const summary = get("radio-summary");
   const feedback = get("radio-feedback");
   const legend = get("radio-legend");
+  const waterfall = get("waterfall");
+  const waterfallReading = get("waterfall-reading");
   const canvases = ["spectrum", "waterfall", "radio-occupancy", "radio-noise"].map(get);
   const darkInput = get("radio-dark");
   const brightInput = get("radio-bright");
@@ -26,6 +28,8 @@ const radioReplay = (() => {
   let frameStart;
   let frameEnd;
   let binTableState;
+  let waterfallGrid;
+  let selectedCell;
 
   const receiverMode = () => data?.source === "local";
   const hasTimeline = () => !receiverMode() || !!data.recorded;
@@ -143,19 +147,29 @@ const radioReplay = (() => {
     bandAxis(view, from, until);
   }
 
-  function drawWaterfall(selected) {
-    const { width, height, context } = canvasSize(canvases[1]);
+  function drawWaterfall(selection, index, from, until) {
+    const view = boundaries(waterfall, 64);
+    const { context, left, right, top, bottom } = view;
     const [dark, bright] = displayScale;
     const grayscale = get("radio-palette").value === "gray";
-    const visible = selected.slice(-60).reverse();
-    const cellWidth = width / selected[0].length;
-    const cellHeight = height / visible.length;
+    const visible = selection.slice(-60).reverse();
+    const cellWidth = (right - left) / (until - from + 1);
+    const cellHeight = (bottom - top) / visible.length;
     visible.forEach((row, y) => row.forEach((power, x) => {
       const level = clamp((power - dark) / (bright - dark), 0, 1);
       context.fillStyle = grayscale ? `hsl(0 0% ${8 + level * 86}%)` :
         `hsl(${220 - 180 * level} 74% ${10 + 61 * level}%)`;
-      context.fillRect(x * cellWidth, y * cellHeight, cellWidth + 0.5, cellHeight + 0.5);
+      context.fillRect(left + x * cellWidth, top + y * cellHeight, cellWidth + 0.5, cellHeight + 0.5);
     }));
+    const newest = frames[index].ts;
+    const oldest = frames[index - visible.length + 1].ts;
+    context.fillStyle = "#adb9b1";
+    context.fillText("UTC", 4, top - 8);
+    context.fillText(frameTime(newest).slice(11, 19), 4, top + 10);
+    if (visible.length > 1) context.fillText(frameTime(oldest).slice(11, 19), 4, bottom);
+    bandAxis(view, from, until);
+    waterfallGrid = { left, right, top, bottom, cellWidth, cellHeight, index, from };
+    return { oldest, count: visible.length };
   }
 
   function drawOccupancy(occupancy, from, until) {
@@ -238,10 +252,21 @@ const radioReplay = (() => {
       (count, row) => count + (row[bin] >= activeThreshold ? 1 : 0), 0) / selection.length) : null;
     const floor = timeline ? drawNoise(selection, index) : estimateNoise(values);
     drawSpectrum(values, compare, from, until);
+    let waterfallLabel = "";
     if (timeline) {
-      drawWaterfall(selection);
+      const { oldest, count } = drawWaterfall(selection, index, from, until);
+      const kind = receiver ? "RTL-SDR receiver" : "Synthetic";
+      const order = receiver ? "retained" : "sequential";
+      const power = receiver ? "Uncalibrated power" : "Power";
+      waterfallLabel = `${kind} waterfall. ${displayMHz(from)} to ${displayMHz(until)} MHz. ${count} ${order} frames from ${frameTime(oldest)} to ${frameTime(frames[index].ts)}, newest first. ${power} ${displayScale[0]} to ${displayScale[1]} ${unit}.`;
       drawOccupancy(occupancy, from, until);
     }
+    if (selectedCell && (!timeline || selectedCell.frame !== frames[index] || selectedCell.bin < from || selectedCell.bin > until)) {
+      selectedCell = undefined;
+    }
+    waterfallReading.textContent = selectedCell ?
+      `${frameTime(selectedCell.frame.ts)} · ${displayMHz(selectedCell.bin)} MHz · ${selectedCell.frame.bins[selectedCell.bin]} ${unit}` : "";
+    waterfall.setAttribute("aria-label", waterfallLabel);
 
     const bounds = `${displayMHz(from)}–${displayMHz(until)} MHz`;
     const timestamp = frameTime(frames[index].ts);
@@ -259,17 +284,16 @@ const radioReplay = (() => {
     updateBinTable(from, timestamp, values, compare, referenceTimestamp, occupancy, selection.length);
     if (receiver) {
       legend.textContent = `Uncalibrated receiver power · Scale ${displayScale[0]} to ${displayScale[1]} relative dB · Threshold ${activeThreshold} relative dB`;
+      if (timeline) legend.textContent += " · One row per retained frame, newest first";
       canvases[0].setAttribute("aria-label", `RTL-SDR receiver spectrum. ${label}. ${peaks.length} marked local peaks.`);
       if (timeline) {
-        canvases[1].setAttribute("aria-label", `RTL-SDR receiver waterfall. ${selection.length} retained frames ending at ${timestamp}.`);
         canvases[2].setAttribute("aria-label", `RTL-SDR frequency occupancy across ${selection.length} frames in ${bounds}.`);
         canvases[3].setAttribute("aria-label", `RTL-SDR estimated noise floor. Latest ${floor} relative dB.`);
       }
       return;
     }
-    legend.textContent = `Waterfall scale ${displayScale[0]} to ${displayScale[1]} dBFS · Newest frame at top · Active bin threshold ${activeThreshold} dBFS`;
+    legend.textContent = `Waterfall scale ${displayScale[0]} to ${displayScale[1]} dBFS · One row per frame, newest first · Active bin threshold ${activeThreshold} dBFS`;
     canvases[0].setAttribute("aria-label", `Synthetic spectrum. ${label}. ${peaks.length} marked local peaks.`);
-    canvases[1].setAttribute("aria-label", `Synthetic waterfall for ${bounds}. ${Math.min(selection.length, 60)} sequential frames ending at ${timestamp}. ${legend.textContent}.`);
     canvases[2].setAttribute("aria-label", `Synthetic frequency occupancy for ${selection.length} visible frames in ${bounds}. Current frame ${occupied.toFixed(1)} percent occupied.`);
     canvases[3].setAttribute("aria-label", `Synthetic noise-floor estimates over ${selection.length} frames. Latest ${floor} dBFS.`);
   }
@@ -279,6 +303,21 @@ const radioReplay = (() => {
     timer = undefined;
     play.textContent = "Play";
   }
+
+  waterfall.addEventListener("click", event => {
+    if (!waterfallGrid || panel.hidden || waterfall.hidden) return;
+    const bounds = waterfall.getBoundingClientRect();
+    const x = event.clientX - bounds.left - waterfall.clientLeft;
+    const y = event.clientY - bounds.top - waterfall.clientTop;
+    const { left, right, top, bottom, cellWidth, cellHeight, index, from } = waterfallGrid;
+    if (x < left || x >= right || y < top || y >= bottom) return;
+    const frame = index - Math.floor((y - top) / cellHeight);
+    const bin = from + Math.floor((x - left) / cellWidth);
+    pause();
+    slider.value = frame + 1;
+    selectedCell = { frame: frames[frame], bin };
+    draw();
+  });
 
   play.addEventListener("click", () => {
     if (timer) {
@@ -447,6 +486,8 @@ const radioReplay = (() => {
     },
     hide(clear = false) {
       panel.hidden = true;
+      waterfallGrid = selectedCell = undefined;
+      waterfallReading.textContent = "";
       binValues.open = false;
       clearBinTable();
       pause();

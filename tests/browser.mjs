@@ -83,10 +83,18 @@ dashboard: try {
     return result.result.value;
   }
   async function accessibleNode(selector) {
-    const { root } = await call("DOM.getDocument");
-    const { nodeId } = await call("DOM.querySelector", { nodeId: root.nodeId, selector });
-    const { nodes: [node] } = await call("Accessibility.getPartialAXTree", { nodeId });
-    return node;
+    return until(async () => {
+      try {
+        const { root } = await call("DOM.getDocument");
+        const { nodeId } = await call("DOM.querySelector", { nodeId: root.nodeId, selector });
+        if (!nodeId) return false;
+        const { nodes: [node] } = await call("Accessibility.getPartialAXTree", { nodeId });
+        return node;
+      } catch (error) {
+        if (error.message === "Could not find node with given id") return false;
+        throw error;
+      }
+    });
   }
   async function checkBoundary(selector, surface) {
     const [border, background] = await evaluate(`[
@@ -594,7 +602,7 @@ dashboard: try {
   assert.match(await evaluate('document.getElementById("spectrum").getAttribute("aria-label")'), /Synthetic spectrum/);
   const frame = await accessibleNode("#radio-frame");
   assert.equal(frame.role.value, "slider");
-  assert.equal(frame.name.value, "Frame");
+  assert.equal(frame.name.value.trim(), "Frame");
   assert.equal(frame.value.value, 18);
   assert.match(frame.description.value, /^Frame 18 of 18 · 2026-.*Z ·/);
   await evaluate('document.querySelector("#radio-bin-values summary").focus()');
@@ -636,6 +644,32 @@ dashboard: try {
   await until(() => evaluate('document.getElementById("radio-frame").max === "3"'));
   assert.match(await evaluate('document.getElementById("radio-summary").textContent'), /Occupancy 20.0% · Noise floor -83 dBFS/);
   assert.match(await evaluate('document.getElementById("waterfall").getAttribute("aria-label")'), /3 sequential frames/);
+  assert.match((await accessibleNode("#waterfall")).name.value, /98.6 to 100.0 MHz.*newest first.*-100 to -40 dBFS/);
+  const waterfallLabels = await evaluate(`(() => {
+    const labels = [];
+    const originalFillText = CanvasRenderingContext2D.prototype.fillText;
+    try {
+      CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+        if (this.canvas.id === "waterfall") labels.push(text);
+        originalFillText.call(this, text, ...args);
+      };
+      document.getElementById("radio-frame").dispatchEvent(new Event("input"));
+    } finally {
+      CanvasRenderingContext2D.prototype.fillText = originalFillText;
+    }
+    return labels;
+  })()`);
+  assert.deepEqual(waterfallLabels, ["UTC", new Date(1780000090 * 1000).toISOString().slice(11, 19),
+    new Date(1780000030 * 1000).toISOString().slice(11, 19), "98.6", "100.0 MHz"]);
+  await evaluate(`(() => {
+    const plot = document.getElementById("waterfall");
+    const bounds = plot.getBoundingClientRect();
+    plot.dispatchEvent(new MouseEvent("click", { clientX: bounds.left + 66, clientY: bounds.bottom - 27 }));
+  })()`);
+  assert.equal(await evaluate('document.getElementById("radio-frame").valueAsNumber'), 1);
+  assert.equal(await evaluate('document.getElementById("waterfall-reading").textContent'),
+    `${new Date(1780000030 * 1000).toISOString().replace(".000Z", "Z")} · 98.6 MHz · -83 dBFS`);
+  assert.equal(await evaluate('document.querySelector("#radio-bin-table tbody td").textContent'), "-83");
   await evaluate('document.getElementById("radio-play").click()');
   await until(() => evaluate('document.getElementById("radio-frame").valueAsNumber >= 2'));
   await evaluate('if (document.getElementById("radio-play").textContent === "Pause") document.getElementById("radio-play").click()');
@@ -651,6 +685,8 @@ dashboard: try {
   assert.match(await evaluate('document.getElementById("radio-legend").textContent'), /Uncalibrated receiver power/);
   assert.equal(await evaluate('!document.getElementById("waterfall").hidden && !document.getElementById("radio-play").hidden'), true);
   assert.match(await evaluate('document.getElementById("waterfall").getAttribute("aria-label")'), /2 retained frames/);
+  assert.match((await accessibleNode("#waterfall")).name.value, /Uncalibrated power.*relative dB/);
+  assert.equal(await evaluate('document.getElementById("waterfall-reading").textContent'), "");
   await evaluate('const timeline = document.getElementById("radio-frame"); timeline.value = "1"; timeline.dispatchEvent(new Event("input"))');
   assert.match(await evaluate('document.getElementById("radio-summary").textContent'), /Frame 1 of 2/);
   await evaluate('document.getElementById("radio-bin-values").open = true');

@@ -15,6 +15,15 @@
     "a standalone receiver snapshot has exact fixture powers and keeps timeline-only columns hidden",
     "clears the table and comparison timestamp on dashboard lock"
   ],
+  "waterfall_inspection": {
+    "verification": "Intel macOS full integration suite with Chromium, plus simulated RTL-SDR driver checks",
+    "checks": [
+      "The synthetic waterfall painted UTC and MHz axes for the selected history and frequency range.",
+      "Selecting the oldest visible cell moved playback to the matching frame. Its reported timestamp, frequency and dBFS matched the synthetic fixture and the spectrum bin table.",
+      "The accessible chart name reported the frequency band, ordering and scale. Switching to simulated receiver history identified power as uncalibrated relative dB and cleared the previous cell reading.",
+      "The dashboard still exported a valid PNG after the waterfall controls and labels changed."
+    ]
+  },
   "remaining_qualification": [
     "manual screen-reader use",
     "receiver display and measurement accuracy with a physical RTL-SDR device"
