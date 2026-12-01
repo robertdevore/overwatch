@@ -322,10 +322,10 @@ private:
             if (now >= shutdown_deadline) break;
             const DWORD remaining = static_cast<DWORD>(shutdown_deadline - now);
             if (MsgWaitForMultipleObjectsEx(0, nullptr, remaining, QS_ALLINPUT, MWMO_INPUTAVAILABLE) != WAIT_OBJECT_0) break;
-            MSG message{};
-            if (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE) && message.message != WM_QUIT) {
-                TranslateMessage(&message);
-                DispatchMessageW(&message);
+            MSG pending{};
+            if (PeekMessageW(&pending, nullptr, 0, 0, PM_REMOVE) && pending.message != WM_QUIT) {
+                TranslateMessage(&pending);
+                DispatchMessageW(&pending);
             }
         }
         if (browser_exited && browser_exit_normal) {
