@@ -180,6 +180,14 @@ try {
     await evaluate('document.querySelector("#dns-configuration summary").click()');
     await until(() => evaluate('!document.querySelector("#dns-configuration table")'));
   }
+  await evaluate('document.querySelector("#dns-health summary").click()');
+  await until(() => evaluate('document.querySelector("#dns-health").textContent.includes("DNS probing is off.")'));
+  await evaluate('(() => { const form = document.querySelector("#dns-health form"); form.elements.address.value = "127.0.0.1"; form.elements.port.value = "5300"; form.elements.name.value = "browser.example."; form.elements.authorized.checked = true; form.requestSubmit(); })()');
+  await until(() => evaluate('document.querySelector("#dns-health").textContent.includes("DNS probe saved.")'));
+  await evaluate('Array.from(document.querySelectorAll("#dns-health button")).find(button => button.textContent === "Disable DNS probe").click()');
+  await until(() => evaluate('document.querySelector("#dns-health").textContent.includes("DNS probe disabled.")'));
+  await evaluate('document.querySelector("#dns-health summary").click()');
+  await until(() => evaluate('!document.querySelector("#dns-health form")'));
   await evaluate('document.querySelector("#network-configuration summary").click()');
   await until(() => evaluate('document.getElementById("network-configuration-data").textContent === ""'));
   await evaluate('document.getElementById("topology-scope").value = "authorized-lab"; document.getElementById("topology-scope-form").requestSubmit()');

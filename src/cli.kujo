@@ -1,4 +1,5 @@
 from src.dns_configuration import read_dns_configuration
+from src.dns_health import configure_dns_health, dns_health_settings
 from src.network_configuration_history import configure_network_configuration_history
 from src.network_configuration import read_network_configuration, read_network_routes
 from src.module_interfaces import configure_module_interface, discover_module_interfaces
@@ -89,6 +90,7 @@ if command == "help" {
     print("ai-run APPROVAL_SHA256 MODEL TASK SOURCE SINCE UNTIL QUESTION_FILE [PORT [SECONDS [MAX_RECORDS]]]")
     print("citadel-export KIND SOURCE SINCE UNTIL coarse|linked KEY_FILE [SELECTOR] | citadel-verify KEY_FILE FILE")
     print("network-configuration-history on|off")
+    print("dns-health | dns-health disable | dns-health authorize RESOLVER_IP PORT ABSOLUTE_NAME A|AAAA")
     print("dns-configuration | network-routes | network-configuration | inventory AUTHORIZED_PRIVATE_IPV4_CIDR | exchange local|synthetic | exchange-verify PATH")
     print("alerts SOURCE | alert-policy [MODULE enable|disable COOLDOWN_SECONDS] | alert ID acknowledged|resolved")
     print("alert-priority MODULE MINIMUM_RANK ESCALATE_AFTER | alert-history SOURCE [UNTIL]")
@@ -292,6 +294,14 @@ if command == "init" {
     } else {
         output(parse_json(result.stdout))
     }
+} else if command=="dns-health" && len(argv)==1 {
+    result := dns_health_settings(db)
+    if failed(result) { abort("Storage unavailable") }
+    output(result)
+} else if command=="dns-health" && len(argv)==2 && argv[1]=="disable" {
+    mutation(configure_dns_health(db,{"enabled":false}),"updated")
+} else if command=="dns-health" && len(argv)==6 && argv[1]=="authorize" && regex_match(argv[3],"^[0-9]{1,5}$") {
+    mutation(configure_dns_health(db,{"address":argv[2],"port":to_int(argv[3]),"name":argv[4],"record_type":argv[5],"authorized":true}),"updated")
 } else if command=="network-configuration-history" && len(argv)==2 {
     mutation(configure_network_configuration_history(db,argv[1]),"updated")
 } else if command == "inventory" && len(argv) == 2 {

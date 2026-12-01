@@ -78,6 +78,14 @@ export func valid_record(row, source) {
     if source=="local" && module=="network" && contains(["receive_throughput","transmit_throughput"],metric) {
         return unit=="Mbps" && value>=0
     }
+    if source=="local" && module=="network" && regex_match(row["subject"],"^dns-[a-f0-9]{24}$") {
+        if metric=="dns_resolution" {
+            return unit=="state" && type(value)=="int" && contains([0,1,2,3,4],value)
+        }
+        if metric=="dns_latency" {
+            return unit=="ms" && type(value)=="int" && value>=0 && value<=2500
+        }
+    }
     if source=="sensor" && module=="network" && metric=="sensor_contact_age" {
         return unit=="seconds" && type(value)=="int" && value>=0
     }

@@ -1,3 +1,4 @@
+from src.dns_health import poll_dns_health
 from src.network_configuration_history import poll_configuration_history
 from src.adapter_poll import adapter_poll_options, run_selected_native_poll
 from src.store import connection, migrate, failed, retain
@@ -60,6 +61,9 @@ func poll(db,previous,continuous) {
             }
             if continuous {
                 history = poll_configuration_history(db,history,claim[0])
+                if !poll_dns_health(db,claim[0]["last_attempt"]) {
+                    record_operational_event(db,"OW-DNS-PROBE","network")
+                }
             }
         }
         updated := db_query(db, "UPDATE modules SET health=? WHERE id=? AND enabled=1 AND last_attempt=? RETURNING id", [health,id,claim[0]["last_attempt"]])

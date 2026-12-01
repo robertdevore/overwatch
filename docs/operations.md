@@ -55,6 +55,8 @@ Use `./overwatch network-routes` or open **Routing table** within **Local networ
 
 Use `./overwatch dns-configuration` or open **DNS resolvers** within **Local network configuration** to view the local system's resolver settings.
 
+Use `./overwatch dns-health` or open **DNS health** within **Local network configuration** to see the optional resolver probe. Authorize an exact target with `./overwatch dns-health authorize RESOLVER_IP PORT ABSOLUTE_NAME A` or select `AAAA` for an IPv6 address answer. The name ends in a dot. An enabled Network module and the continuous collector are required. Remove the probe with `./overwatch dns-health disable`.
+
 ## Backup, upgrade and restore
 
 ```sh

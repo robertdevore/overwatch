@@ -78,6 +78,14 @@
       }
     },
     {
+      "name": "authorized DNS resolver health and evidence isolation",
+      "timeout_seconds": 60,
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/dns_health.py"
+      }
+    },
+    {
       "name": "named Kujo CLI entry point",
       "check": "output_contains",
       "params": {

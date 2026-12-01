@@ -1,4 +1,5 @@
 from src.dns_configuration import read_dns_configuration
+from src.dns_health import configure_dns_health, dns_health_settings
 from src.network_configuration_history import configure_network_configuration_history
 from src.network_configuration import read_network_configuration, read_network_routes
 from src.module_interfaces import configure_module_interface, discover_module_interfaces
@@ -588,6 +589,25 @@ server := server.route("GET", "/api/v1/availability-history", func(req) {
     }
     result["range_limited"] = since>requested
     return respond(200,result)
+})
+func allow_current_dns_health(req) {
+    return source_for(req)=="local" && has_key(req["query"],"since")==0 && has_key(req["query"],"until")==0
+}
+
+server := server.route("GET", "/api/v1/dns-health", func(req) {
+    if !authorized(req) {
+        return denied()
+    }
+    if !allow_current_dns_health(req) {
+        return respond(400,{"error":"DNS health settings require the current workstation view"})
+    }
+    return deliver(dns_health_settings(db))
+})
+server := server.route_upload("POST", "/api/v1/dns-health", spool, 1024, authorize_write, func(req) {
+    if !allow_current_dns_health(req) {
+        return respond(400,{"error":"DNS health settings require the current workstation view"})
+    }
+    return write_result(configure_dns_health(db,body(req)))
 })
 server := server.route("GET", "/api/v1/dns-configuration", func(req) {
     if !authorized(req) {

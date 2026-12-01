@@ -317,9 +317,7 @@ function renderNetworkConfiguration(data) {
       (address.prefix_length === null ? "" : "/" + address.prefix_length)).join(", ");
     add(`${item.name} · ${item.link}`, addresses || "No IP address");
   }
-  networkConfigurationData.append(rows,
-    networkSnapshotPanel("network-routes", "Routing table", renderNetworkRoutes),
-    networkSnapshotPanel("dns-configuration", "DNS resolvers", renderDNSResolvers));
+  networkConfigurationData.prepend(rows);
 }
 
 function networkSnapshotPanel(id, title, render) {
@@ -340,7 +338,7 @@ function networkSnapshotPanel(id, title, render) {
     try {
       const result = await api(id);
       if (!current()) return;
-      status.textContent = result.status === "ready" ? render(result, data) : title + " unavailable.";
+      status.textContent = result.status === "ready" ? render(result, data, current) : title + " unavailable.";
     } catch (error) {
       if (current()) status.textContent = error.message;
     }
@@ -393,6 +391,87 @@ function renderDNSResolvers(result, target) {
   return result.truncated ? "Some entries exceeded the display limit." : "";
 }
 
+const dnsHealthStates = ["No response", "Resolved", "Name does not exist", "No address answer", "Resolver error"];
+
+function renderDNSHealth(result, target, current) {
+  const probe = result.probe;
+  const form = element("form");
+  const notice = element("p");
+  notice.setAttribute("role", "status");
+  const field = (title, name, input) => {
+    const label = element("label", title);
+    input.name = name;
+    label.append(input);
+    form.append(label);
+    return input;
+  };
+  const address = field("Resolver IP", "address", element("input"));
+  address.value = probe?.address ?? "";
+  address.autocomplete = "off";
+  address.required = true;
+  address.maxLength = 45;
+  const port = field("Port", "port", element("input"));
+  port.type = "number";
+  port.min = "1";
+  port.max = "65535";
+  port.required = true;
+  port.value = probe?.port ?? 53;
+  const name = field("Absolute DNS name ending in a dot", "name", element("input"));
+  name.value = probe?.name ?? "";
+  name.autocomplete = "off";
+  name.required = true;
+  name.maxLength = 254;
+  const recordType = field("Record type", "record_type", element("select"));
+  recordType.append(new Option("A (IPv4)", "A"), new Option("AAAA (IPv6)", "AAAA"));
+  recordType.value = probe?.record_type ?? "A";
+  const authorized = field("I am authorized to probe this resolver and name", "authorized", element("input"));
+  authorized.type = "checkbox";
+  authorized.required = true;
+
+  const actions = [];
+  async function update(data, message) {
+    for (const action of actions) action.disabled = true;
+    try {
+      if (data) await api("dns-health", data);
+      const next = await api("dns-health");
+      if (!current()) return;
+      target.replaceChildren();
+      renderDNSHealth(next, target, current);
+      target.querySelector("[role=status]").textContent = message;
+    } catch (error) {
+      if (current()) notice.textContent = error.message === "invalid" ? "Enter a literal resolver IP, valid port, and absolute DNS name." : error.message;
+    } finally {
+      for (const action of actions) action.disabled = false;
+    }
+  }
+  const save = element("button", "Authorize DNS probe");
+  save.type = "submit";
+  actions.push(save);
+  form.append(save);
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    if (!current()) return;
+    update({ address: address.value.trim(), port: port.valueAsNumber, name: name.value.trim(),
+      record_type: recordType.value, authorized: authorized.checked }, "DNS probe saved.");
+  });
+  const lastSample = element("p", "DNS probing is off.");
+  if (probe) {
+    let summary = "Waiting for a recorded DNS sample.";
+    if (!probe.network_enabled) summary = "DNS probe paused while the Network module is off.";
+    else if (probe.last_sample) {
+      const stale = Date.now() / 1000 - probe.last_sample > Math.max(probe.interval_s * 2, 30);
+      summary = `${stale ? "Last recorded result" : "Latest result"} · ${dnsHealthStates[probe.last_state]} · ${time(probe.last_sample)}`;
+    }
+    lastSample.textContent = summary;
+    const refresh = button("Refresh result", () => update(null, "Result refreshed."));
+    const disable = button("Disable DNS probe", () => update({ enabled: false }, "DNS probe disabled."));
+    actions.push(refresh, disable);
+    target.append(refresh, disable);
+  }
+  target.prepend(lastSample, form, notice);
+  return "";
+}
+
 async function loadNetworkConfiguration() {
   clearNetworkConfiguration();
   if (!currentNetworkView()) {
@@ -402,6 +481,10 @@ async function loadNetworkConfiguration() {
     return;
   }
   const request = networkConfigurationRequest;
+  networkConfigurationData.append(
+    networkSnapshotPanel("network-routes", "Routing table", renderNetworkRoutes),
+    networkSnapshotPanel("dns-configuration", "DNS resolvers", renderDNSResolvers),
+    networkSnapshotPanel("dns-health", "DNS health", renderDNSHealth));
   networkConfigurationStatus.textContent = "Reading local configuration…";
   try {
     const data = await api("network-configuration");

@@ -1,0 +1,206 @@
+from src.network_configuration import address_family
+from src.observations import store_measurement
+from src.store import failed
+
+func resolver_transport(address) {
+    if type(address)!="string" || contains(address,"%") {
+        return ""
+    }
+    family := address_family(address)
+    if family=="IPv4" && regex_match(address,"^[1-9][0-9]{0,2}([.](0|[1-9][0-9]{0,2})){3}$") && to_int(split(address,".")[0])<224 {
+        return "-4"
+    }
+    if family=="IPv6" && contains(address,".")==0 && (address=="::1" || regex_match(lower(address),"^([23][0-9a-f]{3}|f[cd][0-9a-f]{2}):")) {
+        return "-6"
+    }
+    return ""
+}
+
+func absolute_dns_name(name) {
+    if type(name)!="string" || len(name)>254 || !regex_match(name,"[.]$") {
+        return false
+    }
+    parts := split(name,".")
+    labels := slice(parts,0,len(parts)-1)
+    if len(labels)<2 {
+        return false
+    }
+    for label in labels {
+        if !regex_match(label,"^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$") {
+            return false
+        }
+    }
+    return true
+}
+
+func valid_probe(address,port,name,record_type) {
+    return resolver_transport(address)!="" && type(port)=="int" && port>=1 && port<=65535 &&
+        absolute_dns_name(name) && contains(["A","AAAA"],record_type)
+}
+
+export func configure_dns_health(db,data) {
+    if type(data)!="dict" {
+        return "invalid"
+    }
+    if len(data)==1 && type(data["enabled"])=="bool" && data["enabled"]==false {
+        if failed(db_execute(db,"DELETE FROM dns_health WHERE id=1",[])) {
+            return "storage-error"
+        }
+        return "updated"
+    }
+    for name in ["address","port","name","record_type","authorized"] {
+        if has_key(data,name)==0 {
+            return "invalid"
+        }
+    }
+    if len(data)!=5 || type(data["authorized"])!="bool" || data["authorized"]!=true || !valid_probe(data["address"],data["port"],data["name"],data["record_type"]) {
+        return "invalid"
+    }
+    sql := "INSERT INTO dns_health(id,address,port,name,record_type) VALUES(1,?,?,?,?) ON CONFLICT(id) DO UPDATE SET generation=lower(hex(randomblob(12))),address=excluded.address,port=excluded.port,name=excluded.name,record_type=excluded.record_type WHERE (address,port,name,record_type) IS NOT (excluded.address,excluded.port,excluded.name,excluded.record_type)"
+    if failed(db_execute(db,sql,[lower(data["address"]),data["port"],lower(data["name"]),data["record_type"]])) {
+        return "storage-error"
+    }
+    return "updated"
+}
+
+export func dns_health_settings(db) {
+    sql := "SELECT d.address,d.port,d.name,d.record_type,'dns-'||d.generation AS series,m.enabled AS network_enabled,m.interval_s,r.value AS last_state,r.ts AS last_sample FROM dns_health d JOIN modules m ON m.id='network' LEFT JOIN observations r ON r.seq=(SELECT seq FROM observations WHERE source='local' AND module='network' AND sensor='local' AND subject='dns-'||d.generation AND metric='dns_resolution' ORDER BY ts DESC,seq DESC LIMIT 1) WHERE d.id=1"
+    rows := db_query(db,sql,[])
+    if failed(rows) {
+        return rows
+    }
+    if len(rows)==0 {
+        return {"status":"ready","probe":null}
+    }
+    return {"status":"ready","probe":rows[0]}
+}
+
+func has_address(addresses,aliases,name) {
+    # An address must belong to the queried name or its CNAME chain.
+    visited := []
+    while !contains(visited,name) && len(visited)<32 {
+        if has_key(addresses,name)==1 {
+            return true
+        }
+        if has_key(aliases,name)==0 {
+            return false
+        }
+        visited = append(visited,name)
+        name = aliases[name]
+    }
+    return false
+}
+
+func parse_dns_reply(output,name,record_type) {
+    code := ""
+    latency := null
+    addresses := {}
+    aliases := {}
+    family := "IPv4"
+    if record_type=="AAAA" { family = "IPv6" }
+    for line in split(output,"\n") {
+        if starts_with(line,";; ->>HEADER<<-") {
+            fields := split(line,"status: ")
+            if len(fields)!=2 || code!="" { return {} }
+            code = split(fields[1],",")[0]
+        } else if starts_with(line,";; Query time: ") {
+            value := split(line," ")
+            if len(value)==5 && regex_match(value[3],"^[0-9]{1,4}$") && value[4]=="msec" {
+                latency = to_int(value[3])
+            }
+        } else if line!="" && !starts_with(line,";") {
+            columns := split(regex_replace(trim(line),"[ \t]+"," ")," ")
+            if len(columns)==5 && columns[2]=="IN" {
+                owner := lower(columns[0])
+                answer := lower(columns[4])
+                if columns[3]==record_type && address_family(answer)==family && contains(answer,"%")==0 {
+                    addresses[owner] = true
+                } else if columns[3]=="CNAME" && absolute_dns_name(answer) {
+                    aliases[owner] = answer
+                }
+            }
+        }
+    }
+    if type(latency)!="int" || latency>2500 {
+        return {}
+    }
+    if code=="NOERROR" {
+        state := 3
+        if has_address(addresses,aliases,name) { state = 1 }
+        return {"state":state,"latency":latency}
+    }
+    if code=="NXDOMAIN" {
+        return {"state":2,"latency":latency}
+    }
+    if regex_match(code,"^[A-Z][A-Z0-9]{1,15}$") {
+        return {"state":4,"latency":latency}
+    }
+    return {}
+}
+
+func run_dns_probe(profile) {
+    address := profile["address"]
+    port := profile["port"]
+    name := profile["name"]
+    record_type := profile["record_type"]
+    if !valid_probe(address,port,name,record_type) {
+        return {}
+    }
+    result := null
+    try {
+        # macOS dig reads its user configuration only when HOME is inherited.
+        result = spawn_process(["/usr/bin/dig",resolver_transport(address),"@"+address,"-p",to_string(port),
+            "-q",name,"-t",record_type,"+time=1","+tries=1","+nosearch","+noedns","+noall","+comments","+answer","+stats"],
+            {"timeout_ms":2500,"max_output_bytes":8192,"inherit_env":false})
+    } except err {
+        return {}
+    }
+    if failed(result) || result.stdout_truncated || result.stderr_truncated {
+        return {}
+    }
+    if result.timed_out || result.exitcode==9 {
+        return {"state":0,"latency":null}
+    }
+    if !result.success {
+        return {}
+    }
+    return parse_dns_reply(result.stdout,name,record_type)
+}
+
+export func poll_dns_health(db,attempt) {
+    rows := db_query(db,"SELECT d.* FROM dns_health d JOIN modules m ON m.id='network' AND m.enabled=1 AND m.last_attempt=? WHERE m.observation_metrics IS NULL OR EXISTS(SELECT 1 FROM json_each(m.observation_metrics) WHERE value IN ('dns_resolution','dns_latency'))",[attempt])
+    if failed(rows) {
+        return false
+    }
+    if len(rows)==0 {
+        return true
+    }
+    profile := rows[0]
+    result := run_dns_probe(profile)
+    if len(result)==0 {
+        return false
+    }
+    if failed(db_begin_immediate(db)) {
+        return false
+    }
+    current := db_query(db,"SELECT 1 FROM dns_health d JOIN modules m ON m.id='network' AND m.enabled=1 AND m.last_attempt=? WHERE d.generation=?",[attempt,profile["generation"]])
+    if failed(current) || len(current)==0 {
+        db_rollback(db)
+        return !failed(current)
+    }
+    row := {"module":"network","subject":"dns-"+profile["generation"],"ts":to_int(now()),"metric":"dns_resolution",
+        "unit":"state","quality":"good","value":result["state"]}
+    state := store_measurement(db,row,"local","local")
+    latency := "filtered"
+    if type(result["latency"])=="int" {
+        row["metric"] = "dns_latency"
+        row["unit"] = "ms"
+        row["value"] = result["latency"]
+        latency = store_measurement(db,row,"local","local")
+    }
+    if state=="storage-error" || latency=="storage-error" || failed(db_commit(db)) {
+        db_rollback(db)
+        return false
+    }
+    return true
+}
