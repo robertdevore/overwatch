@@ -27,7 +27,7 @@ def verify(root, launcher, native, env):
     assert caps["platform"] == "linux" and caps["architecture"] == architecture and caps["native_adapter"] == "ready"
     experimental = {row["label"] for row in caps["features"] if row["status"] == "experimental"}
     assert experimental == {"Passive interface state and throughput", "Local routing table", "Configured gateways and system DNS", "Resource sampling",
-                            "Authorized ICMP echo checks", "Authorized DNS resolution checks"}
+                            "Authorized ICMP echo checks", "Authorized DNS resolution checks", "RTL-SDR spectrum capture"}
     assert all(row["status"] == "unsupported" for row in caps["features"] if row["label"] not in experimental)
     state = Path(env["OVERWATCH_STATE"])
     assert not (state / "overwatch.sqlite").exists()
