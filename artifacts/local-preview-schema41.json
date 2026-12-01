@@ -25,5 +25,18 @@
   },
   "listener": "127.0.0.1:8754",
   "rollback_snapshot_retained": true,
-  "launch_method": "Explicit user launchd job with listener ownership verified"
+  "launch_method": "Explicit user launchd job with listener ownership verified",
+  "packaged_refresh": {
+    "completed_at_utc": "2026-12-01T22:50:35.862252+00:00",
+    "application_commit": "239a30c076a58d118ed727e93eaa04313186bae4",
+    "listener": "127.0.0.1:8754",
+    "schema": 41,
+    "observations_preserved": 36,
+    "workflow_runs_preserved": 0,
+    "existing_dashboard_key_authenticated": true,
+    "authenticated_live_checkpoint": true,
+    "dashboard_and_waterfall_asset_match_package": true,
+    "private_snapshot_retained": true,
+    "replacement_listener_ready_ms_from_stop_request": 12183
+  }
 }

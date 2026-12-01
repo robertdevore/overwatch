@@ -81,5 +81,17 @@
       "Installation and authenticated WebKit streaming passed once the desktop was visible.",
       "The archive passed its integrity check and the extracted app passed deep and strict ad-hoc signature validation."
     ]
+  },
+  "waterfall_and_request_limit": {
+    "application_commit": "239a30c076a58d118ed727e93eaa04313186bae4",
+    "archive": "Overwatch-macos-x86_64-stream-239a30c.zip",
+    "bytes": 24300596,
+    "sha256": "80763f815b69255a49eea931385b9772799b8f88f8c0eeb49c5f29fe0c3d9ea7",
+    "bundled_kujo_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "checks": [
+      "The ZIP passed compressed-data verification. The extracted bundle passed deep and strict ad-hoc signature verification.",
+      "The installed Intel WebKit smoke passed with live streaming required and a configured request limit of nine. Installation, upgrade, synthetic replay, fresh state and private service cleanup passed.",
+      "The extracted CLI passed configuration validation, invalid-value redaction, authenticated writes after paged event reads, stream admission, commit delivery and cursor resumption."
+    ]
   }
 }
