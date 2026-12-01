@@ -1,0 +1,48 @@
+#Requires -Version 7.2
+param(
+    [Parameter(Mandatory)] [string] $Destination,
+    [Parameter(Mandatory)] [string] $Runtime,
+    [Parameter(Mandatory)] [string] $Notices
+)
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+if (!$IsWindows) { throw 'Build the Windows preview on Windows.' }
+$destinationPath = [IO.Path]::GetFullPath($Destination, (Get-Location).ProviderPath)
+if ([IO.Path]::GetExtension($destinationPath) -ne '.zip' -or (Test-Path -LiteralPath $destinationPath)) {
+    throw 'Specify a new ZIP file.'
+}
+$runtimePath = (Resolve-Path -LiteralPath $Runtime).ProviderPath
+if ((& $runtimePath --version) -cne 'kujo 1.10.0' -or $LASTEXITCODE -ne 0) {
+    throw 'Supply the Kujo 1.10.0 Windows runtime.'
+}
+$noticePath = (Resolve-Path -LiteralPath $Notices).ProviderPath
+$project = Split-Path -Parent $PSScriptRoot
+$parent = Split-Path -Parent $destinationPath
+$null = [IO.Directory]::CreateDirectory($parent)
+$stage = Join-Path $parent ".overwatch-package-$([Guid]::NewGuid().ToString('N'))"
+$bundle = Join-Path $stage 'overwatch-windows'
+try {
+    foreach ($folder in @('src', 'ui', 'fixtures', 'kujo-runtime-notices')) {
+        $null = [IO.Directory]::CreateDirectory((Join-Path $bundle $folder))
+    }
+    Copy-Item -LiteralPath $runtimePath -Destination (Join-Path $bundle 'kujo.exe')
+    foreach ($name in @('overwatch.ps1', 'LICENSE')) {
+        Copy-Item -LiteralPath (Join-Path $project $name) -Destination $bundle
+    }
+    Copy-Item -Path (Join-Path $project 'src/*.kujo') -Destination (Join-Path $bundle 'src')
+    foreach ($pattern in @('*.html', '*.css', '*.js')) {
+        Copy-Item -Path (Join-Path $project "ui/$pattern") -Destination (Join-Path $bundle 'ui')
+    }
+    foreach ($name in @('scenario.json', 'spectrum.json')) {
+        Copy-Item -LiteralPath (Join-Path $project "fixtures/$name") -Destination (Join-Path $bundle 'fixtures')
+    }
+    foreach ($name in @('LICENSE', 'THIRD_PARTY_NOTICES.md')) {
+        Copy-Item -LiteralPath (Join-Path $noticePath $name) -Destination (Join-Path $bundle 'kujo-runtime-notices')
+    }
+    $archive = Join-Path $stage 'archive.zip'
+    [IO.Compression.ZipFile]::CreateFromDirectory($bundle, $archive, 'Optimal', $true)
+    [IO.File]::Move($archive, $destinationPath)
+    Write-Output $destinationPath
+} finally {
+    if (Test-Path -LiteralPath $stage) { [IO.Directory]::Delete($stage, $true) }
+}

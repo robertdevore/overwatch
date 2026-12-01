@@ -1,0 +1,64 @@
+name: Windows headless qualification
+
+on:
+  push:
+    branches: [main, 'codex/**']
+    paths:
+      - '.github/workflows/windows.yml'
+      - 'fixtures/**'
+      - 'overwatch.ps1'
+      - 'scripts/package-windows.ps1'
+      - 'src/**'
+      - 'tests/windows.py'
+      - 'ui/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x64:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify Kujo 1.10.0 Windows x64 runtime
+        run: |
+          if ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64') { throw 'Expected native x64.' }
+          $release = 'https://github.com/kujolang/kujo/releases/download/v1.10.0'
+          $runtime = Join-Path $env:RUNNER_TEMP 'overwatch-kujo'
+          New-Item -ItemType Directory -Path $runtime | Out-Null
+          $archive = Join-Path $runtime 'kujo-v1.10.0-windows-x64.zip'
+          Invoke-WebRequest "$release/kujo-v1.10.0-windows-x64.zip" -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne '7a28938d853e75e9550388971a73c4939ef36e1458e8e8e31f5651bf13ec8c0e') {
+            throw 'Kujo Windows runtime checksum mismatch.'
+          }
+          Expand-Archive -LiteralPath $archive -DestinationPath $runtime
+          $exe = @(Get-ChildItem $runtime -Recurse -Filter kujo.exe)
+          if ($exe.Count -ne 1 -or (& $exe[0].FullName --version) -cne 'kujo 1.10.0') { throw 'Invalid Kujo executable.' }
+          Invoke-WebRequest "$release/THIRD_PARTY_NOTICES.md" -OutFile (Join-Path $runtime 'THIRD_PARTY_NOTICES.md')
+          Invoke-WebRequest 'https://raw.githubusercontent.com/kujolang/kujo/v1.10.0/LICENSE' -OutFile (Join-Path $runtime 'LICENSE')
+          "OVERWATCH_WINDOWS_KUJO=$($exe[0].FullName)" >> $env:GITHUB_ENV
+          "OVERWATCH_WINDOWS_NOTICES=$runtime" >> $env:GITHUB_ENV
+          $exe[0].DirectoryName >> $env:GITHUB_PATH
+      - name: Qualify the Windows source checkout
+        run: python tests/windows.py ./overwatch.ps1
+      - name: Package and qualify the Windows archive
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'Overwatch-windows-x64.zip'
+          ./scripts/package-windows.ps1 $archive $env:OVERWATCH_WINDOWS_KUJO $env:OVERWATCH_WINDOWS_NOTICES
+          $extract = Join-Path $env:RUNNER_TEMP 'overwatch-win-extracted'
+          Expand-Archive -LiteralPath $archive -DestinationPath $extract
+          $env:PATH = ($env:PATH.Split(';') | Where-Object { $_ -ne (Split-Path -Parent $env:OVERWATCH_WINDOWS_KUJO) }) -join ';'
+          python tests/windows.py (Join-Path $extract 'overwatch-windows/overwatch.ps1')
+          Get-FileHash -LiteralPath $archive -Algorithm SHA256 | Format-List
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Overwatch-windows-x64
+          path: ${{ runner.temp }}/Overwatch-windows-x64.zip
+          if-no-files-found: error

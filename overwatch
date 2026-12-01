@@ -16,6 +16,7 @@ case "$OVERWATCH_STATE" in
 esac
 KUJO_MODULE_PATH="$project"
 export OVERWATCH_STATE KUJO_MODULE_PATH
+unset OVERWATCH_NATIVE_PLATFORM
 
 private_credential() {
     [ -f "$1" ] && [ ! -L "$1" ] && [ -O "$1" ] || return 1

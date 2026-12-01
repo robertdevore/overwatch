@@ -1,6 +1,12 @@
 from src.adapter_poll import run_native_poll
 
 export func read_platform_capabilities() {
+    if env("OVERWATCH_NATIVE_PLATFORM")=="windows-x64-preview" {
+        return {"platform":"windows","architecture":"x86_64","native_adapter":"adapter-unavailable","features":[
+            {"label":"Local dashboard and synthetic replay","status":"experimental","requirement":"Windows Kujo runtime and private state directory"},
+            {"label":"Native workstation collection","status":"unsupported","requirement":"Windows native adapters and collector qualification"}
+        ]}
+    }
     result := run_native_poll("capabilities",{"inherit_env":false,"timeout_ms":1000,"max_output_bytes":512})
     out := {"platform":"unknown","architecture":"unknown","native_adapter":result["status"],"features":[]}
     if result["status"]!="ready" {
