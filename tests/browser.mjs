@@ -437,6 +437,7 @@ dashboard: try {
   await evaluate('document.getElementById("review").close()');
   await evaluate('document.querySelector("#alert-history summary").click()');
   await until(() => evaluate('document.getElementById("alert-history-list").textContent.includes("available in app")'));
+  await until(() => evaluate('document.getElementById("alert-history-list").textContent.includes("Webhook delivered · 1 attempt")'));
   await evaluate('const until = document.getElementById("until"); const cutoff = new Date(1780000700 * 1000); until.value = new Date(cutoff.getTime() - cutoff.getTimezoneOffset() * 60000).toISOString().slice(0, 19); until.dispatchEvent(new Event("change"));');
   await until(() => evaluate('document.getElementById("alert-panel").hidden && document.getElementById("findings").textContent.includes("Review activity after the playback cutoff")'));
   await until(() => evaluate('document.getElementById("alert-history-list").textContent.includes("No alert events in this view.")'));

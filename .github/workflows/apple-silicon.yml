@@ -14,6 +14,8 @@ on:
       - 'tests/desktop.py'
       - 'tests/backup_recovery.py'
       - 'tests/alert_webhook.py'
+      - 'tests/browser.mjs'
+      - 'tests/check.py'
       - 'tests/maintenance.py'
       - 'tests/macos_sensor_service.py'
       - 'tests/sensors.py'
@@ -49,6 +51,10 @@ jobs:
           python3 tests/maintenance.py
           python3 tests/backup_recovery.py
           python3 tests/alert_webhook.py
+      - name: Qualify dashboard history in Chromium
+        run: |
+          ./scripts/build-native
+          OVERWATCH_BROWSER='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' python3 tests/check.py
       - name: Build and qualify the extracted desktop bundle
         run: |
           set -euo pipefail

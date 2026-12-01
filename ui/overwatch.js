@@ -1507,6 +1507,11 @@ function renderAlertHistory(event) {
   const status = event.reason ? event.reason.replaceAll("-", " ") : "available in app";
   node.append(element("strong", `${names[event.module]} · ${event.event}`),
     element("span", `${time(event.recorded_at)} · ${alertPriorities[event.priority]} · ${status}`));
+  if (event.webhook_status) {
+    const attempts = event.webhook_attempts;
+    const count = attempts ? ` · ${attempts} ${attempts === 1 ? "attempt" : "attempts"}` : "";
+    node.append(element("span", `Webhook ${event.webhook_status}${count}`));
+  }
   if (event.finding_id != null) node.append(element("span", `Finding ${event.finding_id}`));
   return node;
 }
