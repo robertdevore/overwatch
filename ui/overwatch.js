@@ -367,13 +367,15 @@ function appendSnapshotTable(target, labels, rows) {
 }
 
 function renderNetworkRoutes(result, target) {
-  if (result.routes.length === 0) return "No routes reported.";
+  if (result.routes.length === 0) {
+    return result.truncated ? "No routes reported. The snapshot is incomplete." : "No routes reported.";
+  }
   const rows = result.routes.map(route => {
     const destination = route.destination + (route.prefix_length === null ? "" : "/" + route.prefix_length);
     return [destination, route.gateway ?? "—", route.interface ?? "—", route.state, route.scoped ? "Interface" : "General"];
   });
   appendSnapshotTable(target, ["Destination", "Gateway", "Interface", "State", "Scope"], rows);
-  return result.truncated ? "Showing the first 128 routes." : "";
+  return result.truncated ? "Showing a partial routing table." : "";
 }
 
 function renderDNSResolvers(result, target) {
