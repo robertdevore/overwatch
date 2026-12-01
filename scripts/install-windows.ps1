@@ -152,6 +152,9 @@ try {
     }
     Write-Output (Join-Path $target 'Overwatch.exe')
 } finally {
-    if ($stage -and [IO.Directory]::Exists($stage)) { [IO.Directory]::Delete($stage, $true) }
-    $lock.Dispose()
+    try {
+        if ($stage -and [IO.Directory]::Exists($stage)) { [IO.Directory]::Delete($stage, $true) }
+    } finally {
+        $lock.Dispose()
+    }
 }

@@ -30,6 +30,8 @@ def verify(package):
         def cli(*options):
             return run([*powershell, target / "overwatch.ps1", *options])
 
+        overlap = run([*powershell, installer, "-Destination", state / "Overwatch"], expected=False)
+        assert "separate from the private state" in overlap and not state.exists()
         assert Path(install().strip()).samefile(target / "Overwatch.exe")
         assert "already installed" in install(expected=False)
         run([target / "Overwatch.exe", "--smoke"], timeout=52)
