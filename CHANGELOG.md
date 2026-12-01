@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Linux x86-64 and ARM64 archives include a per-user installer with file verification, upgrade and rollback.
 - Increased dashboard control contrast, named the collection module groups, and added a numbered, timestamped radio replay position.
 - The macOS and Windows desktop windows hand keyboard focus to the embedded command center.
 - Windows initializes its database before launching the dashboard and collector together.

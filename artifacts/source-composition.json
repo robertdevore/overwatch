@@ -7,13 +7,13 @@
     "JavaScript": 4303,
     "Kujo": 9864,
     "Objective-C": 936,
-    "POSIX shell": 680,
+    "POSIX shell": 796,
     "PowerShell": 511
   },
   "verification": {
     "JavaScript": 559,
     "Kujo": 1222,
     "POSIX shell": 98,
-    "Python": 4446
+    "Python": 4559
   }
 }

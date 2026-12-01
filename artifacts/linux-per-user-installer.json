@@ -1,0 +1,48 @@
+{
+  "date": "2026-12-01",
+  "baseline_commit": "ad29134ad406267c5b1ab7670e8153a30ceb9c51",
+  "qualification_commit": "6ed24271b2e1b1e49ac97ebb528c52b057ef98aa",
+  "kujo": "1.10.0",
+  "linux": {
+    "host": "GitHub-hosted Ubuntu 24.04 x86-64 and ARM64",
+    "run_id": 46582425052,
+    "checks": [
+      "per-user XDG install into a path containing spaces with a system-only PATH",
+      "bundled Kujo compatibility and installed native adapter capability discovery",
+      "state overlap, invalid checksum, extra file, symlink and competing install rejected",
+      "upgrade retains previous bundle and normal rollback swaps the two versions",
+      "rollback recovers the previous bundle when the current directory is missing",
+      "database and key persist in separate private XDG state",
+      "authenticated installed dashboard returned all 36 synthetic replay records",
+      "archive transport, archive digest, architecture, executable flags and SHA-256 manifest independently verified"
+    ],
+    "archives": {
+      "x64": {
+        "artifact_id": 15455044224,
+        "filename": "Overwatch-linux-x64.tar.gz",
+        "sha256": "60b5d48a730c7c356eb4ede49f009c0d49f5eebdc399461438ff63f5c6035b06",
+        "bytes": 21295633,
+        "transport_digest": "sha256:1cbd3e46505f2c2ed947f24083773054880f323a270c7f5b805da67dfc16f936",
+        "manifest_files": 84
+      },
+      "arm64": {
+        "artifact_id": 15455711168,
+        "filename": "Overwatch-linux-arm64.tar.gz",
+        "sha256": "fa4cda93172ad17c827262c194416eda14df67a8b97b6e64e57a243aeaaae0c5",
+        "bytes": 20504890,
+        "transport_digest": "sha256:3f51440088bf03221ae4d8130b2ee49879cd4602967d63afaefa64a3031db092",
+        "manifest_files": 84
+      }
+    }
+  },
+  "regressions": {
+    "hosted_apple_silicon_run_id": 46582425108,
+    "hosted_apple_silicon": "pass",
+    "spec": "pass"
+  },
+  "fault_injection": {
+    "environment": "GNU coreutils shell simulation on Intel macOS with a stub runtime",
+    "failed_stage_publication_restored_old_application": "pass"
+  },
+  "distribution": "unsigned per-user headless archives"
+}

@@ -83,7 +83,23 @@ Backups include authorized history and the asset registry. Restrict folder acces
 
 On Linux x86-64 or ARM64, install Kujo 1.10.0, a C compiler, Python 3 for qualification, and the SQLite CLI for backup and restore. Run `./scripts/build-native` for a source checkout. Run `./overwatch capabilities` or open **Workstation diagnostics** for the current adapter's support and requirements. [Kujo v1.10.0 releases](https://github.com/kujolang/kujo/releases/tag/v1.10.0)
 
-Run `scripts/package-linux PATH.tar.gz` with the native release runtime on `PATH`. Set `OVERWATCH_PACKAGE_KUJO_NOTICES` to the directory containing the release's `LICENSE` and `THIRD_PARTY_NOTICES.md` when they are stored separately. The archive includes the required Kujo executable and the Linux network adapter. Extract it and run `overwatch-linux/bin/overwatch auth-init`, then `overwatch-linux/bin/overwatch start`. The dashboard binds to loopback. The packaged launcher defaults its private state to `$XDG_STATE_HOME/overwatch` or `$HOME/.local/state/overwatch`.
+Run `scripts/package-linux PATH.tar.gz` with the native release runtime on `PATH`. Set `OVERWATCH_PACKAGE_KUJO_NOTICES` to the directory containing the release's `LICENSE` and `THIRD_PARTY_NOTICES.md` when they are stored separately. The archive includes Kujo and the Linux network adapter. Verify the archive's SHA-256 against its build receipt before extracting it.
+
+Extract the archive for your architecture and run the included installer with your regular user account. It uses GNU coreutils and prints the installed command path. The default application directory is `$XDG_DATA_HOME/overwatch` or `$HOME/.local/share/overwatch`. Pass a destination as an optional argument to choose another directory.
+
+```sh
+./overwatch-linux/install.sh
+app="${XDG_DATA_HOME:-$HOME/.local/share}/overwatch/bin/overwatch"
+"$app" auth-init
+"$app" init
+"$app" start
+```
+
+Open the loopback URL and use the key from the path printed by `auth-init`. Run `"$app" demo` to load the synthetic replay. The packaged launcher keeps private state at `$XDG_STATE_HOME/overwatch` or `$HOME/.local/state/overwatch` by default. You can also run `overwatch-linux/bin/overwatch` directly from the extracted archive.
+
+Stop Overwatch before changing versions. From the new archive, run `./overwatch-linux/install.sh --upgrade` with the same optional destination. Upgrade verifies and stages the bundle, then retains the old application in the sibling directory ending in `.previous`. `./overwatch-linux/install.sh --rollback` restores that copy. Check schema compatibility before rolling back an application after a database migration. Move the previous copy out of the way before the next upgrade. To uninstall, stop Overwatch and remove the application directory and any `.previous` copy you no longer need. Keep the separate state directory to preserve your history and configuration.
+
+If a forced termination leaves the empty `.install-lock` sibling directory, confirm the installer has stopped before removing that directory with `rmdir`. Keep any retained `.overwatch-install.*` directories until you have verified that the current and previous applications are recoverable.
 
 The experimental Linux adapter reads eligible interface names, IPv4 and IPv6 addresses and prefixes, link flags, and 64-bit receive and transmit counters. Counter files are sampled separately and unavailable counters leave throughput unsampled. This adapter reads operating-system metadata without sending probes. The collector also samples host and process CPU, memory, and state filesystem capacity. The Network view also reads the main routing table, default gateways, and the resolver file. Authorized probes require BIND `dig` and iputils `ping` at `/usr/bin/dig` and `/usr/bin/ping`. On Ubuntu, install `bind9-dnsutils` and `iputils-ping`. Echo socket permissions follow the host's iputils and kernel configuration. Wi-Fi, Bluetooth, and radio require further adapter work. [Linux kernel interface statistics](https://docs.kernel.org/networking/statistics.html)
 

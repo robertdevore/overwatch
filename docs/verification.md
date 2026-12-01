@@ -549,3 +549,9 @@ Chromium exposes the Network module as a named group on both dashboard variants.
 The writable Chromium suite passed on Intel macOS. Windows Chromium passed against the read-only dashboard in the checkout and the extracted ZIP. The hosted Apple Silicon desktop and Linux x86-64 and ARM64 regression runs passed. [Windows run](https://github.com/robertdevore/overwatch/actions/runs/46581300437) · [Apple Silicon run](https://github.com/robertdevore/overwatch/actions/runs/46581300527) · [Linux run](https://github.com/robertdevore/overwatch/actions/runs/46581300456)
 
 See the [dashboard control accessibility receipt](../artifacts/dashboard-control-accessibility.json). Manual screen-reader and full-dashboard contrast review remain open.
+
+## Linux per-user installer checkpoint
+
+Hosted Ubuntu x86-64 and ARM64 installed the extracted archives into per-user paths containing spaces, using the bundled runtime on a system-only PATH. The tests rejected a changed file, an extra file, a symlink, a competing installation lock and paths overlapping private state. They staged an upgrade, restored the previous application, recovered a missing current directory, and verified all 36 synthetic records over the installed dashboard's authenticated loopback API. [Linux qualification run](https://github.com/robertdevore/overwatch/actions/runs/46582425052)
+
+A separate GNU shell simulation injected a failure while publishing an upgrade and verified restoration of the old application tree. The downloaded archives matched the transport and package digests, and all manifest entries were independently recalculated. See the [Linux installer receipt](../artifacts/linux-per-user-installer.json).
