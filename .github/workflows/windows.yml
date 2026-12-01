@@ -16,6 +16,7 @@ on:
       - 'scripts/package-windows.ps1'
       - 'src/**'
       - 'tests/windows.py'
+      - 'tests/windows_desktop.py'
       - 'tests/browser.mjs'
       - 'tests/dns_health.py'
       - 'ui/**'
@@ -72,7 +73,9 @@ jobs:
           if (!(Test-Path -LiteralPath $browser -PathType Leaf)) { throw 'Chrome is unavailable.' }
           "OVERWATCH_BROWSER=$browser" >> $env:GITHUB_ENV
       - name: Qualify the Windows source checkout
-        run: python tests/windows.py ./overwatch.ps1
+        run: |
+          python tests/windows.py ./overwatch.ps1
+          python tests/windows_desktop.py ./overwatch.ps1
       - name: Package and qualify the Windows archive
         run: |
           $archive = Join-Path $env:RUNNER_TEMP 'Overwatch-windows-x64.zip'
@@ -81,6 +84,7 @@ jobs:
           Expand-Archive -LiteralPath $archive -DestinationPath $extract
           $env:PATH = ($env:PATH.Split(';') | Where-Object { $_ -ne (Split-Path -Parent $env:OVERWATCH_WINDOWS_KUJO) }) -join ';'
           python tests/windows.py (Join-Path $extract 'overwatch-windows/overwatch.ps1')
+          python tests/windows_desktop.py (Join-Path $extract 'overwatch-windows/overwatch.ps1')
           Get-FileHash -LiteralPath $archive -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

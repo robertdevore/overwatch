@@ -91,10 +91,33 @@ int wmain(int argc, wchar_t **argv)
         fputws(L"Run overwatch.ps1 start to start the Windows supervisor.\n", stderr);
         return 1;
     }
-    stop_event = CreateEventW(NULL, TRUE, FALSE, NULL);
-    if (!stop_event || !SetConsoleCtrlHandler(console_stop, TRUE)) {
+    wchar_t desktop_name[64];
+    DWORD desktop_length = GetEnvironmentVariableW(L"OVERWATCH_DESKTOP_STOP_EVENT", desktop_name, ARRAYSIZE(desktop_name));
+    BOOL desktop = desktop_length != 0;
+    if (desktop_length >= ARRAYSIZE(desktop_name)) {
+        fputws(L"Overwatch: invalid desktop stop event.\n", stderr);
+        return 1;
+    }
+    stop_event = desktop ? OpenEventW(SYNCHRONIZE, FALSE, desktop_name) : CreateEventW(NULL, TRUE, FALSE, NULL);
+    if (!stop_event || (!desktop && !SetConsoleCtrlHandler(console_stop, TRUE))) {
         report_error(L"initializing console shutdown");
         return 1;
+    }
+    HANDLE desktop_parent = NULL;
+    if (desktop) {
+        wchar_t parent_text[11];
+        DWORD length = GetEnvironmentVariableW(L"OVERWATCH_DESKTOP_PARENT", parent_text, ARRAYSIZE(parent_text));
+        if (length == 0 || length >= ARRAYSIZE(parent_text) || wcsspn(parent_text, L"0123456789") != length) {
+            fputws(L"Overwatch: invalid desktop process ID.\n", stderr);
+            return 1;
+        }
+        desktop_parent = OpenProcess(SYNCHRONIZE, FALSE, wcstoul(parent_text, NULL, 10));
+        if (!desktop_parent ||
+            !SetEnvironmentVariableW(L"OVERWATCH_DESKTOP_STOP_EVENT", NULL) ||
+            !SetEnvironmentVariableW(L"OVERWATCH_DESKTOP_PARENT", NULL)) {
+            report_error(L"connecting to the desktop host");
+            return 1;
+        }
     }
     HANDLE job = CreateJobObjectW(NULL, NULL);
     JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits = {0};
@@ -119,15 +142,20 @@ int wmain(int argc, wchar_t **argv)
     if (!dashboard) {
         goto cleanup;
     }
+    if (desktop && !SetEnvironmentVariableW(L"OVERWATCH_DESKTOP_KEY", NULL)) {
+        report_error(L"clearing the desktop key before starting the collector");
+        goto cleanup;
+    }
     collector = start_child(job, argv[1], argv[4]);
     if (!collector) {
         goto cleanup;
     }
 
-    HANDLE watched[] = {stop_event, dashboard, collector};
+    HANDLE watched[] = {stop_event, dashboard, collector, desktop_parent};
     for (;;) {
-        DWORD result = WaitForMultipleObjects(3, watched, FALSE, external_length > 1 ? 200 : INFINITE);
+        DWORD result = WaitForMultipleObjects(desktop ? 4 : 3, watched, FALSE, external_length > 1 ? 200 : INFINITE);
         if (result == WAIT_OBJECT_0 ||
+            (desktop && result == WAIT_OBJECT_0 + 3) ||
             (result == WAIT_TIMEOUT && GetFileAttributesW(external_stop) != INVALID_FILE_ATTRIBUTES)) {
             status = stop_collector(collector, argv[2]) ? 0 : 1;
             break;
@@ -157,6 +185,10 @@ cleanup:
     if (collector) {
         WaitForSingleObject(collector, 5000);
         CloseHandle(collector);
+    }
+    if (desktop) {
+        CloseHandle(desktop_parent);
+        CloseHandle(stop_event);
     }
     return status;
 }

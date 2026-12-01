@@ -19,11 +19,29 @@ if ($command -eq 'help') {
     'availability | availability icmp SERIES COUNT RANK | availability-disable icmp SERIES'
     exit 0
 }
-if ($command -notin (@('auth-init', 'start', 'dashboard', 'collect') + $cliCommands)) {
+if ($command -notin (@('auth-init', 'start', 'dashboard', 'collect', 'desktop-session') + $cliCommands)) {
     throw 'Run .\overwatch.ps1 help for the Windows preview commands.'
 }
-if ($command -in @('auth-init', 'start', 'dashboard') -and $args.Count -ne 1) {
+if ($command -in @('auth-init', 'start', 'dashboard', 'desktop-session') -and $args.Count -ne 1) {
     throw "$command takes no arguments."
+}
+
+$desktopSession = $command -eq 'desktop-session'
+$desktopKey = $null
+$desktopStop = $null
+$desktopParent = $null
+if ($desktopSession) {
+    if ($env:OVERWATCH_DESKTOP_KEY -cnotmatch '^[a-f0-9]{64}$' -or
+        $env:OVERWATCH_DESKTOP_STOP_EVENT -cnotmatch '^Local\\Overwatch-[a-f0-9]{32}$' -or
+        $env:OVERWATCH_DESKTOP_PARENT -notmatch '^[1-9][0-9]{0,9}$' -or
+        [ulong]$env:OVERWATCH_DESKTOP_PARENT -gt [uint32]::MaxValue -or
+        $env:OVERWATCH_PORT -notmatch '^[0-9]{4,5}$' -or
+        [int]$env:OVERWATCH_PORT -lt 1024 -or [int]$env:OVERWATCH_PORT -gt 65535) {
+        throw 'The desktop host must supply a private session key, loopback port, stop event, and process ID.'
+    }
+    $desktopKey = $env:OVERWATCH_DESKTOP_KEY
+    $desktopStop = $env:OVERWATCH_DESKTOP_STOP_EVENT
+    $desktopParent = $env:OVERWATCH_DESKTOP_PARENT
 }
 
 if ($command -eq 'collect' -and ($args.Count -gt 2 -or ($args.Count -eq 2 -and $args[1] -cne 'once'))) {
@@ -124,11 +142,11 @@ if ($command -eq 'auth-init') {
 }
 
 $boot = $null
-if ($command -in @('start', 'dashboard')) {
-    if (!(Test-Path -LiteralPath $key -PathType Leaf)) { throw 'Run .\overwatch.ps1 auth-init first.' }
+if ($command -in @('start', 'dashboard', 'desktop-session')) {
+    if (!$desktopSession -and !(Test-Path -LiteralPath $key -PathType Leaf)) { throw 'Run .\overwatch.ps1 auth-init first.' }
     $null = Initialize-PrivateDirectory (Join-Path $state 'request-spool')
 }
-if ($command -in @('start', 'collect')) {
+if ($command -in @('start', 'collect', 'desktop-session')) {
     try {
         $system = Get-CimInstance -ClassName Win32_OperatingSystem -Property LastBootUpTime -OperationTimeoutSec 3
         $boot = $system.LastBootUpTime.ToUniversalTime().Ticks.ToString([Globalization.CultureInfo]::InvariantCulture)
@@ -140,11 +158,14 @@ $settings = @{
     OVERWATCH_NATIVE_BOOT = $boot
     OVERWATCH_STATE = $state
     OVERWATCH_NATIVE_PLATFORM = 'windows-x64-preview'
-    OVERWATCH_DESKTOP_KEY = $null
+    OVERWATCH_DESKTOP_KEY = $desktopKey
+    OVERWATCH_DESKTOP_STOP_EVENT = $desktopStop
+    OVERWATCH_DESKTOP_PARENT = $desktopParent
     KUJO_MODULE_PATH = $project
     KUJO_HTTP_SERVER_MAX_IN_FLIGHT = '8'
     KUJO_HTTP_SERVER_READ_TIMEOUT_MS = '2500'
 }
+if ($desktopSession) { $settings['OVERWATCH_STOP_FILE'] = $null }
 $previous = @{}
 foreach ($name in $settings.Keys) {
     $previous[$name] = [Environment]::GetEnvironmentVariable($name)
@@ -156,7 +177,7 @@ try {
     $dashboardArguments = @('run', '--scheduler-no-timeout') + $permissions +
         @('--allow-fs-write', '--allow-fs-delete', '--allow-net-server', 'src/server.kujo', '--')
     $collectorArguments = @('run', '--scheduler-no-timeout') + $permissions + @('src/collector.kujo', '--')
-    if ($command -eq 'start') {
+    if ($command -in @('start', 'desktop-session')) {
         $supervisor = Join-Path $project '.build/supervisor.exe'
         if (!(Test-Path -LiteralPath $supervisor -PathType Leaf)) { throw 'Run scripts/build-windows.ps1 first.' }
         $stop = Join-Path $state ".collector-$([Guid]::NewGuid().ToString('N')).stop"
