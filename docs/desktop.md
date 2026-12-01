@@ -1,4 +1,4 @@
-# Install Overwatch on macOS
+# Install Overwatch desktop
 
 ## Build and install
 
@@ -44,3 +44,13 @@ Move the application bundle to Trash to uninstall it. State and backups are sepa
 Run `python3 tests/desktop.py` after building. It verifies the code seal, uses the bundled CLI with system-only PATH, opens the authenticated synthetic replay through AppKit and WebKit, and checks service cleanup. Add `--install` to exercise copying and preserving an older installation in isolated temporary state. A logged-in macOS session is required for the WebKit test.
 
 Kennel can handle deterministic source and registry packages. The inspected Kennel workflow does not assemble native macOS bundles, embed a WebKit host, or sign Apple code. Overwatch uses a local platform build script for this native distribution step.
+
+## Windows x64 desktop preview
+
+Extract the Windows x64 desktop ZIP to a local folder and open `Overwatch.exe`. The ZIP bundles Kujo and the workstation adapter. Install PowerShell 7.2 or newer in the standard x64 location and the Microsoft Edge WebView2 Runtime before opening the app. [WebView2 Runtime distribution](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution)
+
+The window opens a private, read-only command center and starts the collector. Configure Network collection and health probes through `overwatch.ps1` from the extracted folder. State is stored in `%LOCALAPPDATA%\Overwatch` by default. Close Overwatch to stop its services. If you lock the command center, close and reopen the window to create a fresh session. [Windows PowerShell commands](operations.md#windows-headless-preview)
+
+For a source build, install the Visual Studio x64 C++ tools and Windows SDK, and put Kujo 1.10.0 on `PATH`. Run `scripts/build-windows.ps1 -Desktop`, then open `.build/Overwatch.exe`. For a distributable ZIP, run `scripts/package-windows.ps1 -Desktop` with a new destination, the Kujo executable and its release notices. The build verifies the pinned WebView2 SDK before linking its loader and includes the Microsoft notices. [WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4370.26)
+
+To remove the application, close it and remove the extracted application folder. Keep the private state directory if you want to preserve settings and measurements for a later installation. The preview ZIP is unsigned.

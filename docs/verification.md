@@ -504,4 +504,10 @@ The Intel macOS integration suite and writable Chromium flow passed. See the [da
 
 Hosted Windows x64 qualified the private service session from the checkout and extracted ZIP. A windowless host supplied the loopback port and ephemeral key. The test verified the challenge proof, authorized reads, old-key rejection, and cooperative teardown when the host signaled its event or exited. The service released its listener and left the ordinary dashboard key file uncreated. [Windows qualification run](https://github.com/robertdevore/overwatch/actions/runs/46575407079)
 
-The native Windows application window is still pending. See the [desktop session receipt](../artifacts/windows-desktop-session.json).
+See the [desktop session receipt](../artifacts/windows-desktop-session.json). The native window is qualified separately below.
+
+## Windows native WebView2 checkpoint
+
+Hosted Windows Server 2025 x64 opened the native window from the source build and packaged ZIP. WebView2 rendered the command center and completed private dashboard authentication, and closing the window stopped the collector. The test supplied a browser-folder environment override and verified normal launch through the installed runtime. The checked Windows ZIP includes the native x64 GUI executable, the Kujo runtime, the workstation adapter, the supervisor, and the WebView2 notices. [Windows qualification run](https://github.com/robertdevore/overwatch/actions/runs/46576832701)
+
+See the [Windows desktop receipt](../artifacts/windows-desktop.json). Windows client hardware, signing and a full assistive-technology review remain open.

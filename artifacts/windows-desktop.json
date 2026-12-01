@@ -1,0 +1,42 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "774e3f89ff47d59dacd96ca7d4d472c91413c684",
+  "qualification_commit": "db644cf9a43960d7c58985bad1dce8afa3ee31d5",
+  "kujo": "1.10.0",
+  "schema": 32,
+  "webview2_sdk": {
+    "version": "1.0.4370.26",
+    "sha256": "1c0dacac84b70109b3fd42f90c53a0ba942abc3a87590d7a4e0ccd86e4a06cf4",
+    "browser_runtime": "installed Microsoft Edge WebView2 Runtime"
+  },
+  "windows": {
+    "host": "GitHub-hosted Windows Server 2025 x64",
+    "run_id": 46576832701,
+    "checks": [
+      "source and extracted ZIP create and render a native GetMessage/WebView2 window",
+      "actual read-only command center unlocks through the authenticated loopback session",
+      "caller-supplied WebView2 runtime-folder override is ignored",
+      "closing the window shuts down the collector cooperatively and leaves no dashboard-key file",
+      "headless Chromium, DNS, ICMP, resource and supervisor checks pass",
+      "transport and package checksums, native x64 headers, GUI subsystem and Microsoft notices"
+    ],
+    "unverified": [
+      "Windows client hardware, code signing, and assistive-technology review"
+    ],
+    "archive": {
+      "artifact_id": 15452912012,
+      "filename": "Overwatch-windows-x64.zip",
+      "sha256": "ee499d003906b27dc581255da07ab5c50b0cbdb29229737daceb55a7ac17076d",
+      "bytes": 21931168,
+      "transport_digest": "sha256:910c1b96c7185be1e42d5bee6527baa658004414a97fa3961d3ad0ef150a8130",
+      "local_filename": "Overwatch-windows-x64-desktop.zip"
+    }
+  },
+  "regression": {
+    "apple_silicon_run_id": 46576832718,
+    "apple_silicon_verdict": "pass",
+    "linux_run_id": 46576832715,
+    "linux_verdict": "pass for x64 and ARM64",
+    "spec": "pass"
+  }
+}

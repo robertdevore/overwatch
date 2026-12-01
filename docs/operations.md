@@ -113,6 +113,6 @@ Run `.\overwatch.ps1 icmp-health authorize TARGET_IP REQUESTS` for one authorize
 
 Run `.\overwatch.ps1 dns-health authorize RESOLVER_IP PORT ABSOLUTE_NAME A` to measure one authorized DNS resolver. Use `AAAA` for an IPv6 address answer. Enter a name ending in a dot. The enabled Network module sets the interval. Use `.\overwatch.ps1 dns-health` to read the latest result and `.\overwatch.ps1 dns-health disable` to stop the probe.
 
-Windows wireless collection and native desktop packaging remain open.
+The optional [Windows desktop package](desktop.md#windows-x64-desktop-preview) opens the same command center in a native window. Windows wireless collection remains open.
 
 To build the ZIP, compile the adapter and supervisor with `scripts/build-windows.ps1`, then run `scripts/package-windows.ps1` with a new ZIP path, the Kujo executable and the directory containing its release notices.

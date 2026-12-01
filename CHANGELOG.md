@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Windows x64 can open the read-only command center in a native WebView2 window.
+
 - The Windows dashboard shows read-only settings and probe results, with a PowerShell notice for Network configuration.
 - Windows x64 can measure DNS resolution state and response time for one explicitly authorized resolver, port, name and record type.
 - Windows x64 can measure ICMP latency and loss for one explicitly authorized target and configure interruption alerts through the CLI.
