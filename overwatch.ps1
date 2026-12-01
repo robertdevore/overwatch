@@ -161,7 +161,7 @@ $settings = @{
     OVERWATCH_NATIVE_BOOT = $boot
     OVERWATCH_STATE = $state
     OVERWATCH_NATIVE_PLATFORM = 'windows-x64-preview'
-    OVERWATCH_DESKTOP_KEY = $desktopKey
+    OVERWATCH_DESKTOP_KEY = $null
     OVERWATCH_DESKTOP_STOP_EVENT = $desktopStop
     OVERWATCH_DESKTOP_PARENT = $desktopParent
     KUJO_MODULE_PATH = $project
@@ -183,6 +183,10 @@ try {
     if ($command -in @('start', 'desktop-session')) {
         $supervisor = Join-Path $project '.build/supervisor.exe'
         if (!(Test-Path -LiteralPath $supervisor -PathType Leaf)) { throw 'Run scripts/build-windows.ps1 first.' }
+        # Set up WAL and finish migrations before the two children open the database.
+        & $runtime run @permissions src/cli.kujo -- init | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw 'Could not initialize Overwatch storage before starting the services.' }
+        if ($desktopSession) { $env:OVERWATCH_DESKTOP_KEY = $desktopKey }
         $stop = Join-Path $state ".collector-$([Guid]::NewGuid().ToString('N')).stop"
         & $supervisor $runtime $stop ($dashboardArguments -join ' ') ($collectorArguments -join ' ')
     } elseif ($command -eq 'dashboard') {

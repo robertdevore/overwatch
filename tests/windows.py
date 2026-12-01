@@ -416,6 +416,13 @@ def verify(launcher):
         wait_until(listener_closed)
         assert not list(state.glob(".collector-*.stop"))
         print("Windows supervisor stopped the dashboard after a collector configuration failure")
+
+        stopped_before = stop_count()
+        failure, errors = cli("start", success=False, settings=dict(env, OVERWATCH_DB_MAX_PAGES="1"))
+        assert "Could not initialize Overwatch storage before starting the services." in failure + errors
+        assert stop_count() == stopped_before and listener_closed()
+        assert not list(state.glob(".collector-*.stop"))
+        print("Windows storage preflight rejected invalid settings before launching the services")
     print("Overwatch Windows headless CLI, private state, and dashboard checks passed")
 
 
