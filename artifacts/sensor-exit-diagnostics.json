@@ -1,0 +1,27 @@
+{
+  "date": "2026-12-01",
+  "qualification_commit": "69a35e7bb91df4ed1cb85fbdf2a259f98ed65c03",
+  "scope": "macOS and Linux sensor supervision and mixed-workload diagnostics",
+  "checks": {
+    "forced_temporary_file_error": "ENOSPC",
+    "supervisor_exit_status": 1,
+    "preserved_sensor_exit_status": 71,
+    "log_tail_limit_bytes": 4096,
+    "credential_path_in_output": false,
+    "bounded_supervised_recovery": "passed",
+    "sensor_integration": "passed",
+    "spec_validation": "passed",
+    "core_api_integration": "passed"
+  },
+  "intel_macos_workload_smoke": {
+    "duration_seconds": 90.004,
+    "probe_requests": 108,
+    "restored_observations_verified": 76,
+    "warning_codes": []
+  },
+  "hosted_runs": {
+    "apple_silicon": 46622080899,
+    "linux_x64_and_arm64": 46622081076
+  },
+  "prior_48_hour_failure_cause": "undetermined"
+}
