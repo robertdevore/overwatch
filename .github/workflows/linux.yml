@@ -64,6 +64,7 @@ jobs:
           python3 tests/dns_health.py
           sudo unshare --net sh tests/linux_icmp_namespace.sh "$PATH" ./overwatch
           sudo unshare --mount --net --propagation private sh tests/linux_network_link.sh "$PATH" ./overwatch
+          sudo unshare --net python3 tests/linux_sensor_link.py "$PATH" ./overwatch
           xvfb-run -a /usr/bin/python3 tests/linux_desktop.py ./overwatch /usr/bin/python3 desktop/linux.py
       - name: Package and qualify the Linux archive
         run: |
@@ -79,6 +80,7 @@ jobs:
           python3 tests/dns_health.py "$RUNNER_TEMP/overwatch-linux/bin/overwatch"
           sudo unshare --net sh tests/linux_icmp_namespace.sh /usr/bin:/bin:/usr/sbin:/sbin "$RUNNER_TEMP/overwatch-linux/bin/overwatch"
           sudo unshare --mount --net --propagation private sh tests/linux_network_link.sh /usr/bin:/bin:/usr/sbin:/sbin "$RUNNER_TEMP/overwatch-linux/bin/overwatch"
+          sudo unshare --net python3 tests/linux_sensor_link.py /usr/bin:/bin:/usr/sbin:/sbin "$installed/bin/overwatch"
           sha256sum "$archive"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

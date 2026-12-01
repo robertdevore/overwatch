@@ -2,6 +2,7 @@ from src.store import failed
 from src.observations import valid_identifier, valid_record
 from src.sensors import valid_modules, valid_token
 from src.sensor_wire import read_frame, send_frame
+from src.platform_capabilities import read_platform_capabilities
 
 func abort(message) {
     print(message)
@@ -23,6 +24,14 @@ interval := to_int(argv[7])
 if !valid_identifier(id) || !valid_identifier(host) || failed(port) || port<1024 || port>65535 || failed(trust) || len(trust)==0 || len(trust)>1048576 || !valid_token(pin) || failed(secret) || !valid_token(trim(secret)) || !valid_modules(modules) || failed(interval) || interval<15 || interval>120 {
     abort("Invalid sensor configuration")
 }
+platform := read_platform_capabilities()
+if platform["native_adapter"]!="ready" || !contains(["macos","linux"],platform["platform"]) {
+    abort("A supported native sensor adapter is required")
+}
+if platform["platform"]=="linux" && modules!=["network"] {
+    abort("The Linux sensor adapter supports only the network module")
+}
+adapter_name := platform["platform"]+"-host-v1"
 token := trim(secret)
 db := db_connect("sqlite",env("OVERWATCH_STATE")+"/sensor-outbox.sqlite")
 if failed(db) {
@@ -58,7 +67,7 @@ func enqueue(db,rows) {
         db_rollback(db)
         return false
     }
-    payload := to_json({"adapter":"macos-host-v1","software":"overwatch-0.1.0","modules":modules,"queue_depth":depth[0]["count"]+1,"observations":rows})
+    payload := to_json({"adapter":adapter_name,"software":"overwatch-0.1.0","modules":modules,"queue_depth":depth[0]["count"]+1,"observations":rows})
     if failed(db_execute(db,"INSERT INTO outbox(seq,payload) VALUES(?,?)",[next[0]["next_sequence"],payload])) || failed(db_execute(db,"UPDATE identity SET next_sequence=next_sequence+1 WHERE slot=1",[])) || failed(db_commit(db)) {
         db_rollback(db)
         return false
