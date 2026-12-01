@@ -80,6 +80,23 @@ export func list_sensors(db) {
     return output
 }
 
+export func sensor_diagnostics(db) {
+    rows := list_sensors(db)
+    if failed(rows) {
+        return {"error":"sensor-diagnostics-unavailable"}
+    }
+    counts := {"enrolled":0,"online":0,"offline":0,"revoked":0}
+    sensors := []
+    for row in rows {
+        status := row["status"]
+        counts[status] = counts[status]+1
+        sensors = append(sensors,{"id":row["id"],"status":status,"last_seen":row["last_seen"],
+            "clock_offset_seconds":row["clock_offset"],"reported_queue_depth":row["queue_depth"],
+            "good_rows":row["good_rows"],"limited_rows":row["limited_rows"]})
+    }
+    return {"schema":"overwatch.sensor-diagnostics/v1","generated_at":to_int(now()),"counts":counts,"sensors":sensors}
+}
+
 func rejected(db,status) {
     db_rollback(db)
     return {"version":1,"status":status}

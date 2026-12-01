@@ -91,7 +91,7 @@ Require the dashboard key on every route.
 | GET | `/api/v1/report-types` | Report identifier, title, standard interval and coverage family |
 | GET | `/api/v1/reports` | `kind`, `source`, `since`, exclusive `until`, and optional `format` |
 | GET | `/api/v1/jobs` | Workflow definitions, execution scope and status. Supply `name` for recent run history. |
-| GET | `/api/v1/job-result` | Completed run `id` and optional `format`. Verification, backup, compaction, and retention results use JSON only. |
+| GET | `/api/v1/job-result` | Completed run `id` and optional `format`. Verification, backup, compaction, retention, and sensor diagnostic results use JSON only. |
 
 See [reports and local workflows](reporting.md) for report coverage, formats, schedule controls and result retention.
 

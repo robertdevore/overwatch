@@ -454,6 +454,12 @@ dashboard: try {
   assert.match(await evaluate('document.getElementById("report-status").textContent'), /Viewing run \d+ of verify-workstation/);
   assert.equal(await evaluate('document.activeElement.id'), "report-preview");
   assert.equal(await evaluate('document.getElementById("export-report").disabled'), true);
+  await evaluate('document.querySelector("#job-list [data-workflow=fixture-sensor-health] summary").click()');
+  await until(() => evaluate('!!document.querySelector("#job-list [data-workflow=fixture-sensor-health] [data-run-status=completed] button")'));
+  await evaluate('document.querySelector("#job-list [data-workflow=fixture-sensor-health] [data-run-status=completed] button").click()');
+  await until(() => evaluate('document.getElementById("report-preview").textContent.includes("overwatch.sensor-diagnostics/v1")'));
+  assert.match(await evaluate('document.getElementById("report-preview").textContent'), /fixture-sensor/);
+  assert.equal(await evaluate('document.getElementById("export-report").disabled'), true);
   await evaluate('document.querySelector("#job-list [data-workflow=fixture-brief] summary").click()');
   await until(() => evaluate('!!document.querySelector("#job-list [data-workflow=fixture-brief] [data-run-status=completed] button")'));
   await evaluate('document.querySelector("#job-list [data-workflow=fixture-brief] [data-run-status=completed] button").click()');

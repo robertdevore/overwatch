@@ -39,6 +39,18 @@ Provide the new credential to the agent before restarting it after rotation. To 
 
 Choose **Enrolled sensors** and open a sensor to see its authorized scope, current contact state, reported modules, software, adapter version, clock offset, queue depth, and cumulative measurement quality. The disclosure shows up to six of that sensor's latest retained observations. Use **Inspect evidence** on a reading to open its original normalized record and digest. Use **Refresh observations** to update the list while the disclosure stays open. [Dashboard inspection verification](../artifacts/sensor-dashboard-inspection.json)
 
+## Schedule sensor diagnostics
+
+```sh
+./overwatch schedule sensor-health sensor-diagnostics 60
+./overwatch job-runs sensor-health
+./overwatch job-result RUN_ID
+```
+
+The owner can schedule a snapshot of retained receiver data every 5 minutes to 30 days. Each `overwatch.sensor-diagnostics/v1` receipt counts enrolled, online, offline, and revoked sensors. Per-sensor fields include the enrollment ID, last authenticated contact, reported clock offset and backlog, and accepted good and limited reading counts. A sensor with no authenticated contact has no last-seen time or reported backlog. The online and offline states use the same 180-second freshness window as the sensor registry.
+
+The workflow reads the local registry and writes its result to private workflow history. The receipt fields above are the complete per-sensor record. Open a completed run under **Reports and workflows** in the authenticated dashboard or read the JSON receipt with the CLI.
+
 ## Install macOS sensor and receiver LaunchAgents
 
 Use a logged-in macOS session and an installed [Overwatch.app](desktop.md). After enrolling the sensor in the receiver's state directory, use the bundled `sensor-service` helper to create the LaunchAgents and bootstrap them in your GUI session. [Apple LaunchAgents](https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPSystemStartup/Chapters/CreatingLaunchdJobs.html)

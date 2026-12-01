@@ -3,9 +3,14 @@ from src.workstation_settings import read_numeric_setting
 from src.observations import valid_identifier, verify_record
 from src.reporting import report_definition, generate_report
 from src.backups import valid_backup_receipt
+from src.sensors import sensor_diagnostics
+
+const result_schemas = {"report":"overwatch.report/v1","verify":"overwatch.verification/v1",
+    "backup":"overwatch.backup/v1","compact":"overwatch.compaction/v1","retain":"overwatch.retention/v1",
+    "sensor-diagnostics":"overwatch.sensor-diagnostics/v1"}
 
 export func schedule_job(db,name,kind,report,source,minutes) {
-    if !valid_identifier(name) || !contains(["report","verify","backup","compact","retain"],kind) || !contains(["local","synthetic","sensor"],source) || type(minutes)!="int" || minutes<5 || minutes>43200 {
+    if !valid_identifier(name) || has_key(result_schemas,kind)==0 || !contains(["local","synthetic","sensor"],source) || type(minutes)!="int" || minutes<5 || minutes>43200 {
         return "invalid"
     }
     if (kind=="report" && len(report_definition(report))==0) || (kind!="report" && (source!="local" || report!="")) || (contains(["backup","compact","retain"],kind) && minutes<60) {
@@ -36,7 +41,7 @@ export func job_enabled(db,name,enabled) {
 }
 
 export func jobs(db) {
-    return db_query(db,"SELECT j.*,CASE j.kind WHEN 'report' THEN 'Generate a retained-data report' WHEN 'backup' THEN 'Create a checked local SQLite backup' WHEN 'compact' THEN 'Checkpoint and compact local SQLite storage' WHEN 'retain' THEN 'Enforce the configured observation and archive retention policy' ELSE 'Verify the most recent local observation digests' END AS description,'interval' AS trigger_type,'private-state-read-write' AS permission,60 AS lease_seconds,65536 AS result_limit_bytes,CASE WHEN j.kind='backup' THEN 3 END AS max_local_snapshots,(SELECT status FROM job_runs r WHERE r.name=j.name ORDER BY r.id DESC LIMIT 1) AS last_status,(SELECT id FROM job_runs r WHERE r.name=j.name ORDER BY r.id DESC LIMIT 1) AS last_run_id FROM jobs j ORDER BY j.name",[])
+    return db_query(db,"SELECT j.*,CASE j.kind WHEN 'report' THEN 'Generate a retained-data report' WHEN 'backup' THEN 'Create a checked local SQLite backup' WHEN 'compact' THEN 'Checkpoint and compact local SQLite storage' WHEN 'retain' THEN 'Enforce the configured observation and archive retention policy' WHEN 'sensor-diagnostics' THEN 'Record retained contact and delivery health for enrolled sensors' ELSE 'Verify the most recent local observation digests' END AS description,'interval' AS trigger_type,'private-state-read-write' AS permission,60 AS lease_seconds,65536 AS result_limit_bytes,CASE WHEN j.kind='backup' THEN 3 END AS max_local_snapshots,(SELECT status FROM job_runs r WHERE r.name=j.name ORDER BY r.id DESC LIMIT 1) AS last_status,(SELECT id FROM job_runs r WHERE r.name=j.name ORDER BY r.id DESC LIMIT 1) AS last_run_id FROM jobs j ORDER BY j.name",[])
 }
 
 export func job_history(db,name) {
@@ -56,10 +61,11 @@ export func job_result(db,id) {
         return {"error":"result-integrity-mismatch"}
     }
     decoded := parse_json(raw)
-    if type(decoded)!="dict" || has_key(decoded,"schema")==0 || (rows[0]["kind"]=="report" && decoded["schema"]!="overwatch.report/v1") || (rows[0]["kind"]=="verify" && decoded["schema"]!="overwatch.verification/v1") || (rows[0]["kind"]=="backup" && !valid_backup_receipt(decoded)) || (rows[0]["kind"]=="compact" && decoded["schema"]!="overwatch.compaction/v1") || (rows[0]["kind"]=="retain" && decoded["schema"]!="overwatch.retention/v1") {
+    kind := rows[0]["kind"]
+    if has_key(result_schemas,kind)==0 || type(decoded)!="dict" || has_key(decoded,"schema")==0 || decoded["schema"]!=result_schemas[kind] || (kind=="backup" && !valid_backup_receipt(decoded)) {
         return {"error":"result-schema-mismatch"}
     }
-    return {"kind":rows[0]["kind"],"data":decoded}
+    return {"kind":kind,"data":decoded}
 }
 
 func abandon(db) {
@@ -183,6 +189,8 @@ export func run_due_job(db) {
         if type(result)!="dict" {
             result = {"error":"retention-operation-failed"}
         }
+    } else if claim["kind"]=="sensor-diagnostics" {
+        result = sensor_diagnostics(db)
     } else if contains(["backup","compact"],claim["kind"]) {
         result = perform_maintenance(claim["kind"],claim["run_id"])
     } else {

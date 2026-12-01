@@ -22,6 +22,7 @@ on:
       - 'tests/config_validation.py'
       - 'tests/storage_health.py'
       - 'tests/scheduled_retention.py'
+      - 'tests/scheduled_sensor_diagnostics.py'
       - 'tests/workstation_stop.py'
       - 'tests/windows_desktop.py'
       - 'tests/windows_install.py'
@@ -94,6 +95,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/scheduled_retention.py ./overwatch.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/scheduled_sensor_diagnostics.py ./overwatch.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/workstation_stop.py ./overwatch.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/windows.py ./overwatch.ps1
@@ -113,6 +116,8 @@ jobs:
           python tests/storage_health.py (Join-Path $extract 'overwatch-windows/overwatch.ps1')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/scheduled_retention.py (Join-Path $extract 'overwatch-windows/overwatch.ps1')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/scheduled_sensor_diagnostics.py (Join-Path $extract 'overwatch-windows/overwatch.ps1')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/workstation_stop.py (Join-Path $extract 'overwatch-windows/overwatch.ps1')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
