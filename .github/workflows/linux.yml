@@ -85,9 +85,9 @@ jobs:
           command -v readelf
           command -v ip
           command -v unshare
-          if ! command -v sqlite3 || ! test -x /usr/bin/dig || ! test -x /usr/bin/ping || ! command -v iptables; then
+          if ! command -v sqlite3 || ! command -v openssl || ! test -x /usr/bin/dig || ! test -x /usr/bin/ping || ! command -v iptables; then
             sudo apt-get update
-            sudo apt-get install -y --no-install-recommends sqlite3 bind9-dnsutils iputils-ping iptables
+            sudo apt-get install -y --no-install-recommends sqlite3 openssl bind9-dnsutils iputils-ping iptables
           fi
       - name: Prepare the GTK desktop smoke environment
         run: |

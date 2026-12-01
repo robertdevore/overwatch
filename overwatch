@@ -413,6 +413,7 @@ case "${1:-}" in
     auth-init)
         [ "$#" -eq 1 ] || { echo "auth-init takes no arguments" >&2; exit 1; }
         [ ! -e "$OVERWATCH_STATE/dashboard-key" ] || { echo "Dashboard key already exists" >&2; exit 1; }
+        command -v openssl >/dev/null || { echo "Install the OpenSSL command-line tool to generate a dashboard key" >&2; exit 1; }
         key_tmp=$(mktemp "$OVERWATCH_STATE/.key.XXXXXXXX")
         trap 'rm -f "$key_tmp"' EXIT HUP INT TERM
         openssl rand -hex 32 > "$key_tmp"
