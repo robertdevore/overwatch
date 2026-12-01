@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Linux bundles include a systemd user service installer for enrolled Network sensors.
 - Linux sensor agents advertise their native adapter, enforce Network scope and can deliver buffered observations to an enrolled receiver over private TLS.
 - Linux desktop installations can register Overwatch in the current user's application menu.
 - Linux x86-64 and ARM64 bundles can open the private command center in a GTK desktop window.

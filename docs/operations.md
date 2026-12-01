@@ -99,6 +99,8 @@ Open the loopback URL and use the key from the path printed by `auth-init`. Run 
 
 For a graphical session, close the headless service and launch the [GTK desktop preview](desktop.md#linux-gtk-desktop-preview) from the same bundle.
 
+For an enrolled monitoring host, use the [Linux sensor user service](sensors.md#install-a-linux-sensor-user-service) with its own outbox directory.
+
 Stop Overwatch before changing versions. From the new archive, run `./overwatch-linux/install.sh --upgrade` with the same optional destination. Upgrade verifies and stages the bundle, then retains the old application in the sibling directory ending in `.previous`. `./overwatch-linux/install.sh --rollback` restores that copy. Check schema compatibility before rolling back an application after a database migration. Move the previous copy out of the way before the next upgrade. To uninstall, stop Overwatch, remove its [application menu entry](desktop.md#linux-gtk-desktop-preview) if registered, and remove the application directory and any `.previous` copy you no longer need. Keep the separate state directory to preserve your history and configuration.
 
 If a forced termination leaves the empty `.install-lock` sibling directory, confirm the installer has stopped before removing that directory with `rmdir`. Keep any retained `.overwatch-install.*` directories until you have verified that the current and previous applications are recoverable.

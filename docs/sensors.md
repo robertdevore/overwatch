@@ -35,6 +35,23 @@ New Linux batches identify the adapter as `linux-host-v1`. Previously queued bat
 
 Provide the new credential to the agent before restarting it after rotation. To renew the TLS certificate, supply the approved replacement CA and pin. Agent state is bound to the enrolled ID, receiver host and port, and module selection. Changes to those fields require a distinct queue state and, when necessary, an explicit new sensor enrollment. Status, sample quality counts, heartbeat time, reported queue depth and clock offset are available through the CLI and authenticated dashboard. A sensor is considered offline after 180 seconds without a new accepted envelope.
 
+## Install a Linux sensor user service
+
+After enrollment, run the helper from a stable [Linux application installation](operations.md#linux-headless-preview). A systemd user manager must be available. Use the same receiver identity and owner-only credential as for a foreground agent.
+
+```sh
+bin="${XDG_DATA_HOME:-$HOME/.local/share}/overwatch/bin"
+"$bin/overwatch-sensor-service" bench-one receiver.example.internal 18725 \
+  receiver-ca.pem CERTIFICATE_SHA256 bench-sensor.token 30
+systemctl --user daemon-reload
+systemctl --user enable --now overwatch-sensor-bench-one.service
+systemctl --user status overwatch-sensor-bench-one.service
+```
+
+The helper creates the unit under `$XDG_CONFIG_HOME/systemd/user` or `$HOME/.config/systemd/user` and prints its path. The unit references the credential file. State defaults to `$XDG_STATE_HOME/overwatch-sensors/bench-one` or `$HOME/.local/state/overwatch-sensors/bench-one`. To continue an existing foreground agent, stop it and pass its state directory with `--state`. Stop the service before upgrading the application or changing its credentials.
+
+The agent handles transient reconnects. A credential rejection or pin mismatch leaves the systemd service stopped for review. To uninstall the service or replace its generated configuration, first run `systemctl --user disable --now overwatch-sensor-bench-one.service`. Move the unit out of the user unit directory and run `systemctl --user daemon-reload`. Keep the sensor state directory if you need its queue. [systemd user service behavior](https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html)
+
 ## Wire protocol v1
 
 Transport uses TLS 1.3. Each connection carries one newline-terminated JSON request and one JSON response. A frame is limited to 8,192 bytes and four reads. Send canonical ASCII JSON for protocol identifiers and measurements. Persistent TCP sessions and pipelining are outside this protocol. Bearer credentials are never persisted by the receiver or logged by the protocol handlers.

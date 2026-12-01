@@ -1,0 +1,47 @@
+{
+  "date": "2026-12-01",
+  "baseline_commit": "570632fc2d15f39d81524cab82c1d119feb99d0a",
+  "qualification_commit": "066d1eb0fe2a995cf3becd6c01b879688f26a484",
+  "kujo": "1.10.0",
+  "linux": {
+    "host": "GitHub-hosted Ubuntu 24.04 x86-64 and ARM64",
+    "run_id": 46586328067,
+    "checks": [
+      "generates owner-only service unit in XDG config with a separate sensor outbox",
+      "rejects a world-readable credential and an application-overlapping state path",
+      "repeated identical install is safe and existing conflicting configuration is preserved",
+      "systemd validates the unit and starts the installed agent with literal paths containing metacharacters",
+      "the agent delivers native Network evidence to the local enrolled TLS receiver",
+      "ordinary service stop completes through the supervisor and removes its stop marker",
+      "revocation fails the service without a restart and preserves the pending batch",
+      "both archive manifests, helper executability, and helper bytes verified independently"
+    ],
+    "archives": {
+      "x64": {
+        "artifact_id": 15457496524,
+        "filename": "Overwatch-linux-x64.tar.gz",
+        "sha256": "96e78d0100c36b4de09d1af38fd0732a8d54e413d553eff3ea7499f62af4762f",
+        "bytes": 21304208,
+        "transport_digest": "sha256:08c9b2b4b9ea352ce0da5b3183019ec2a18605e2675410f61c5cb4de5e6d225a",
+        "manifest_files": 88
+      },
+      "arm64": {
+        "artifact_id": 15457411842,
+        "filename": "Overwatch-linux-arm64.tar.gz",
+        "sha256": "c5e8ef55814472aea88709195fe7f6aa2cc5cd71038aeb08adea663e7a937a07",
+        "bytes": 20511472,
+        "transport_digest": "sha256:473f6ee5e0ee1548a4394ce619b6b8fcb046ac696a4ddf29cff72dc0e6ba6be0",
+        "manifest_files": 88
+      }
+    }
+  },
+  "regressions": {
+    "apple_silicon_run_id": 46586328038,
+    "apple_silicon": "pass",
+    "spec": "pass"
+  },
+  "remaining_qualification": [
+    "physical multi-host Linux deployment",
+    "managed sensor services on other platforms"
+  ]
+}

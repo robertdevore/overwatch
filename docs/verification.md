@@ -573,3 +573,9 @@ See the [Linux applications menu receipt](../artifacts/linux-applications-menu.j
 Hosted Ubuntu x86-64 and ARM64 ran the sensor agent and receiver as a regular user in separate network namespaces joined by a private IPv4 link. The agent sampled native interface state while the receiver was unavailable and kept sequence 1 queued. A mismatched certificate fingerprint left the queued payload intact. The approved TLS session delivered the observation under the enrolled sensor ID, reported `linux-host-v1`, and cleared the queue only after acknowledgement. [Linux sensor qualification](https://github.com/robertdevore/overwatch/actions/runs/46585295789)
 
 Revocation denied the next batch and retained the pending data for inspection. The receiver verified the stored evidence. Both the checkout and the installed archive ran the fixture. The Intel macOS native sensor suite also passed. See the [Linux sensor transport receipt](../artifacts/linux-sensor-transport.json). Physical multi-host deployment remains open.
+
+## Linux sensor user service checkpoint
+
+Hosted Ubuntu x86-64 and ARM64 validated the generated service with `systemd-analyze --user verify`. The systemd user manager started the installed agent with credential and state paths containing spaces and shell metacharacters. The agent delivered a native Network observation to the local TLS receiver. An ordinary stop completed through the cooperative supervisor and cleared its stop marker. A revoked enrollment caused the restarted service to fail without automatically restarting, with the pending batch retained. [Linux service qualification](https://github.com/robertdevore/overwatch/actions/runs/46586328067)
+
+See the [Linux sensor user service receipt](../artifacts/linux-sensor-user-service.json). The qualification used disposable hosted user managers and a local receiver.
