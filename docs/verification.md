@@ -585,3 +585,9 @@ See the [Linux sensor user service receipt](../artifacts/linux-sensor-user-servi
 Hosted Ubuntu x86-64 and ARM64 generated a receiver unit and a sensor unit from the installed bundle, then started both through the systemd user manager. The receiver helper rejected wildcard and nonprivate binds and permissive TLS key modes. The approved loopback receiver accepted native Network evidence from the managed agent. Stopping the receiver released its listener, and restarting it preserved the verified evidence in the same database. The managed agent continued to honor credential revocation. [Linux receiver service qualification](https://github.com/robertdevore/overwatch/actions/runs/46587097044)
 
 See the [Linux receiver service receipt](../artifacts/linux-receiver-user-service.json). Separate physical hosts remain unqualified.
+
+## Windows TLS sensor checkpoint
+
+Hosted Windows Server 2025 x64 ran both the enrolled Network sender and TLS receiver from the checkout and the extracted archive. The PowerShell launcher created a distinct owner-only token, rejected a permissive token file and rejected a wildcard receiver bind. The Windows native adapter queued a Network reading with `windows-host-v1` provenance while offline. A wrong pin left the payload intact. The pinned TLS session delivered it to the receiver, and the continuous agent exited cooperatively when its stop file appeared. [Windows sensor qualification](https://github.com/robertdevore/overwatch/actions/runs/46588033152)
+
+The receiver verified the retained evidence and denied a new batch after revocation. The transport ran over IPv4 loopback. See the [Windows sensor receipt](../artifacts/windows-tls-sensors.json). Physical Windows client and multi-host deployment remain open.

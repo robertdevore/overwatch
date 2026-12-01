@@ -4,7 +4,7 @@ The sensor receiver is an opt-in process separate from the HTTP dashboard. It li
 
 ## Enroll and connect
 
-Generate distinct owner-only credentials for each authorized device and transfer them through an approved secure channel. Sensor agents use the native workstation adapter. On Linux x86-64 and ARM64, use the installed `bin/overwatch` command for both the receiver and the Network sensor agent. [Linux installation](operations.md#linux-headless-preview)
+Generate distinct owner-only credentials for each authorized device and transfer them through an approved secure channel. Sensor agents use the native workstation adapter. On Linux x86-64 and ARM64, use the installed `bin/overwatch` command for both the receiver and the Network sensor agent. Windows x64 uses `overwatch.ps1`. [Linux installation](operations.md#linux-headless-preview) · [Windows sensor setup](#windows-sensor-preview)
 
 ```sh
 umask 077
@@ -20,7 +20,7 @@ OVERWATCH_STATE="$HOME/.overwatch-bench-sensor" ./overwatch sensor-agent \
   bench-one localhost 18725 receiver-ca.pem CERTIFICATE_SHA256 bench-sensor.token network 30
 ```
 
-The sensor verifies the server hostname or IP address and certificate chain and checks the explicit leaf fingerprint before sending credentials. Substitute a lowercase 64-character hex fingerprint for `CERTIFICATE_SHA256`. macOS accepts explicit Wi-Fi, Bluetooth and Network scopes. Linux accepts the `network` scope. Both use a 15–120 second interval. Enroll each configured module on the receiver. A device can claim only itself as the observation subject. Label and scope are provided by the receiver operator.
+The sensor verifies the server hostname or IP address and certificate chain and checks the explicit leaf fingerprint before sending credentials. Substitute a lowercase 64-character hex fingerprint for `CERTIFICATE_SHA256`. macOS accepts explicit Wi-Fi, Bluetooth and Network scopes. Linux and Windows native agents accept the `network` scope. Agents use a 15–120 second interval. Enroll each configured module on the receiver. A device can claim only itself as the observation subject. Label and scope are provided by the receiver operator.
 
 The agent spools up to 32 observation batches in its private state. It retries delivery with a bounded delay, resumes after a temporary outage or device restart, and pauses new measurements when the queue reaches capacity. Persistent authorization, certificate pin, or sequence errors stop the agent and leave the queue available for operator inspection. An appended `once` argument processes one sample cycle and one pending delivery. Receiver credential rotation preserves sensor sequence and identity. Revocation is terminal for that enrollment. Backups may contain older authorization state, so review sensor enrollments and rotations before restarting a restored receiver.
 
@@ -65,6 +65,20 @@ systemctl --user status overwatch-sensor-bench-one.service
 The helper creates the unit under `$XDG_CONFIG_HOME/systemd/user` or `$HOME/.config/systemd/user` and prints its path. The unit references the credential file. State defaults to `$XDG_STATE_HOME/overwatch-sensors/bench-one` or `$HOME/.local/state/overwatch-sensors/bench-one`. To continue an existing foreground agent, stop it and pass its state directory with `--state`. Stop the service before upgrading the application or changing its credentials.
 
 The agent handles transient reconnects. A credential rejection or pin mismatch leaves the systemd service stopped for review. To uninstall the service or replace its generated configuration, first run `systemctl --user disable --now overwatch-sensor-bench-one.service`. Move the unit out of the user unit directory and run `systemctl --user daemon-reload`. Keep the sensor state directory if you need its queue. [systemd user service behavior](https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html)
+
+## Windows sensor preview
+
+Use PowerShell 7.2 or newer in the extracted or installed x64 bundle. To generate a token, select a new owner-only credential directory with an existing parent. `sensor-token-init` prints the token file path. Then select the workstation or receiver state before enrolling the sensor.
+
+```powershell
+$env:OVERWATCH_STATE = Join-Path $env:LOCALAPPDATA 'Overwatch Sensor Credentials'
+$token = .\overwatch.ps1 sensor-token-init
+$env:OVERWATCH_STATE = Join-Path $env:LOCALAPPDATA 'Overwatch'
+.\overwatch.ps1 sensor-enroll bench-one 'Bench workstation' north-lab network $token
+.\overwatch.ps1 sensor-listen 127.0.0.1 18725 receiver.cert.pem receiver.key.pem
+```
+
+The PowerShell launcher checks the ACLs of the token and TLS private key. Store those files under owner-only access. In the sender's PowerShell session, set `OVERWATCH_STATE` to a separate sensor outbox directory and pass the approved CA, pin and credential to `sensor-agent ID HOST PORT CA_PEM CERT_SHA256 TOKEN_FILE network SECONDS`. Append `once` for a single cycle. For a cooperative stop of a continuous agent, set `OVERWATCH_STOP_FILE` to a fresh absolute path in the agent's private state before starting it, then create that file from a second session. Windows batches identify the native adapter as `windows-host-v1`.
 
 ## Wire protocol v1
 

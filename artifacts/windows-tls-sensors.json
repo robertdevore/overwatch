@@ -1,0 +1,38 @@
+{
+  "date": "2026-12-01",
+  "baseline_commit": "ed57e88ff898a493ad01c93dd4bd8ace3f92ea75",
+  "qualification_commit": "0a26706c0897002db82c38f5327544fc168f0a50",
+  "kujo": "1.10.0",
+  "windows": {
+    "host": "GitHub-hosted Windows Server 2025 x64",
+    "run_id": 46588033152,
+    "transport": "IPv4 loopback with certificate and pinned TLS",
+    "checks": [
+      "owner-only sensor-token is distinct from the dashboard key and survives repeat generation unchanged",
+      "launcher rejects a nonprivate credential ACL and receiver wildcard bind",
+      "Windows requires Network scope and queues native interfaces_up with windows-host-v1 provenance",
+      "wrong certificate pin preserves the exact queued payload",
+      "continuous agent delivers through pinned TLS and exits cooperatively on stop file creation",
+      "receiver verifies scoped native evidence and denies a later batch after revocation",
+      "source checkout and the extracted x64 archive both pass"
+    ],
+    "archive": {
+      "artifact_id": 15458003193,
+      "filename": "Overwatch-windows-x64.zip",
+      "sha256": "372f0d73bec52f7fd9c126f5b57b8e390919656081cb2d2534e5eea7cca0e6ed",
+      "bytes": 21939738,
+      "transport_digest": "sha256:39080fa9a95ef16c05d8c03c7e148e281a63999284a1d52f3e9eea8cd8ba5a13"
+    }
+  },
+  "regressions": {
+    "linux_x64_and_arm64_run_id": 46588033091,
+    "apple_silicon_desktop_run_id": 46587938018,
+    "intel_macos_native_sensor_suite": "pass",
+    "spec": "pass"
+  },
+  "remaining_qualification": [
+    "Windows client sensor deployment",
+    "physical multi-host deployment",
+    "Windows managed sensor services"
+  ]
+}
