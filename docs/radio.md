@@ -15,4 +15,19 @@ Values are relative dBFS. Set an occupancy threshold to count bins at or above i
 
 The first command verifies and returns the bundled fixture. The second runs the native IOKit USB candidate probe. Only counts for recognized RTL-SDR and Airspy vendor/product pairs are shown. A USB match leaves frequency range, gain controls, bandwidth, sample rate, calibration and usable measurements unqualified until the receiver and driver can be checked together. This host had zero matching receivers and no RTL-SDR, Airspy or SoapySDR command tools on PATH. The application makes no live RF measurements on this setup.
 
-The candidate probe is receive-oriented discovery through OS metadata. Driver capability and capture remain separate qualification work. RTL-SDR has a dedicated measurement library, Airspy publishes the checked USB identifiers in its receive library, and SoapySDR provides a driver-dependent abstraction. See the [RTL-SDR source](https://github.com/osmocom/rtl-sdr), [Airspy receiver library](https://github.com/airspy/airspyone_host/blob/master/libairspy/src/airspy.c), and [SoapySDR library](https://github.com/pothosware/SoapySDR).
+The candidate probe is receive-oriented discovery through OS metadata. RTL-SDR has a dedicated measurement library, Airspy publishes the checked USB identifiers in its receive library, and SoapySDR provides a driver-dependent abstraction. See the [RTL-SDR source](https://github.com/osmocom/rtl-sdr), [Airspy receiver library](https://github.com/airspy/airspyone_host/blob/master/libairspy/src/airspy.c), and [SoapySDR library](https://github.com/pothosware/SoapySDR).
+
+## Capture an RTL-SDR spectrum
+
+On macOS or Linux, install the trusted `rtl_power` driver tool and connect an authorized receiver. Request one capture over a permitted frequency range. The example selects device index 0 and a 100 kHz span with a maximum 25 kHz bin width. Use `auto` or request a tuner gain in dB. The tuner determines the actual available gain and effective frequency range. [Upstream rtl_power implementation](https://github.com/osmocom/rtl-sdr/blob/master/src/rtl_power.c)
+
+```sh
+./overwatch radio-capture rtl_power 0 100000000 100100000 25000 auto
+./overwatch radio-capture-clear
+```
+
+Use `rtl_power` from `PATH` or its absolute executable path. Select an index from 0 through 15, a band of 100 kHz through 2.8 MHz within 24 MHz through 1.7 GHz, and a maximum bin width of at least 1 kHz that yields two through 256 requested bins. The command asks the driver for one second of integration and allows at most 6.5 seconds and 16 KiB of output. Overwatch retains the latest successful set of averaged power bins in the private state directory. A failed acquisition preserves the previous capture. Capture clearance removes the saved snapshot.
+
+Choose **Local measurements → Radio** to display the latest capture with its timestamp, range, peak power and lower-quartile noise-floor estimate. Axis labels and PNG exports identify uncalibrated relative dB. A single capture shows the proportion of bins above the chosen threshold. Continuous receiver history and a live waterfall still require a collection path. Raw I/Q recording and decoding stay outside this capture mode. The API and UI keep receiver snapshots separate from the synthetic replay.
+
+The subprocess, parsing, storage, display and source boundaries were checked with a simulated driver. Physical receiver operating range, gain and bandwidth behavior, calibration, and signal accuracy still require qualification.

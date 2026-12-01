@@ -1,0 +1,29 @@
+{
+  "date": "2026-12-01",
+  "baseline_commit": "5270943c1516fdadf9a9ad4733478e1e5c220f89",
+  "qualification_commit": "dcb86dc93399955b86e8359b0ca55e5f44dceb2d",
+  "kujo": "1.10.0",
+  "transport": "one explicit fixed-argument rtl_power subprocess with one-second integration",
+  "fixture": "simulated single-tune 100 MHz CSV with an upstream-compatible duplicate tail bin",
+  "checks": [
+    "validates selected device index, gain, requested band and bin geometry",
+    "rejects out-of-band, malformed or excess output and preserves the previous private snapshot",
+    "verifies the exact normalized JSON hash and data shape at the authenticated live local API",
+    "the owner can clear the latest snapshot",
+    "Chromium keeps uncalibrated receiver power and synthetic dBFS replay visibly distinct"
+  ],
+  "verification": {
+    "intel_macos": [
+      "RTL-SDR fixture and API test",
+      "Spec validation",
+      "native USB candidate probe"
+    ],
+    "apple_silicon_chromium_run_id": 46603318399,
+    "linux_x64_and_arm64_run_id": 46603689548,
+    "windows_x64_regression_run_id": 46603318505
+  },
+  "remaining_qualification": [
+    "physical RTL-SDR receiver and calibration",
+    "continuous capture and live waterfall"
+  ]
+}
