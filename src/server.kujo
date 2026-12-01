@@ -31,6 +31,7 @@ from src.hypotheses import inspect_hypotheses, revise_hypothesis
 from src.topology import registry_topology, router_topology
 from src.event_feed import setup_feed, charge_feed, parse_feed_cursor, event_page
 from src.radio_replay import load_radio_replay
+from src.radio_receiver import latest_radio_capture
 from src.wifi import wifi_overview, wifi_ap_overview
 from src.wifi_identity import list_wifi_aps, wifi_ap_status
 from src.bluetooth import valid_equipment_id, equipment_list, equipment_history
@@ -252,6 +253,22 @@ server := server.route("GET", "/api/v1/radio/replay", func(req) {
         return respond(503,replay)
     }
     return respond(200,replay)
+})
+server := server.route("GET", "/api/v1/radio/capture", func(req) {
+    if !authorized(req) {
+        return denied()
+    }
+    if !current_local_probe_view(req) {
+        return respond(400,{"error":"Receiver capture requires the current workstation view"})
+    }
+    captured := latest_radio_capture()
+    if captured==null {
+        return respond(404,{"error":"receiver-capture-unavailable"})
+    }
+    if has_key(captured,"error") {
+        return respond(503,captured)
+    }
+    return deliver(captured)
 })
 server := server.route("GET", "/api/v1/desktop-proof", func(req) {
     challenge := param(req,"challenge","")

@@ -125,6 +125,7 @@ if command == "help" {
     print("capabilities")
     print("diagnostics [local|sensor|router] | diagnostic-events [debug|info|warn|error]")
     print("timeline local|synthetic|sensor|router [SINCE UNTIL] | auth-init | radio | radio-replay | doctor | version")
+    print("radio-capture RTL_POWER DEVICE LOW_HZ HIGH_HZ MAX_BIN_HZ [auto|GAIN_DB] | radio-capture-clear")
     exit(0)
 }
 if command == "version" {

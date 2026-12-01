@@ -512,6 +512,13 @@ dashboard: try {
   assert.deepEqual(await evaluate('window.spectrumExportSignature'), [137, 80, 78, 71, 13, 10, 26, 10]);
   assert.match(await evaluate('window.spectrumExportName'), /^overwatch-synthetic-spectrum-1780000[0-9]+\.png$/);
   await evaluate('URL.createObjectURL = originalCreate; HTMLAnchorElement.prototype.click = originalAnchor');
+  await evaluate('(() => { for (const id of ["since", "until"]) document.getElementById(id).value = ""; const source = document.getElementById("source"); source.value = "local"; source.dispatchEvent(new Event("change")); })()');
+  await until(() => evaluate('!document.getElementById("radio-replay").hidden && document.getElementById("radio-title").textContent === "RTL-SDR receiver capture"'));
+  assert.match(await evaluate('document.getElementById("spectrum").getAttribute("aria-label")'), /RTL-SDR receiver spectrum.*Peak -80 relative dB/);
+  assert.match(await evaluate('document.getElementById("radio-legend").textContent'), /Uncalibrated receiver power/);
+  assert.equal(await evaluate('document.getElementById("waterfall").hidden && document.getElementById("radio-play").hidden'), true);
+  await evaluate('(() => { const source = document.getElementById("source"); source.value = "synthetic"; source.dispatchEvent(new Event("change")); })()');
+  await until(() => evaluate('document.getElementById("radio-title").textContent === "Synthetic spectrum replay" && !document.getElementById("waterfall").hidden'));
   await evaluate('document.getElementById("dashboard-settings").click()');
   await until(() => evaluate('document.querySelectorAll("#layout-panels .layout-panel-option").length === 17 && !document.getElementById("dashboard-layout-editor").inert'));
   assert.equal(await evaluate('document.getElementById("layout-preset").options.length'), 6);

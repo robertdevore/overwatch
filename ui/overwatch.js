@@ -11,6 +11,7 @@ let refreshRequested = false;
 let generation = 0;
 let initialView = true;
 let radioScenario;
+let receiverScenario;
 let activeReview;
 
 function element(tag, text, className) {
@@ -1782,6 +1783,23 @@ async function refresh() {
       if (generation !== requestGeneration) return;
       radioScenario = scenario;
       radioReplay.show(scenario, Number(params.get("since") || 0), Number(params.get("until") || Infinity));
+    } else if (source === "local" && module === "radio" && !historical && !params.has("since")) {
+      const capture = await api("radio/capture").catch(error => {
+        if (["receiver-capture-unavailable", "Request failed (404)"].includes(error.message)) return null;
+        throw error;
+      });
+      if (generation !== requestGeneration) return;
+      if (capture) {
+        if (receiverScenario?.capture_sha256 !== capture.sha256) {
+          const sample = JSON.parse(capture.capture_json);
+          receiverScenario = { source: "local", capture_sha256: capture.sha256,
+            start_mhz: sample.frame.start_hz / 1e6, step_mhz: sample.frame.step_hz / 1e6,
+            frames: [{ ts: sample.captured_at, bins: sample.frame.bins }] };
+        }
+        radioReplay.show(receiverScenario, 0, Infinity);
+      } else {
+        radioReplay.hide();
+      }
     } else {
       radioReplay.hide();
     }
@@ -1916,7 +1934,8 @@ byId("lock").addEventListener("click", () => {
   for (const id of ["router-profile","router-snapshot","router-snapshot-view","router-status"]) byId(id).replaceChildren();
   byId("archive-rows").replaceChildren();
   byId("archive-status").textContent = "";
-  radioReplay.hide();
+  receiverScenario = undefined;
+  radioReplay.hide(true);
   byId("workspace").hidden = true;
   byId("unlock").hidden = false;
   byId("lock").hidden = true;

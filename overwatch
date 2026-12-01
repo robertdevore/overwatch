@@ -262,6 +262,45 @@ supervise() {
 }
 
 case "${1:-}" in
+    radio-capture)
+        if [ "$#" -ne 6 ] && [ "$#" -ne 7 ]; then
+            echo 'Use radio-capture RTL_POWER DEVICE LOW_HZ HIGH_HZ MAX_BIN_HZ [auto|GAIN_DB]' >&2
+            exit 1
+        fi
+        case "$2" in
+            rtl_power) receiver=$(command -v rtl_power) || { echo 'Install the RTL-SDR rtl_power tool' >&2; exit 1; } ;;
+            /*/rtl_power) receiver=$2 ;;
+            *) echo 'Specify rtl_power or its absolute executable path' >&2; exit 1 ;;
+        esac
+        case "$receiver" in
+            /*/rtl_power) [ -f "$receiver" ] && [ -x "$receiver" ] || exit 1 ;;
+            *) exit 1 ;;
+        esac
+        target="$OVERWATCH_STATE/radio-capture.json"
+        if [ -L "$target" ] || { [ -e "$target" ] && [ ! -f "$target" ]; }; then
+            echo 'Invalid receiver capture destination' >&2
+            exit 1
+        fi
+        temporary=$(mktemp "$OVERWATCH_STATE/.radio-capture.XXXXXXXX")
+        trap 'rm -f "$temporary"' EXIT
+        trap 'exit 1' HUP INT TERM
+        if ! kujo run --untrusted --allow-clock --allow-process-exec src/radio_capture.kujo -- \
+            "$receiver" "$3" "$4" "$5" "$6" "${7:-auto}" > "$temporary"; then
+            cat "$temporary" >&2
+            exit 1
+        fi
+        exec 3< "$temporary"
+        mv -f "$temporary" "$target"
+        cat <&3
+        exit 0
+        ;;
+    radio-capture-clear)
+        [ "$#" -eq 1 ] || { echo 'radio-capture-clear takes no arguments' >&2; exit 1; }
+        target="$OVERWATCH_STATE/radio-capture.json"
+        if [ -e "$target" ] || [ -L "$target" ]; then unlink "$target"; fi
+        printf '%s\n' '{"status":"cleared"}'
+        exit 0
+        ;;
     start)
         [ "$#" -eq 1 ] || { echo "start takes no arguments" >&2; exit 1; }
         [ -n "${OVERWATCH_DESKTOP_KEY:-}" ] || [ -f "$OVERWATCH_STATE/dashboard-key" ] || { echo "Run overwatch auth-init first" >&2; exit 1; }

@@ -163,12 +163,12 @@
         </details>
       </section>
     <section class="panel alerts-panel" id="radio-replay" hidden>
-      <header><h2>Synthetic spectrum replay</h2><button class="secondary" id="radio-play" type="button">Play</button><button class="secondary" id="radio-export" type="button">Export PNG</button></header>
+      <header><h2 id="radio-title">Synthetic spectrum replay</h2><button class="secondary" id="radio-play" type="button" data-replay-only>Play</button><button class="secondary" id="radio-export" type="button">Export PNG</button></header>
       <div class="plot">
         <div class="inline radio-controls">
-          <label>Frame <input id="radio-frame" type="range" min="1" value="1" aria-describedby="radio-summary"></label>
+          <label data-replay-only>Frame <input id="radio-frame" type="range" min="1" value="1" aria-describedby="radio-summary"></label>
           <label>Band <select id="radio-band"><option value="all">Full band</option><option value="low">Lower half</option><option value="high">Upper half</option><option value="custom">Custom range</option></select></label>
-          <label>Compare <select id="radio-compare"><option value="off">Off</option><option value="previous">Previous frame</option><option value="first">First visible frame</option></select></label>
+          <label data-replay-only>Compare <select id="radio-compare"><option value="off">Off</option><option value="previous">Previous frame</option><option value="first">First visible frame</option></select></label>
           <label>Occupancy threshold <input id="radio-threshold" type="number" min="-160" max="0" value="-65" aria-label="Occupancy threshold in dBFS"></label>
         </div>
         <form class="inline radio-controls" id="radio-range">
@@ -179,18 +179,18 @@
           <button class="secondary" type="button" id="radio-pan-right">Pan right</button>
         </form>
         <form class="inline radio-controls" id="radio-colors">
-          <label>Palette <select id="radio-palette"><option value="thermal">Thermal</option><option value="gray">Grayscale</option></select></label>
-          <label>Dark dBFS <input id="radio-dark" type="number" min="-160" max="0" value="-95" required></label>
-          <label>Bright dBFS <input id="radio-bright" type="number" min="-160" max="0" value="-45" required></label>
+          <label data-replay-only>Palette <select id="radio-palette"><option value="thermal">Thermal</option><option value="gray">Grayscale</option></select></label>
+          <label>Lower power <input id="radio-dark" type="number" min="-160" max="0" value="-95" required></label>
+          <label>Upper power <input id="radio-bright" type="number" min="-160" max="0" value="-45" required></label>
           <button class="secondary" type="submit">Apply scale</button>
         </form>
         <p id="radio-feedback" role="status"></p>
         <p id="radio-summary"></p>
         <canvas id="spectrum" role="img"></canvas>
-        <canvas id="waterfall" role="img"></canvas>
+        <canvas id="waterfall" role="img" data-replay-only></canvas>
         <p id="radio-legend"></p>
-        <canvas id="radio-occupancy" role="img"></canvas>
-        <canvas id="radio-noise" role="img"></canvas>
+        <canvas id="radio-occupancy" role="img" data-replay-only></canvas>
+        <canvas id="radio-noise" role="img" data-replay-only></canvas>
       </div>
     </section>
       <section class="panel" id="findings-panel"><header><h2>Findings and evidence</h2></header><div id="findings"></div></section>

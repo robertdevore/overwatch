@@ -1,0 +1,8 @@
+#!/bin/sh
+# Test receiver. The adapter must pass an explicit, fixed receive-only invocation.
+set -eu
+case "$*" in
+    '-d 0 -f 100000000:100100000:25000 -i 1 -1 -'|'-d 0 -f 100000000:100100000:25000 -i 1 -1 -g 12.5 -') ;;
+    *) exit 2 ;;
+esac
+printf '%s\n' '2026-12-01, 07:00:00, 100000000, 100100000, 25000.00, 8, -90.00, -80.00, -92.00, -88.00, -88.00'

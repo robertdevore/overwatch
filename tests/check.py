@@ -992,6 +992,7 @@ def main():
                 assert (past["webhook_status"], past["webhook_attempts"]) == ("pending", 0)
                 assert all(row["webhook_status"] is None for row in expect(base, "/api/v1/alert-history?source=local", 200, key))
                 if os.environ.get("OVERWATCH_BROWSER"):
+                    run(env, APP, "radio-capture", ROOT / "tests/fixtures/rtl_power", "0", "100000000", "100100000", "25000")
                     run(env, APP, "availability", "sensor", "fixture-sensor", "60", "3")
                     with sqlite3.connect(state / "overwatch.sqlite") as database:
                         database.execute("UPDATE sensors SET last_seen=? WHERE id='fixture-sensor'", (int(time.time())-120,))

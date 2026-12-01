@@ -1,0 +1,81 @@
+"""Check bounded receiver capture using a simulated rtl_power subprocess."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import socket
+import stat
+import subprocess
+import tempfile
+
+from check import APP, ROOT, expect, run
+from recovery import wait_until
+
+DRIVER = ROOT / "tests/fixtures/rtl_power"
+SELECTION = ("0", "100000000", "100100000", "25000")
+
+
+def verify(root):
+    state = root / "state"
+    settings = dict(os.environ, OVERWATCH_STATE=str(state))
+    run(settings, APP, "auth-init")
+    key = (state / "dashboard-key").read_text().strip()
+    with socket.socket() as reservation:
+        reservation.bind(("127.0.0.1", 0))
+        port = reservation.getsockname()[1]
+    env = dict(settings, OVERWATCH_PORT=str(port))
+    base = f"http://127.0.0.1:{port}"
+    route = "/api/v1/radio/capture"
+    target = state / "radio-capture.json"
+    with subprocess.Popen([APP, "dashboard"], cwd=ROOT, env=env,
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as server:
+        try:
+            wait_until(lambda: expect(base, route, 404, key))
+            expect(base, route, 401)
+            output = json.loads(run(env, APP, "radio-capture", DRIVER, *SELECTION, "12.5"))
+            payload = json.loads(output["capture_json"])
+            assert output["sha256"] == hashlib.sha256(output["capture_json"].encode()).hexdigest()
+            assert payload["source"] == "local" and payload["receiver"] == "rtl-sdr"
+            assert payload["unit"] == "relative-dB" and payload["calibrated"] is False
+            assert payload["requested_gain"] == "12.5"
+            assert payload["frame"] == {
+                "start_hz": 100000000, "end_hz": 100100000, "step_hz": 25000,
+                "samples": 8, "bins": [-90, -80, -92, -88],
+            }
+            assert expect(base, route, 200, key) == output
+            assert stat.S_IMODE(target.stat().st_mode) == 0o600
+            expect(base, route + "?source=synthetic", 400, key)
+            expect(base, route + "?until=1", 400, key)
+            expect(base, route + "?since=1", 400, key)
+            assert expect(base, "/api/v1/radio/replay", 200, key)["source"] == "synthetic"
+
+            invalid_driver = root / "rtl_power"
+            for line in (
+                "2026-12-01, 07:00:00, 99975000, 100100000, 25000.00, 8, -90, -80, -92, -88, -88",
+                "2026-12-01, 07:00:00, 100000000, 100100000, 25000.00, 8, -90, nan, -92, -88",
+                "2026-12-01, 07:00:00, 100000000, 100100000, 25000.00, 8, -90, -80, -92, -88, -60",
+                "x" * 17000,
+            ):
+                invalid_driver.write_text(f"#!/bin/sh\nprintf '%s\\n' '{line}'\n")
+                invalid_driver.chmod(0o700)
+                run(env, APP, "radio-capture", invalid_driver, *SELECTION, ok=False)
+                assert expect(base, route, 200, key) == output
+            run(env, APP, "radio-capture", DRIVER, "16", *SELECTION[1:], ok=False)
+            run(env, APP, "radio-capture", DRIVER, *SELECTION, "52", ok=False)
+            assert not list(state.glob(".radio-capture.*"))
+            payload["frame"]["bins"] = ["invalid"]
+            encoded = json.dumps(payload)
+            target.write_text(json.dumps(dict(output, capture_json=encoded,
+                                               sha256=hashlib.sha256(encoded.encode()).hexdigest())))
+            expect(base, route, 503, key)
+            assert json.loads(run(env, APP, "radio-capture-clear")) == {"status": "cleared"}
+            expect(base, route, 404, key)
+        finally:
+            server.terminate()
+            server.wait(timeout=10)
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(prefix="overwatch-receiver-") as directory:
+        verify(Path(directory))
+    print("RTL-SDR command, bounded CSV, private capture and authenticated local API passed with a simulated driver")

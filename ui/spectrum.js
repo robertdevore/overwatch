@@ -12,6 +12,7 @@ const radioReplay = (() => {
   const canvases = ["spectrum", "waterfall", "radio-occupancy", "radio-noise"].map(get);
   const darkInput = get("radio-dark");
   const brightInput = get("radio-bright");
+  const replayOnly = panel.querySelectorAll("[data-replay-only]");
   const thresholdInput = get("radio-threshold");
   let data;
   let frames = [];
@@ -22,6 +23,8 @@ const radioReplay = (() => {
   let frameStart;
   let frameEnd;
 
+  const receiverMode = () => data?.source === "local";
+  const powerUnit = () => receiverMode() ? "relative dB" : "dBFS";
   const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
   const mhz = bin => data.start_mhz + data.step_mhz * bin;
   const displayMHz = bin => mhz(bin).toFixed(6).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, ".0");
@@ -197,15 +200,19 @@ const radioReplay = (() => {
     const peak = Math.max(...values);
     const peaks = strongestPeaks(values);
     const occupied = activeFraction(values) * 100;
-    const floor = drawNoise(selection, index);
+    const receiver = receiverMode();
+    const unit = powerUnit();
+    const floor = receiver ? estimateNoise(values) : drawNoise(selection, index);
     drawSpectrum(values, compare, from, until);
-    drawWaterfall(selection);
-    drawOccupancy(selection, from, until);
+    if (!receiver) {
+      drawWaterfall(selection);
+      drawOccupancy(selection, from, until);
+    }
 
     const bounds = `${displayMHz(from)}–${displayMHz(until)} MHz`;
     const timestamp = frameTime(frames[index].ts);
     slider.setAttribute("aria-valuetext", `Frame ${index + 1} of ${frames.length}, ${timestamp}`);
-    let label = `${timestamp} · ${bounds} · Peak ${peak} dBFS at ${displayMHz(from + values.indexOf(peak))} MHz · Occupancy ${occupied.toFixed(1)}% · Noise floor ${floor} dBFS`;
+    let label = `${timestamp} · ${bounds} · Peak ${peak} ${unit} at ${displayMHz(from + values.indexOf(peak))} MHz · Occupancy ${occupied.toFixed(1)}% · Noise floor ${floor} ${unit}`;
     if (index > 0) {
       const prior = selection[index - 1];
       const appeared = values.filter((power, i) => power >= activeThreshold && prior[i] < activeThreshold).length;
@@ -213,7 +220,12 @@ const radioReplay = (() => {
       label += ` · Threshold crossings since previous frame ${appeared} above, ${cleared} below`;
     }
     if (compare) label += ` · Compared with ${frameTime(frames[otherIndex].ts)} (dashed) · Occupancy change ${(occupied - activeFraction(compare) * 100).toFixed(1)} percentage points · Noise change ${(floor - estimateNoise(compare)).toFixed(1)} dB`;
-    summary.textContent = `Frame ${index + 1} of ${frames.length} · ${label}`;
+    summary.textContent = receiver ? label : `Frame ${index + 1} of ${frames.length} · ${label}`;
+    if (receiver) {
+      legend.textContent = `Uncalibrated receiver power · Scale ${displayScale[0]} to ${displayScale[1]} relative dB · Threshold ${activeThreshold} relative dB`;
+      canvases[0].setAttribute("aria-label", `RTL-SDR receiver spectrum. ${label}. ${peaks.length} marked local peaks.`);
+      return;
+    }
     legend.textContent = `Waterfall scale ${displayScale[0]} to ${displayScale[1]} dBFS · Newest frame at top · Active bin threshold ${activeThreshold} dBFS`;
     canvases[0].setAttribute("aria-label", `Synthetic spectrum. ${label}. ${peaks.length} marked local peaks.`);
     canvases[1].setAttribute("aria-label", `Synthetic waterfall for ${bounds}. ${Math.min(selection.length, 60)} sequential frames ending at ${timestamp}. ${legend.textContent}.`);
@@ -255,7 +267,7 @@ const radioReplay = (() => {
     const low = clamp(Math.ceil((from - data.start_mhz) / data.step_mhz - 1e-7), 0, bins - 1);
     const high = clamp(Math.floor((until - data.start_mhz) / data.step_mhz + 1e-7), 0, bins - 1);
     if (!Number.isFinite(from) || !Number.isFinite(until) || until < mhz(0) || from > mhz(bins - 1) || high <= low) {
-      feedback.textContent = "Select a range containing at least two fixture bins.";
+      feedback.textContent = "Select a range containing at least two spectrum bins.";
       return;
     }
     setRange(low, high);
@@ -294,20 +306,22 @@ const radioReplay = (() => {
     const snapshot = document.createElement("canvas");
     const scale = Math.min(window.devicePixelRatio || 1, 2);
     const header = Math.round(90 * scale);
+    const receiver = receiverMode();
+    const charts = receiver ? canvases.slice(0, 1) : canvases;
     snapshot.width = canvases[0].width;
-    snapshot.height = header + canvases.reduce((height, canvas) => height + canvas.height, 0);
+    snapshot.height = header + charts.reduce((height, canvas) => height + canvas.height, 0);
     const context = snapshot.getContext("2d");
     context.fillStyle = "#101413";
     context.fillRect(0, 0, snapshot.width, snapshot.height);
     context.fillStyle = "#eee";
     context.font = `${15 * scale}px system-ui`;
-    context.fillText("OVERWATCH · SYNTHETIC SPECTRUM REPLAY", 12 * scale, 25 * scale, snapshot.width - 24 * scale);
+    context.fillText(receiver ? "OVERWATCH · RTL-SDR RECEIVER CAPTURE · UNCALIBRATED" : "OVERWATCH · SYNTHETIC SPECTRUM REPLAY", 12 * scale, 25 * scale, snapshot.width - 24 * scale);
     context.font = `${11 * scale}px ui-monospace`;
     context.fillText(summary.textContent, 12 * scale, 46 * scale, snapshot.width - 24 * scale);
     context.fillText(legend.textContent, 12 * scale, 63 * scale, snapshot.width - 24 * scale);
-    context.fillText(`Fixture SHA-256 ${data.fixture_sha256}`, 12 * scale, 79 * scale, snapshot.width - 24 * scale);
+    context.fillText(receiver ? `Capture SHA-256 ${data.capture_sha256}` : `Fixture SHA-256 ${data.fixture_sha256}`, 12 * scale, 79 * scale, snapshot.width - 24 * scale);
     let top = header;
-    for (const canvas of canvases) {
+    for (const canvas of charts) {
       context.drawImage(canvas, 0, top);
       top += canvas.height;
     }
@@ -317,7 +331,7 @@ const radioReplay = (() => {
       const href = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = href;
-      link.download = `overwatch-synthetic-spectrum-${timestamp}.png`;
+      link.download = `overwatch-${receiver ? "receiver" : "synthetic"}-spectrum-${timestamp}.png`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(href), 1000);
     }, "image/png");
@@ -336,7 +350,26 @@ const radioReplay = (() => {
       }
       const changed = data !== scenario;
       if (changed) {
+        const sourceChanged = data?.source !== scenario.source;
         data = scenario;
+        const receiver = receiverMode();
+        get("radio-title").textContent = receiver ? "RTL-SDR receiver capture" : "Synthetic spectrum replay";
+        for (const control of replayOnly) control.hidden = receiver;
+        thresholdInput.setAttribute("aria-label", `Occupancy threshold in ${powerUnit()}`);
+        if (sourceChanged) {
+          for (const field of [darkInput, brightInput, thresholdInput]) {
+            field.min = receiver ? -240 : -160;
+            field.max = receiver ? 120 : 0;
+          }
+          const bins = scenario.frames[0].bins;
+          displayScale = receiver ? [Math.max(-240, Math.floor(Math.min(...bins)) - 5),
+            Math.min(120, Math.ceil(Math.max(...bins)) + 5)] : [-95, -45];
+          activeThreshold = receiver ? Math.round((displayScale[0] + displayScale[1]) / 2) : -65;
+          darkInput.value = displayScale[0];
+          brightInput.value = displayScale[1];
+          thresholdInput.value = activeThreshold;
+        }
+        preset.value = "all";
         rawRange = [0, scenario.frames[0].bins.length - 1];
         get("radio-low").value = displayMHz(rawRange[0]);
         get("radio-high").value = displayMHz(rawRange[1]);
@@ -353,9 +386,18 @@ const radioReplay = (() => {
       panel.hidden = false;
       draw();
     },
-    hide() {
+    hide(clear = false) {
       panel.hidden = true;
       pause();
+      if (clear) {
+        data = undefined;
+        frames = [];
+        summary.textContent = legend.textContent = feedback.textContent = "";
+        for (const canvas of canvases) {
+          canvas.width = 0;
+          canvas.removeAttribute("aria-label");
+        }
+      }
     },
   };
 })();
