@@ -294,7 +294,8 @@ def verify(launcher):
                         ipv4_metrics = wait_until(lambda: echo_result(ipv4), timeout=20)
                         assert ipv4_metrics["icmp_loss"] == 0 and ipv4_metrics["icmp_latency"] >= 0, ipv4_metrics
                         dns_reading = request("api/v1/dns-health", 200, authorized=True)["probe"]
-                        assert dns_reading["last_state"] == 1 and dns_reading["series"] == dns_profile["series"]
+                        assert dns_reading["last_state"] == 1 and dns_reading["series"] == dns_profile["series"], (
+                            dns_reading["last_state"], len(dns.requests), log.read_text(errors="replace"))
                         assert dns.requests
                         with closing(sqlite3.connect(state / "overwatch.sqlite")) as db:
                             samples = db.execute("SELECT metric,payload FROM observations WHERE subject=?",

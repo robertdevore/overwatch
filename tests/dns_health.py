@@ -104,7 +104,7 @@ def verify_windows_dns(adapter):
         resolver.mode = mode
         previous = len(resolver.requests)
         result = subprocess.run([adapter, "dns-health", host, str(port), name, record_type],
-                                timeout=5, capture_output=True, text=True)
+                                env={}, timeout=5, capture_output=True, text=True)
         assert len(resolver.requests) == previous + 1, (mode, result)
         assert resolver.requests[-1] == name_wire(name) + struct.pack("!HH", 1 if record_type == "A" else 28, 1)
         if state is None:
