@@ -55,6 +55,16 @@ try {
     foreach ($name in @('LICENSE', 'THIRD_PARTY_NOTICES.md')) {
         Copy-Item -LiteralPath (Join-Path $noticePath $name) -Destination (Join-Path $bundle 'kujo-runtime-notices')
     }
+    if ($Desktop) {
+        Copy-Item -LiteralPath (Join-Path $project 'scripts/install-windows.ps1') -Destination $bundle
+        $hashes = [ordered]@{}
+        foreach ($file in (Get-ChildItem -LiteralPath $bundle -File -Recurse -Force | Sort-Object FullName)) {
+            $name = [IO.Path]::GetRelativePath($bundle, $file.FullName).Replace([IO.Path]::DirectorySeparatorChar, [char]'/')
+            $hashes[$name] = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+        }
+        @{schema = 'overwatch.windows-install/v1'; files = $hashes} | ConvertTo-Json -Depth 4 |
+            Set-Content -LiteralPath (Join-Path $bundle 'overwatch-install.json') -Encoding utf8NoBOM
+    }
     $archive = Join-Path $stage 'archive.zip'
     [IO.Compression.ZipFile]::CreateFromDirectory($bundle, $archive, 'Optimal', $true)
     [IO.File]::Move($archive, $destinationPath)

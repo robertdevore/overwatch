@@ -12,12 +12,14 @@ on:
       - 'adapters/windows_supervisor.c'
       - 'desktop/windows.cpp'
       - 'scripts/build-windows.ps1'
+      - 'scripts/install-windows.ps1'
       - 'fixtures/**'
       - 'overwatch.ps1'
       - 'scripts/package-windows.ps1'
       - 'src/**'
       - 'tests/windows.py'
       - 'tests/windows_desktop.py'
+      - 'tests/windows_install.py'
       - 'tests/browser.mjs'
       - 'tests/dns_health.py'
       - 'ui/**'
@@ -84,6 +86,8 @@ jobs:
           $extract = Join-Path $env:RUNNER_TEMP 'overwatch-win-extracted'
           Expand-Archive -LiteralPath $archive -DestinationPath $extract
           $env:PATH = ($env:PATH.Split(';') | Where-Object { $_ -ne (Split-Path -Parent $env:OVERWATCH_WINDOWS_KUJO) }) -join ';'
+          python tests/windows_install.py (Join-Path $extract 'overwatch-windows')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/windows.py (Join-Path $extract 'overwatch-windows/overwatch.ps1')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/windows_desktop.py (Join-Path $extract 'overwatch-windows/overwatch.ps1') (Join-Path $extract 'overwatch-windows/Overwatch.exe')
