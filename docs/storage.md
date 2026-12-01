@@ -48,7 +48,11 @@ Managed rotation may remove a snapshot while its receipt remains in workflow his
 OVERWATCH_STATE="$HOME/overwatch-recovered" ./overwatch restore /path/to/snapshot-123
 ```
 
-Restore validates the copied file against the receipt for a managed snapshot. It checks SQLite and verifies observation and completed workflow result integrity before accepting the destination. Plain SQLite snapshots produced by `overwatch backup FILE` remain supported. Receipts check for file changes and provide no signer identity. Only restore backups from trusted provenance.
+Restore copies the snapshot into a private staging directory beside the requested state. It validates the managed receipt, checks SQLite, and verifies observation and completed workflow result integrity. On success it publishes the verified database into a new mode-700 state directory on the same filesystem. The filesystem must support hard links. An existing destination wins over a concurrent restore and its database is preserved.
+
+A failed copy or verification leaves the destination available for a retry. Forced termination can leave a private `.overwatch-restore.*` staging directory beside the destination. Remove a staging directory only after confirming that its restore process has ended. If an interruption occurs during publication, use `overwatch verify` on a destination that contains a database. An empty destination directory can be removed before retrying.
+
+Plain SQLite snapshots produced by `overwatch backup FILE` remain supported. Receipts check for file changes and provide no signer identity. Only restore backups from trusted provenance.
 
 Snapshots contain private measurements, reports and server-side sensor credential proofs. They omit separate dashboard key files, sensor agent outboxes, TLS keys and other backup artifacts. Store or copy snapshots only on storage appropriate for the data. Review restored sensor authorization, schedules and collection settings before restarting services.
 

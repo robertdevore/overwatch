@@ -603,3 +603,9 @@ See the [Windows sensor tasks receipt](../artifacts/windows-sensor-tasks.json) f
 Intel macOS and hosted Apple Silicon loaded the bundled agent and receiver in a logged-in user's launchd domain. Both verified a native Network observation over pinned TLS, cooperative sender shutdown, receiver port release, retained evidence after receiver restart, and a stopped agent with a preserved outbox after revocation. The test loaded temporary LaunchAgent files and removed its services on exit. [Apple Silicon qualification](https://github.com/robertdevore/overwatch/actions/runs/46589594051)
 
 The extracted Apple Silicon archive passed the desktop and LaunchAgent checks. The Intel ZIP passed byte comparison against its resealed bundle. An additional on-disk extraction ran out of local space. See the [macOS sensor LaunchAgent receipt](../artifacts/macos-sensor-launchagents.json). LaunchAgent Wi-Fi and Bluetooth permission paths and physically separate sensor hosts still need qualification.
+
+## Interrupted restore checkpoint
+
+The maintenance suite exercised the normal `restore` command against a managed backup. A 4,096-byte file limit prevented publication and cleaned the partial copy. Killing a restore after 4,096 bytes had been written left only a private staging directory. A retry recovered all 36 evidence records. The retry won against a competing restore, and the losing restore left the winner's database byte-for-byte intact.
+
+The checks passed on the Intel development Mac, hosted Apple Silicon and hosted Linux x64 and ARM64. The file limit models a failed write. See the [interrupted restore receipt](../artifacts/interrupted-restore.json), [Apple Silicon qualification](https://github.com/robertdevore/overwatch/actions/runs/46593280787) and [Linux qualification](https://github.com/robertdevore/overwatch/actions/runs/46593280823).

@@ -1,0 +1,35 @@
+{
+  "date": "2026-12-01",
+  "baseline_commit": "eb2c479bf17c80ed99b5ea8f9378fb4d11a529a7",
+  "qualification_commit": "51c42b1096ddd990196c878490404a68f3e5958d",
+  "kujo": "1.10.0",
+  "restore_fixture": {
+    "source": "managed backup containing 36 verified synthetic evidence records",
+    "checks": [
+      "a 4096-byte process file size limit causes restore to fail and removes the partial staging directory",
+      "SIGKILL after 4096 bytes of copied data leaves private staging and no final state",
+      "retry verifies all 36 evidence records and the losing restore preserves the winner's database bytes",
+      "the destination can contain whitespace including a newline and a trailing path separator",
+      "maintenance regression covers tamper rejection, snapshot rotation, compaction, and schema migration"
+    ]
+  },
+  "platform_checks": {
+    "intel_macos_26_6_2": [
+      "tests/maintenance.py",
+      "tests/check.py",
+      "Spec validation"
+    ],
+    "apple_silicon_run_id": 46593280787,
+    "linux_x64_and_arm64_run_id": 46593280823
+  },
+  "remaining_qualification": [
+    "full-volume write failure and operating system power-loss durability",
+    "interrupted backup creation and multi-day workspace storage growth"
+  ],
+  "evaluation": {
+    "run_id": "eval-0e6d16ca-d28d-421f-b29e-d1ad6fdb9282",
+    "result_sha256": "a89fd926a19ede81ce4020196bf6af9be1191eef13ee28236c9a1377b2521136",
+    "passed": 13,
+    "verdict": "pass"
+  }
+}
