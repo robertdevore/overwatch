@@ -1,12 +1,11 @@
 #define _DEFAULT_SOURCE
 
-#include <arpa/inet.h>
+#include "linux_network.h"
 #include <ctype.h>
 #include <errno.h>
 #include <ifaddrs.h>
 #include <inttypes.h>
 #include <limits.h>
-#include <net/if.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -15,7 +14,6 @@
 #include <time.h>
 
 bool write_linux_resources(void);
-void write_linux_routes(void);
 
 enum { max_interfaces = 32, max_addresses = 8 };
 
@@ -205,9 +203,29 @@ static void write_poll(const struct inventory *inventory, const char *selected) 
 }
 
 static void write_configuration(const struct inventory *inventory) {
-    printf("{\"version\":1,\"status\":\"ready\",\"configuration\":\"unavailable\",\"gateways\":[],"
-        "\"dns_servers\":[],\"search_domains\":[],\"truncated\":%s,\"rows\":[",
-        (inventory->interface_truncated || inventory->address_truncated) ? "true" : "false");
+    struct linux_gateway gateways[2] = {0};
+    struct linux_resolvers resolvers = {0};
+    bool gateway_incomplete = false;
+    bool gateway_ready = read_linux_gateways(gateways, &gateway_incomplete);
+    bool dns_ready = read_linux_resolvers(&resolvers);
+    bool truncated = inventory->interface_truncated || inventory->address_truncated ||
+        gateway_incomplete || resolvers.truncated;
+    printf("{\"version\":1,\"status\":\"ready\",\"configuration\":\"%s\",\"truncated\":%s,\"gateways\":[",
+        gateway_ready && dns_ready ? "ready" : "unavailable", truncated ? "true" : "false");
+    bool emitted = false;
+    for (size_t i = 0; gateway_ready && i < 2; i++) {
+        const struct linux_gateway *gateway = &gateways[i];
+        if (!gateway->address[0]) continue;
+        printf("%s{\"family\":\"%s\",\"address\":\"%s\",\"interface\":",
+            emitted ? "," : "", i == 0 ? "IPv4" : "IPv6", gateway->address);
+        if (gateway->interface[0]) printf("\"%s\"", gateway->interface);
+        else printf("null");
+        printf("}");
+        emitted = true;
+    }
+    printf("],");
+    write_linux_resolver_fields(&resolvers);
+    printf(",\"rows\":[");
     for (size_t i = 0; i < inventory->count; i++) {
         const struct interface *interface = &inventory->interfaces[i];
         const char *link = !(interface->flags & IFF_UP) ? "down" : (interface->flags & IFF_RUNNING) ? "running" : "up";
@@ -223,6 +241,15 @@ static void write_configuration(const struct inventory *inventory) {
         printf("]}");
     }
     puts("]}");
+}
+
+static void write_dns_configuration(void) {
+    struct linux_resolvers resolvers = {0};
+    bool ready = read_linux_resolvers(&resolvers);
+    printf("{\"version\":1,\"status\":\"%s\",\"rows\":[],\"truncated\":%s,",
+        ready ? "ready" : "resolver-state-unavailable", resolvers.truncated ? "true" : "false");
+    write_linux_resolver_fields(&resolvers);
+    puts("}");
 }
 
 int main(int argc, char **argv) {
@@ -247,6 +274,10 @@ int main(int argc, char **argv) {
     if (strcmp(mode, "resources") == 0) return write_linux_resources() ? 0 : 1;
     if (strcmp(mode, "network-routes") == 0) {
         write_linux_routes();
+        return ferror(stdout) ? 1 : 0;
+    }
+    if (strcmp(mode, "dns-configuration") == 0) {
+        write_dns_configuration();
         return ferror(stdout) ? 1 : 0;
     }
     if (!poll && !discovery && !configuration) return 64;

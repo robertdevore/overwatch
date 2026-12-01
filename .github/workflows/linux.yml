@@ -55,6 +55,7 @@ jobs:
         run: |
           ./scripts/build-native
           sudo unshare --net python3 tests/linux_routes.py .build/workstation
+          sudo unshare --mount --propagation private python3 tests/linux_resolvers.py .build/workstation
           python3 tests/linux.py
       - name: Package and qualify the Linux archive
         run: |

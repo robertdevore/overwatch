@@ -390,7 +390,7 @@ function renderDNSResolvers(result, target) {
     resolver.order ?? "—",
   ]);
   appendSnapshotTable(target, ["Resolver", "Domain", "Interface", "Name servers", "Search domains", "Port", "Order"], rows);
-  return result.truncated ? "Some entries exceeded the display limit." : "";
+  return result.truncated ? "The configuration snapshot is incomplete." : "";
 }
 
 function renderProbeControls(result, target, current, options) {
@@ -571,8 +571,8 @@ async function loadNetworkConfiguration() {
     }
     renderNetworkConfiguration(data);
     const notes = [];
-    if (data.configuration === "unavailable") notes.push("Gateway and DNS configuration unavailable.");
-    if (data.truncated) notes.push("Some entries exceeded the display limit.");
+    if (data.configuration === "unavailable") notes.push("Some gateway or DNS settings are unavailable.");
+    if (data.truncated) notes.push("The configuration snapshot is incomplete.");
     networkConfigurationStatus.textContent = notes.join(" ");
   } catch (error) {
     if (request === networkConfigurationRequest && currentNetworkView()) networkConfigurationStatus.textContent = error.message;

@@ -47,7 +47,7 @@ The collector takes an SQLite claim for each scheduled sample, calls the fixed a
 
 Successful data commands emit JSON. Failed validation, rejected mutations and storage errors return nonzero. Asset categories are computer, router, access-point, sensor, peripheral, receiver and other. An assigned asset ID or scope label records the operator's declaration. The inventory command has its own explicit network boundary and does not match assets to cached entries.
 
-Use `./overwatch network-configuration` to view current macOS link flags, addresses, prefix lengths, configured defaults, and the primary DNS settings. The command can run before database initialization. In the dashboard, open **Network**, then **Local network configuration**.
+Use `./overwatch network-configuration` to view current macOS or Linux link flags, addresses, prefix lengths, configured defaults, and the primary DNS settings. The command can run before database initialization. In the dashboard, open **Network**, then **Local network configuration**.
 
 Turn redacted change history on or off with `./overwatch network-configuration-history on` or `./overwatch network-configuration-history off`. An enabled Network module and the continuous collector are required.
 

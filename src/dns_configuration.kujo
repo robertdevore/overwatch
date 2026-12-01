@@ -1,4 +1,5 @@
-from src.network_configuration import address_family
+from src.adapter_poll import run_native_poll
+from src.network_configuration import address_family, valid_dns_settings
 from src.store import failed
 
 func new_resolver(scope,position) {
@@ -115,18 +116,39 @@ export func parse_dns_configuration(raw) {
     return {"version":1,"status":"ready","resolvers":rows,"truncated":truncated}
 }
 
+func read_native_dns_configuration() {
+    result := run_native_poll("dns-configuration",{"timeout_ms":2500,"max_output_bytes":4096,"inherit_env":false})
+    if result["status"]=="adapter-timeout" { return {"status":"resolver-query-timeout"} }
+    if result["status"]=="adapter-output-limit" { return {"status":"resolver-output-limit"} }
+    if result["status"]!="ready" { return {"status":"resolver-state-unavailable"} }
+    data := result["envelope"]
+    if data["status"]=="resolver-state-unavailable" { return {"status":"resolver-state-unavailable"} }
+    if len(data)!=6 || data["version"]!=1 || data["status"]!="ready" ||
+        type(data["rows"])!="array" || len(data["rows"])!=0 || type(data["truncated"])!="bool" ||
+        !valid_dns_settings(data["dns_servers"],data["search_domains"]) {
+        return {"status":"invalid-resolver-reading"}
+    }
+    if len(data["dns_servers"])==0 && len(data["search_domains"])==0 && !data["truncated"] {
+        return {"status":"resolver-state-unavailable"}
+    }
+    resolver := new_resolver("default",1)
+    resolver["servers"] = data["dns_servers"]
+    resolver["search_domains"] = data["search_domains"]
+    return {"version":1,"status":"ready","resolvers":[resolver],"truncated":data["truncated"]}
+}
+
 export func read_dns_configuration() {
     result := null
     try {
         result = spawn_process(["/usr/sbin/scutil","--dns"],{"timeout_ms":2500,"max_output_bytes":65536,"inherit_env":false})
     } except err {
-        return {"status":"resolver-state-unavailable"}
+        return read_native_dns_configuration()
     }
     if failed(result) {
-        return {"status":"resolver-state-unavailable"}
+        return read_native_dns_configuration()
     }
     if result.timed_out { return {"status":"resolver-query-timeout"} }
     if result.stdout_truncated || result.stderr_truncated { return {"status":"resolver-output-limit"} }
-    if !result.success { return {"status":"resolver-state-unavailable"} }
+    if !result.success { return read_native_dns_configuration() }
     return parse_dns_configuration(result.stdout)
 }

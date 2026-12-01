@@ -1,8 +1,7 @@
 #define _DEFAULT_SOURCE
 
-#include <arpa/inet.h>
+#include "linux_network.h"
 #include <linux/rtnetlink.h>
-#include <net/if.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -13,8 +12,6 @@
 
 enum { max_routes = 128, max_datagrams = 128 };
 
-bool valid_linux_interface_name(const char *name);
-
 struct route {
     int family;
     unsigned int prefix;
@@ -22,13 +19,21 @@ struct route {
     unsigned char gateway[16];
     bool has_gateway;
     uint32_t index;
+    uint32_t priority;
     const char *state;
+};
+
+struct default_route {
+    struct route route;
+    bool present;
+    bool ambiguous;
 };
 
 struct routes {
     size_t count;
     bool truncated;
     struct route rows[max_routes];
+    struct default_route defaults[2];
 };
 
 static const char *route_state(const struct rtmsg *message) {
@@ -42,6 +47,14 @@ static const char *route_state(const struct rtmsg *message) {
         return "reject";
     default:
         return NULL;
+    }
+}
+
+static void consider_default(struct default_route *current, const struct route *route, bool unsupported) {
+    if (!current->present || route->priority < current->route.priority) {
+        *current = (struct default_route){.route = *route, .present = true, .ambiguous = unsupported};
+    } else if (route->priority == current->route.priority) {
+        current->ambiguous = true;
     }
 }
 
@@ -68,6 +81,10 @@ static bool append_route(struct routes *routes, const struct nlmsghdr *header) {
             if (size != sizeof(route.index)) return false;
             memcpy(&route.index, RTA_DATA(attr), size);
             break;
+        case RTA_PRIORITY:
+            if (size != sizeof(route.priority)) return false;
+            memcpy(&route.priority, RTA_DATA(attr), size);
+            break;
         case RTA_DST:
         case RTA_GATEWAY:
             if (size != length) return false;
@@ -91,6 +108,10 @@ static bool append_route(struct routes *routes, const struct nlmsghdr *header) {
     }
     if (remaining != 0) return false;
     if (table != RT_TABLE_MAIN || (message->rtm_flags & RTM_F_CLONED)) return true;
+    if (route.prefix == 0 && message->rtm_src_len == 0 && message->rtm_tos == 0 &&
+        !(message->rtm_type == RTN_UNICAST && (message->rtm_flags & (RTNH_F_DEAD | RTNH_F_LINKDOWN)))) {
+        consider_default(&routes->defaults[family == AF_INET ? 0 : 1], &route, unsupported || !route.state);
+    }
     if (unsupported || !route.state || routes->count == max_routes) {
         routes->truncated = true;
     } else {
@@ -143,14 +164,39 @@ static bool collect_routes(int fd, struct routes *routes) {
     return false;
 }
 
-void write_linux_routes(void) {
-    struct routes routes = {0};
+static bool read_routes(struct routes *routes) {
     int fd = socket(AF_NETLINK, SOCK_RAW | SOCK_CLOEXEC, NETLINK_ROUTE);
     struct timeval timeout = {.tv_sec = 1};
     bool ready = fd >= 0 && setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) == 0 &&
-        collect_routes(fd, &routes);
+        collect_routes(fd, routes);
     if (fd >= 0) close(fd);
-    if (!ready) {
+    return ready;
+}
+
+bool read_linux_gateways(struct linux_gateway gateways[2], bool *incomplete) {
+    struct routes routes = {0};
+    if (!read_routes(&routes)) return false;
+    for (size_t i = 0; i < 2; i++) {
+        const struct default_route *selected = &routes.defaults[i];
+        if (!selected->present) continue;
+        if (selected->ambiguous) {
+            *incomplete = true;
+            continue;
+        }
+        const struct route *route = &selected->route;
+        if (!route->has_gateway || strcmp(route->state, "active") != 0) continue;
+        if (!inet_ntop(route->family, route->gateway, gateways[i].address, sizeof(gateways[i].address))) return false;
+        char *interface = gateways[i].interface;
+        if (!route->index || !if_indextoname(route->index, interface) || !valid_linux_interface_name(interface)) {
+            interface[0] = '\0';
+        }
+    }
+    return true;
+}
+
+void write_linux_routes(void) {
+    struct routes routes = {0};
+    if (!read_routes(&routes)) {
         puts("{\"version\":1,\"status\":\"route-query-failed\",\"rows\":[]}");
         return;
     }

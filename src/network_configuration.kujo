@@ -82,8 +82,7 @@ func valid_addresses(addresses) {
 func valid_configuration(data) {
     if !fields(data,["version","status","rows","gateways","configuration","dns_servers","search_domains","truncated"]) ||
         data["version"]!=1 || !contains(["ready","unavailable"],data["configuration"]) || type(data["truncated"])!="bool" ||
-        type(data["rows"])!="array" || len(data["rows"])>32 || type(data["gateways"])!="array" || len(data["gateways"])>2 ||
-        type(data["dns_servers"])!="array" || len(data["dns_servers"])>8 || type(data["search_domains"])!="array" || len(data["search_domains"])>8 {
+        type(data["rows"])!="array" || len(data["rows"])>32 || type(data["gateways"])!="array" || len(data["gateways"])>2 {
         return false
     }
     names := []
@@ -103,12 +102,19 @@ func valid_configuration(data) {
         }
         families = append(families,item["family"])
     }
-    for address in data["dns_servers"] {
+    return valid_dns_settings(data["dns_servers"],data["search_domains"])
+}
+
+export func valid_dns_settings(servers,domains) {
+    if type(servers)!="array" || len(servers)>8 || type(domains)!="array" || len(domains)>8 {
+        return false
+    }
+    for address in servers {
         if address_family(address)=="" {
             return false
         }
     }
-    for domain in data["search_domains"] {
+    for domain in domains {
         if type(domain)!="string" || !regex_match(domain,"^[A-Za-z0-9_.-]{1,253}$") {
             return false
         }
