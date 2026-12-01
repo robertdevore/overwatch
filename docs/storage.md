@@ -41,6 +41,8 @@ Creating a schedule is an explicit owner operation. Backup and compaction each a
 
 SQLite writes the snapshot into a private staging directory. The worker checks SQLite structure, records the byte count and SHA-256 digest, and publishes both files together by renaming the directory. A successful creation retains the three most recent snapshots subject to age. The default per-file limit is 32 MiB and can be set between 1 and 64 MiB through `OVERWATCH_BACKUP_MAX_BYTES`. Allow disk space for an additional staging snapshot and SQLite overhead. `OVERWATCH_BACKUP_DAYS` defaults to 30 and accepts 1–365. The collector prunes aged snapshots and abandoned staging directories during maintenance. Preserve any separately required copy outside the managed pool.
 
+If a backup writer stops abruptly, its unpublished staging directory may contain a partial database and a SQLite rollback journal. Maintenance removes recognized staging files after the grace period. If the backup volume runs out of space, the job reports failure. After freeing space, let the next scheduled backup run and use `overwatch backup-verify` to check its snapshot.
+
 Managed rotation may remove a snapshot while its receipt remains in workflow history. `backup-list` lists currently available snapshots. Inspect a current directory and restore it into new private state.
 
 ```sh

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Managed backups recover after an interrupted SQLite writer leaves a rollback journal in private staging.
 - macOS and Linux restore verify the database in private staging before making it available to the workstation.
 - Windows x64 bundles include opt-in Task Scheduler setup for the enrolled Network agent and TLS receiver.
 - macOS bundles include a LaunchAgent installer for enrolled sensors and the TLS receiver.

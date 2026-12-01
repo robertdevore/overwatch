@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-01",
+  "baseline_commit": "1734a446a47f9e3670d8edf4020b5383093309ac",
+  "qualification_commit": "d0aaca0ab5403b9b11a215da7a04fc9beb7519d5",
+  "kujo": "1.10.0",
+  "interrupted_backup": {
+    "fault": "SIGKILL while a fixture SQLite writer held a rollback journal at the managed verification boundary",
+    "checks": [
+      "real staged snapshot and its rollback journal remain unpublished",
+      "after the orphan grace period, a scheduled backup prunes the abandoned directory and publishes a verified snapshot",
+      "the previously published snapshot remains verifiable"
+    ]
+  },
+  "full_volume": {
+    "platforms": [
+      "Linux x64",
+      "Linux ARM64"
+    ],
+    "fault": "kernel ENOSPC on a 2 MiB tmpfs in a private mount namespace",
+    "checks": [
+      "scheduled backup reports failure and leaves no partial snapshot",
+      "previous snapshot remains verifiable",
+      "restore reports ENOSPC without publishing a destination",
+      "releasing space allows a fresh backup and restore to recover all 36 verified records"
+    ]
+  },
+  "verification": {
+    "intel_macos": [
+      "backup_recovery.py",
+      "maintenance.py",
+      "Spec validation"
+    ],
+    "apple_silicon_run_id": 46594082171,
+    "linux_x64_and_arm64_run_id": 46594082176
+  },
+  "remaining_qualification": [
+    "workstation power loss and multi-day retention under concurrent activity"
+  ]
+}

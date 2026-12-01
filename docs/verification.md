@@ -609,3 +609,9 @@ The extracted Apple Silicon archive passed the desktop and LaunchAgent checks. T
 The maintenance suite exercised the normal `restore` command against a managed backup. A 4,096-byte file limit prevented publication and cleaned the partial copy. Killing a restore after 4,096 bytes had been written left only a private staging directory. A retry recovered all 36 evidence records. The retry won against a competing restore, and the losing restore left the winner's database byte-for-byte intact.
 
 The checks passed on the Intel development Mac, hosted Apple Silicon and hosted Linux x64 and ARM64. The file limit models a failed write. See the [interrupted restore receipt](../artifacts/interrupted-restore.json), [Apple Silicon qualification](https://github.com/robertdevore/overwatch/actions/runs/46593280787) and [Linux qualification](https://github.com/robertdevore/overwatch/actions/runs/46593280823).
+
+## Managed backup recovery checkpoint
+
+The test built a real snapshot in private staging, held a SQLite write transaction open at the verification boundary, and killed the worker and fixture writer. The rollback journal remained unpublished. After the staging grace period, the next scheduled backup removed the orphan and published a verified snapshot. The existing snapshot remained available. The check ran on Intel macOS, hosted Apple Silicon and both hosted Linux architectures. [Apple Silicon qualification](https://github.com/robertdevore/overwatch/actions/runs/46594082171)
+
+Linux x64 and ARM64 also filled a private 2 MiB filesystem to `ENOSPC`. A scheduled backup and a restore failed without publishing partial state. After releasing space, a new snapshot and restore recovered all 36 evidence records. The existing snapshot remained verifiable throughout. [Linux qualification](https://github.com/robertdevore/overwatch/actions/runs/46594082176) · [Verification receipt](../artifacts/managed-backup-recovery.json)
