@@ -1,0 +1,23 @@
+{
+  "date": "2026-12-01",
+  "scope": "local Intel macOS preview upgrade using the existing demonstration state",
+  "source_commit": "a8a119de1f9221b2c91c0d4a566600694b79cc3c",
+  "kujo": "1.10.0",
+  "preflight": "a checked copy migrated from schema 32 to 34 on a separate loopback port",
+  "cutover": {
+    "at_utc": "2026-12-01T07:48:17.514223+00:00",
+    "loopback_port": 8754,
+    "schema_before": 32,
+    "schema_after": 34,
+    "supervisor_replacement_seconds": 5.287,
+    "original_dashboard_key_retained": true,
+    "private_integrity_checked_pre_upgrade_database_retained": true
+  },
+  "checks": [
+    "live dashboard served the webhook configuration panel markup",
+    "the settings API returned 401 before authentication and HTTP 200 with the existing dashboard key",
+    "the webhook remained disabled after migration",
+    "all 36 synthetic observations remained verifiable and separate from live observations",
+    "the updated preview supervisor and loopback listener remained running"
+  ]
+}
