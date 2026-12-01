@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Scheduled asset availability checks record freshness and status for configured monitors.
 - Scheduled baseline evaluations record bounded comparisons against current policies for a selected source.
 - Scheduled sensor diagnostics record retained contact and delivery health in private workflow history.
 - Sensor supervision on macOS and Linux reports the underlying exit status. Mixed workload tests keep a bounded log tail even when temporary log files are unavailable.

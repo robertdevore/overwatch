@@ -21,7 +21,7 @@ def verify(launcher, state):
         assert private not in result.stdout + result.stderr
         return json.loads(result.stdout)
 
-    assert call("init")["schema"] == 37
+    assert call("init")["schema"] == 38
     call("schedule", "existing", "retain", "60")
     assert call("jobs-tick") == {"id": 1, "name": "existing", "status": "completed"}
     prior = call("job-result", "1")
@@ -29,14 +29,14 @@ def verify(launcher, state):
     with closing(sqlite3.connect(database)) as db, db:
         db.execute("UPDATE sqlite_sequence SET seq=31 WHERE name='job_runs'")
         db.execute("PRAGMA writable_schema=ON")
-        for kind in ("sensor-diagnostics", "baseline-evaluation", "router"):
+        for kind in ("sensor-diagnostics", "baseline-evaluation", "router", "asset-availability"):
             term = f",'{kind}'"
             assert db.execute("UPDATE sqlite_schema SET sql=replace(sql, ?, '') WHERE name='jobs' AND instr(sql, ?) > 0",
                               (term, term)).rowcount == 1
         db.execute("PRAGMA writable_schema=OFF")
         db.execute("PRAGMA user_version=35")
 
-    assert call("init")["schema"] == 37
+    assert call("init")["schema"] == 38
     assert call("job-result", "1") == prior
     call("schedule", "invalid-interval", "sensor-diagnostics", "4", ok=False)
     call("schedule", "fleet-health", "sensor-diagnostics", "5")

@@ -80,6 +80,7 @@ jobs:
           python3 tests/scheduled_retention.py
           python3 tests/scheduled_sensor_diagnostics.py
           python3 tests/scheduled_baseline.py
+          python3 tests/scheduled_asset_availability.py
           python3 tests/soak_diagnostics.py
           python3 tests/backup_recovery.py
           sudo unshare --mount --propagation private env "PATH=$PATH" python3 tests/backup_recovery.py --full-volume

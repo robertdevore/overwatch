@@ -1,6 +1,9 @@
 from src.store import failed
 from src.alerts import alert_severity, observe_availability, resolve_recovered_alert
 
+const availability_module = "CASE WHEN r.kind='bluetooth' THEN 'bluetooth' ELSE 'network' END"
+const availability_policy_blocked = "((m.id='bluetooth' AND m.identity_policy='aggregate-only') OR (m.observation_metrics IS NOT NULL AND NOT EXISTS(SELECT 1 FROM json_each(m.observation_metrics) WHERE value=CASE r.kind WHEN 'bluetooth' THEN 'ble_seen' WHEN 'sensor' THEN 'sensor_contact_age' WHEN 'icmp' THEN 'icmp_loss' ELSE 'gateway_health' END)))"
+
 export func availability_key(kind,id,subject) {
     if !contains(["bluetooth","sensor","gateway","icmp"],kind) || type(id)!="string" || !regex_match(id,"^[A-Za-z0-9_.-]{1,64}$") {
         return {}
@@ -97,7 +100,35 @@ export func disable_availability(db,kind,id,subject) {
 }
 
 export func list_availability(db) {
-    return db_query(db,"SELECT id,kind,sensor,subject,required,priority,CASE WHEN EXISTS(SELECT 1 FROM modules m WHERE m.id=CASE WHEN availability_rules.kind='bluetooth' THEN 'bluetooth' ELSE 'network' END AND ((m.id='bluetooth' AND m.identity_policy='aggregate-only') OR (m.observation_metrics IS NOT NULL AND NOT EXISTS(SELECT 1 FROM json_each(m.observation_metrics) WHERE value=CASE availability_rules.kind WHEN 'bluetooth' THEN 'ble_seen' WHEN 'sensor' THEN 'sensor_contact_age' WHEN 'icmp' THEN 'icmp_loss' ELSE 'gateway_health' END)))) THEN 'paused-by-policy' WHEN kind='icmp' AND EXISTS(SELECT 1 FROM modules WHERE id='network' AND enabled=0) THEN 'paused' WHEN kind='icmp' AND last_ts IS NOT NULL AND last_ts+MAX(30,2*(SELECT interval_s FROM modules WHERE id='network'))<unixepoch() THEN 'stale' WHEN lost=1 THEN 'unavailable' WHEN confirmed=1 OR (kind='sensor' AND EXISTS(SELECT 1 FROM sensors s WHERE s.id=availability_rules.sensor AND s.last_seen IS NOT NULL AND s.revoked_at IS NULL)) THEN 'confirmed' ELSE 'awaiting-evidence' END AS status,last_ts FROM availability_rules WHERE ends_after IS NULL ORDER BY kind,sensor,subject LIMIT 250",[])
+    return db_query(db,"SELECT r.id,r.kind,r.sensor,r.subject,r.required,r.priority,CASE WHEN "+availability_policy_blocked+" THEN 'paused-by-policy' WHEN r.kind='icmp' AND m.enabled=0 THEN 'paused' WHEN r.kind='icmp' AND r.last_ts+MAX(30,2*m.interval_s)<unixepoch() THEN 'stale' WHEN r.lost=1 THEN 'unavailable' WHEN r.confirmed=1 OR (r.kind='sensor' AND EXISTS(SELECT 1 FROM sensors s WHERE s.id=r.sensor AND s.last_seen IS NOT NULL AND s.revoked_at IS NULL)) THEN 'confirmed' ELSE 'awaiting-evidence' END AS status,r.last_ts FROM availability_rules r LEFT JOIN modules m ON m.id="+availability_module+" WHERE r.ends_after IS NULL ORDER BY r.kind,r.sensor,r.subject LIMIT 250",[])
+}
+
+export func scheduled_asset_availability(db, source, stamp, every_min) {
+    detail_limit := 96
+    sql := "WITH input(source,stamp,gateway_age,detail_limit) AS (VALUES (?,?,?,?)), " +
+        "scoped AS (SELECT r.id,r.kind,r.sensor,r.subject,r.required,r.priority,r.confirmed,r.lost,i.stamp, " +
+        "CASE WHEN r.kind='sensor' THEN s.last_seen ELSE r.last_ts END AS evidence_at, " +
+        "CASE r.kind WHEN 'sensor' THEN r.required WHEN 'gateway' THEN i.gateway_age ELSE MAX(30,2*m.interval_s) END AS age_limit, " +
+        availability_policy_blocked + " AS policy_blocked, m.enabled,m.health,p.enabled AS router_enabled,p.status AS router_status,s.id AS enrolled " +
+        "FROM availability_rules r JOIN modules m ON m.id=" + availability_module + " CROSS JOIN input i " +
+        "LEFT JOIN sensors s ON r.kind='sensor' AND s.id=r.sensor AND s.id=r.subject AND s.revoked_at IS NULL " +
+        "LEFT JOIN router_profiles p ON r.kind='gateway' AND p.id=r.sensor " +
+        "WHERE r.ends_after IS NULL AND CASE r.kind WHEN 'sensor' THEN 'sensor' WHEN 'gateway' THEN 'router' ELSE 'local' END=i.source), " +
+        "classified AS MATERIALIZED (SELECT *,CASE WHEN policy_blocked THEN 'paused-by-policy' " +
+        "WHEN (kind='gateway' AND COALESCE(router_enabled,0)=0) OR (kind='sensor' AND enrolled IS NULL) OR (kind IN ('bluetooth','icmp') AND enabled=0) THEN 'paused' " +
+        "WHEN (kind='gateway' AND router_status='poll-failed') OR (kind IN ('bluetooth','icmp') AND health NOT IN ('ready','idle')) THEN 'collection-unavailable' " +
+        "WHEN evidence_at IS NULL THEN 'awaiting-evidence' WHEN kind='sensor' THEN CASE WHEN evidence_at+age_limit<=stamp THEN 'unavailable' ELSE 'confirmed' END " +
+        "WHEN evidence_at+age_limit<stamp THEN 'stale' WHEN lost=1 THEN 'unavailable' WHEN confirmed=1 THEN 'confirmed' ELSE 'awaiting-evidence' END AS status FROM scoped), " +
+        "details AS (SELECT * FROM classified ORDER BY (status='confirmed'),priority DESC,kind,sensor,subject LIMIT (SELECT detail_limit FROM input)) " +
+        "SELECT (SELECT count(*) FROM classified) AS total, (SELECT json_group_object(status,n) FROM (SELECT status,count(*) AS n FROM classified GROUP BY status)) AS counts, " +
+        "(SELECT json_group_array(json_object('rule_id',id,'kind',kind,'sensor',sensor,'subject',subject,'priority',priority,'required',required,'last_evidence_at',evidence_at,'age_limit_seconds',age_limit,'status',status)) FROM details) AS checks"
+    rows := db_query(db,sql,[source,stamp,every_min*120,detail_limit])
+    if failed(rows) {
+        return {"error":"asset-availability-unavailable"}
+    }
+    return {"schema":"overwatch.asset-availability/v1","source":source,"generated_at":stamp,
+        "total_rules":rows[0]["total"],"detail_limit":detail_limit,"truncated":rows[0]["total"]>detail_limit,
+        "counts":parse_json(rows[0]["counts"]),"checks":parse_json(rows[0]["checks"])}
 }
 
 export func current_availability(db,key) {

@@ -20,6 +20,7 @@ if ($command -eq 'help') {
     'dns-health | dns-health authorize RESOLVER_IP PORT ABSOLUTE_NAME A|AAAA | dns-health disable'
     'jobs | schedule NAME report TYPE SOURCE MINUTES | schedule NAME verify|retain|sensor-diagnostics MINUTES'
     'schedule NAME baseline-evaluation local|synthetic|sensor|router MINUTES'
+    'schedule NAME asset-availability local|sensor|router MINUTES'
     'job-enable NAME on|off | job-runs NAME | job-result RUN_ID [FORMAT] | jobs-tick'
     'availability | availability icmp SERIES COUNT RANK | availability-disable icmp SERIES'
     'sensors | sensor-readings MODULE | sensor-enroll ID LABEL SCOPE MODULES TOKEN_FILE | sensor-rotate ID TOKEN_FILE | sensor-revoke ID'
@@ -62,7 +63,7 @@ if ($desktopSession) {
 if ($command -eq 'collect' -and ($args.Count -gt 2 -or ($args.Count -eq 2 -and $args[1] -cne 'once'))) {
     throw 'collect takes only the optional word once.'
 }
-if ($command -eq 'schedule' -and $args.Count -gt 2 -and $args[2] -notin @('report', 'verify', 'retain', 'sensor-diagnostics', 'baseline-evaluation')) {
+if ($command -eq 'schedule' -and $args.Count -gt 2 -and $args[2] -notin @('report', 'verify', 'retain', 'sensor-diagnostics', 'baseline-evaluation', 'asset-availability')) {
     throw 'Run .\overwatch.ps1 help for supported workflow types.'
 }
 if ($command -in @('module', 'module-interface') -and ($args.Count -lt 2 -or $args[1] -cne 'network')) {

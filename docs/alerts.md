@@ -54,6 +54,20 @@ Availability findings use the selected rank and limited confidence. Each evidenc
 
 Scheduled summaries use the existing local reporting workflow.
 
+## Schedule an availability check
+
+```sh
+./overwatch schedule monitored-assets asset-availability sensor 15
+./overwatch job-runs monitored-assets
+./overwatch job-result RUN_ID
+```
+
+Choose `local` for Bluetooth and ICMP rules, `sensor` for enrolled sensor contact, or `router` for configured gateway rules. The workflow evaluates active, owner-configured monitors using authorized evidence already in the workstation database. It records a private JSON receipt in **Reports and workflows**.
+
+Sensor checks compare the last authenticated contact with the rule deadline. Bluetooth and ICMP checks use twice the configured poll interval with a 30-second minimum. Gateway checks use twice the workflow interval. The receipt distinguishes confirmed availability, unavailable assets, missing or stale evidence, unavailable collection, and monitors paused by settings or policy. It counts every active rule in the selected source and shows up to 96 details, with non-confirmed states first.
+
+Collection, policy changes, and alert delivery use their existing controls. The availability check only reads monitor state and writes workflow history.
+
 ## Deliver alert events to a local webhook
 
 Start a trusted local HTTP receiver, then opt in to one source and minimum alert rank. In the current local workstation view, open **Current alerts → Local alert webhook** to enable, edit or disable delivery. The dashboard and CLI share the same setting. Run the regular collector with `overwatch start` or `overwatch collect` to deliver the queue.
