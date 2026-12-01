@@ -459,6 +459,22 @@ dashboard: try {
   await evaluate('document.querySelector("#job-list [data-workflow=fixture-brief] [data-run-status=completed] button").click()');
   await until(() => evaluate('document.getElementById("report-preview").textContent.includes("36 measurements") && document.getElementById("report-status").textContent.includes("fixture-brief")'));
   assert.equal(await evaluate('document.getElementById("export-report").disabled'), false);
+  await evaluate(`{
+    const original = window.fetch;
+    window.fetch = async (...args) => {
+      if (!String(args[0]).startsWith("/api/v1/job-result?")) return original(...args);
+      window.fetch = original;
+      const response = await original(...args);
+      return new Promise(resolve => { window.releaseWorkflowResult = () => resolve(response); });
+    };
+    document.querySelector("#job-list [data-workflow=verify-workstation] [data-run-status=completed] button").click();
+  }`);
+  await until(() => evaluate('typeof window.releaseWorkflowResult === "function"'));
+  await evaluate('document.querySelector("#job-list [data-workflow=fixture-brief] [data-run-status=completed] button").click()');
+  await until(() => evaluate('document.getElementById("report-status").textContent.includes("fixture-brief")'));
+  await evaluate('window.releaseWorkflowResult()');
+  await delay(100);
+  assert.match(await evaluate('document.getElementById("report-status").textContent'), /fixture-brief/);
   await evaluate('document.querySelector("#report-tools summary").click()');
   await evaluate('document.querySelector("#observations button").click()');
   await until(() => evaluate('document.getElementById("evidence").open'));
