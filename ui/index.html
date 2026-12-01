@@ -166,7 +166,7 @@
       <header><h2>Synthetic spectrum replay</h2><button class="secondary" id="radio-play" type="button">Play</button><button class="secondary" id="radio-export" type="button">Export PNG</button></header>
       <div class="plot">
         <div class="inline radio-controls">
-          <label>Frame <input id="radio-frame" type="range" min="0" value="0"></label>
+          <label>Frame <input id="radio-frame" type="range" min="1" value="1" aria-describedby="radio-summary"></label>
           <label>Band <select id="radio-band"><option value="all">Full band</option><option value="low">Lower half</option><option value="high">Upper half</option><option value="custom">Custom range</option></select></label>
           <label>Compare <select id="radio-compare"><option value="off">Off</option><option value="previous">Previous frame</option><option value="first">First visible frame</option></select></label>
           <label>Occupancy threshold <input id="radio-threshold" type="number" min="-160" max="0" value="-65" aria-label="Occupancy threshold in dBFS"></label>

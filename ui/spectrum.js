@@ -187,7 +187,7 @@ const radioReplay = (() => {
 
   function draw() {
     if (!data || !frames.length || panel.hidden) return;
-    const index = Number(slider.value);
+    const index = slider.valueAsNumber - 1;
     const [from, until] = selectedRange();
     const selection = frames.slice(0, index + 1).map(frame => frame.bins.slice(from, until + 1));
     const values = selection.at(-1);
@@ -213,7 +213,7 @@ const radioReplay = (() => {
       label += ` · Threshold crossings since previous frame ${appeared} above, ${cleared} below`;
     }
     if (compare) label += ` · Compared with ${frameTime(frames[otherIndex].ts)} (dashed) · Occupancy change ${(occupied - activeFraction(compare) * 100).toFixed(1)} percentage points · Noise change ${(floor - estimateNoise(compare)).toFixed(1)} dB`;
-    summary.textContent = label;
+    summary.textContent = `Frame ${index + 1} of ${frames.length} · ${label}`;
     legend.textContent = `Waterfall scale ${displayScale[0]} to ${displayScale[1]} dBFS · Newest frame at top · Active bin threshold ${activeThreshold} dBFS`;
     canvases[0].setAttribute("aria-label", `Synthetic spectrum. ${label}. ${peaks.length} marked local peaks.`);
     canvases[1].setAttribute("aria-label", `Synthetic waterfall for ${bounds}. ${Math.min(selection.length, 60)} sequential frames ending at ${timestamp}. ${legend.textContent}.`);
@@ -232,15 +232,15 @@ const radioReplay = (() => {
       pause();
       return;
     }
-    const last = frames.length - 1;
-    if (Number(slider.value) === last) slider.value = 0;
+    const last = frames.length;
+    if (slider.valueAsNumber === last) slider.value = 1;
     play.textContent = "Pause";
     timer = setInterval(() => {
-      if (Number(slider.value) >= last || panel.hidden || document.hidden) {
+      if (slider.valueAsNumber >= last || panel.hidden || document.hidden) {
         pause();
         return;
       }
-      slider.value = Number(slider.value) + 1;
+      slider.value = slider.valueAsNumber + 1;
       draw();
     }, 550);
     draw();
@@ -311,7 +311,7 @@ const radioReplay = (() => {
       context.drawImage(canvas, 0, top);
       top += canvas.height;
     }
-    const timestamp = frames[Number(slider.value)].ts;
+    const timestamp = frames[slider.valueAsNumber - 1].ts;
     snapshot.toBlob(blob => {
       if (!blob || panel.hidden) return;
       const href = URL.createObjectURL(blob);
@@ -346,8 +346,8 @@ const radioReplay = (() => {
         frames = scenario.frames.slice(start, end + 1);
         frameStart = start;
         frameEnd = end;
-        slider.max = frames.length - 1;
-        slider.value = frames.length - 1;
+        slider.max = frames.length;
+        slider.value = frames.length;
         play.disabled = frames.length < 2;
       }
       panel.hidden = false;

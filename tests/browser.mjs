@@ -461,7 +461,8 @@ dashboard: try {
   const frame = await accessibleNode("#radio-frame");
   assert.equal(frame.role.value, "slider");
   assert.equal(frame.name.value, "Frame");
-  assert.match(frame.properties.find(property => property.name === "valuetext").value.value, /^Frame 18 of 18, 2026-.*Z$/);
+  assert.equal(frame.value.value, 18);
+  assert.match(frame.description.value, /^Frame 18 of 18 · 2026-.*Z ·/);
   await evaluate('document.getElementById("radio-frame").focus()');
   await call("Input.dispatchKeyEvent", { type: "keyDown", key: "Home", code: "Home", windowsVirtualKeyCode: 36 });
   assert.match(await evaluate('document.getElementById("radio-frame").getAttribute("aria-valuetext")'), /^Frame 1 of 18, 2026-.*Z$/);
@@ -485,11 +486,11 @@ dashboard: try {
   await evaluate('const comparison = document.getElementById("radio-compare"); comparison.value = "first"; comparison.dispatchEvent(new Event("change"))');
   assert.match(await evaluate('document.getElementById("radio-summary").textContent'), /Occupancy change.*Noise change/);
   await evaluate('for (const [id, epoch] of [["since",1780000030],["until",1780000090]]) { const field = document.getElementById(id); const date = new Date(epoch * 1000); field.value = new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 19); field.dispatchEvent(new Event("change")); }');
-  await until(() => evaluate('document.getElementById("radio-frame").max === "2"'));
+  await until(() => evaluate('document.getElementById("radio-frame").max === "3"'));
   assert.match(await evaluate('document.getElementById("radio-summary").textContent'), /Occupancy 20.0% · Noise floor -83 dBFS/);
   assert.match(await evaluate('document.getElementById("waterfall").getAttribute("aria-label")'), /3 sequential frames/);
   await evaluate('document.getElementById("radio-play").click()');
-  await until(() => evaluate('Number(document.getElementById("radio-frame").value) >= 1'));
+  await until(() => evaluate('document.getElementById("radio-frame").valueAsNumber >= 2'));
   await evaluate('if (document.getElementById("radio-play").textContent === "Pause") document.getElementById("radio-play").click()');
   assert.equal(await evaluate('document.getElementById("radio-play").textContent'), "Play");
   await evaluate('const originalCreate = URL.createObjectURL; const originalAnchor = HTMLAnchorElement.prototype.click; URL.createObjectURL = blob => { blob.arrayBuffer().then(buffer => { window.spectrumExportSignature = Array.from(new Uint8Array(buffer).slice(0, 8)); }); return originalCreate.call(URL, blob); }; HTMLAnchorElement.prototype.click = function () { window.spectrumExportName = this.download; }; document.getElementById("radio-export").click()');
