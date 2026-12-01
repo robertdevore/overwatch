@@ -147,6 +147,81 @@ function assetForm(label, fields, save) {
   return form;
 }
 
+function renderSensors(sensors) {
+  const container = byId("sensor-list");
+  if (!sensors.length) {
+    if (!container.querySelector(":scope > .note")) container.replaceChildren(element("p", "No enrolled sensors.", "note"));
+    return;
+  }
+  const existing = new Map(Array.from(container.querySelectorAll("details"), row => [row.dataset.sensorId, row]));
+  const status = { enrolled: "Awaiting first contact", online: "Online", offline: "Offline", revoked: "Revoked" };
+  for (const [index, sensor] of sensors.entries()) {
+    const row = existing.get(sensor.id) ?? sensorDetails(sensor.id);
+    existing.delete(sensor.id);
+    if (container.children[index] !== row) container.insertBefore(row, container.children[index] ?? null);
+    const heading = `${sensor.label} · ${status[sensor.status] ?? "Unavailable"}`;
+    const summary = row.querySelector("summary");
+    if (summary.textContent !== heading) summary.textContent = heading;
+    const offset = sensor.clock_offset;
+    const fields = [
+      ["Sensor ID", sensor.id], ["Authorized scope", sensor.scope],
+      ["Authorized modules", sensor.modules.map(module => names[module] ?? module).join(", ")],
+      ["Reported modules", Array.isArray(sensor.capabilities) && sensor.capabilities.length ? sensor.capabilities.map(module => names[module] ?? module).join(", ") : "Unavailable"],
+      ["Last contact", sensor.last_seen == null ? "Unavailable" : time(sensor.last_seen)],
+      ["Clock offset", offset == null ? "Unavailable" : offset === 0 ? "0 s" : `${Math.abs(offset)} s ${offset < 0 ? "behind" : "ahead"}`],
+      ["Reported queue depth", sensor.queue_depth ?? "Unavailable"],
+      ["Adapter", sensor.adapter || "Unavailable"], ["Software", sensor.software || "Unavailable"],
+      ["Accepted observations", `${sensor.good_rows ?? 0} good · ${sensor.limited_rows ?? 0} limited`],
+    ];
+    const list = row.querySelector("dl");
+    for (const [i, [label, value]] of fields.entries()) {
+      const current = list.children[2 * i + 1];
+      if (!current) list.append(element("dt", label), element("dd", String(value)));
+      else if (current.textContent !== String(value)) current.textContent = String(value);
+    }
+  }
+  for (const row of existing.values()) row.remove();
+  container.querySelector(":scope > .note")?.remove();
+}
+
+function sensorDetails(id) {
+  const row = element("details");
+  row.dataset.sensorId = id;
+  const status = element("p", "", "note");
+  status.setAttribute("role", "status");
+  const readings = element("ul");
+  let request = 0;
+  const load = async () => {
+    if (!key || !row.open || row.closest("[hidden]")) return;
+    const ticket = ++request;
+    const current = () => key && row.isConnected && row.open && !row.closest("[hidden]") && ticket === request;
+    status.textContent = "Loading recent observations…";
+    try {
+      const params = new URLSearchParams({ source: "sensor", sensor: id, latest: "1" });
+      const records = await api("observations?" + params);
+      if (!current()) return;
+      const latest = records.slice(-6).reverse();
+      readings.replaceChildren(...latest.map(record => {
+        const reading = element("li", `${time(record.ts)} · ${names[record.module] ?? record.module} · ${record.metric} · ${record.value} ${record.unit} · ${record.quality} `);
+        reading.append(button("Inspect evidence", () => viewEvidence(record.digest, true, "sensor")));
+        return reading;
+      }));
+      status.textContent = latest.length ? "" : "No retained observations for this sensor.";
+    } catch {
+      if (!current()) return;
+      readings.replaceChildren();
+      status.textContent = "Recent observations are unavailable.";
+    }
+  };
+  row.addEventListener("toggle", () => {
+    if (row.open) load();
+    else request++;
+  });
+  row.append(element("summary"), element("dl"), element("h3", "Recent retained observations"),
+    button("Refresh observations", load), status, readings);
+  return row;
+}
+
 function renderAsset(asset) {
   const item = element("div", "", "row");
   item.append(element("strong", asset.label),
@@ -1772,12 +1847,7 @@ async function refresh() {
     byId("asset-panel").hidden = source !== "local";
     byId("asset-register").hidden = historical;
     byId("sensor-panel").hidden = source !== "sensor" || historical;
-    list(byId("sensor-list"), sensors, sensor => {
-      const node = element("div", "", "row");
-      node.append(element("strong", sensor.label), element("span", `${sensor.scope} · ${sensor.modules.join(", ")} · ${sensor.status}`));
-      if (sensor.last_seen != null) node.append(element("span", `Last seen ${time(sensor.last_seen)} · Clock offset ${sensor.clock_offset}s · Queue ${sensor.queue_depth}`));
-      return node;
-    }, "No enrolled sensors.");
+    renderSensors(sensors);
     if (source === "synthetic" && module === "radio") {
       const scenario = radioScenario || await api("radio/replay");
       if (generation !== requestGeneration) return;

@@ -347,6 +347,26 @@ dashboard: try {
   await evaluate('const sensorSource = document.getElementById("source"); sensorSource.value = "sensor"; sensorSource.dispatchEvent(new Event("change"));');
   await until(() => evaluate('!document.getElementById("sensor-panel").hidden && document.getElementById("sensor-list").textContent.includes("Fixture sensor")'));
   assert.equal(await evaluate('document.getElementById("source-status").textContent'), "Enrolled sensors");
+  assert.match(await evaluate('document.querySelector("#sensor-list [data-sensor-id=never-contacted] summary").textContent'), /Awaiting first contact/);
+  await evaluate('window.sensorSummary = document.querySelector("#sensor-list [data-sensor-id=fixture-sensor] summary"); window.sensorSummary.focus()');
+  await call("Input.dispatchKeyEvent", { type: "keyDown", key: " ", code: "Space", windowsVirtualKeyCode: 32 });
+  await call("Input.dispatchKeyEvent", { type: "keyUp", key: " ", code: "Space", windowsVirtualKeyCode: 32 });
+  await until(() => evaluate('document.querySelector("#sensor-list [data-sensor-id=fixture-sensor]").open && document.querySelector("#sensor-list [data-sensor-id=fixture-sensor] li")?.textContent.includes("sensor_contact_age")'));
+  const sensorFields = await evaluate('Object.fromEntries(Array.from(document.querySelectorAll("#sensor-list [data-sensor-id=fixture-sensor] dt"), term => [term.textContent, term.nextElementSibling.textContent]))');
+  assert.equal(sensorFields["Authorized scope"], "authorized-lab");
+  assert.equal(sensorFields["Reported modules"], "Network");
+  assert.equal(sensorFields["Clock offset"], "4 s behind");
+  assert.equal(sensorFields["Reported queue depth"], "2");
+  assert.equal(sensorFields["Adapter"], "fixture-adapter");
+  assert.equal(sensorFields["Software"], "fixture-1");
+  assert.equal(sensorFields["Accepted observations"], "8 good · 2 limited");
+  await evaluate('document.querySelector("#sensor-list [data-sensor-id=fixture-sensor] li button").click()');
+  await until(() => evaluate('document.getElementById("evidence").open && document.getElementById("evidence-body").textContent.includes("fixture-sensor")'));
+  await evaluate('document.getElementById("evidence").close(); window.sensorSummary.focus(); document.getElementById("source").dispatchEvent(new Event("change"))');
+  await until(() => evaluate('!requestActive && !refreshRequested'));
+  assert.equal(await evaluate('document.activeElement === window.sensorSummary && window.sensorSummary.parentElement.open'), true);
+  await evaluate('document.querySelector("#sensor-list [data-sensor-id=never-contacted] summary").click()');
+  await until(() => evaluate('document.querySelector("#sensor-list [data-sensor-id=never-contacted] [role=status]").textContent === "No retained observations for this sensor."'));
   await until(() => evaluate('document.querySelector("#availability-table [data-state=contact-overdue]") !== null')).catch(async error => {
     const status = await evaluate('document.getElementById("availability-status").textContent');
     throw new Error(`${error.message} (${status})`);
@@ -363,6 +383,7 @@ dashboard: try {
   await evaluate('const mode = document.getElementById("source"); mode.value = "synthetic"; mode.dispatchEvent(new Event("change"));');
   await until(() => evaluate('document.getElementById("observation-count").textContent === "36"'));
   assert.equal(await evaluate('document.getElementById("source-status").textContent'), "Synthetic replay");
+  assert.equal(await evaluate('document.querySelectorAll("#sensor-list [data-sensor-id]").length'), 0);
   assert.equal(await evaluate('document.getElementById("retention-settings").hidden'), true);
   assert.equal(await evaluate('document.getElementById("observation-settings").hidden'), true);
   assert.equal(await evaluate('document.getElementById("availability-table").hidden'), true);

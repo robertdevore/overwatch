@@ -997,8 +997,13 @@ def main():
 
                     run(env, APP, "radio-capture", ROOT / "tests/fixtures/rtl_power", "0", "100000000", "100100000", "25000")
                     run(env, APP, "availability", "sensor", "fixture-sensor", "60", "3")
+                    run(env, APP, "sensor-enroll", "never-contacted", "Unseen sensor", "authorized-lab", "network", remote_key)
                     with sqlite3.connect(state / "overwatch.sqlite") as database:
-                        database.execute("UPDATE sensors SET last_seen=? WHERE id='fixture-sensor'", (int(time.time())-120,))
+                        database.execute(
+                            "UPDATE sensors SET last_seen=?,clock_offset=-4,queue_depth=2,adapter='fixture-adapter',"
+                            "software='fixture-1',capabilities=?,good_rows=8,limited_rows=2 WHERE id='fixture-sensor'",
+                            (int(time.time()) - 120, json.dumps(["network"])),
+                        )
                     run(env, APP, "collect", "once")
                     run(env, "kujo", "run", "tests/wifi_ap.kujo", "--", "browser-fixture")
                     expect(base, "/api/v1/wifi-access-points", 401)
