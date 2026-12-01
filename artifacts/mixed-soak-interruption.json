@@ -1,0 +1,22 @@
+{
+  "date": "2026-12-01",
+  "cancelled_trial": {
+    "application_commit": "5135b7a94cd5f301135e7245e4624e29f55c3af9",
+    "last_checkpoint_seconds": 9241.02,
+    "target_seconds": 172800,
+    "terminal_message": "Mixed workload cancelled",
+    "last_checkpoint_warning_codes": [],
+    "workflow_completions": {
+      "mixed-report": 31,
+      "mixed-verify": 31,
+      "mixed-backup": 3
+    }
+  },
+  "replacement_trial": {
+    "application_commit": "402a3facdaa8c388691c507ce3de8dd7e24e33e9",
+    "scheduled_at_utc": "2026-12-01T21:59:23.168076+00:00",
+    "target_seconds": 172800,
+    "evidence_directory": "/Volumes/OverwatchSoak/mixed-soak-launchd-_qieypm_",
+    "launcher": "One-shot user launchd job with idle sleep inhibition and fresh fixture state"
+  }
+}

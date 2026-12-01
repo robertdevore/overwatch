@@ -3,7 +3,11 @@
   "application_commit": "5a05887b437c4d774320f1e11cce4826b27441d7",
   "runtime_commit": "d10dcac0a6d54dbef78c562fd548fe9d13ed639d",
   "combined_workstation_commit": "5135b7a94cd5f301135e7245e4624e29f55c3af9",
-  "platform": {"architecture": "x86_64", "macos": "26.6.2", "build": "25G83"},
+  "platform": {
+    "architecture": "x86_64",
+    "macos": "26.6.2",
+    "build": "25G83"
+  },
   "archive": {
     "name": "Overwatch-macos-x86_64-stream-5a05887.zip",
     "bytes": 24299541,
@@ -12,7 +16,10 @@
   },
   "runtime": {
     "version": "1.10.0",
-    "features": ["runtime-network", "runtime-db"],
+    "features": [
+      "runtime-network",
+      "runtime-db"
+    ],
     "profile": "dev, debug information disabled",
     "openssl": "3.6.3, statically linked",
     "native_dependencies": "macOS system libraries only",
@@ -40,12 +47,27 @@
       "The ZIP integrity test passed. The extracted Overwatch.app passed deep and strict ad-hoc code signature validation."
     ]
   },
-  "remaining": ["Developer ID signing and notarization", "Platform qualification beyond the tested Intel macOS host", "Optimized distributed Kujo runtime with persistent stream support"],
+  "remaining": [
+    "Developer ID signing and notarization",
+    "Platform qualification beyond the tested Intel macOS host",
+    "Optimized distributed Kujo runtime with persistent stream support"
+  ],
   "hosted_prior_source": {
     "commit": "d7434cc5085533c611541ee81d053b05b5d32c21",
     "apple_silicon": 46674251321,
     "linux_x64_and_arm64": 46674252151,
     "windows_x64": 46674252316,
     "status": "GitHub blocked the jobs before execution due to account payments or spending limits."
+  },
+  "event_write_requalification": {
+    "application_commit": "402a3facdaa8c388691c507ce3de8dd7e24e33e9",
+    "archive": "Overwatch-macos-x86_64-stream-402a3fa.zip",
+    "bytes": 24299812,
+    "sha256": "b16885ddae4a5440ea8bb0f3c668d71665843b3b6c51d045da183579629ad5a6",
+    "checks": [
+      "The bundled CLI passed authenticated live event delivery, cursor resumption, and a settings write after reading a paged event.",
+      "Installation and authenticated WebKit streaming passed once the desktop was visible.",
+      "The archive passed its integrity check and the extracted app passed deep and strict ad-hoc signature validation."
+    ]
   }
 }
