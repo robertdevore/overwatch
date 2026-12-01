@@ -261,9 +261,11 @@ def verify(launcher):
                 server.wait(timeout=10)
 
         def listener_closed():
-            with socket.socket() as probe:
-                probe.settimeout(1)
-                return probe.connect_ex(("127.0.0.1", port)) == 10061  # WSAECONNREFUSED
+            query = (f"Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort {port} "
+                     "-State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess")
+            listeners = subprocess.check_output(
+                ["pwsh", "-NoProfile", "-NonInteractive", "-Command", query], text=True, timeout=10)
+            return not listeners.strip()
 
         wait_until(listener_closed)
         stopped_before = stop_count()
