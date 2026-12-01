@@ -17,6 +17,7 @@ export func read_platform_capabilities() {
             {"label":"Read-only dashboard and synthetic replay","status":"experimental","requirement":"Windows Kujo runtime and private state directory"},
             {"label":"Local interface and address inspection","status":interfaces,"requirement":"Windows IP Helper adapter"},
             {"label":"Local routing table","status":interfaces,"requirement":"Windows IP Helper adapter"},
+            {"label":"Configured gateways and system DNS","status":interfaces,"requirement":"Windows IP Helper adapter"},
             {"label":"Dashboard changes","status":"unsupported","requirement":"Windows routed request body support"},
             {"label":"Native workstation collection","status":"unsupported","requirement":"Windows native adapters and collector qualification"}
         ]}

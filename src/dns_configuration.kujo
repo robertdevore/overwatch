@@ -1,4 +1,5 @@
 from src.adapter_poll import run_native_poll
+from src.module_interfaces import valid_interface_name
 from src.network_configuration import address_family, valid_dns_settings
 from src.store import failed
 
@@ -137,9 +138,41 @@ func read_native_dns_configuration() {
     return {"version":1,"status":"ready","resolvers":[resolver],"truncated":data["truncated"]}
 }
 
+func read_windows_dns_configuration() {
+    result := run_native_poll("dns-configuration",{"timeout_ms":2500,"max_output_bytes":98304,"inherit_env":false})
+    if result["status"]=="adapter-timeout" { return {"status":"resolver-query-timeout"} }
+    if result["status"]=="adapter-output-limit" { return {"status":"resolver-output-limit"} }
+    if result["status"]!="ready" || result["envelope"]["status"]=="interface-query-failed" {
+        return {"status":"resolver-state-unavailable"}
+    }
+    data := result["envelope"]
+    if len(data)!=4 || data["version"]!=1 || data["status"]!="ready" ||
+        type(data["rows"])!="array" || len(data["rows"])>32 || type(data["truncated"])!="bool" {
+        return {"status":"invalid-resolver-reading"}
+    }
+    rows := []
+    interfaces := []
+    for item in data["rows"] {
+        if type(item)!="dict" || len(item)!=3 || !valid_interface_name(item["interface"]) ||
+            contains(interfaces,item["interface"]) || !valid_dns_settings(item["servers"],item["search_domains"]) {
+            return {"status":"invalid-resolver-reading"}
+        }
+        interfaces = append(interfaces,item["interface"])
+        row := new_resolver("interface",len(rows)+1)
+        row["interface"] = item["interface"]
+        row["servers"] = item["servers"]
+        row["search_domains"] = item["search_domains"]
+        rows = append(rows,row)
+    }
+    if len(rows)==0 && !data["truncated"] {
+        return {"status":"resolver-state-unavailable"}
+    }
+    return {"version":1,"status":"ready","resolvers":rows,"truncated":data["truncated"]}
+}
+
 export func read_dns_configuration() {
     if env("OVERWATCH_NATIVE_PLATFORM")=="windows-x64-preview" {
-        return {"status":"resolver-state-unavailable"}
+        return read_windows_dns_configuration()
     }
     result := null
     try {

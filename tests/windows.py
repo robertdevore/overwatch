@@ -53,7 +53,11 @@ def verify(launcher):
         assert "must be limited to its owner" in cli("init", success=False,
                                                       settings=dict(env, OVERWATCH_STATE=str(public)))[1]
         snapshot = json.loads(cli("network-configuration")[0])
-        assert snapshot["status"] == "ready" and snapshot["configuration"] == "unavailable"
+        assert snapshot["status"] == "ready" and snapshot["configuration"] == "ready"
+        assert {"label": "Configured gateways and system DNS", "status": "experimental",
+                "requirement": "Windows IP Helper adapter"} in capability["features"]
+        resolvers = json.loads(cli("dns-configuration")[0])
+        assert resolvers["status"] == "ready" and 0 < len(resolvers["resolvers"]) <= 32
         assert snapshot["interfaces"] and not snapshot["truncated"]
         routes = json.loads(cli("network-routes")[0])
         assert routes["status"] == "ready" and 0 < len(routes["routes"]) <= 128
@@ -81,6 +85,29 @@ def verify(launcher):
         assert any(network.prefixlen > 0 and gateway is None for network, gateway, _ in matched_routes)
         assert all(row["state"] in ("active", "inactive") for row in routes["routes"])
         print("Windows route rows independently matched for IPv4, IPv6, default gateway and on-link entries")
+        assert snapshot["gateways"]
+        for gateway in snapshot["gateways"]:
+            address = ipaddress.ip_address(gateway["address"])
+            unspecified = "0.0.0.0/0" if address.version == 4 else "::/0"
+            assert route_key(unspecified, str(address), gateway["interface"]) in matched_routes
+        dns_query = (
+            "Get-DnsClientServerAddress | Select-Object InterfaceIndex,ServerAddresses | "
+            "ConvertTo-Json -AsArray -Compress"
+        )
+        os_dns = json.loads(subprocess.check_output(
+            ["pwsh", "-NoProfile", "-NonInteractive", "-Command", dns_query], text=True, timeout=15))
+
+        def ip(value):
+            return ipaddress.ip_address(value.split("%", 1)[0])
+
+        expected_dns = {(f'if-{row["InterfaceIndex"]}', ip(server))
+                        for row in os_dns for server in row["ServerAddresses"]}
+        inspected_dns = {(row["interface"], ip(server)) for row in resolvers["resolvers"] for server in row["servers"]}
+        assert inspected_dns & expected_dns
+        assert all(row["scope"] == "interface" and row["interface"].startswith("if-") for row in resolvers["resolvers"])
+        assert snapshot["dns_servers"] and {ip(server) for server in snapshot["dns_servers"]} <= {
+            server for _, server in inspected_dns}
+        print("Windows default gateways and interface DNS independently matched")
         native_interfaces = {row["name"] for row in snapshot["interfaces"]}
         interface_query = (
             "Get-NetIPAddress | Select-Object InterfaceIndex,IPAddress,PrefixLength | ConvertTo-Json -AsArray -Compress"
@@ -147,7 +174,10 @@ def verify(launcher):
                 request("api/v1/network-routes?source=synthetic", 400, authorized=True)
                 request("api/v1/network-routes?since=1", 400, authorized=True)
                 request("api/v1/network-configuration?source=synthetic", 400, authorized=True)
-                assert request("api/v1/dns-configuration", 200, authorized=True) == {"status": "resolver-state-unavailable"}
+                request("api/v1/dns-configuration", 401)
+                assert request("api/v1/dns-configuration", 200, authorized=True) == resolvers
+                request("api/v1/dns-configuration?source=synthetic", 400, authorized=True)
+                request("api/v1/dns-configuration?since=1", 400, authorized=True)
                 request("api/v1/dashboard-layouts", 401, body=b'{}')
                 assert request("api/v1/dashboard-layouts", 405, authorized=True, body=b'{}') == {
                     "error": "The Windows preview dashboard is read-only."
