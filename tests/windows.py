@@ -60,9 +60,10 @@ def verify(launcher):
         assert not (state / "overwatch.sqlite").exists()
 
         def route_key(prefix, next_hop, interface):
-            network = ipaddress.ip_network(prefix, strict=False)
+            address, length = prefix.split("/", 1)
+            network = ipaddress.ip_network(f'{address.split("%", 1)[0]}/{length}', strict=False)
             gateway = ipaddress.ip_address(next_hop.split("%", 1)[0]) if next_hop else None
-            return network, gateway if gateway else None, interface
+            return network, gateway if gateway is not None and not gateway.is_unspecified else None, interface
 
         route_query = (
             "Get-NetRoute -PolicyStore ActiveStore | Select-Object DestinationPrefix,NextHop,InterfaceIndex | "
