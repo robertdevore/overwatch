@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Windows x64 supports per-user desktop installation, upgrade and rollback with package checksum verification.
 - Windows x64 can open the read-only command center in a native WebView2 window.
 
 - The Windows dashboard shows read-only settings and probe results, with a PowerShell notice for Network configuration.

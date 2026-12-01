@@ -511,3 +511,9 @@ See the [desktop session receipt](../artifacts/windows-desktop-session.json). Th
 Hosted Windows Server 2025 x64 opened the native window from the source build and packaged ZIP. WebView2 rendered the command center and completed private dashboard authentication, and closing the window stopped the collector. The test supplied a browser-folder environment override and verified normal launch through the installed runtime. The checked Windows ZIP includes the native x64 GUI executable, the Kujo runtime, the workstation adapter, the supervisor, and the WebView2 notices. [Windows qualification run](https://github.com/robertdevore/overwatch/actions/runs/46576832701)
 
 See the [Windows desktop receipt](../artifacts/windows-desktop.json). Windows client hardware, signing and a full assistive-technology review remain open.
+
+## Windows desktop installer checkpoint
+
+Hosted Windows Server 2025 x64 installed the extracted desktop bundle into a per-user test directory. It rejected a modified source file and a destination inside private state. A staged upgrade retained the previous build, and rollback recovered both a normal upgrade and an interrupted layout with no current application folder. The native window opened from the installed application before and after upgrade. Synthetic records remained verifiable in the separate state directory. [Windows qualification run](https://github.com/robertdevore/overwatch/actions/runs/46577934811)
+
+See the [Windows desktop installer receipt](../artifacts/windows-desktop-installer.json).

@@ -1,0 +1,34 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "b41c5a46e5dc5757a07200df44a1cc93dbfb38ec",
+  "qualification_commit": "59b4016b5e9523cb0c586b4dee6e3883fa1e83a0",
+  "kujo": "1.10.0",
+  "schema": 32,
+  "windows": {
+    "host": "GitHub-hosted Windows Server 2025 x64",
+    "run_id": 46577934811,
+    "checks": [
+      "per-user installation to an application path with spaces and native launch",
+      "existing installation, private state overlap and invalid incoming checksum are rejected",
+      "staged upgrade retains previous build and launches new deployment",
+      "rollback swaps application versions and recovers a missing current directory",
+      "private database evidence and session key behavior preserved across upgrades",
+      "all manifest SHA-256 entries, archive and transport checksums independently verified"
+    ],
+    "archive": {
+      "artifact_id": 15452694202,
+      "filename": "Overwatch-windows-x64.zip",
+      "sha256": "f62481bc948ebf0eb803b069dbf75261b5237956f4de9e59d7d838447c710300",
+      "bytes": 21937893,
+      "transport_digest": "sha256:e10f3caa77200a91451aac9397db0d6e050d7785f7eecdc2da74a02afe59050d",
+      "local_filename": "Overwatch-windows-x64-installer.zip"
+    }
+  },
+  "regression": {
+    "apple_silicon_run_id": 46577934801,
+    "apple_silicon_verdict": "pass",
+    "linux_run_id": 46577934714,
+    "linux_verdict": "pass for x64 and ARM64",
+    "spec": "pass"
+  }
+}

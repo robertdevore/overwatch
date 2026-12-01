@@ -8,12 +8,12 @@
     "Kujo": 9864,
     "Objective-C": 931,
     "POSIX shell": 680,
-    "PowerShell": 337
+    "PowerShell": 507
   },
   "verification": {
     "JavaScript": 475,
     "Kujo": 1222,
     "POSIX shell": 98,
-    "Python": 4365
+    "Python": 4439
   }
 }
