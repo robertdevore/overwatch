@@ -10,7 +10,7 @@ dest=${1:-"$root/.build/Overwatch.app"}
 case "$dest" in /*) ;; *) dest="$caller/$dest" ;; esac
 case "$dest" in *.app) ;; *) echo "Output must end in .app" >&2; exit 1 ;; esac
 [ ! -e "$dest" ] && [ ! -L "$dest" ] || { echo "Output already exists" >&2; exit 1; }
-for utility in xcrun clang lipo codesign plutil; do
+for utility in xcrun clang lipo otool codesign plutil; do
     command -v "$utility" >/dev/null || { echo "Install Apple Command Line Tools" >&2; exit 1; }
 done
 runtime=${OVERWATCH_PACKAGE_KUJO:-}
@@ -18,10 +18,16 @@ if [ -z "$runtime" ]; then
     runtime=$(command -v kujo) || { echo "Install Kujo 1.10.0 or set OVERWATCH_PACKAGE_KUJO" >&2; exit 1; }
 fi
 case "$runtime" in /*) ;; *) runtime="$caller/$runtime" ;; esac
-[ -x "$runtime" ] && [ "$("$runtime" --version)" = 'kujo 1.10.0' ] ||
-    { echo "Supply a trusted Kujo 1.10.0 Mach-O runtime" >&2; exit 1; }
+[ -x "$runtime" ] || { echo "Supply an executable Kujo runtime" >&2; exit 1; }
 lipo "$runtime" -verify_arch "$(uname -m)" >/dev/null ||
     { echo "Kujo runtime architecture must support this Mac" >&2; exit 1; }
+dependencies=$(otool -arch all -L "$runtime")
+if printf '%s\n' "$dependencies" | awk '/^[[:space:]]/ && $1 !~ /^\/(System\/Library|usr\/lib)\// { print; found=1 } END { exit !found }' >&2; then
+    echo "Kujo runtime must link only to system libraries" >&2
+    exit 1
+fi
+[ "$("$runtime" --version)" = 'kujo 1.10.0' ] ||
+    { echo "Supply a trusted Kujo 1.10.0 Mach-O runtime" >&2; exit 1; }
 xcrun --show-sdk-path >/dev/null
 plutil -lint desktop/Info.plist >/dev/null
 MACOSX_DEPLOYMENT_TARGET=13.0 ./scripts/build-native

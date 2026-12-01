@@ -20,7 +20,8 @@ def run(args, env=None, ok=True, timeout=15):
 
 def main():
     check_installer = "--install" in sys.argv[1:]
-    arguments = [arg for arg in sys.argv[1:] if arg != "--install"]
+    check_stream = "--stream" in sys.argv[1:]
+    arguments = [arg for arg in sys.argv[1:] if arg not in ("--install", "--stream")]
     bundle = Path(arguments[0]).resolve() if arguments else ROOT / ".build/Overwatch.app"
     assets = bundle / "Contents/Resources/Overwatch"
     run(["codesign", "--verify", "--deep", "--strict", bundle])
@@ -65,7 +66,8 @@ def main():
         assert json.loads(run([cli, "demo"], env))["status"] == "synthetic replay loaded"
         assert json.loads(run([cli, "verify"], env))["verified"] == 36
         assert state.stat().st_mode & 0o777 == 0o700
-        app = subprocess.Popen([main_binary, "--smoke", state], cwd=ROOT, env=env,
+        smoke_mode = "--smoke-stream" if check_stream else "--smoke"
+        app = subprocess.Popen([main_binary, smoke_mode, state], cwd=ROOT, env=env,
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                start_new_session=True)
         try:
@@ -80,6 +82,8 @@ def main():
             raise
         assert app.returncode == 0, (stdout, stderr)
         assert "Desktop WebKit checked dashboard focus and rendered the authenticated 36-sample synthetic replay and finding evidence plots" in stdout, (stdout, stderr)
+        if check_stream:
+            assert "Desktop WebKit received a page on the authenticated persistent event stream" in stdout, (stdout, stderr)
         assert not list(state.glob(".collector.*"))
         assert not (state / "dashboard-key").exists()
         empty_state = Path(temp) / "fresh desktop"

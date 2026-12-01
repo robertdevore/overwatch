@@ -3,6 +3,9 @@
 Kujo is distributed under the MIT license. The native executable links third-party
 components governed by their respective licenses.
 
+The stream-capable Intel macOS build links OpenSSL 3.6.3 statically. Its Apache
+2.0 license and notices are included in [OPENSSL-LICENSE](OPENSSL-LICENSE).
+
 The following components are available under the
 [Mozilla Public License, version 2.0](https://www.mozilla.org/MPL/2.0/).
 Their unmodified source and original notices are available in these upstream

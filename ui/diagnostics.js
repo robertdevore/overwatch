@@ -27,6 +27,7 @@ function createDiagnosticsPanel(api) {
     rate.textContent = "Unavailable";
     status.textContent = "";
     stream.textContent = "";
+    delete stream.dataset.delivery;
     content.replaceChildren();
     logGeneration++;
     logUpdatedAt = 0;
@@ -35,12 +36,14 @@ function createDiagnosticsPanel(api) {
     logStatus.textContent = "";
   }
 
-  function connection(state) {
+  function connection(state, delivery) {
     const labels = {
       paused: "Event feed paused", connecting: "Connecting to event feed", live: "Event feed receiving updates",
       locked: "Event feed requires unlock", "rate-limited": "Event feed waiting to reconnect", retrying: "Event feed retrying",
     };
     stream.textContent = labels[state] || "";
+    if (delivery) stream.dataset.delivery = delivery;
+    else delete stream.dataset.delivery;
   }
 
   const bytes = value => value == null ? "Unavailable" : `${(value / 1048576).toLocaleString(undefined, { maximumFractionDigits: 1 })} MiB`;

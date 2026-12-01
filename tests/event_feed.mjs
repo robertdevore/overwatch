@@ -21,7 +21,11 @@ const source = readFileSync(new URL("../ui/event-feed.js", import.meta.url), "ut
 const createEventFeed = runInNewContext(source + "\ncreateEventFeed", context);
 let refreshes = 0;
 const states = [];
-const feed = createEventFeed(() => refreshes++, state => states.push(state));
+const deliveries = [];
+const feed = createEventFeed(() => refreshes++, (state, delivery) => {
+  states.push(state);
+  deliveries.push(delivery);
+});
 
 function frame(type, sequence, extra = {}) {
   const data = { schema: "overwatch.events/v1", source: "local", sequence, ...extra };
@@ -48,6 +52,7 @@ async function events(body, nextDelay) {
 feed.follow("test", "local");
 assert.equal((await events(frame("checkpoint", 1), 1000)).path, "/api/v1/events?source=local");
 assert.equal(refreshes, 1);
+assert.equal(deliveries.at(-1), "paged");
 for (const delay of [2000, 3000, 4000, 5000, 5000]) {
   assert.equal((await events(frame("checkpoint", 1), delay)).headers["Last-Event-ID"], "event-1");
 }
@@ -95,6 +100,7 @@ transport.enqueue(encoder.encode(frame("change", 6).slice(20) + frame("checkpoin
 await new Promise(resolve => setImmediate(resolve));
 assert.equal(refreshes, 5);
 assert.equal(states.at(-1), "live");
+assert.equal(deliveries.at(-1), "stream");
 transport.close();
 await new Promise(resolve => setImmediate(resolve));
 const [reconnectId, reconnect] = timers.entries().next().value;

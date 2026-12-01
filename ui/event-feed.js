@@ -75,7 +75,7 @@ function createEventFeed(onChange, onState = () => {}) {
             processPage(page, current);
             page = "";
             current.failures = 0;
-            onState("live");
+            onState("live", "stream");
           }
           end = pending.indexOf("\n\n");
         }
@@ -134,7 +134,7 @@ function createEventFeed(onChange, onState = () => {}) {
           current.streaming = response.headers.get("X-Overwatch-Event-Stream") === EVENT_STREAM_PATH &&
             typeof ReadableStream !== "undefined" && Date.now() >= current.streamRetryAt;
           if (current.streaming) next = 150;
-          onState("live");
+          onState("live", "paged");
         }
       }
     } catch {

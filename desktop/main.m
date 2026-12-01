@@ -46,6 +46,7 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
 @property (nonatomic) BOOL failed;
 @property (nonatomic) BOOL smoke;
 @property (nonatomic) BOOL emptySmoke;
+@property (nonatomic) BOOL streamSmoke;
 @property (nonatomic) int exitStatus;
 @end
 
@@ -259,11 +260,15 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
           " && document.querySelector('#configuration-history-network')?.value === 'off'"
           " && !document.querySelector('#observation-policy-form').hidden && document.querySelector('#observation-policy-module').options.length === 4; })()";
     }
+    if (selected && self.streamSmoke) {
+        script = [NSString stringWithFormat:@"(%@) && document.querySelector('#diagnostics-events').dataset.delivery === 'stream'", script];
+    }
     [self.web evaluateJavaScript:script completionHandler:^(id value, NSError *error) {
         BOOL success = !error && [value isEqual:@YES];
         if (success && (selected || self.emptySmoke)) {
             puts(self.emptySmoke ? "Desktop WebKit rendered a fresh private workstation, availability matrix and module policy controls" :
                 "Desktop WebKit checked dashboard focus and rendered the authenticated 36-sample synthetic replay and finding evidence plots");
+            if (self.streamSmoke) puts("Desktop WebKit received a page on the authenticated persistent event stream");
             self.exitStatus = 0;
             [NSApp terminate:nil];
         } else {
@@ -297,8 +302,9 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
 int main(int argc, const char **argv) {
     @autoreleasepool {
         OverwatchApp *app = [OverwatchApp new];
-        if (argc == 3 && (strcmp(argv[1], "--smoke") == 0 || strcmp(argv[1], "--smoke-empty") == 0)) {
+        if (argc == 3 && (strcmp(argv[1], "--smoke") == 0 || strcmp(argv[1], "--smoke-empty") == 0 || strcmp(argv[1], "--smoke-stream") == 0)) {
             app.emptySmoke = strcmp(argv[1], "--smoke-empty") == 0;
+            app.streamSmoke = strcmp(argv[1], "--smoke-stream") == 0;
             app.smoke = YES;
             app.exitStatus = 1;
             app.stateOverride = @(argv[2]);

@@ -10,7 +10,7 @@ Use a Mac with Apple Command Line Tools and a trusted Kujo 1.10.0 executable for
 open "$HOME/Applications/Overwatch.app"
 ```
 
-The build checks the SDK, runtime version and Mach-O architecture. Supply `OVERWATCH_PACKAGE_KUJO` to select an absolute runtime path. The bundle includes that runtime, the native adapter, its license and notices, the application sources, and the user interface. Installed operation uses the bundled runtime without relying on a shell profile or a separate Kujo installation. No database, key, or local observation is included in the bundle.
+The build checks the SDK, runtime version, Mach-O architecture and system library linkage. Supply `OVERWATCH_PACKAGE_KUJO` to select an absolute runtime path. The bundle includes that runtime, the native adapter, its license and notices, the application sources, and the user interface. Installed operation uses the bundled runtime and system libraries. No database, key, or local observation is included in the bundle.
 
 The desktop app starts and stops the original Kujo services. It presents the command center in a nonpersistent WebKit view. It authenticates the child endpoint using a fresh challenge before sending the one-launch dashboard key to the embedded page. Services bind to IPv4 loopback on a per-launch port. The key is held in memory during the desktop session. The browser-based development workflow continues to use its separately initialized key.
 
@@ -43,7 +43,7 @@ Move the application bundle to Trash to uninstall it. State and backups are sepa
 
 ## Qualification
 
-Run `python3 tests/desktop.py` after building. It verifies the code seal, uses the bundled CLI with system-only PATH, opens the authenticated synthetic replay through AppKit and WebKit, and checks service cleanup. Add `--install` to exercise copying and preserving an older installation in isolated temporary state. A logged-in macOS session is required for the WebKit test.
+Run `python3 tests/desktop.py` after building. It verifies the code seal, uses the bundled CLI with system-only PATH, opens the authenticated synthetic replay through AppKit and WebKit, and checks service cleanup. Add `--install` to exercise copying and preserving an older installation in isolated temporary state. Add `--stream` to require an authenticated persistent event page in WebKit when qualifying a stream-capable runtime. A logged-in macOS session is required for the WebKit test.
 
 After the native window unlocks, focus starts at the command center’s destination selector. The skip link moves focus to the observation filters. These focus targets work in the macOS WebKit and Windows WebView2 previews. [Desktop focus verification](verification.md#native-desktop-focus-checkpoint)
 
