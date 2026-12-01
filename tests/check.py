@@ -997,7 +997,7 @@ def main():
 
                     run(env, APP, "radio-capture", ROOT / "tests/fixtures/rtl_power", "0", "100000000", "100100000", "25000")
                     run(env, APP, "availability", "sensor", "fixture-sensor", "60", "3")
-                    run(env, APP, "sensor-enroll", "never-contacted", "Unseen sensor", "authorized-lab", "network", remote_key)
+                    run(env, APP, "sensor-enroll", "never-contacted", "Unseen sensor", "inspection-lab", "network", remote_key)
                     with sqlite3.connect(state / "overwatch.sqlite") as database:
                         database.execute(
                             "UPDATE sensors SET last_seen=?,clock_offset=-4,queue_depth=2,adapter='fixture-adapter',"
