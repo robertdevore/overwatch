@@ -1,6 +1,6 @@
 # Thresholds and alert lifecycle
 
-Overwatch groups baseline deviations and configured threshold crossings into in-app alerts. A finding can join an active upstream alert when same-source correlation associates it with shared infrastructure. Each group records its priority, current state, count and most recent evidence. External delivery has no configured transport.
+Overwatch groups baseline deviations and configured threshold crossings into in-app alerts. A finding can join an active upstream alert when same-source correlation associates it with shared infrastructure. Each group records its priority, current state, count and most recent evidence. macOS and Linux can also deliver selected alert events to an opt-in loopback webhook.
 
 ## Configure a rule
 
@@ -53,6 +53,21 @@ Availability monitoring is opt-in for registered Bluetooth equipment, an enrolle
 Availability findings use the selected rank and limited confidence. Each evidence sample is inspectable in the dashboard and retained by digest in reproducible reports. Replay verifies the retained negative samples and the version of the configured rule. Recovery resolves an open availability alert in the same transaction as the verified recovery sample and records the reason in alert history. An acknowledged alert can also recover automatically. A continuing outage creates one finding until the monitored source recovers. A suppressed opening stays in decision history. Revoking a Bluetooth device or sensor retires its monitor and preserves previous findings.
 
 Scheduled summaries use the existing local reporting workflow.
+
+## Deliver alert events to a local webhook
+
+Start a trusted local HTTP receiver, then opt in to one source and minimum alert rank. Run the regular collector with `overwatch start` or `overwatch collect` to deliver the queue.
+
+```sh
+./overwatch alert-webhook enable 18726 /alerts local 2
+./overwatch alert-webhook
+./overwatch alert-deliveries
+./overwatch alert-webhook disable
+```
+
+The destination is `127.0.0.1` on the configured port. The path accepts letters, digits, underscores, hyphens and slashes. Delivery uses a POST with `Content-Type: application/json`. An explicit source can be `local`, `sensor`, `router` or `synthetic`. New opening, escalation and resolution decisions at or above the minimum rank are eligible. The queue starts when the hook is enabled. Earlier, grouped and suppressed decisions stay in alert history.
+
+The body contains `schema` (`overwatch.alert-webhook/v1`), `event_id`, `alert_id`, `recorded_at` (Unix seconds), `source`, `module`, `event` and `priority`. Measurement values, asset identifiers and evidence stay in Overwatch. The collector treats a 2xx status as success, uses a two-second request deadline and ignores redirects. Use `event_id` to deduplicate retries for one Overwatch state. At most one request starts every five seconds. Failures retry up to twice, after at least 10 and 30 seconds. Pending events expire after five minutes and delivery status is bounded to 256 rows, favoring newer pending events. Changing or disabling the destination cancels the queued requests. A request already started may finish. Review this configuration before starting a collector with restored state.
 
 ## Monitor an ICMP path
 

@@ -1,0 +1,36 @@
+{
+  "date": "2026-12-01",
+  "baseline_commit": "242b7b8503838b1a0048920b85cc42a2bc26c2cf",
+  "qualification_commit": "fc558c03340d7114e613be4f185c15202c9b4d33",
+  "kujo": "1.10.0",
+  "schema": 33,
+  "webhook": {
+    "scope": "macOS and Linux loopback HTTP alert metadata",
+    "fixture": "two collectors and an isolated local receiver returning HTTP 307 followed by HTTP 204",
+    "checks": [
+      "disabled by default and enabling never replays prior decisions",
+      "scope and rank filtering plus suppression of grouped and suppressed decisions",
+      "loopback metadata contains only the documented fields",
+      "redirect is ignored and retry delivers the same event ID",
+      "HTTP 204 records delivery and disabling cancels pending entries",
+      "a saturated outbox retains 256, expires stale events and terminates after the third failed attempt",
+      "a real schema 32 state retained alert history and 36 verified observations on upgrade"
+    ]
+  },
+  "verification": {
+    "intel_macos": [
+      "tests/alert_webhook.py",
+      "tests/check.py",
+      "schema 32 upgrade",
+      "Spec validation"
+    ],
+    "apple_silicon_run_id": 46595969293,
+    "linux_x64_and_arm64_run_id": 46595969501,
+    "windows_x64_regression_run_id": 46596822589,
+    "windows_test_harness_commit": "70cd9c242da596409faeb886647f4147209a1cfa",
+    "superseded_windows_attempt": {
+      "run_id": 46595969356,
+      "reason": "WebView2 held the test profile open briefly after host exit"
+    }
+  }
+}

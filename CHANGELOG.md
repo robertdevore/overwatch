@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- macOS and Linux collectors can deliver scoped alert metadata to an opt-in local webhook and retain delivery status.
 - Managed backups recover after an interrupted SQLite writer leaves a rollback journal in private staging.
 - macOS and Linux restore verify the database in private staging before making it available to the workstation.
 - Windows x64 bundles include opt-in Task Scheduler setup for the enrolled Network agent and TLS receiver.
