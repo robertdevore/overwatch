@@ -1,0 +1,21 @@
+{
+  "date": "2026-12-01",
+  "qualification_commit": "502e963273cc2ac6fff0141f2fd378c9670b01a5",
+  "fixture": "A verification workflow with failed, completed and interrupted retained runs, plus a disabled scheduled synthetic report",
+  "checks": [
+    "authenticated named workflow history rejects unauthorized and malformed requests",
+    "keyboard disclosure displays schedule parameters, private state scope, lease, and result size limits",
+    "the latest failure leaves the earlier verification result readable",
+    "refresh preserves open workflow history",
+    "stored report opens with download enabled; verification receipt stays JSON-only",
+    "an older result arriving late cannot replace the current selection"
+  ],
+  "verification": {
+    "intel_macos": ["full Chromium integration", "focused workflow and overlapping result selection checks", "Spec validation"],
+    "hosted_runs": {
+      "apple_silicon": 46618161962,
+      "linux_x64_and_arm64": 46618161942,
+      "windows_x64_dashboard_regression": 46618162119
+    }
+  }
+}
