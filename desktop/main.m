@@ -180,7 +180,7 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
     self.status.alignment = NSTextAlignmentCenter;
     self.window.contentView = self.status;
     [self.window center];
-    if (!self.smoke) [self.window makeKeyAndOrderFront:nil];
+    if (!self.smoke || self.streamSmoke) [self.window makeKeyAndOrderFront:nil];
     [self loadBackend];
 }
 
@@ -218,7 +218,7 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
 - (void)checkSmoke:(BOOL)selected {
     if (self.terminating) return;
     if (NSProcessInfo.processInfo.systemUptime >= self.deadline) {
-        [self fail:@"The embedded command center did not render the synthetic replay."];
+        [self fail:self.streamSmoke ? @"The embedded command center did not receive the persistent event feed." : @"The embedded command center did not render the synthetic replay."];
         return;
     }
     NSString *script = selected

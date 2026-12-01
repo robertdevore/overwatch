@@ -72,14 +72,14 @@ def main():
                                start_new_session=True)
         try:
             stdout, stderr = app.communicate(timeout=35)
-        except subprocess.TimeoutExpired:
+        except subprocess.TimeoutExpired as error:
             os.killpg(app.pid, signal.SIGTERM)
             try:
-                app.communicate(timeout=8)
+                stdout, stderr = app.communicate(timeout=8)
             except subprocess.TimeoutExpired:
                 os.killpg(app.pid, signal.SIGKILL)
-                app.communicate()
-            raise
+                stdout, stderr = app.communicate()
+            raise AssertionError(("Desktop smoke test timed out", stdout, stderr)) from error
         assert app.returncode == 0, (stdout, stderr)
         assert "Desktop WebKit checked dashboard focus and rendered the authenticated 36-sample synthetic replay and finding evidence plots" in stdout, (stdout, stderr)
         if check_stream:
