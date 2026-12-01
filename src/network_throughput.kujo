@@ -14,7 +14,7 @@ export func valid_traffic_counters(sample,count,interface) {
     for name in keys(entries) {
         values := entries[name]
         if !valid_interface_name(name) || type(values)!="array" || len(values)!=3 || type(values[0])!="int" ||
-            values[0]<1 || values[0]>65535 || type(values[1])!="int" || values[1]<0 || type(values[2])!="int" || values[2]<0 {
+            values[0]<1 || type(values[1])!="int" || values[1]<0 || type(values[2])!="int" || values[2]<0 {
             return false
         }
     }

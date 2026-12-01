@@ -17,6 +17,8 @@ if failed(db) || !migrate(db) {
     exit(1)
 }
 
+windows := env("OVERWATCH_NATIVE_PLATFORM")=="windows-x64-preview"
+
 func poll(db,previous,continuous) {
     history := previous
     if len(history)>0 {
@@ -62,10 +64,10 @@ func poll(db,previous,continuous) {
             }
             if continuous {
                 history = poll_configuration_history(db,history,claim[0])
-                if !poll_dns_health(db,claim[0]["last_attempt"]) {
+                if !windows && !poll_dns_health(db,claim[0]["last_attempt"]) {
                     record_operational_event(db,"OW-DNS-PROBE","network")
                 }
-                if !poll_icmp_health(db,claim[0]["last_attempt"]) {
+                if !windows && !poll_icmp_health(db,claim[0]["last_attempt"]) {
                     record_operational_event(db,"OW-ICMP-PROBE","network")
                 }
             }
@@ -125,7 +127,7 @@ while stop_file == "" || !file_exists(stop_file) {
         record_operational_event(db,"OW-COLLECTOR-POLL","")
         next_poll_log = now()+60
     }
-    if now()>=next_resources {
+    if !windows && now()>=next_resources {
         previous_resources = collect_resources(db,previous_resources)
         if len(previous_resources)==0 {
             record_operational_event(db,"OW-RESOURCES","")

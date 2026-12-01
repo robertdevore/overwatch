@@ -48,19 +48,32 @@ export func configure_adapter_poll(db,module,timeout,output) {
     return "updated"
 }
 
-export func run_native_poll(mode,options) {
+func invoke_native_poll(mode,options,interface) {
     binary := "./.build/workstation"
+    limits := options
     if env("OVERWATCH_NATIVE_PLATFORM")=="windows-x64-preview" {
         binary = "./.build/workstation.exe"
+        if mode=="network" {
+            limits = {"timeout_ms":options["timeout_ms"],"max_output_bytes":options["max_output_bytes"],
+                "inherit_env":false,"env":{"OVERWATCH_NATIVE_BOOT":env("OVERWATCH_NATIVE_BOOT")}}
+        }
     }
-    return run_adapter([binary,mode],options)
+    command := [binary,mode]
+    if type(interface)!="null" {
+        command = append(command,interface)
+    }
+    return run_adapter(command,limits)
+}
+
+export func run_native_poll(mode,options) {
+    return invoke_native_poll(mode,options,null)
 }
 
 export func run_selected_native_poll(mode,options,interface) {
     if type(interface)=="null" {
         return run_native_poll(mode,options)
     }
-    result := run_adapter(["./.build/workstation",mode,interface],options)
+    result := invoke_native_poll(mode,options,interface)
     if result["status"]=="ready" {
         envelope := result["envelope"]
         if has_key(envelope,"version")==0 || envelope["version"]!=1 || has_key(envelope,"interface")==0 || envelope["interface"]!=interface {

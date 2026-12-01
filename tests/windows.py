@@ -201,6 +201,49 @@ def verify(launcher):
                     "error": "The Windows preview dashboard is read-only."
                 }
                 assert request("api/v1/dashboard-layouts", 200, authorized=True) == {"revision": 0, "preferences": None}
+                cli("module", "wifi", "enable", "15", success=False)
+                cli("module", "network", "enable", "15")
+                configured = next(row["name"] for row in snapshot["interfaces"]
+                                  if row["link"] == "running" and row["addresses"])
+                cli("module-interface", "network", configured)
+                cli("collect", "once")
+
+                def local_rows():
+                    with closing(sqlite3.connect(state / "overwatch.sqlite")) as db:
+                        return db.execute("SELECT subject,metric,value FROM observations WHERE source='local' ORDER BY seq").fetchall()
+
+                initial = local_rows()
+                assert {metric for _, metric, _ in initial} == {"interface_state", "interfaces_up"}
+                assert all(subject == "if-" + configured for subject, _, _ in initial)
+                stop = state / "collector-stop"
+                log = root / "collector.log"
+                with log.open("w+b") as collector_output, subprocess.Popen(
+                        [*command, "collect"], cwd=root, env=dict(env, OVERWATCH_STOP_FILE=str(stop)),
+                        stdout=collector_output, stderr=collector_output) as collector:
+                    try:
+                        def rates_ready():
+                            if collector.poll() is not None:
+                                raise AssertionError(log.read_text(errors="replace"))
+                            rows = local_rows()
+                            return rows if {metric for _, metric, _ in rows} >= {
+                                "receive_throughput", "transmit_throughput"} else None
+
+                        rows = wait_until(rates_ready, timeout=42)
+                        assert all(subject == "if-" + configured for subject, _, _ in rows)
+                        assert all(value >= 0 for _, metric, value in rows if "throughput" in metric)
+                        assert request("api/v1/observations?source=local&module=network", 200, authorized=True)
+                        stop.touch()
+                        assert collector.wait(timeout=12) == 0
+                    finally:
+                        if collector.poll() is None:
+                            subprocess.run(["taskkill", "/PID", str(collector.pid), "/T", "/F"],
+                                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+                            collector.wait(timeout=10)
+                cli("module-interface", "network", "if-9999999999")
+                cli("collect", "once")
+                assert ("if-if-9999999999", "interface_state", 0.0) in local_rows()
+                assert json.loads(cli("verify")[0])["verified"] > evidence["verified"]
+                print("Windows selected passive collector, throughput and cooperative stop passed")
             finally:
                 subprocess.run(["taskkill", "/PID", str(server.pid), "/T", "/F"], stdout=subprocess.DEVNULL,
                                stderr=subprocess.DEVNULL, timeout=10)

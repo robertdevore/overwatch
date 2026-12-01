@@ -6,10 +6,13 @@
 #include <iphlpapi.h>
 #include <netioapi.h>
 #include <stdbool.h>
+#include <inttypes.h>
+#include <errno.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 enum { max_interfaces = 32, max_addresses = 8, max_routes = 128, max_adapter_bytes = 1024 * 1024 };
 
@@ -35,6 +38,7 @@ struct resolver {
 struct interface {
     char name[16];
     ULONG index;
+    NET_LUID identity;
     ULONG metrics[2];
     const char *link;
     struct resolver dns;
@@ -45,6 +49,7 @@ struct interface {
 struct inventory {
     size_t count;
     bool truncated;
+    bool interface_truncated;
     struct interface rows[max_interfaces];
 };
 
@@ -149,7 +154,7 @@ static void write_dns_list(const struct dns_list *list) {
     printf("]");
 }
 
-static bool read_inventory(struct inventory *inventory, bool include_dns) {
+static bool read_inventory(struct inventory *inventory, bool include_dns, const char *selected) {
     ULONG size = 16384;
     ULONG flags = GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST;
     if (!include_dns) flags |= GAA_FLAG_SKIP_DNS_SERVER;
@@ -162,13 +167,18 @@ static bool read_inventory(struct inventory *inventory, bool include_dns) {
                 if (entry->IfType == IF_TYPE_SOFTWARE_LOOPBACK) continue;
                 ULONG index = entry->IfIndex ? entry->IfIndex : entry->Ipv6IfIndex;
                 if (!index) continue;
+                char name[16];
+                snprintf(name, sizeof(name), "if-%lu", index);
+                if (selected && strcmp(name, selected) != 0) continue;
                 if (inventory->count == max_interfaces) {
                     inventory->truncated = true;
+                    inventory->interface_truncated = true;
                     break;
                 }
                 struct interface *row = &inventory->rows[inventory->count++];
-                snprintf(row->name, sizeof(row->name), "if-%lu", index);
+                memcpy(row->name, name, strlen(name) + 1);
                 row->index = index;
+                row->identity = entry->Luid;
                 row->metrics[0] = entry->Ipv4Metric;
                 row->metrics[1] = entry->Ipv6Metric;
                 if (include_dns) read_resolver(&row->dns, entry);
@@ -399,8 +409,85 @@ static void write_routes(void) {
     FreeMibTable(table);
 }
 
+static bool active_interface(const struct interface *interface) {
+    return interface->address_count > 0 && strcmp(interface->link, "running") == 0;
+}
+
+static uint64_t collector_boot(void) {
+    char text[32];
+    DWORD length = GetEnvironmentVariableA("OVERWATCH_NATIVE_BOOT", text, sizeof(text));
+    if (!length || length >= sizeof(text) || strspn(text, "0123456789") != length) return 0;
+    errno = 0;
+    uint64_t boot = strtoull(text, NULL, 10);
+    return errno || boot > INT64_MAX ? 0 : boot;
+}
+
+static void write_counters(const struct inventory *inventory, size_t active) {
+    if (!active) return;
+    uint64_t boot = collector_boot();
+    uint64_t milliseconds = GetTickCount64();
+    if (!boot || !milliseconds) return;
+
+    struct {
+        const char *name;
+        uint64_t identity;
+        uint64_t rx;
+        uint64_t tx;
+    } counters[max_interfaces];
+    size_t count = 0;
+    for (size_t i = 0; i < inventory->count; i++) {
+        const struct interface *interface = &inventory->rows[i];
+        if (!active_interface(interface)) continue;
+        MIB_IF_ROW2 statistics = {.InterfaceLuid = interface->identity};
+        if (!interface->identity.Value || interface->identity.Value > INT64_MAX ||
+            GetIfEntry2(&statistics) != NO_ERROR || statistics.InterfaceIndex != interface->index ||
+            statistics.InterfaceLuid.Value != interface->identity.Value || statistics.OperStatus != IfOperStatusUp ||
+            statistics.InOctets > INT64_MAX || statistics.OutOctets > INT64_MAX) return;
+        counters[count].name = interface->name;
+        counters[count].identity = interface->identity.Value;
+        counters[count].rx = statistics.InOctets;
+        counters[count].tx = statistics.OutOctets;
+        count++;
+    }
+    printf(",\"counters\":{\"boot\":%" PRIu64 ",\"milliseconds\":%" PRIu64 ",\"interfaces\":{", boot, milliseconds);
+    for (size_t i = 0; i < count; i++) {
+        printf("%s\"%s\":[%" PRIu64 ",%" PRIu64 ",%" PRIu64 "]",
+            i ? "," : "", counters[i].name, counters[i].identity, counters[i].rx, counters[i].tx);
+    }
+    printf("}}");
+}
+
+static void write_poll(const struct inventory *inventory, const char *selected) {
+    size_t active = 0;
+    for (size_t i = 0; i < inventory->count; i++) {
+        if (active_interface(&inventory->rows[i])) active++;
+    }
+    printf("{\"version\":1");
+    if (selected) printf(",\"interface\":\"%s\"", selected);
+    if (inventory->interface_truncated) {
+        puts(",\"status\":\"interface-query-failed\",\"rows\":[]}");
+    } else if (selected && inventory->count == 0) {
+        puts(",\"status\":\"interface-selection-unavailable\",\"rows\":[]}");
+    } else {
+        printf(",\"status\":\"ready\",\"rows\":[{\"module\":\"network\",\"subject\":\"workstation\","
+            "\"metric\":\"interfaces_up\",\"unit\":\"count\",\"ts\":%" PRId64 ",\"value\":%zu,\"quality\":\"good\"}]",
+            (int64_t)time(NULL), active);
+        write_counters(inventory, active);
+        puts("}");
+    }
+}
+
+static bool valid_selection(const char *selected) {
+    size_t length = strlen(selected);
+    return length > 3 && length <= 13 && strncmp(selected, "if-", 3) == 0 &&
+        selected[3] != '0' && strspn(selected + 3, "0123456789") == length - 3;
+}
+
 int main(int argc, char **argv) {
-    if (argc != 2) return 64;
+    if (argc < 2 || argc > 3) return 64;
+    bool poll = strcmp(argv[1], "network") == 0;
+    const char *selected = argc == 3 ? argv[2] : NULL;
+    if (selected && (!poll || !valid_selection(selected))) return 64;
     if (strcmp(argv[1], "capabilities") == 0) {
 #if defined(_M_X64)
         const char *architecture = "x86_64";
@@ -415,15 +502,19 @@ int main(int argc, char **argv) {
     bool configuration = strcmp(argv[1], "network-configuration") == 0;
     bool routes = strcmp(argv[1], "network-routes") == 0;
     bool resolvers = strcmp(argv[1], "dns-configuration") == 0;
-    if (!configuration && !routes && !resolvers && strcmp(argv[1], "network-interfaces") != 0) return 64;
+    if (!poll && !configuration && !routes && !resolvers && strcmp(argv[1], "network-interfaces") != 0) return 64;
     WSADATA winsock;
     if (WSAStartup(MAKEWORD(2, 2), &winsock) != 0) return 1;
     if (routes) {
         write_routes();
     } else {
         struct inventory inventory = {0};
-        if (!read_inventory(&inventory, configuration || resolvers)) {
-            puts("{\"version\":1,\"status\":\"interface-query-failed\",\"rows\":[]}");
+        if (!read_inventory(&inventory, configuration || resolvers, selected)) {
+            printf("{\"version\":1,\"status\":\"interface-query-failed\",\"rows\":[]");
+            if (selected) printf(",\"interface\":\"%s\"", selected);
+            puts("}");
+        } else if (poll) {
+            write_poll(&inventory, selected);
         } else if (resolvers) {
             write_resolvers(&inventory);
         } else {

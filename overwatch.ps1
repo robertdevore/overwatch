@@ -6,19 +6,30 @@ if (!$IsWindows) { throw 'Use ./overwatch on this platform.' }
 
 $command = if ($args.Count) { $args[0] } else { 'help' }
 $cliCommands = @('version', 'capabilities', 'init', 'status', 'demo', 'observations', 'verify',
-    'diagnostics', 'radio-replay', 'timeline', 'synthetic-report', 'network-configuration', 'network-routes', 'dns-configuration', 'module-interfaces')
+    'diagnostics', 'radio-replay', 'timeline', 'synthetic-report', 'network-configuration', 'network-routes', 'dns-configuration', 'module-interfaces', 'module', 'module-interface')
 if ($command -eq 'help') {
     'Overwatch Windows headless preview'
     'auth-init | dashboard | init | demo | status | verify | capabilities | diagnostics | version'
     'observations [module] | timeline SOURCE [SINCE UNTIL] | radio-replay | synthetic-report'
     'network-configuration | network-routes | dns-configuration | module-interfaces network'
+    'module network enable|disable SECONDS | module-interface network auto|if-INDEX | collect [once]'
     exit 0
 }
-if ($command -notin (@('auth-init', 'dashboard') + $cliCommands)) {
+if ($command -notin (@('auth-init', 'dashboard', 'collect') + $cliCommands)) {
     throw 'Run .\overwatch.ps1 help for the Windows preview commands.'
 }
 if ($command -in @('auth-init', 'dashboard') -and $args.Count -ne 1) {
     throw "$command takes no arguments."
+}
+
+if ($command -eq 'collect' -and ($args.Count -gt 2 -or ($args.Count -eq 2 -and $args[1] -cne 'once'))) {
+    throw 'collect takes only the optional word once.'
+}
+if ($command -in @('module', 'module-interface') -and ($args.Count -lt 2 -or $args[1] -cne 'network')) {
+    throw 'Windows collection supports the Network module.'
+}
+if ($command -eq 'module-interface' -and ($args.Count -ne 3 -or $args[2] -cnotmatch '^(auto|if-[1-9][0-9]{0,9})$')) {
+    throw 'Select auto or a Windows interface label reported by module-interfaces.'
 }
 
 $project = $PSScriptRoot
@@ -105,7 +116,17 @@ if ($command -eq 'auth-init') {
     exit 0
 }
 
+$boot = $null
+if ($command -eq 'collect') {
+    try {
+        $system = Get-CimInstance -ClassName Win32_OperatingSystem -Property LastBootUpTime -OperationTimeoutSec 3
+        $boot = $system.LastBootUpTime.ToUniversalTime().Ticks.ToString([Globalization.CultureInfo]::InvariantCulture)
+    } catch {
+        Write-Warning 'Windows boot time is unavailable. Throughput will be unsampled.'
+    }
+}
 $settings = @{
+    OVERWATCH_NATIVE_BOOT = $boot
     OVERWATCH_STATE = $state
     OVERWATCH_NATIVE_PLATFORM = 'windows-x64-preview'
     OVERWATCH_DESKTOP_KEY = $null
@@ -125,6 +146,12 @@ try {
         if (!(Test-Path -LiteralPath $key -PathType Leaf)) { throw 'Run .\overwatch.ps1 auth-init first.' }
         $null = Initialize-PrivateDirectory (Join-Path $state 'request-spool')
         & $runtime run --scheduler-no-timeout @permissions --allow-fs-write --allow-fs-delete --allow-net-server src/server.kujo --
+    } elseif ($command -eq 'collect') {
+        if ($args.Count -eq 2) {
+            & $runtime run --scheduler-no-timeout @permissions src/collector.kujo -- once
+        } else {
+            & $runtime run --scheduler-no-timeout @permissions src/collector.kujo --
+        }
     } else {
         & $runtime run @permissions src/cli.kujo -- @args
     }
