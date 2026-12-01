@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Linux desktop installations can register Overwatch in the current user's application menu.
 - Linux x86-64 and ARM64 bundles can open the private command center in a GTK desktop window.
 - Linux x86-64 and ARM64 archives include a per-user installer with file verification, upgrade and rollback.
 - Increased dashboard control contrast, named the collection module groups, and added a numbered, timestamped radio replay position.

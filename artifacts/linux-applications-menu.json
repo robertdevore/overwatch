@@ -1,0 +1,46 @@
+{
+  "date": "2026-12-01",
+  "baseline_commit": "1f297fa54ed22c95d6d6504a5d613d8ad0599672",
+  "qualification_commit": "f3a8946b559254310a90232928b16d520af57d6a",
+  "kujo": "1.10.0",
+  "linux": {
+    "host": "GitHub-hosted Ubuntu 24.04 x86-64 and ARM64",
+    "run_id": 46584531114,
+    "desktop_id": "local.overwatch.workstation.desktop",
+    "checks": [
+      "registered to the current user XDG applications directory and found by desktop ID",
+      "accepted by desktop-file-validate",
+      "GIO launched a fixture at its literal quoted path with spaces, quotes, backslashes, a dollar sign, a backtick and a percent field-code sequence",
+      "duplicate registration and removal of the matching entry are idempotent",
+      "conflicting installation and symlink entries are preserved",
+      "installed GTK application rendered the authenticated 36-record synthetic replay",
+      "menu helper executable, source bytes and archive manifests independently verified"
+    ],
+    "archives": {
+      "x64": {
+        "artifact_id": 15456258214,
+        "filename": "Overwatch-linux-x64.tar.gz",
+        "sha256": "a120dcc0827a2ae937e9600df780ddba9e48b3440c82fd143d3fd4cc45422ae4",
+        "bytes": 21302746,
+        "transport_digest": "sha256:800652f2c789e23864dffb4261f9edd0a67e43a3702b6143ee78a89eae27c450",
+        "manifest_files": 87
+      },
+      "arm64": {
+        "artifact_id": 15457001686,
+        "filename": "Overwatch-linux-arm64.tar.gz",
+        "sha256": "c704f4afa99ecaff50d2602408476867342a03b701c4f18d63e1f5a61a5df030",
+        "bytes": 20509208,
+        "transport_digest": "sha256:3f12ae5533eb5fbcd22b61ce8300acb0c8f6859ef7092c3e32c5d07ba66e32f4",
+        "manifest_files": 87
+      }
+    }
+  },
+  "regressions": {
+    "hosted_apple_silicon_run_id": 46584428800,
+    "hosted_apple_silicon": "pass",
+    "spec": "pass"
+  },
+  "remaining_qualification": [
+    "visual menu appearance in individual Linux desktop shells"
+  ]
+}

@@ -560,4 +560,10 @@ A separate GNU shell simulation injected a failure while publishing an upgrade a
 
 Hosted Ubuntu x86-64 and ARM64 opened the GTK window under Xvfb from the checkout and the extracted archive. WebKitGTK completed private dashboard authentication, focused the command center, and switched to the synthetic view with 36 observations. Closing the window left no collector stop marker or ordinary dashboard key file, and the listener closed. [Linux desktop qualification](https://github.com/robertdevore/overwatch/actions/runs/46583730352)
 
-A local loopback fixture verified the HMAC proof and rejected a wrong key and a redirect. The downloaded archives matched their transport and package hashes, and the desktop host matched the checked-in source. See the [Linux GTK desktop receipt](../artifacts/linux-gtk-desktop.json). Linux desktop-menu integration, physical workstation qualification, and manual accessibility checks remain open.
+A local loopback fixture verified the HMAC proof and rejected a wrong key and a redirect. The downloaded archives matched their transport and package hashes, and the desktop host matched the checked-in source. See the [Linux GTK desktop receipt](../artifacts/linux-gtk-desktop.json). Physical workstation qualification and manual accessibility checks remain open.
+
+## Linux applications menu checkpoint
+
+On hosted Ubuntu x86-64 and ARM64, GIO found the registered Overwatch entry by its application ID in the isolated XDG data directory. `desktop-file-validate` accepted the registration, and GIO launched a test script at a path containing spaces, quotes, backslashes, a dollar sign, a backtick and a literal percent field-code sequence. The helper rejected conflicting entries and symlinks and removed its own entry. The installed GTK launcher passed its authenticated replay smoke. [Linux menu qualification](https://github.com/robertdevore/overwatch/actions/runs/46584531114)
+
+See the [Linux applications menu receipt](../artifacts/linux-applications-menu.json). Desktop-shell rendering may differ by environment.
