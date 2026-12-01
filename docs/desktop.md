@@ -18,6 +18,8 @@ The build produces `.build/Overwatch.app` by default and accepts an alternate `.
 
 The desktop bundle, bundled runtime and native adapter use local ad-hoc signing. The hosted Apple Silicon runner passed the packaged desktop smoke test. Developer ID signing, notarization, live Apple Silicon hardware checks, and distribution to unmanaged Macs remain open.
 
+A separate Intel macOS archive with a source-built streaming runtime passed extraction, installation, upgrade, and authenticated WebKit event delivery. The receipt identifies the exact runtime and archive. [Stream-capable Intel package verification](../artifacts/macos-stream-package.json)
+
 ## State, CLI and services
 
 The desktop app uses `~/Library/Application Support/Overwatch`. The first launch initializes that private state as needed. All collectors start disabled. The macOS Bluetooth usage description is included in the app and its adapter. Enable Bluetooth from the command center when you are ready to review the operating system permission prompt. The packaged Bluetooth prompt path still needs hardware qualification.

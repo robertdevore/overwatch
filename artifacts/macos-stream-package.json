@@ -1,0 +1,40 @@
+{
+  "date": "2026-12-01",
+  "application_commit": "5a05887b437c4d774320f1e11cce4826b27441d7",
+  "runtime_commit": "d10dcac0a6d54dbef78c562fd548fe9d13ed639d",
+  "combined_workstation_commit": "5135b7a94cd5f301135e7245e4624e29f55c3af9",
+  "platform": {"architecture": "x86_64", "macos": "26.6.2", "build": "25G83"},
+  "archive": {
+    "name": "Overwatch-macos-x86_64-stream-5a05887.zip",
+    "bytes": 24299541,
+    "sha256": "9d59a8f11842b4e8d408bbd47dc5e4385d905dc0fe06d564ac7d9ef478363022",
+    "signing": "local ad hoc"
+  },
+  "runtime": {
+    "version": "1.10.0",
+    "features": ["runtime-network", "runtime-db"],
+    "profile": "dev, debug information disabled",
+    "openssl": "3.6.3, statically linked",
+    "native_dependencies": "macOS system libraries only",
+    "mach_o_minimum_macos": "13.0",
+    "build": "OPENSSL_STATIC=1 OPENSSL_NO_VENDOR=1 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 MACOSX_DEPLOYMENT_TARGET=13.0 cargo rustc --offline --locked --no-default-features --features runtime-network,runtime-db --bin kujo -- -C split-debuginfo=off",
+    "unsigned_sha256": "c68f2fd902a84aa8146fa4c9d699375abc03a9e92c12a21d436755ac7c80ac89",
+    "bundled_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b"
+  },
+  "checks": [
+    "The packager rejected a runtime with a Homebrew dynamic-library dependency before creating an app.",
+    "The ZIP passed compressed-data verification and the extracted bundle passed deep and strict code-signature verification.",
+    "The installer created a private copy, preserved the previous app on upgrade, and rejected conflicting installs.",
+    "The bundled CLI verified all 36 synthetic observation digests without a separate Kujo installation.",
+    "Installed WebKit authenticated and validated a page on the persistent stream. The replay, fresh-state and process-cleanup checks passed.",
+    "The extracted bundled CLI passed the authenticated event API suite with live delivery required. A separate stable-runtime bundle passed the ordinary desktop smoke suite."
+  ],
+  "remaining": ["Developer ID signing and notarization", "Platform qualification beyond the tested Intel macOS host", "Optimized distributed Kujo runtime with persistent stream support"],
+  "hosted_prior_source": {
+    "commit": "d7434cc5085533c611541ee81d053b05b5d32c21",
+    "apple_silicon": 46674251321,
+    "linux_x64_and_arm64": 46674252151,
+    "windows_x64": 46674252316,
+    "status": "GitHub blocked the jobs before execution due to account payments or spending limits."
+  }
+}
