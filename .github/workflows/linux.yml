@@ -54,7 +54,7 @@ jobs:
       - name: Prepare the GTK desktop smoke environment
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 xvfb xauth
+          sudo apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 xvfb xauth desktop-file-utils libglib2.0-bin
       - name: Build and qualify the source checkout
         run: |
           ./scripts/build-native
@@ -71,7 +71,10 @@ jobs:
           ./scripts/package-linux "$archive"
           tar -xzf "$archive" -C "$RUNNER_TEMP"
           python3 tests/linux_install.py "$RUNNER_TEMP/overwatch-linux"
-          xvfb-run -a /usr/bin/python3 tests/linux_desktop.py "$RUNNER_TEMP/overwatch-linux/bin/overwatch" "$RUNNER_TEMP/overwatch-linux/bin/overwatch-desktop"
+          installed="$RUNNER_TEMP/Installed Overwatch"
+          "$RUNNER_TEMP/overwatch-linux/install.sh" "$installed"
+          xvfb-run -a /usr/bin/python3 tests/linux_menu.py "$installed"
+          xvfb-run -a /usr/bin/python3 tests/linux_desktop.py "$installed/bin/overwatch" "$installed/bin/overwatch-desktop"
           python3 tests/linux.py "$RUNNER_TEMP/overwatch-linux"
           python3 tests/dns_health.py "$RUNNER_TEMP/overwatch-linux/bin/overwatch"
           sudo unshare --net sh tests/linux_icmp_namespace.sh /usr/bin:/bin:/usr/sbin:/sbin "$RUNNER_TEMP/overwatch-linux/bin/overwatch"

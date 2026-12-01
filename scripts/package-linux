@@ -53,6 +53,7 @@ bundle=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)
 exec /usr/bin/python3 "$bundle/lib/overwatch/desktop-linux.py" --launcher "$bundle/bin/overwatch" "$@"
 LAUNCHER
 chmod 755 "$bundle/bin/kujo" "$bundle/bin/overwatch" "$bundle/bin/overwatch-desktop"
+install -m 755 desktop/linux-menu.py "$bundle/bin/overwatch-menu"
 install -m 755 scripts/install-linux "$bundle/install.sh"
 uname -m > "$bundle/install.platform"
 (
