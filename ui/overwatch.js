@@ -191,10 +191,12 @@ function sensorDetails(id) {
   status.setAttribute("role", "status");
   const readings = element("ul");
   let request = 0;
+  const visible = () => key && row.isConnected && row.open && !row.closest("[hidden]") &&
+    byId("source").value === "sensor" && !query().has("until");
   const load = async () => {
-    if (!key || !row.open || row.closest("[hidden]")) return;
+    if (!visible()) return;
     const ticket = ++request;
-    const current = () => key && row.isConnected && row.open && !row.closest("[hidden]") && ticket === request;
+    const current = () => visible() && ticket === request;
     status.textContent = "Loading recent observations…";
     try {
       const params = new URLSearchParams({ source: "sensor", sensor: id, latest: "1" });
