@@ -132,27 +132,38 @@ static int reply_state(union dns_message *response, int length, const char *name
 }
 
 static int probe(const SOCKADDR *resolver, int address_length, const char *name, WORD type) {
-    union {
-        DNS_MESSAGE_BUFFER message;
-        char bytes[udp_limit];
-    } request = {0};
-    DWORD request_size = sizeof(request.bytes);
+    char request[udp_limit] = {0};
     unsigned int random;
-    if (rand_s(&random) != 0 ||
-        !DnsWriteQuestionToBuffer_UTF8(&request.message, &request_size, name, type, (WORD)random, TRUE) ||
-        request_size < header_size || request_size > sizeof(request.bytes)) return 1;
+    if (rand_s(&random) != 0) return 1;
+    request[0] = (char)(random >> 8);
+    request[1] = (char)random;
+    request[2] = 1; /* Recursion desired. */
+    request[5] = 1; /* One question. */
+    int size = header_size;
+    for (const char *label = name; *label;) {
+        const char *dot = strchr(label, '.');
+        int length = (int)(dot - label);
+        request[size++] = (char)length;
+        memcpy(request + size, label, (size_t)length);
+        size += length;
+        label = dot + 1;
+    }
+    request[size++] = 0;
+    request[size++] = 0;
+    request[size++] = (char)type;
+    request[size++] = 0;
+    request[size++] = 1; /* IN class. */
 
     union dns_message response;
-    int size = (int)request_size;
     ULONGLONG start = GetTickCount64();
-    int length = exchange(resolver, address_length, request.bytes, size, &response, false);
-    if (matches_request(response.bytes, length, request.bytes, size) &&
+    int length = exchange(resolver, address_length, request, size, &response, false);
+    if (matches_request(response.bytes, length, request, size) &&
         ((unsigned char)response.bytes[2] & 0x02)) {
-        length = exchange(resolver, address_length, request.bytes, size, &response, true);
+        length = exchange(resolver, address_length, request, size, &response, true);
     }
     if (length == 0) {
         puts("{\"state\":0,\"latency\":null}");
-    } else if (!matches_request(response.bytes, length, request.bytes, size) ||
+    } else if (!matches_request(response.bytes, length, request, size) ||
                ((unsigned char)response.bytes[2] & 0x02)) {
         return 1;
     } else {

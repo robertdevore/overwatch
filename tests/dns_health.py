@@ -101,8 +101,10 @@ def verify_windows_dns(adapter):
     def resolve(resolver, record_type, mode, state):
         host, port = resolver.server_address[:2]
         resolver.mode = mode
+        previous = len(resolver.requests)
         result = subprocess.run([adapter, "dns-health", host, str(port), name, record_type],
                                 timeout=5, capture_output=True, text=True)
+        assert len(resolver.requests) == previous + 1, (mode, result)
         assert resolver.requests[-1] == name_wire(name) + struct.pack("!HH", 1 if record_type == "A" else 28, 1)
         if state is None:
             assert result.returncode != 0 and not result.stdout, (mode, result)
