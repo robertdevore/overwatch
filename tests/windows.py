@@ -242,8 +242,13 @@ def verify(launcher):
                 cli("module-interface", "network", "if-9999999999")
                 cli("collect", "once")
                 assert ("if-if-9999999999", "interface_state", 0.0) in local_rows()
+                cli("module-interface", "network", "auto")
+                cli("collect", "once")
+                automatic = [(metric, value) for subject, metric, value in local_rows() if subject == "workstation"]
+                assert len(automatic) == 1 and automatic[0][0] == "interfaces_up" and automatic[0][1] >= 1
                 assert json.loads(cli("verify")[0])["verified"] > evidence["verified"]
                 print("Windows selected passive collector, throughput and cooperative stop passed")
+                print("Windows automatic collection reseeded the workstation scope")
             finally:
                 subprocess.run(["taskkill", "/PID", str(server.pid), "/T", "/F"], stdout=subprocess.DEVNULL,
                                stderr=subprocess.DEVNULL, timeout=10)
