@@ -209,7 +209,7 @@ def verify(launcher):
                         raise AssertionError(log.read_text(errors="replace"))
                     return request("", 200)
 
-                assert b'Overwatch' in wait_until(ready, timeout=20)
+                assert b'data-dashboard-access="read-only"' in wait_until(ready, timeout=20)
                 assert request("overwatch.js", 200)
                 request("api/v1/diagnostics", 401)
                 diagnostics = request("api/v1/diagnostics", 200, authorized=True)
@@ -303,6 +303,10 @@ def verify(launcher):
                         assert {metric for metric, _ in samples} == {"dns_resolution", "dns_latency"}
                         assert all(not any(value in payload for value in ("ready.example", "127.0.0.1", "192.0.2.27"))
                                    for _, payload in samples)
+                        if os.environ.get("OVERWATCH_BROWSER"):
+                            browser_test = Path(__file__).with_name("browser.mjs")
+                            subprocess.run(["node", str(browser_test), f"http://127.0.0.1:{port}", str(key_path),
+                                            "read-only"], check=True, timeout=40)
                         cli("dns-health", "disable")
                         assert request("api/v1/dns-health", 200, authorized=True)["probe"] is None
                         print("Windows scheduled DNS health and authenticated history passed")

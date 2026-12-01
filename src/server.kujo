@@ -57,6 +57,7 @@ if feed_session=="" {
 proof := hmac_sha256(token, "overwatch-dashboard-v1")
 host := "127.0.0.1:" + to_string(port)
 spool := env("OVERWATCH_STATE") + "/request-spool"
+dashboard_writable := env("OVERWATCH_NATIVE_PLATFORM")!="windows-x64-preview"
 server := http_listen("127.0.0.1", port)
 
 func header(req, name) {
@@ -118,7 +119,11 @@ func static_file(req, path, content_type) {
     if header(req, "host") != host {
         return denied()
     }
-    return safe_response(set_header(http_response(200, read_file(path)), "Content-Type", content_type))
+    content := read_file(path)
+    if path=="ui/index.html" && !dashboard_writable {
+        content = replace(content,"data-dashboard-access=\"read-write\"","data-dashboard-access=\"read-only\"")
+    }
+    return safe_response(set_header(http_response(200, content), "Content-Type", content_type))
 }
 
 func param(req, name, fallback) {
@@ -150,7 +155,7 @@ func authorize_write(req) {
     if !authorized(req) {
         return denied()
     }
-    if env("OVERWATCH_NATIVE_PLATFORM")=="windows-x64-preview" {
+    if !dashboard_writable {
         return set_header(respond(405,{"error":"The Windows preview dashboard is read-only."}),"Allow","GET")
     }
     if header(req, "content-type") != "application/json" {

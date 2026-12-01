@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-dashboard-access="read-write">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -36,6 +36,7 @@
   </section>
   <p id="error" role="alert" hidden></p>
   <div id="workspace" hidden>
+    <p id="read-only-dashboard" class="note" hidden>Read-only dashboard. Use PowerShell to configure Network collection and health probes.</p>
     <nav class="workspace-navigation" aria-label="Command center navigation">
       <form id="dashboard-navigation" class="inline">
         <label>Go to <select id="dashboard-destination">
@@ -49,7 +50,7 @@
         </select></label>
         <button class="secondary" type="submit">Go</button>
       </form>
-      <button id="dashboard-settings" class="secondary" type="button">Layout settings</button>
+      <button id="dashboard-settings" class="secondary" type="button" data-dashboard-write>Layout settings</button>
       <p id="dashboard-navigation-status" class="note" role="status" hidden></p>
     </nav>
     <nav class="filters" aria-label="Observation filters">
@@ -118,11 +119,11 @@
         <details id="observation-settings" hidden>
           <summary>Observation types</summary>
           <div class="note">
-            <p>Choose which observation types this workstation stores. The selection applies to new readings from all sources in this module.</p>
+            <p data-dashboard-write>Choose which observation types this workstation stores. The selection applies to new readings from all sources in this module.</p>
             <form id="observation-policy-form" hidden>
               <label>Module <select id="observation-policy-module"></select></label>
               <fieldset><legend>Enabled types</legend><div id="observation-policy-options"></div></fieldset>
-              <div class="inline">
+              <div class="inline" data-dashboard-write>
                 <button type="submit" value="custom">Save selection</button>
                 <button type="submit" class="secondary" value="all">Use all supported types</button>
               </div>
@@ -133,14 +134,14 @@
         <details id="retention-settings" hidden>
           <summary>Retention by module</summary>
           <div class="note">
-            <p>Blank fields inherit workstation limits. Zero days disables an archive tier. Changes apply at the next retention pass.</p>
+            <p data-dashboard-write>Blank fields inherit workstation limits. Zero days disables an archive tier. Changes apply at the next retention pass.</p>
             <form id="retention-form" class="inline" hidden>
               <label>Module <select id="retention-module"></select></label>
               <label>Raw days <input name="raw_days" type="number" min="1" max="365" placeholder="Inherit"></label>
               <label>Raw rows <input name="raw_rows" type="number" min="1" max="100000" placeholder="Inherit"></label>
               <label>Hourly archive days <input name="hourly_days" type="number" min="0" max="180" placeholder="Inherit"></label>
               <label>Daily archive days <input name="daily_days" type="number" min="0" max="1095" placeholder="Inherit"></label>
-              <button type="submit">Save retention</button>
+              <button type="submit" data-dashboard-write>Save retention</button>
             </form>
             <p id="retention-status" role="status"></p>
           </div>
@@ -192,7 +193,7 @@
       </div>
     </section>
       <section class="panel" id="findings-panel"><header><h2>Findings and evidence</h2></header><div id="findings"></div></section>
-      <section class="panel" id="asset-panel"><header><h2>Authorized equipment</h2><button class="secondary" id="asset-register" type="button">Register asset</button></header><div id="assets"></div></section>
+      <section class="panel" id="asset-panel"><header><h2>Authorized equipment</h2><button class="secondary" id="asset-register" type="button" data-dashboard-write>Register asset</button></header><div id="assets"></div></section>
     <details class="panel alerts-panel" id="archive-tools">
       <summary>Archived measurements</summary>
       <div class="note">
@@ -245,7 +246,7 @@
       <div class="note">
         <p id="baseline-status" role="status"></p>
         <ul id="baseline-comparison"></ul>
-        <form id="baseline-form" hidden>
+        <form id="baseline-form" data-dashboard-write hidden>
           <label>Window in hours <input id="baseline-hours" type="number" min="1" max="720" required></label>
           <label>Minimum samples <input id="baseline-minimum" type="number" min="5" max="32" required></label>
           <label>Group by UTC <select id="baseline-calendar"><option value="all">All readings</option><option value="hour">Hour of day</option><option value="weekday">Day of week</option></select></label>
@@ -278,7 +279,7 @@
         <label>Router <select id="router-profile"></select></label>
         <label>Snapshot <select id="router-snapshot"></select></label>
         <button type="button" class="secondary" id="router-refresh">Refresh snapshots</button>
-        <form class="inline" id="router-neighbor-policy-form" hidden>
+        <form class="inline" id="router-neighbor-policy-form" data-dashboard-write hidden>
           <label>Neighbor collection
             <select name="policy">
               <option value="gateway-only">Gateway only</option>
@@ -329,8 +330,8 @@
     </section>
     <ul id="correlation-links"></ul>
     <div id="hypothesis-list"></div>
-    <button type="button" id="new-hypothesis" class="secondary" hidden>New hypothesis</button>
-    <form id="hypothesis-form" hidden>
+    <button type="button" id="new-hypothesis" class="secondary" data-dashboard-write hidden>New hypothesis</button>
+    <form id="hypothesis-form" data-dashboard-write hidden>
       <label>Name <input id="hypothesis-name" required pattern="[A-Za-z0-9_-]{1,32}" maxlength="32"></label>
       <label>Explanation <textarea id="hypothesis-statement" required maxlength="180" rows="2"></textarea></label>
       <label>Supporting observation digests <textarea id="hypothesis-supporting" rows="2" maxlength="259"></textarea></label>
@@ -341,7 +342,7 @@
       <button type="submit">Save hypothesis revision</button>
     </form>
   </details>
-  <form id="add-review">
+  <form id="add-review" data-dashboard-write>
     <label for="review-action">Action</label>
     <select id="review-action"><option value="state">Change disposition</option><option value="note">Add analyst note</option><option value="link">Link observation</option></select>
     <label for="review-state">Disposition</label>

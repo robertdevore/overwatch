@@ -1,6 +1,8 @@
 "use strict";
 
 const byId = id => document.getElementById(id);
+const dashboardWritable = document.documentElement.dataset.dashboardAccess === "read-write";
+byId("read-only-dashboard").hidden = dashboardWritable;
 const names = { wifi: "Wi-Fi", bluetooth: "Bluetooth", network: "Network", radio: "Radio" };
 let key = "";
 let rows = [];
@@ -34,6 +36,7 @@ async function api(path, data) {
   const headers = { "X-Overwatch-Key": key };
   const options = { headers, signal: AbortSignal.timeout(8000) };
   if (data) {
+    if (!dashboardWritable) throw new Error("This dashboard is read-only.");
     options.method = "POST";
     options.body = JSON.stringify(data);
     headers["Content-Type"] = "application/json";
@@ -194,7 +197,7 @@ async function inspectAsset(id) {
       history.append(item);
     }
     content.append(history);
-    if (until) return;
+    if (until || !dashboardWritable) return;
     const edit = element("details");
     edit.append(element("summary", "Correct asset"));
     const fields = [assetField("label", "Name", asset.label, undefined, true),
@@ -395,25 +398,8 @@ function renderDNSResolvers(result, target) {
 
 function renderProbeControls(result, target, current, options) {
   const probe = result.probe;
-  const form = element("form");
   const notice = element("p");
   notice.setAttribute("role", "status");
-  const field = (title, name, input) => {
-    const label = element("label", title);
-    input.name = name;
-    label.append(input);
-    form.append(label);
-    return input;
-  };
-  const address = field(options.addressLabel, "address", element("input"));
-  address.value = probe?.address ?? "";
-  address.autocomplete = "off";
-  address.required = true;
-  address.maxLength = options.addressLength;
-  const settings = options.settings(field);
-  const authorized = field(options.authorization, "authorized", element("input"));
-  authorized.type = "checkbox";
-  authorized.required = true;
 
   const actions = [];
   async function update(data, message, route = options.route) {
@@ -432,6 +418,42 @@ function renderProbeControls(result, target, current, options) {
       for (const action of actions) action.disabled = false;
     }
   }
+  const lastSample = element("p", options.label + " probing is off.");
+  if (probe) {
+    lastSample.textContent = probe.network_enabled ? options.describe() :
+      options.label + " probe paused while the Network module is off.";
+  }
+  if (!dashboardWritable) {
+    target.append(lastSample, notice);
+    if (probe) {
+      target.append(element("p", options.target(probe)));
+      if (result.monitor) {
+        target.append(element("p", `Interruption alert · ${result.monitor.required} missed batches · ${alertPriorities[result.monitor.priority]}`));
+      }
+    }
+    const refresh = button("Refresh result", () => update(null, "Result refreshed."));
+    actions.push(refresh);
+    target.append(refresh);
+    return "";
+  }
+
+  const form = element("form");
+  const field = (title, name, input) => {
+    const label = element("label", title);
+    input.name = name;
+    label.append(input);
+    form.append(label);
+    return input;
+  };
+  const address = field(options.addressLabel, "address", element("input"));
+  address.value = probe?.address ?? "";
+  address.autocomplete = "off";
+  address.required = true;
+  address.maxLength = options.addressLength;
+  const settings = options.settings(field);
+  const authorized = field(options.authorization, "authorized", element("input"));
+  authorized.type = "checkbox";
+  authorized.required = true;
   const save = element("button", "Authorize " + options.label + " probe");
   save.type = "submit";
   actions.push(save);
@@ -441,10 +463,7 @@ function renderProbeControls(result, target, current, options) {
     update({ address: address.value.trim(), ...settings(), authorized: authorized.checked }, options.label + " probe saved.");
   });
 
-  const lastSample = element("p", options.label + " probing is off.");
   if (probe) {
-    lastSample.textContent = probe.network_enabled ? options.describe() :
-      options.label + " probe paused while the Network module is off.";
     const refresh = button("Refresh result", () => update(null, "Result refreshed."));
     const disable = button("Disable " + options.label + " probe", () => update({ enabled: false }, options.label + " probe disabled."));
     actions.push(refresh, disable);
@@ -466,6 +485,7 @@ function renderDNSHealth(result, target, current) {
   const probe = result.probe;
   return renderProbeControls(result, target, current, {
     route: "dns-health", label: "DNS", addressLabel: "Resolver IP", addressLength: 45,
+    target: ({ address, port, name, record_type }) => `Resolver ${address} · Port ${port} · ${name} ${record_type}`,
     authorization: "I am authorized to probe this resolver and name",
     invalid: "Enter a literal resolver IP, valid port, and absolute DNS name.",
     render: renderDNSHealth,
@@ -497,6 +517,7 @@ function renderICMPHealth(result, target, current) {
   const probe = result.probe;
   return renderProbeControls(result, target, current, {
     route: "icmp-health", label: "ICMP", addressLabel: "Target IP", addressLength: 61,
+    target: ({ address, requests }) => `Target ${address} · ${requests} requests per check`,
     authorization: "I am authorized to probe this target",
     invalid: "Enter a literal unicast IP and select 3 to 5 requests.",
     render: renderICMPHealth,
@@ -617,7 +638,7 @@ async function renderRouterSnapshot() {
 const routerPolicyForm = byId("router-neighbor-policy-form");
 
 function editableRouterView() {
-  return !query().has("until") && ["local", "router"].includes(byId("source").value);
+  return dashboardWritable && !query().has("until") && ["local", "router"].includes(byId("source").value);
 }
 
 async function loadRouterSnapshots() {
@@ -999,6 +1020,13 @@ function renderModule(module) {
   const label = element("div");
   label.append(element("strong", names[module.id]), element("p", module.id === "radio" ? "Synthetic replay available" : module.health));
   container.append(label);
+  if (!dashboardWritable) {
+    if (module.id !== "radio") {
+      const interfaceLabel = module.id === "network" ? ` · ${module.adapter_interface ?? "All active interfaces"}` : "";
+      label.append(element("p", `${module.enabled ? "Enabled" : "Disabled"} · ${module.interval_s}s interval${interfaceLabel}`));
+    }
+    return container;
+  }
   if (byId("source").value === "local" && !byId("until").value) {
     for (const setting of moduleSettings) {
       if (!Object.hasOwn(module, setting.field) || (setting.field !== "log_level" && module[setting.field] === null)) continue;
@@ -1069,6 +1097,7 @@ function fillObservationPolicy() {
     toggle.type = "checkbox";
     toggle.value = metric;
     toggle.checked = selected.has(metric);
+    toggle.disabled = !dashboardWritable;
     label.append(toggle, " ", metric);
     return label;
   }));
@@ -1138,7 +1167,11 @@ function clearRetentionSettings() {
 function fillRetentionFields() {
   const policy = retentionPolicies.find(item => item.id === retentionModule.value);
   if (!policy) return;
-  for (const field of retentionFields) retentionForm.elements[field].value = policy[field] ?? "";
+  for (const field of retentionFields) {
+    const input = retentionForm.elements[field];
+    input.value = policy[field] ?? "";
+    input.readOnly = !dashboardWritable;
+  }
   retentionForm.hidden = false;
 }
 
@@ -1325,10 +1358,10 @@ async function reviewHypotheses(context) {
       contents.append(history);
     }
     block.append(contents);
-    if (!historical) block.append(button("Revise", () => editHypothesis(hypothesis.current)));
+    if (dashboardWritable && !historical) block.append(button("Revise", () => editHypothesis(hypothesis.current)));
     return block;
   }, "No hypotheses for this finding.");
-  byId("new-hypothesis").hidden = historical;
+  byId("new-hypothesis").hidden = historical || !dashboardWritable;
 }
 
 byId("finding-hypotheses").addEventListener("toggle", async () => {
@@ -1450,7 +1483,7 @@ function renderAlert(alert) {
     element("p", `${alert.subject} · ${alertPriorities[alert.priority]} · ${alert.state} · ${alert.count} deviation${alert.count === 1 ? "" : "s"}`));
   const actions = element("div", "", "inline");
   actions.append(button("Observation", () => viewEvidence(alert.digest)));
-  if (alert.state !== "resolved") {
+  if (dashboardWritable && alert.state !== "resolved") {
     for (const state of ["acknowledged", "resolved"].filter(item => item !== alert.state)) {
       actions.append(button(state === "resolved" ? "Resolve" : "Acknowledge", async () => {
         try {

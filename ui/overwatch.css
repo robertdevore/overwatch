@@ -57,6 +57,7 @@ dialog form { float: right }
 dialog::backdrop { background: #000b }
 pre { white-space: pre-wrap; overflow-wrap: anywhere }
 [hidden] { display: none !important }
+[data-dashboard-access="read-only"] [data-dashboard-write] { display: none !important }
 @media (max-width: 760px) {
   .panels { grid-template-columns: 1fr }
   .summary { grid-template-columns: repeat(2, 1fr) }

@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
-const [base, keyFile] = process.argv.slice(2);
+const [base, keyFile, dashboardMode] = process.argv.slice(2);
 const directory = await mkdtemp(join(tmpdir(), "overwatch-browser-"));
 const browser = spawn(process.env.OVERWATCH_BROWSER, [
   "--headless", "--remote-debugging-port=0", "--disable-gpu",
@@ -25,7 +25,7 @@ async function until(check) {
   throw new Error("Browser condition did not become true");
 }
 
-try {
+dashboard: try {
   const port = await until(async () => {
     try {
       return (await readFile(join(directory, "DevToolsActivePort"), "utf8")).split("\n")[0];
@@ -66,6 +66,34 @@ try {
   await evaluate(`document.getElementById("key").value = ${JSON.stringify(key)}; document.getElementById("unlock").requestSubmit()`);
   await until(() => evaluate('!document.getElementById("workspace").hidden'));
   assert.equal(await evaluate('document.getElementById("source-status").textContent'), "Local measurements");
+  if (dashboardMode === "read-only") {
+    assert.equal(await evaluate('document.documentElement.dataset.dashboardAccess'), "read-only");
+    assert.match(await evaluate('document.getElementById("read-only-dashboard").innerText'), /PowerShell/);
+    assert.equal(await evaluate('document.getElementById("read-only-dashboard").hidden'), false);
+    assert.equal(await evaluate('getComputedStyle(document.getElementById("dashboard-settings")).display'), "none");
+    assert.equal(await evaluate('getComputedStyle(document.getElementById("asset-register")).display'), "none");
+    assert.match(await evaluate('document.getElementById("modules").innerText'), /Enabled · 15s interval/);
+    assert.equal(await evaluate('document.querySelectorAll("#modules button, #modules select, #modules input").length'), 0);
+    await evaluate('document.getElementById("observation-settings").open = true; document.getElementById("retention-settings").open = true');
+    await until(() => evaluate('!document.getElementById("observation-policy-form").hidden && !document.getElementById("retention-form").hidden'));
+    assert.equal(await evaluate('document.querySelectorAll("#observation-policy-options input:enabled, #retention-form input:not([readonly])").length'), 0);
+    assert.equal(await evaluate('getComputedStyle(document.querySelector("#retention-form button")).display'), "none");
+    await evaluate('document.getElementById("topology-tools").open = true; document.getElementById("network-configuration").open = true');
+    await until(() => evaluate('!!document.getElementById("dns-health") && !!document.getElementById("icmp-health")'));
+    await evaluate('document.getElementById("dns-health").open = true; document.getElementById("icmp-health").open = true');
+    await until(() => evaluate('document.getElementById("dns-health")?.innerText.includes("Resolved") && document.getElementById("icmp-health")?.innerText.includes("packet loss")'));
+    assert.match(await evaluate('document.getElementById("icmp-health").innerText'), /Interruption alert · 2 missed batches/);
+    assert.equal(await evaluate('document.querySelectorAll("#dns-health form, #icmp-health form").length'), 0);
+    await evaluate('document.querySelector("#dns-health button").click()');
+    await until(() => evaluate('document.getElementById("dns-health")?.innerText.includes("Result refreshed.")'));
+    await evaluate('document.getElementById("lock").click()');
+    assert.equal(await evaluate('document.getElementById("workspace").hidden'), true);
+    assert.deepEqual(faults, []);
+    console.log("Chromium read-only dashboard flow passed");
+    break dashboard;
+  }
+  assert.equal(await evaluate('document.documentElement.dataset.dashboardAccess'), "read-write");
+  assert.equal(await evaluate('document.getElementById("read-only-dashboard").hidden'), true);
   await until(() => evaluate('!document.getElementById("observation-rate-tile").hidden && document.getElementById("observation-rate").textContent !== "Unavailable"'));
   await evaluate('document.querySelector("#operational-diagnostics summary").click()');
   await until(() => evaluate('document.getElementById("diagnostics-content").textContent.includes("Collector resident memory") && document.getElementById("diagnostics-events").textContent.includes("receiving updates")'));
@@ -443,5 +471,5 @@ try {
     browser.kill();
     await once(browser, "exit");
   }
-  await rm(directory, { recursive: true, force: true });
+  await rm(directory, { recursive: true, force: true, maxRetries: 8 });
 }

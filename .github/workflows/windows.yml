@@ -16,6 +16,7 @@ on:
       - 'scripts/package-windows.ps1'
       - 'src/**'
       - 'tests/windows.py'
+      - 'tests/browser.mjs'
       - 'tests/dns_health.py'
       - 'ui/**'
   workflow_dispatch:
@@ -65,6 +66,11 @@ jobs:
           $exe[0].DirectoryName >> $env:GITHUB_PATH
       - name: Build the native Windows adapter and supervisor
         run: ./scripts/build-windows.ps1
+      - name: Select the installed Chromium browser
+        run: |
+          $browser = Join-Path $env:ProgramFiles 'Google/Chrome/Application/chrome.exe'
+          if (!(Test-Path -LiteralPath $browser -PathType Leaf)) { throw 'Chrome is unavailable.' }
+          "OVERWATCH_BROWSER=$browser" >> $env:GITHUB_ENV
       - name: Qualify the Windows source checkout
         run: python tests/windows.py ./overwatch.ps1
       - name: Package and qualify the Windows archive
