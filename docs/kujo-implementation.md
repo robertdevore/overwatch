@@ -8,4 +8,6 @@ Reused primitives include SQLite prepared operations and immediate transactions,
 
 The service supervisor uses explicit cooperative cancellation because Kujo 1.10.0's process helper installs signal handling for subprocess cancellation. The loopback API accepts both ordinary and upload preflight header shapes. Useful upstream improvements include coordinated service shutdown and one header contract for ordinary and upload-preflight requests. Those issues were recorded separately against the Kujo runtime.
 
+Kujo 1.10.0 can use the integer default for both absent and malformed environment values. Its parsing error without a default can include the original value. Overwatch checks the numeric syntax and range before conversion and reports the setting name. An upstream API that distinguishes absence from invalid input and emits a redacted error would support direct validation.
+
 The [composition artifact](../artifacts/source-composition.json) counts physical lines in checked-in production and verification sources, including blank lines and comments. Data fixtures, metadata, documentation and generated outputs are omitted from source-code counts.

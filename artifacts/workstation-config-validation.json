@@ -1,0 +1,27 @@
+{
+  "date": "2026-12-01",
+  "qualification_commit": "6c23ea4a57489b3386549d85755535f6fd972946",
+  "schema": "overwatch.config-validation/v1",
+  "kujo": "1.10.0",
+  "checks": [
+    "returns effective defaults and accepts supported lower and upper limits",
+    "accepts valid signed and zero-padded numeric environment values",
+    "reports all invalid settings by name and range or enum without echoing values",
+    "validation creates no state and reads no dashboard key",
+    "invalid page limits and ports are rejected before creating or migrating SQLite state",
+    "invalid retention settings reject manual retention and stop the Unix collector before collection"
+  ],
+  "verification": {
+    "intel_macos": [
+      "launcher and runtime configuration checks",
+      "full local integration suite",
+      "maintenance, compaction, restore and interrupted backup checks",
+      "Kujo source checks and Spec validation"
+    ],
+    "hosted_runs": {
+      "apple_silicon": 46610171049,
+      "linux_x64_and_arm64": 46610171190,
+      "windows_x64": 46610171365
+    }
+  }
+}
