@@ -1,0 +1,51 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "9c265a7f88bb5b5f3dc823e91da11631b4d60a8a",
+  "implementation_commit": "9a34012bc347a6efcdd5aea489b5d687ff74e548",
+  "kujo": "1.10.0",
+  "schema": 32,
+  "linux": {
+    "host": "GitHub-hosted Ubuntu 24.04.5, x86-64 and ARM64",
+    "run_id": 46557693926,
+    "checks": [
+      "isolated IPv4 and IPv6 main-table default routes, metric ordering, reject and unsupported preferred nexthops",
+      "gateway selection after the separate route table display cap",
+      "mount namespace resolver file order, local stub, IPv6 zone, search precedence, malformed and oversized input",
+      "unprivileged adapter, no state initialization, authenticated current-view CLI and API, unchanged observation evidence",
+      "source checkout and extracted bundle",
+      "archive SHA-256 and native ELF architectures"
+    ],
+    "archives": [
+      {
+        "artifact_id": 15443323465,
+        "filename": "Overwatch-linux-arm64.tar.gz",
+        "local_filename": "Overwatch-linux-arm64-gateway-dns.tar.gz",
+        "sha256": "6be7a1c0226083e0e9b0e2871001a810cd56fdb208980e4a460217fcbf5dff61",
+        "bytes": 20499444,
+        "transport_digest": "sha256:cf529c27cefb7c4f724e6e1d5f98b5a675a559ba54e592e68c17a7003701236d"
+      },
+      {
+        "artifact_id": 15444880140,
+        "filename": "Overwatch-linux-x64.tar.gz",
+        "local_filename": "Overwatch-linux-x64-gateway-dns.tar.gz",
+        "sha256": "774878e813c4e8d5065a6139a1d7bdd8134ade70ccb231f7e86b5d35264091de",
+        "bytes": 21288200,
+        "transport_digest": "sha256:6d01a291008b9f371410a4931ca7526115fd07f241f007a502c15fa06de5f806"
+      }
+    ]
+  },
+  "macos": {
+    "intel_desktop_install_and_webkit": "pass",
+    "intel_desktop_wall_seconds": 45.05,
+    "arm64_desktop_run_id": 46557693460,
+    "arm64_desktop_verdict": "pass",
+    "eval": {
+      "run_id": "eval-b5799527-6651-42e2-a872-d44cb9f44007",
+      "total": 13,
+      "passed": 13,
+      "failed": 0,
+      "verdict": "pass",
+      "chromium_dashboard": "pass"
+    }
+  }
+}

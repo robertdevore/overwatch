@@ -415,3 +415,11 @@ All 13 Intel macOS Eval checks passed, including the Chromium dashboard flow. Se
 Unprivileged native reads in disposable Linux network namespaces passed on Ubuntu x86-64 and ARM64. The fixture checked on-link and gateway routes for both address families, reject and blackhole state, exclusion of local and separate policy tables, and incomplete snapshots for unsupported multipath and the 128-row limit. The source and extracted bundle passed authenticated current-view API checks and an uninitialized-state CLI check. Route reads left the observation count unchanged. [Linux qualification run](https://github.com/robertdevore/overwatch/actions/runs/46556726394)
 
 All 13 Intel macOS Eval checks passed, including Chromium. Intel desktop install and embedded WebKit passed in 35.25 seconds. The dashboard renderer reported incomplete snapshots when the adapter returned either zero rows or a usable subset. The Apple Silicon runner passed the extracted desktop application checks. See the [Linux route receipt](../artifacts/linux-routes.json). [Apple Silicon qualification run](https://github.com/robertdevore/overwatch/actions/runs/46556726452)
+
+## Linux default gateway and DNS configuration checkpoint
+
+On Ubuntu x86-64 and ARM64, the unprivileged native adapter reported IPv4 and IPv6 default gateways, selected the lower route metric, and handled reject and unsupported multipath defaults without assigning a misleading gateway. The gateway summary remained available when the separate route view reached its display limit.
+
+An isolated mount fixture verified ordered DNS addresses, a loopback stub, scoped IPv6, search-list precedence, malformed input, and bounded output. The source checkout and extracted Linux bundles passed CLI and authenticated current-view API checks. These reads initialized no database and left retained observations unchanged. [Linux qualification run](https://github.com/robertdevore/overwatch/actions/runs/46557693926)
+
+All 13 Intel macOS Eval checks passed, including Chromium. Intel desktop install and embedded WebKit passed in 45.05 seconds. Hosted Apple Silicon desktop qualification also passed. See the [Linux gateway and DNS receipt](../artifacts/linux-gateway-dns.json). [Apple Silicon qualification run](https://github.com/robertdevore/overwatch/actions/runs/46557693460)
