@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-01",
+  "source_commit": "8c925f98e50a1fcbd6ba4bd5288315952a15441e",
+  "isolated_upgrade": {
+    "schema_before": 34,
+    "schema_after": 38,
+    "preserved_tables": 42,
+    "verified_observations": 36,
+    "authenticated_receipt_schemas": [
+      "overwatch.baseline-evaluation/v1",
+      "overwatch.sensor-diagnostics/v1",
+      "overwatch.asset-availability/v1"
+    ],
+    "unauthenticated_result_status": 401
+  },
+  "persistent_preview": {
+    "schema": 34,
+    "port": 8754,
+    "remained_available": true,
+    "upgrade": "deferred after the persistent volume rejected creation of the staging directory",
+    "storage_errno": 28
+  },
+  "synthetic_demo": {
+    "schema": 38,
+    "port": 8755,
+    "state_medium": "temporary RAM volume",
+    "verified_synthetic_observations": 36,
+    "saved_disabled_examples": {
+      "example-baseline": "overwatch.baseline-evaluation/v1",
+      "example-daily-report": "overwatch.report/v1"
+    },
+    "authenticated_results_verified": true,
+    "collector_started": false
+  },
+  "browser_verification": {
+    "demo_headless_chromium": "startup stopped before navigation because the system could not create its socket directory",
+    "schema_38_workflow_dashboard": "artifacts/scheduled-asset-availability.json"
+  }
+}

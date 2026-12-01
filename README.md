@@ -22,6 +22,8 @@ Open [the command center](http://127.0.0.1:8754/) in a browser. Paste the key fr
 
 All collectors start disabled. To enable authorized workstation Wi-Fi, run `./overwatch module wifi enable 60`, then use **Live workstation** in the dashboard. Modules can also be controlled there. Bluetooth uses the operating system permission prompt if available. The synthetic scenario runs without building the adapter.
 
+To inspect completed workflow runs in a separate dashboard, use the [synthetic workflow demo](docs/reporting.md#preview-saved-synthetic-workflows).
+
 ## Reference
 
 - [Authorized router telemetry](docs/routers.md)

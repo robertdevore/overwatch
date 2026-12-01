@@ -55,3 +55,25 @@ Creating or reenabling a job makes it due for the next collector pass. Intervals
 Local report jobs use the current clock. Synthetic report jobs use the latest retained fixture timestamp when available. The verification preset checks the most recent 1,024 retained local observation digests. Use `overwatch verify` for a full observation scan. Existing collector settings continue to control native acquisition and retention. Report jobs never start collection themselves.
 
 Jobs are limited to 24 configured names, eight retained runs per job and 64 KiB per stored result. A 60-second claim lease detects interrupted workers. Claims and due times are updated atomically across collectors. Result digests are checked when read. Results expire under the workstation retention policy. Schedule controls require access to the owner-only state directory via the CLI. Jobs have fixed local operations, with no executable templates, arbitrary shell commands, automatic external notification or disclosure. The [storage maintenance presets](storage.md) cover retention, managed backups, and compaction. The [sensor diagnostic preset](sensors.md#schedule-sensor-diagnostics) records a local fleet snapshot. Windows supports report, verification, retention, sensor diagnostic, baseline evaluation, and asset availability schedules. Distributed scheduling and additional workflow actions remain open.
+
+## Preview saved synthetic workflows
+
+On macOS or Linux, run these commands from the checkout in a separate terminal. The demo uses a fresh private state directory and a separate key. Choose an unused loopback port if 8765 is busy.
+
+```sh
+demo_state=$(mktemp -d "${TMPDIR:-/tmp}/overwatch-workflow-demo.XXXXXXXX") || exit 1
+export OVERWATCH_STATE="$demo_state"
+export OVERWATCH_PORT=8765
+./overwatch init
+./overwatch auth-init
+./overwatch demo
+./overwatch schedule example-baseline baseline-evaluation synthetic 5
+./overwatch jobs-tick
+./overwatch job-enable example-baseline off
+./overwatch schedule example-daily-report report daily synthetic 5
+./overwatch jobs-tick
+./overwatch job-enable example-daily-report off
+./overwatch dashboard
+```
+
+Unlock the demo dashboard with the key from the file printed by `auth-init` and select **Synthetic replay**. In **Reports and workflows**, open each disabled schedule and select its completed run. The baseline assessment displays its stored JSON. The daily report also offers downloads. The `dashboard` command serves the fixture on its own. Ctrl+C stops the demo server. [Demo dashboard](http://127.0.0.1:8765/) · [Preview qualification](../artifacts/local-preview-schema38-qualification.json)
