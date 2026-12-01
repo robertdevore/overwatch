@@ -111,7 +111,8 @@ def verify(archive):
                 assert not info["Enabled"] and info["State"] == "Disabled", info["State"]
                 assert info["Logon"] in ("Interactive", "InteractiveToken") and info["Level"] == "Limited"
                 assert info["MultipleInstances"] == "IgnoreNew" and info["RestartCount"] == 0
-                assert Path(info["Execute"]) == install / ".build/supervisor.exe"
+                executable = info["Execute"].strip('"')
+                assert Path(executable).samefile(install / ".build/supervisor.exe"), executable
                 assert token not in info["Arguments"] and "BEGIN PRIVATE KEY" not in info["Arguments"]
             assert "existing task" in task(*agent_args, ok=False)
             assert not listening()
