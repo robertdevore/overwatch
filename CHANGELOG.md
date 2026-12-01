@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- New retained observations bind acquisition, authorization, privacy classification and ingestion-time retention settings into their evidence digest.
 - macOS Bluetooth records specific readiness failures and retains measurements only from a complete observation window.
 - macOS and Linux can schedule passive inventory of an explicitly authorized private IPv4 prefix with local workflow receipts.
 - Explicitly authorized macOS and Linux notification workflows can send scoped alert counts to a configured local webhook.

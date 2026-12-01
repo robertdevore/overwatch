@@ -20,7 +20,7 @@ def verify(launcher, state):
         assert (result.returncode == 0) == ok, (args, result.stdout, result.stderr)
         return json.loads(result.stdout)
 
-    assert call("init")["schema"] == 40
+    assert call("init")["schema"] == 41
     call("demo")
     call("schedule", "previous", "verify", "60")
     assert call("jobs-tick") == {"id": 1, "name": "previous", "status": "completed"}
@@ -45,7 +45,7 @@ def verify(launcher, state):
         db.execute("PRAGMA user_version=34")
         old_events = db.execute("SELECT count(*) FROM event_log WHERE kind='workflow'").fetchone()[0]
 
-    assert call("init")["schema"] == 40
+    assert call("init")["schema"] == 41
     assert call("job-runs", "previous") == previous_runs
     assert call("job-result", "1") == previous_result
     call("schedule", "too-fast", "retain", "59", ok=False)

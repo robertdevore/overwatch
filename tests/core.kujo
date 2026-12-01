@@ -1,5 +1,6 @@
 from src.store import connection, migrate, failed, retain
 from src.observations import ingest, verify_record, valid_identifier
+from src.module_retention import configure_module_retention
 from src.inventory import scope_for, scoped_neighbors, normalized_inventory_scope, parse_neighbors
 from src.service import configure_module, register_asset, update_finding, history, findings
 from src.demo import demo
@@ -96,4 +97,29 @@ assert(retain(db,30), "retention")
 assert(len(findings(db,"synthetic",0,now())) == 0 && len(history(db,"synthetic","",0,now())) == 0, "cascade expired evidence")
 assert(len(alert_list(db,"synthetic")) == 0, "cascade expired alerts")
 assert(len(history(db,"local","",0,now())) == 1, "retain current authorized reading")
+sample := db_query(db,"SELECT * FROM observations WHERE source='local'",[])[0]
+complete := parse_json(sample["payload"])
+assert(complete["version"]==2 && complete["provenance"]["adapter_id"]=="workstation-wifi","bind the acquisition path to the sample")
+assert(complete["provenance"]["collection_method"]=="associated-link" &&
+       complete["provenance"]["authorized_scope"]=="enabled-workstation-module" &&
+       complete["provenance"]["privacy_classification"]=="private-workstation","retain scoped acquisition and privacy")
+assert(type(complete["provenance"]["retention_policy"]["raw_days"])=="int","capture the effective retention setting")
+assert(configure_module_retention(db,{"id":"wifi","raw_days":3,"raw_rows":1000,"hourly_days":0,"daily_days":0})=="updated","change current retention policy")
+assert(ingest(db,complete,"local")=="duplicate","policy changes do not create duplicate evidence")
+assert(verify_record(sample),"prior provenance remains verifiable after policy changes")
+changed := parse_json(sample["payload"])
+changed["provenance"]["authorized_scope"] = "fixture"
+bad := sample
+bad["payload"] = to_json(changed)
+bad["digest"] = sha256(bad["payload"])
+assert(!verify_record(bad),"reject inconsistent acquisition metadata even with a recomputed checksum")
+
+legacy := {"version":1,"sensor":"local","module":"wifi","subject":"workstation","metric":"signal","unit":"dBm","ts":complete["ts"]-30,"value":-50,"quality":"good","source":"local"}
+encoded := to_json(legacy)
+assert(!failed(db_execute(db,"INSERT INTO observations(digest,module,sensor,subject,metric,ts,ingested,value,unit,source,quality,payload) VALUES(?,'wifi','local','workstation','signal',?,?, -50,'dBm','local','good',?)",
+       [sha256(encoded),legacy["ts"],to_int(now()),encoded])),"seed immutable v1 evidence")
+previous := db_query(db,"SELECT * FROM observations WHERE digest=?",[sha256(encoded)])[0]
+assert(verify_record(previous) && previous["payload"]==encoded,"preserve v1 evidence bytes and digest")
+assert(ingest(db,legacy,"local")=="duplicate","deduplicate against v1 evidence")
+
 print("Overwatch core checks passed")

@@ -192,7 +192,13 @@ def main():
                     with sqlite3.connect(outbox) as pending:
                         assert pending.execute("SELECT seq FROM outbox").fetchall() == []
                     retained = json.loads(run(central, APP, "sensor-readings", "network"))
-                    assert any(row["sensor"] == "native-node" for row in retained)
+                    native = next(row for row in retained if row["sensor"] == "native-node")
+                    evidence = json.loads(run(central, APP, "evidence", native["digest"]))
+                    assert evidence["verified"] and evidence["record"]["version"] == 2
+                    provenance = evidence["record"]["provenance"]
+                    assert (provenance["adapter_id"], provenance["collection_method"], provenance["authorized_scope"],
+                            provenance["privacy_classification"]) == ("sensor-receiver", "pinned-sensor-intake",
+                                                                       "enrolled-sensor", "private-infrastructure")
                     assert json.loads(run(central, APP, "verify"))["verified"] == len(retained)
             finally:
                 receiver.terminate()

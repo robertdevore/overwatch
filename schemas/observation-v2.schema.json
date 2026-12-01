@@ -1,0 +1,172 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Overwatch normalized observation v2",
+  "description": "A retained observation and its acquisition, authorization, privacy and retention provenance. The digest covers the stored payload.",
+  "type": "object",
+  "required": [
+    "version",
+    "sensor",
+    "module",
+    "subject",
+    "metric",
+    "unit",
+    "ts",
+    "value",
+    "quality",
+    "source",
+    "provenance"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 2
+    },
+    "sensor": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_.-]{1,64}$"
+    },
+    "module": {
+      "enum": [
+        "wifi",
+        "bluetooth",
+        "network",
+        "radio"
+      ]
+    },
+    "subject": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_.-]{1,64}$"
+    },
+    "metric": {
+      "type": "string",
+      "minLength": 1
+    },
+    "unit": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ts": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Unix seconds at acquisition."
+    },
+    "value": {
+      "type": "number",
+      "minimum": -200,
+      "maximum": 1000000000
+    },
+    "quality": {
+      "enum": [
+        "good",
+        "limited"
+      ]
+    },
+    "source": {
+      "enum": [
+        "local",
+        "router",
+        "sensor",
+        "synthetic"
+      ]
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "adapter_id",
+        "collection_method",
+        "authorized_scope",
+        "privacy_classification",
+        "retention_policy"
+      ],
+      "properties": {
+        "adapter_id": {
+          "enum": [
+            "synthetic-replay",
+            "router-gateway",
+            "sensor-contact-monitor",
+            "sensor-receiver",
+            "workstation-wifi",
+            "workstation-bluetooth",
+            "workstation-dns",
+            "workstation-icmp",
+            "workstation-network"
+          ]
+        },
+        "collection_method": {
+          "enum": [
+            "fixture-replay",
+            "router-profile-poll",
+            "receiver-contact-clock",
+            "pinned-sensor-intake",
+            "associated-link",
+            "corebluetooth-discovery",
+            "authorized-dns-probe",
+            "authorized-icmp-probe",
+            "interface-inspection"
+          ]
+        },
+        "authorized_scope": {
+          "enum": [
+            "fixture",
+            "configured-router",
+            "enrolled-sensor",
+            "enabled-workstation-module",
+            "configured-local-probe"
+          ]
+        },
+        "privacy_classification": {
+          "enum": [
+            "synthetic",
+            "private-infrastructure",
+            "private-workstation"
+          ]
+        },
+        "retention_policy": {
+          "type": "object",
+          "required": [
+            "raw_days",
+            "raw_rows",
+            "hourly_days",
+            "daily_days"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "raw_days": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 365
+            },
+            "raw_rows": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1000,
+              "maximum": 100000
+            },
+            "hourly_days": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 180
+            },
+            "daily_days": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1095
+            }
+          }
+        }
+      }
+    }
+  }
+}

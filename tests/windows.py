@@ -165,7 +165,7 @@ def verify(launcher):
         assert all(address.version in (4, 6) and not address.is_loopback for _, address, _ in observed)
         for family in {address.version for name, address, _ in expected if name in native_interfaces}:
             assert any(address.version == family for _, address, _ in seen)
-        assert json.loads(cli("init")[0]) == {"status": "ready", "schema": 40}
+        assert json.loads(cli("init")[0]) == {"status": "ready", "schema": 41}
         cli("schedule", "fixture-notification", "notification-digest", "local", "5", success=False)
         stdout, stderr = cli("schedule", "fixture-arp", "inventory-scan", "192.168.222.99/32", "5", success=False)
         assert not stdout and "supported workflow types" in stderr

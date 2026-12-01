@@ -21,7 +21,7 @@ def verify(launcher, state):
         assert private not in result.stdout + result.stderr
         return json.loads(result.stdout)
 
-    assert call("init")["schema"] == 40
+    assert call("init")["schema"] == 41
     call("schedule", "existing", "retain", "60")
     assert call("jobs-tick") == {"id": 1, "name": "existing", "status": "completed"}
     prior = call("job-result", "1")
@@ -36,7 +36,7 @@ def verify(launcher, state):
         db.execute("PRAGMA writable_schema=OFF")
         db.execute("PRAGMA user_version=35")
 
-    assert call("init")["schema"] == 40
+    assert call("init")["schema"] == 41
     assert call("job-result", "1") == prior
     call("schedule", "invalid-interval", "sensor-diagnostics", "4", ok=False)
     call("schedule", "fleet-health", "sensor-diagnostics", "5")

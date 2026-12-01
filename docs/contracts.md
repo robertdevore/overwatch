@@ -1,8 +1,12 @@
 # Local interfaces
 
-## Observation v1
+## Retained observations
 
-The [normalized observation schema](../schemas/observation.schema.json) includes `version`, `sensor`, `module`, `subject`, `metric`, `unit`, `ts`, `value`, `quality` and `source`. The database assigns a monotonically growing sequence and records ingestion time and payload digest. Times are Unix seconds. Sources are `local`, `router`, `sensor` and `synthetic`. Quality is `good` or `limited`. The registered local collector accepts only `workstation` as subject. A measurement more than 120 seconds ahead of the host clock is invalid. Source and metric bounds are enforced in Kujo. Receiver-generated `sensor_contact_age` records report elapsed seconds at a configured outage or zero when contact resumes. Authenticated remote messages cannot submit that metric. The configured router monitor records `gateway_health` states 0 online, 1 degraded and 2 down from a scoped poll.
+Every observation includes `version`, `sensor`, `module`, `subject`, `metric`, `unit`, `ts`, `value`, `quality` and `source`. The database assigns a monotonically growing sequence and records ingestion time and payload digest. Times are Unix seconds. Sources are `local`, `router`, `sensor` and `synthetic`. Quality is `good` or `limited`. The registered local collector accepts only `workstation` as subject. A measurement more than 120 seconds ahead of the host clock is invalid. Source and metric bounds are enforced in Kujo. Receiver-generated `sensor_contact_age` records report elapsed seconds at a configured outage or zero when contact resumes. Authenticated remote messages cannot submit that metric. The configured router monitor records `gateway_health` states 0 online, 1 degraded and 2 down from a scoped poll.
+
+Schema 41 writes [retained observation v2](../schemas/observation-v2.schema.json). Its digest covers the adapter identifier, collection method, authorization scope class, privacy classification, and effective module retention policy captured at ingestion. Adapter identifiers describe logical acquisition paths. The payload excludes underlying device identifiers and configured target addresses. An authenticated sensor observation identifies the receiver path, while the enrollment ID remains the sensor identity. A null retention value means the affected default could not be read when the record was stored. Current retention settings still govern expiration.
+
+Older [v1 payloads](../schemas/observation.schema.json) keep their original bytes and digest. Re-ingesting the same normalized measurement preserves the first evidence record across versions and policy changes. The evidence API and CLI return the stored payload version. Other API envelopes and the sensor wire format retain their existing versions.
 
 ## Loopback HTTP v1
 

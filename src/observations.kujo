@@ -3,6 +3,7 @@ from src.store import failed
 from src.network_throughput import valid_traffic_counters, advance_traffic_cursor
 from src.analysis import evaluate
 from src.wifi_identity import valid_wifi_identity, save_wifi_identity
+from src.workstation_settings import read_numeric_setting, numeric_settings
 
 export func valid_identifier(value) {
     if type(value) != "string" || len(value) < 1 || len(value) > 64 {
@@ -118,15 +119,102 @@ export func valid_record(row, source) {
     return false
 }
 
+const retention_settings = {"raw_days":"OVERWATCH_RETENTION_DAYS","raw_rows":"OVERWATCH_RAW_MAX_ROWS",
+    "hourly_days":"OVERWATCH_HOURLY_DAYS","daily_days":"OVERWATCH_DAILY_DAYS"}
+
+func acquisition(record) {
+    source := record["source"]
+    if source=="synthetic" {
+        return ["synthetic-replay","fixture-replay","fixture","synthetic"]
+    }
+    if source=="router" {
+        return ["router-gateway","router-profile-poll","configured-router","private-infrastructure"]
+    }
+    if source=="sensor" {
+        if record["metric"]=="sensor_contact_age" {
+            return ["sensor-contact-monitor","receiver-contact-clock","enrolled-sensor","private-infrastructure"]
+        }
+        return ["sensor-receiver","pinned-sensor-intake","enrolled-sensor","private-infrastructure"]
+    }
+    if record["module"]=="wifi" {
+        return ["workstation-wifi","associated-link","enabled-workstation-module","private-workstation"]
+    }
+    if record["module"]=="bluetooth" {
+        return ["workstation-bluetooth","corebluetooth-discovery","enabled-workstation-module","private-workstation"]
+    }
+    if contains(["dns_resolution","dns_latency"],record["metric"]) {
+        return ["workstation-dns","authorized-dns-probe","configured-local-probe","private-infrastructure"]
+    }
+    if contains(["icmp_loss","icmp_latency"],record["metric"]) {
+        return ["workstation-icmp","authorized-icmp-probe","configured-local-probe","private-infrastructure"]
+    }
+    return ["workstation-network","interface-inspection","enabled-workstation-module","private-workstation"]
+}
+
+func observation_provenance(record,retention) {
+    origin := acquisition(record)
+    return {"adapter_id":origin[0],"collection_method":origin[1],"authorized_scope":origin[2],
+        "privacy_classification":origin[3],"retention_policy":retention}
+}
+
+func retention_snapshot(policy) {
+    retained := {}
+    for field in keys(retention_settings) {
+        ceiling := read_numeric_setting(retention_settings[field])
+        value := policy[field]
+        if type(ceiling)=="int" && type(value)=="int" {
+            ceiling = to_int(min(ceiling,value))
+        }
+        retained[field] = ceiling
+    }
+    return retained
+}
+
+func valid_provenance(record) {
+    if has_key(record,"provenance")==0 {
+        return false
+    }
+    evidence := record["provenance"]
+    if type(evidence)!="dict" || len(evidence)!=5 || has_key(evidence,"retention_policy")==0 {
+        return false
+    }
+    retention := evidence["retention_policy"]
+    if type(retention)!="dict" || len(retention)!=4 {
+        return false
+    }
+    for field in keys(retention_settings) {
+        if has_key(retention,field)==0 {
+            return false
+        }
+        value := retention[field]
+        limit := numeric_settings[retention_settings[field]]
+        if type(value)!="null" && (type(value)!="int" || value<limit["min"] || value>limit["max"]) {
+            return false
+        }
+    }
+    expected := observation_provenance(record,retention)
+    for field in ["adapter_id","collection_method","authorized_scope","privacy_classification"] {
+        if has_key(evidence,field)==0 || evidence[field]!=expected[field] {
+            return false
+        }
+    }
+    return true
+}
+
 func normalized(row, source, sensor) {
-    return {"version": 1, "sensor": sensor, "module": row["module"], "subject": row["subject"], "metric": row["metric"], "unit": row["unit"], "ts": row["ts"], "value": row["value"], "quality": row["quality"], "source": source}
+    return {"version": 2, "sensor": sensor, "module": row["module"], "subject": row["subject"], "metric": row["metric"], "unit": row["unit"], "ts": row["ts"], "value": row["value"], "quality": row["quality"], "source": source}
+}
+
+func matching_observation(db,row,source,sensor) {
+    return db_query(db, "SELECT digest FROM observations WHERE module=? AND sensor=? AND subject=? AND metric=? AND source=? AND ts=? AND value=? AND unit=? AND quality=? LIMIT 1",
+        [row["module"],sensor,row["subject"],row["metric"],source,row["ts"],row["value"],row["unit"],row["quality"]])
 }
 
 # Internal storage primitive. Callers hold the transaction and validate the
 # observation, source authorization and sensor scope before calling it.
 export func store_measurement(db,row,source,sensor) {
     record := normalized(row, source, sensor)
-    state := db_query(db, "SELECT enabled,intelligence,observation_metrics FROM modules WHERE id=?", [record["module"]])
+    state := db_query(db, "SELECT m.enabled,m.intelligence,m.observation_metrics,p.raw_days,p.raw_rows,p.hourly_days,p.daily_days FROM modules m LEFT JOIN module_retention p ON p.id=m.id WHERE m.id=?", [record["module"]])
     if failed(state) || len(state) != 1 {
         return "storage-error"
     }
@@ -142,15 +230,16 @@ export func store_measurement(db,row,source,sensor) {
             return "filtered"
         }
     }
-    payload := to_json(record)
-    digest := sha256(payload)
-    prior := db_query(db, "SELECT seq FROM observations WHERE digest=?", [digest])
+    prior := matching_observation(db,record,source,sensor)
     if failed(prior) {
         return "storage-error"
     }
     if len(prior) > 0 {
         return "duplicate"
     }
+    record["provenance"] = observation_provenance(record,retention_snapshot(state[0]))
+    payload := to_json(record)
+    digest := sha256(payload)
     ingested := now()
     written := db_query(db, "INSERT INTO observations(digest,module,sensor,subject,metric,ts,ingested,value,unit,source,quality,payload) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) RETURNING seq", [digest, record["module"], record["sensor"], record["subject"], record["metric"], record["ts"], ingested, record["value"], record["unit"], source, record["quality"], payload])
     if failed(written) || len(written) != 1 || !evaluate(db, record, written[0]["seq"], ingested, state[0]["intelligence"]) {
@@ -289,7 +378,12 @@ func save_poll(db,module,rows,identity,interface,network) {
             return accepted
         }
         if type(identity)!="null" && row["quality"]=="good" && accepted=="stored" {
-            digests[row["metric"]] = sha256(to_json(normalized(row,"local","local")))
+            retained := matching_observation(db,row,"local","local")
+            if failed(retained) || len(retained)!=1 {
+                db_rollback(db)
+                return "storage-error"
+            }
+            digests[row["metric"]] = retained[0]["digest"]
             if row["metric"]=="signal" {
                 fresh_signal = true
             }
@@ -342,7 +436,11 @@ export func verify_record(row) {
         return false
     }
     record := parse_json(row["payload"])
-    if type(record) != "dict" || has_key(record, "version") == 0 || record["version"] != 1 || !valid_record(record, row["source"]) {
+    if type(record) != "dict" || has_key(record, "version") == 0 || !valid_record(record, row["source"]) {
+        return false
+    }
+    version := record["version"]
+    if (version==1 && len(record)!=10) || (version==2 && (len(record)!=11 || !valid_provenance(record))) || !contains([1,2],version) {
         return false
     }
     if record["metric"]=="sensor_contact_age" && record["sensor"]!=record["subject"] {
