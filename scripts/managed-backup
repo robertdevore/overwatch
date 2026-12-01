@@ -42,11 +42,16 @@ remove_managed() {
     for child in "$directory"/* "$directory"/.[!.]* "$directory"/..?*; do
         [ -e "$child" ] || [ -L "$child" ] || continue
         case "${child##*/}" in
-            database.sqlite|receipt.json) [ -f "$child" ] && [ -O "$child" ] || return 1 ;;
+            database.sqlite|receipt.json) ;;
+            database.sqlite-journal)
+                # SQLite may leave a rollback journal if snapshot creation is interrupted.
+                case "${directory##*/}" in .pending-*) ;; *) return 1 ;; esac
+                ;;
             *) return 1 ;;
         esac
+        [ -f "$child" ] && [ ! -L "$child" ] && [ -O "$child" ] || return 1
     done
-    for child in "$directory/database.sqlite" "$directory/receipt.json"; do
+    for child in "$directory/database.sqlite" "$directory/receipt.json" "$directory/database.sqlite-journal"; do
         if [ -f "$child" ]; then
             unlink "$child" || return 1
         fi

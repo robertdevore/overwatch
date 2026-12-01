@@ -69,6 +69,8 @@ jobs:
         run: |
           ./scripts/build-native
           python3 tests/maintenance.py
+          python3 tests/backup_recovery.py
+          sudo unshare --mount --propagation private env "PATH=$PATH" python3 tests/backup_recovery.py --full-volume
           sudo unshare --net python3 tests/linux_routes.py .build/workstation
           sudo unshare --mount --propagation private python3 tests/linux_resolvers.py .build/workstation
           python3 tests/linux.py
