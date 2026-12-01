@@ -395,3 +395,9 @@ All 13 Eval checks passed, including Chromium. The Intel desktop install and Web
 The Ubuntu 24.04.5 x86-64 runner built the native adapter and verified local interface enumeration, prefixes, scoped state and throughput, evidence digests, and the authenticated loopback dashboard. The same checks passed against the extracted archive using its bundled Kujo executable. The archive checksum matched the build log, and the archive held no local state. The local Debian VM did not reach SSH, so qualification used the hosted Ubuntu runner. Physical Linux hardware and the capabilities listed as unsupported remain open. [Linux qualification run](https://github.com/robertdevore/overwatch/actions/runs/46553436782)
 
 All 13 Intel macOS Eval checks passed, including Chromium. Intel desktop installation and WebKit passed in 34.11 seconds, and the local preview returned the macOS capability registry over authenticated HTTP. See the [Linux network and macOS regression receipt](../artifacts/linux-network.json).
+
+## ARM64 platform qualification checkpoint
+
+The hosted macOS 15.8.2 ARM64 runner built and extracted the ad-hoc signed bundle, verified native app, adapter and runtime architectures, and passed installation, upgrade, network configuration and route reads, CLI evidence verification, WebKit and shutdown. Physical hardware permissions and Developer ID distribution remain open. [Apple Silicon qualification run](https://github.com/robertdevore/overwatch/actions/runs/46554424709)
+
+The hosted Ubuntu 24.04.5 ARM64 and x86-64 runners passed the same passive interface, throughput, evidence, and authenticated loopback checks from source and their extracted bundles. Downloaded ARM64 artifact checksums matched the original build logs. The expanded desktop smoke also passed on Intel. See the [ARM64 platform receipt](../artifacts/arm64-platforms.json). [Linux qualification run](https://github.com/robertdevore/overwatch/actions/runs/46554424471)
