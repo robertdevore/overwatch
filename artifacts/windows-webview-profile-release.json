@@ -40,7 +40,13 @@
       },
       "linux": {
         "id": 46652651473,
-        "status": "failure"
+        "status": "failure",
+        "arm64": "success",
+        "x64": "runner received HTTP 618 while downloading a pinned runtime asset before tests",
+        "both_architectures_prior_commit_pass": {
+          "id": 46651297798,
+          "commit": "ca3df4679f4676a9e04e87a8eb1fbb83450d07f5"
+        }
       }
     }
   }
