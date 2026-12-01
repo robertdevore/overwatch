@@ -9,14 +9,15 @@ import sys
 import tempfile
 
 
-def verify(command):
+def verify(launcher, command):
     with tempfile.TemporaryDirectory(prefix="Overwatch GTK desktop ") as temp:
         state = Path(temp) / "private state"
         env = dict(os.environ, OVERWATCH_STATE=str(state))
         env.pop("OVERWATCH_DESKTOP_KEY", None)
+        subprocess.run([launcher, "demo"], env=env, check=True, stdout=subprocess.DEVNULL, timeout=10)
         result = subprocess.run([*command, "--smoke"], env=env, capture_output=True, text=True, timeout=50)
         assert result.returncode == 0, (result.stdout, result.stderr)
-        marker = re.search(r"Linux WebKitGTK authenticated and focused the dashboard on port (\d+)", result.stdout)
+        marker = re.search(r"Linux WebKitGTK authenticated, focused and rendered 36 replay records on port (\d+)", result.stdout)
         assert marker is not None, (result.stdout, result.stderr)
         port = int(marker[1])
         with socket.socket() as connection:
@@ -27,9 +28,9 @@ def verify(command):
         with sqlite3.connect(state / "overwatch.sqlite") as db:
             codes = {row[0] for row in db.execute("SELECT code FROM operational_log")}
         assert {"OW-COLLECTOR-STARTED", "OW-COLLECTOR-STOPPED"} <= codes, codes
-    print("Linux GTK desktop opened, unlocked and stopped its private service")
+    print("Linux GTK desktop opened, replayed 36 records and stopped its private service")
 
 
 if __name__ == "__main__":
     assert sys.platform == "linux"
-    verify(sys.argv[1:])
+    verify(sys.argv[1], sys.argv[2:])

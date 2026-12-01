@@ -90,7 +90,7 @@ def run(launcher, smoke, Gtk, GLib, WebKit):
         if ready:
             status = 0
             if smoke:
-                print(f"Linux WebKitGTK authenticated and focused the dashboard on port {port}", flush=True)
+                print(f"Linux WebKitGTK authenticated, focused and rendered 36 replay records on port {port}", flush=True)
                 window.destroy()
 
     def monitor():
@@ -102,9 +102,21 @@ def run(launcher, smoke, Gtk, GLib, WebKit):
             return False
         if not ready and not checking and not key:
             checking = True
-            script = "document.querySelector('#workspace')?.hidden === false && document.querySelector('#connection').textContent === 'Connected'"
+            connected = "document.querySelector('#workspace')?.hidden === false && document.querySelector('#connection').textContent === 'Connected'"
+            script = connected
             if smoke:
-                script += " && document.activeElement.id === 'dashboard-destination' && document.documentElement.dataset.dashboardAccess === 'read-write'"
+                script = f"""(() => {{
+                    if (!({connected}) || document.documentElement.dataset.dashboardAccess !== 'read-write') return false;
+                    const source = document.getElementById('source');
+                    if (source.value !== 'synthetic') {{
+                        if (document.activeElement.id !== 'dashboard-destination') return false;
+                        source.value = 'synthetic';
+                        source.dispatchEvent(new Event('change'));
+                        return false;
+                    }}
+                    return document.getElementById('source-status').textContent === 'Synthetic replay' &&
+                        document.getElementById('observation-count').textContent === '36';
+                }})()"""
             window.get_child().evaluate_javascript(script, -1, None, None, None, checked, None)
         return True
 
