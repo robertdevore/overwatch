@@ -68,6 +68,7 @@ jobs:
       - name: Build and qualify the source checkout
         run: |
           ./scripts/build-native
+          python3 tests/alert_webhook.py
           python3 tests/maintenance.py
           python3 tests/backup_recovery.py
           sudo unshare --mount --propagation private env "PATH=$PATH" python3 tests/backup_recovery.py --full-volume

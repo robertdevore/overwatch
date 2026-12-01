@@ -1,0 +1,71 @@
+from src.store import failed
+
+func valid_port_path(port,path) {
+    return type(port)=="int" && port>=1024 && port<=65535 && regex_match(path,"^/[A-Za-z0-9/_-]{0,120}$")
+}
+
+export func webhook_settings(db) {
+    rows := db_query(db,"SELECT port,path,source,min_rank FROM alert_webhook WHERE id=1",[])
+    if failed(rows) || len(rows)==0 {
+        return {"enabled":false}
+    }
+    return {"enabled":true,"port":rows[0]["port"],"path":rows[0]["path"],"source":rows[0]["source"],"min_rank":rows[0]["min_rank"]}
+}
+
+export func enable_webhook(db,port,path,source,rank) {
+    if !valid_port_path(port,path) || !contains(["local","sensor","router","synthetic"],source) || type(rank)!="int" || rank<0 || rank>4 {
+        return "invalid"
+    }
+    result := db_execute(db,"INSERT INTO alert_webhook (id,port,path,source,min_rank) VALUES(1,?,?,?,?) ON CONFLICT(id) DO UPDATE SET port=excluded.port,path=excluded.path,source=excluded.source,min_rank=excluded.min_rank",[port,path,source,rank])
+    if failed(result) {
+        return "storage-error"
+    }
+    return "updated"
+}
+
+export func disable_webhook(db) {
+    result := db_execute(db,"DELETE FROM alert_webhook WHERE id=1",[])
+    if failed(result) {
+        return "storage-error"
+    }
+    return "updated"
+}
+
+export func webhook_deliveries(db) {
+    return db_query(db,"SELECT id,alert_id,recorded_at,source,module,event,priority,status,attempts FROM alert_deliveries ORDER BY id DESC LIMIT 256",[])
+}
+
+func send(item) {
+    if !valid_port_path(item["port"],item["path"]) {
+        return false
+    }
+    body := to_json({"schema":"overwatch.alert-webhook/v1","event_id":item["id"],"alert_id":item["alert_id"],"recorded_at":item["recorded_at"],"source":item["source"],"module":item["module"],"event":item["event"],"priority":item["priority"]})
+    url := "http://127.0.0.1:"+to_string(item["port"])+item["path"]
+    command := ["/usr/bin/curl","--disable","--silent","--noproxy","*","--proto","=http","--connect-timeout","1","--max-time","2","--output","/dev/null","--write-out","%{http_code}","--header","Content-Type: application/json","--data-binary","@-",url]
+    try {
+        result := spawn_process(command,{"stdin":body,"inherit_env":false,"timeout_ms":2500,"max_output_bytes":64})
+        return !failed(result) && result.success && regex_match(result.stdout,"^2[0-9]{2}$")
+    } except err {
+        return false
+    }
+}
+
+export func tick_webhook(db) {
+    stamp := to_int(now())
+    available := db_query(db,"SELECT EXISTS(SELECT 1 FROM alert_deliveries WHERE status='pending' AND due<=?) AS ready",[stamp])
+    if failed(available) || available[0]["ready"]==0 {
+        return
+    }
+    # A single SQLite statement serializes claims across collectors. Keep the
+    # updated attempt and lease even if a worker stops before recording a response.
+    rows := db_query(db,"UPDATE alert_deliveries SET attempts=attempts+1,attempted_at=?,due=?+CASE attempts WHEN 0 THEN 10 ELSE 30 END WHERE id=(SELECT id FROM alert_deliveries WHERE status='pending' AND due<=? AND recorded_at>? AND attempts<3 ORDER BY id LIMIT 1) AND EXISTS(SELECT 1 FROM alert_webhook WHERE last_attempt<=?) RETURNING id,alert_id,recorded_at,source,module,event,priority,attempts,(SELECT port FROM alert_webhook) AS port,(SELECT path FROM alert_webhook) AS path",[stamp,stamp,stamp,stamp-300,stamp-5])
+    if !failed(rows) && len(rows)>0 {
+        item := rows[0]
+        if send(item) {
+            db_execute(db,"UPDATE alert_deliveries SET status='delivered' WHERE id=? AND status='pending' AND attempts=?",[item["id"],item["attempts"]])
+        } else if item["attempts"]==3 {
+            db_execute(db,"UPDATE alert_deliveries SET status='failed' WHERE id=? AND status='pending' AND attempts=?",[item["id"],item["attempts"]])
+        }
+    }
+    db_execute(db,"UPDATE alert_deliveries SET status=CASE WHEN attempts=3 THEN 'failed' ELSE 'expired' END WHERE status='pending' AND due<=? AND (attempts=3 OR recorded_at<=?)",[stamp,stamp-300])
+}

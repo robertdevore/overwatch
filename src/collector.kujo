@@ -10,6 +10,7 @@ from src.bluetooth import bluetooth_poll
 from src.wifi_collect import wifi_poll
 from src.availability_probe import scan_sensor_contact
 from src.jobs import run_due_job, prune_backups
+from src.alert_webhook import tick_webhook
 
 db := connection()
 if failed(db) || !migrate(db) {
@@ -148,6 +149,9 @@ while stop_file == "" || !file_exists(stop_file) {
         next_scheduler_log = now()+60
     } else if has_key(step,"status") && contains(["failed","interrupted"],step["status"]) {
         record_operational_event(db,"OW-WORKFLOW-FAILURE","")
+    }
+    if env("OVERWATCH_NATIVE_PLATFORM")!="windows-x64-preview" {
+        tick_webhook(db)
     }
     sleep(2000)
 }

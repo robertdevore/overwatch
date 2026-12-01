@@ -13,6 +13,7 @@ on:
       - 'src/**'
       - 'tests/desktop.py'
       - 'tests/backup_recovery.py'
+      - 'tests/alert_webhook.py'
       - 'tests/maintenance.py'
       - 'tests/macos_sensor_service.py'
       - 'tests/sensors.py'
@@ -47,6 +48,7 @@ jobs:
         run: |
           python3 tests/maintenance.py
           python3 tests/backup_recovery.py
+          python3 tests/alert_webhook.py
       - name: Build and qualify the extracted desktop bundle
         run: |
           set -euo pipefail

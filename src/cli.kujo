@@ -25,6 +25,7 @@ from src.backups import backup_receipt, verify_backup, compact_database, limited
 from src.jobs import schedule_job, job_enabled, jobs, job_history, job_result, run_due_job
 from src.inventory import inventory
 from src.alerts import alert_list, alert_policies, configure_alerts, update_alert, configure_alert_priority, add_alert_window, cancel_alert_window, list_alert_windows, alert_history
+from src.alert_webhook import webhook_settings, enable_webhook, disable_webhook, webhook_deliveries
 from src.thresholds import add_threshold, disable_threshold, list_thresholds
 from src.availability import configure_availability, disable_availability, list_availability
 from src.baselines import baseline_series, baseline_comparison, change_baseline
@@ -96,6 +97,7 @@ if command == "help" {
     print("dns-health | dns-health disable | dns-health authorize RESOLVER_IP PORT ABSOLUTE_NAME A|AAAA")
     print("dns-configuration | network-routes | network-configuration | inventory AUTHORIZED_PRIVATE_IPV4_CIDR | exchange local|synthetic | exchange-verify PATH")
     print("alerts SOURCE | alert-policy [MODULE enable|disable COOLDOWN_SECONDS] | alert ID acknowledged|resolved")
+    print("alert-webhook [enable PORT PATH SOURCE MINIMUM_RANK|disable] | alert-deliveries")
     print("alert-priority MODULE MINIMUM_RANK ESCALATE_AFTER | alert-history SOURCE [UNTIL]")
     print("alert-window SOURCE MODULE|all maintenance|suppression START END | alert-window-cancel ID | alert-windows SOURCE")
     print("availability | availability bluetooth|sensor|icmp ID LIMIT RANK | availability gateway ROUTER GATEWAY COUNT RANK")
@@ -338,6 +340,14 @@ if command == "init" {
         enabled = 1
     }
     mutation(configure_alerts(db,argv[1],enabled,to_int(argv[3])), "updated")
+} else if command=="alert-webhook" && len(argv)==1 {
+    output(webhook_settings(db))
+} else if command=="alert-webhook" && len(argv)==2 && argv[1]=="disable" {
+    mutation(disable_webhook(db),"updated")
+} else if command=="alert-webhook" && len(argv)==6 && argv[1]=="enable" {
+    mutation(enable_webhook(db,to_int(argv[2]),argv[3],argv[4],to_int(argv[5])),"updated")
+} else if command=="alert-deliveries" && len(argv)==1 {
+    output(webhook_deliveries(db))
 } else if command == "alert-priority" && len(argv) == 4 {
     mutation(configure_alert_priority(db,argv[1],to_int(argv[2]),to_int(argv[3])), "updated")
 } else if command == "alert-window" && len(argv) == 6 {

@@ -33,21 +33,21 @@ export func connection() {
 
 export func migrate(db) {
     version := db_query(db, "PRAGMA user_version", [])
-    if failed(version) || version[0]["user_version"] > 32 {
+    if failed(version) || version[0]["user_version"] > 33 {
         return false
     }
-    if version[0]["user_version"] == 32 {
+    if version[0]["user_version"] == 33 {
         return true
     }
     if failed(db_begin_immediate(db)) {
         return false
     }
     current := db_query(db, "PRAGMA user_version", [])
-    if failed(current) || current[0]["user_version"] > 32 {
+    if failed(current) || current[0]["user_version"] > 33 {
         db_rollback(db)
         return false
     }
-    if current[0]["user_version"] == 32 {
+    if current[0]["user_version"] == 33 {
         return !failed(db_commit(db))
     }
     statements := [
@@ -429,31 +429,45 @@ export func migrate(db) {
             statements = append(statements,sql)
         }
     }
-    # Remove external references while swapping the CHECK-constrained rules table.
+    if current[0]["user_version"] < 32 {
+        # Remove external references while swapping the CHECK-constrained rules table.
+        for sql in [
+            "DROP TRIGGER availability_sensor_revoked",
+            "DROP TRIGGER availability_bluetooth_revoked",
+            "DROP TRIGGER availability_bluetooth_collection_changed",
+            "DROP TRIGGER availability_router_break",
+            "DROP TRIGGER module_observation_types_availability",
+            "DROP TRIGGER module_identity_policy_changed",
+            "ALTER TABLE availability_rules RENAME TO availability_rules_v31",
+            replace(availability_table,"'sensor','gateway'","'sensor','gateway','icmp'"),
+            "INSERT INTO availability_rules (id,kind,sensor,subject,required,priority,starts_after,ends_after,last_ts,confirmed,lost,pending) SELECT id,kind,sensor,subject,required,priority,starts_after,ends_after,last_ts,confirmed,lost,pending FROM availability_rules_v31",
+            "INSERT INTO sqlite_sequence(name,seq) SELECT 'availability_rules',0 WHERE NOT EXISTS(SELECT 1 FROM sqlite_sequence WHERE name='availability_rules')",
+            "UPDATE sqlite_sequence SET seq=MAX(seq,COALESCE((SELECT seq FROM sqlite_sequence WHERE name='availability_rules_v31'),0)) WHERE name='availability_rules'",
+            "DROP TABLE availability_rules_v31",
+            availability_index,
+            sensor_revoked,
+            bluetooth_revoked,
+            bluetooth_pause,
+            router_pause,
+            availability_observation_policy,
+            identity_policy_change,
+            "CREATE TRIGGER icmp_availability_target_replaced AFTER UPDATE OF generation ON icmp_health WHEN old.generation!=new.generation BEGIN UPDATE availability_rules SET ends_after=COALESCE((SELECT seq FROM sqlite_sequence WHERE name='observations'),0),pending='[]' WHERE kind='icmp' AND subject='icmp-'||old.generation AND ends_after IS NULL; END",
+            "CREATE TRIGGER icmp_availability_target_removed AFTER DELETE ON icmp_health BEGIN UPDATE availability_rules SET ends_after=COALESCE((SELECT seq FROM sqlite_sequence WHERE name='observations'),0),pending='[]' WHERE kind='icmp' AND subject='icmp-'||old.generation AND ends_after IS NULL; END",
+            "CREATE TRIGGER icmp_availability_pause AFTER UPDATE OF enabled,interval_s,observation_metrics ON modules WHEN new.id='network' AND (old.enabled!=new.enabled OR old.interval_s!=new.interval_s OR (old.observation_metrics IS NOT new.observation_metrics AND new.observation_metrics IS NOT NULL AND NOT EXISTS (SELECT 1 FROM json_each(new.observation_metrics) WHERE value='icmp_loss'))) BEGIN UPDATE availability_rules SET pending='[]' WHERE kind='icmp' AND ends_after IS NULL AND pending!='[]'; END",
+            "PRAGMA user_version=32"
+        ] {
+            statements = append(statements,sql)
+        }
+    }
     for sql in [
-        "DROP TRIGGER availability_sensor_revoked",
-        "DROP TRIGGER availability_bluetooth_revoked",
-        "DROP TRIGGER availability_bluetooth_collection_changed",
-        "DROP TRIGGER availability_router_break",
-        "DROP TRIGGER module_observation_types_availability",
-        "DROP TRIGGER module_identity_policy_changed",
-        "ALTER TABLE availability_rules RENAME TO availability_rules_v31",
-        replace(availability_table,"'sensor','gateway'","'sensor','gateway','icmp'"),
-        "INSERT INTO availability_rules (id,kind,sensor,subject,required,priority,starts_after,ends_after,last_ts,confirmed,lost,pending) SELECT id,kind,sensor,subject,required,priority,starts_after,ends_after,last_ts,confirmed,lost,pending FROM availability_rules_v31",
-        "INSERT INTO sqlite_sequence(name,seq) SELECT 'availability_rules',0 WHERE NOT EXISTS(SELECT 1 FROM sqlite_sequence WHERE name='availability_rules')",
-        "UPDATE sqlite_sequence SET seq=MAX(seq,COALESCE((SELECT seq FROM sqlite_sequence WHERE name='availability_rules_v31'),0)) WHERE name='availability_rules'",
-        "DROP TABLE availability_rules_v31",
-        availability_index,
-        sensor_revoked,
-        bluetooth_revoked,
-        bluetooth_pause,
-        router_pause,
-        availability_observation_policy,
-        identity_policy_change,
-        "CREATE TRIGGER icmp_availability_target_replaced AFTER UPDATE OF generation ON icmp_health WHEN old.generation!=new.generation BEGIN UPDATE availability_rules SET ends_after=COALESCE((SELECT seq FROM sqlite_sequence WHERE name='observations'),0),pending='[]' WHERE kind='icmp' AND subject='icmp-'||old.generation AND ends_after IS NULL; END",
-        "CREATE TRIGGER icmp_availability_target_removed AFTER DELETE ON icmp_health BEGIN UPDATE availability_rules SET ends_after=COALESCE((SELECT seq FROM sqlite_sequence WHERE name='observations'),0),pending='[]' WHERE kind='icmp' AND subject='icmp-'||old.generation AND ends_after IS NULL; END",
-        "CREATE TRIGGER icmp_availability_pause AFTER UPDATE OF enabled,interval_s,observation_metrics ON modules WHEN new.id='network' AND (old.enabled!=new.enabled OR old.interval_s!=new.interval_s OR (old.observation_metrics IS NOT new.observation_metrics AND new.observation_metrics IS NOT NULL AND NOT EXISTS (SELECT 1 FROM json_each(new.observation_metrics) WHERE value='icmp_loss'))) BEGIN UPDATE availability_rules SET pending='[]' WHERE kind='icmp' AND ends_after IS NULL AND pending!='[]'; END",
-        "PRAGMA user_version=32"
+        "CREATE TABLE IF NOT EXISTS alert_webhook (id INTEGER PRIMARY KEY CHECK(id=1),port INTEGER NOT NULL CHECK(port BETWEEN 1024 AND 65535),path TEXT NOT NULL,source TEXT NOT NULL CHECK(source IN ('local','sensor','router','synthetic')),min_rank INTEGER NOT NULL CHECK(min_rank BETWEEN 0 AND 4),last_attempt INTEGER NOT NULL DEFAULT 0)",
+        "CREATE TABLE IF NOT EXISTS alert_deliveries (id INTEGER PRIMARY KEY,alert_id INTEGER NOT NULL,recorded_at INTEGER NOT NULL,source TEXT NOT NULL,module TEXT NOT NULL,event TEXT NOT NULL CHECK(event IN ('opened','escalated','resolved')),priority INTEGER NOT NULL CHECK(priority BETWEEN 0 AND 4),status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','delivered','failed','cancelled','expired')),attempts INTEGER NOT NULL DEFAULT 0 CHECK(attempts BETWEEN 0 AND 3),attempted_at INTEGER NOT NULL DEFAULT 0,due INTEGER NOT NULL DEFAULT 0)",
+        "CREATE TRIGGER IF NOT EXISTS alert_webhook_enqueue AFTER INSERT ON alert_history WHEN new.alert_id IS NOT NULL AND new.event IN ('opened','escalated','resolved') AND EXISTS(SELECT 1 FROM alert_webhook WHERE source=new.source AND min_rank<=new.priority) BEGIN INSERT INTO alert_deliveries (id,alert_id,recorded_at,source,module,event,priority) VALUES(new.id,new.alert_id,new.recorded_at,new.source,new.module,new.event,new.priority); DELETE FROM alert_deliveries WHERE id NOT IN (SELECT id FROM alert_deliveries ORDER BY (status='pending') DESC,id DESC LIMIT 256); END",
+        "CREATE TRIGGER IF NOT EXISTS alert_webhook_claimed AFTER UPDATE OF attempted_at ON alert_deliveries WHEN old.attempted_at!=new.attempted_at BEGIN UPDATE alert_webhook SET last_attempt=new.attempted_at; END",
+        "CREATE TRIGGER IF NOT EXISTS alert_webhook_changed AFTER UPDATE OF port,path,source,min_rank ON alert_webhook WHEN old.port!=new.port OR old.path!=new.path OR old.source!=new.source OR old.min_rank!=new.min_rank BEGIN UPDATE alert_deliveries SET status='cancelled' WHERE status='pending'; INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'alert-webhook-configured','loopback'); END",
+        "CREATE TRIGGER IF NOT EXISTS alert_webhook_configured AFTER INSERT ON alert_webhook BEGIN INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'alert-webhook-configured','loopback'); END",
+        "CREATE TRIGGER IF NOT EXISTS alert_webhook_disabled AFTER DELETE ON alert_webhook BEGIN UPDATE alert_deliveries SET status='cancelled' WHERE status='pending'; INSERT INTO audit(ts,action,subject) VALUES(unixepoch(),'alert-webhook-disabled','loopback'); END",
+        "PRAGMA user_version=33"
     ] {
         statements = append(statements,sql)
     }
