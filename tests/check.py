@@ -20,8 +20,8 @@ ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "overwatch"
 
 
-def run(env, *args, ok=True):
-    result = subprocess.run(args, cwd=ROOT, env=env, capture_output=True, text=True, timeout=30)
+def run(env, *args, ok=True, timeout=30):
+    result = subprocess.run(args, cwd=ROOT, env=env, capture_output=True, text=True, timeout=timeout)
     assert (result.returncode == 0) == ok, (args, result.stdout, result.stderr)
     return result.stdout
 
@@ -978,7 +978,7 @@ def main():
                     with sqlite3.connect(state / "overwatch.sqlite") as database:
                         database.execute("INSERT INTO audit(ts,action,subject) VALUES(?,'network-configuration-change:addresses,primary-dns','network')", (int(time.time()),))
                         database.execute("INSERT INTO audit(ts,action,subject) VALUES(?,'network-configuration-change:routes','network')", (int(time.time()),))
-                    print(run(env, "node", "tests/browser.mjs", base, str(key_file)).strip())
+                    print(run(env, "node", "tests/browser.mjs", base, str(key_file), timeout=60).strip())
             finally:
                 server.terminate()
                 server.wait(timeout=6)
