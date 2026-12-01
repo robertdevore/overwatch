@@ -53,7 +53,10 @@ def main():
         adapter.write_text("""#!/bin/sh
 [ "$#" = 1 ] || exit 64
 case "$1" in
-  network-routes) exec /bin/cat .build/network-routes.json ;;
+  network-routes)
+    /bin/cat .build/network-routes.json
+    printf . >> .build/route-polls
+    ;;
   network-configuration)
     /bin/cat .build/network-config.json
     printf . >> .build/config-polls
@@ -151,17 +154,22 @@ esac
                 dash.terminate()
                 dash.wait(timeout=8)
         payload.write_text(json.dumps(VALID))
+        routes_payload.write_text(json.dumps(FAMILY_ROUTES))
         run("module", "network", "enable", "60")
         polls = build / "config-polls"
+        route_polls = build / "route-polls"
         database = state / "overwatch.sqlite"
         initial = polls.stat().st_size
+        initial_routes = route_polls.stat().st_size
 
-        def collect_configuration(data):
+        def collect_configuration(data, routes=FAMILY_ROUTES):
             payload.write_text(json.dumps(data))
+            routes_payload.write_text(json.dumps(routes))
             before = polls.stat().st_size
+            before_routes = route_polls.stat().st_size
             with sqlite3.connect(database) as db:
                 db.execute("UPDATE modules SET last_attempt=NULL WHERE id='network'")
-            wait_until(lambda: polls.stat().st_size > before)
+            wait_until(lambda: polls.stat().st_size > before and route_polls.stat().st_size > before_routes)
 
         def changes():
             events = expect(base, "/api/v1/timeline?source=local&module=network", 200, key)
@@ -172,35 +180,43 @@ esac
                 wait_until(lambda: expect(base, "/api/v1/modules", 200, key))
                 wait_until(lambda: json.loads(run("observations", "network")))
                 assert polls.stat().st_size == initial, "configuration history is opt-in"
+                assert route_polls.stat().st_size == initial_routes, "route history is opt-in"
                 expect(base, settings, 200, key, b'{"id":"network","mode":"on"}')
                 collect_configuration(VALID)
                 reordered = copy.deepcopy(VALID)
                 reordered["rows"].reverse()
                 reordered["rows"][1]["addresses"].reverse()
-                collect_configuration(reordered)
-                collect_configuration({**VALID, "rows": [], "truncated": True})
+                collect_configuration(reordered, {**FAMILY_ROUTES, "rows": FAMILY_ROUTES["rows"][::-1]})
+                incomplete = {**VALID, "rows": [], "truncated": True}
+                collect_configuration(incomplete, {**FAMILY_ROUTES, "rows": [], "truncated": True})
                 changed = copy.deepcopy(VALID)
                 changed["rows"][0]["link"] = "up"
                 changed["rows"][0]["addresses"][0]["address"] = "192.0.2.31"
                 changed["rows"][1]["name"] = "en9"
                 changed["gateways"][0]["address"] = "fe80::2%en7"
                 changed["dns_servers"].reverse()
-                collect_configuration(changed)
+                collect_configuration(changed, {"status": "route-query-failed", "rows": []})
                 combined = "network-configuration-change:interfaces,link-state,addresses,gateways,primary-dns"
                 wait_until(lambda: combined in changes())
                 assert changes() == [combined]
+                changed_routes = copy.deepcopy(FAMILY_ROUTES)
+                changed_routes["rows"][1]["state"] = "reject"
+                collect_configuration(incomplete, changed_routes)
+                route_change = "network-configuration-change:routes"
+                wait_until(lambda: route_change in changes())
+                assert changes() == [route_change, combined]
                 run("network-configuration-history", "off")
                 run("network-configuration-history", "on")
                 collect_configuration(VALID)
-                collect_configuration({**VALID, "search_domains": ["test.example"]})
-                dns = "network-configuration-change:primary-dns"
+                collect_configuration({**VALID, "search_domains": ["test.example"]}, {**FAMILY_ROUTES, "rows": []})
+                dns = "network-configuration-change:primary-dns,routes"
                 wait_until(lambda: dns in changes())
-                assert changes() == [dns, combined], "history is reseeded after opt-out"
+                assert changes() == [dns, route_change, combined], "both baselines are reseeded after opt-out"
                 with sqlite3.connect(database) as db:
                     marked = db.execute("SELECT COUNT(*) FROM event_log WHERE source='local' AND module='network' AND kind='operational'").fetchone()[0]
                     assert marked >= 2
                     history = json.dumps(db.execute("SELECT action,subject FROM audit").fetchall())
-                    assert all(item not in history for item in ("192.0.2", "test.example", "en7", "fe80:"))
+                    assert all(item not in history for item in ("192.0.2", "test.example", "en7", "fe80:", "2001:db8", "reject"))
                 assert not any("network-configuration-change:" in row["detail"]
                                for row in expect(base, "/api/v1/timeline?source=synthetic&module=network", 200, key))
             finally:

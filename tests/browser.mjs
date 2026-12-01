@@ -102,6 +102,7 @@ try {
   await evaluate('(() => { const form = document.getElementById("adapter-limits-wifi"); form.elements.timeout_ms.value = ""; form.requestSubmit(); })()');
   await until(() => evaluate('!document.querySelector("#adapter-limits-wifi button").disabled && document.querySelector("#adapter-limits-wifi [role=status]").textContent === "Poll limits saved."'));
   await until(() => evaluate('document.getElementById("timeline").textContent.includes("Network configuration changed · addresses, primary DNS")'));
+  await until(() => evaluate('document.getElementById("timeline").textContent.includes("Network configuration changed · routes")'));
   await evaluate('(() => { const field = document.getElementById("configuration-history-network"); field.value = "on"; field.parentElement.nextElementSibling.click(); })()');
   await until(() => evaluate('document.getElementById("configuration-history-network")?.value === "on" && !document.getElementById("configuration-history-network").parentElement.nextElementSibling.disabled'));
   const configuredHistory = async () => {

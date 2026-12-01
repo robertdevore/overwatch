@@ -1,4 +1,4 @@
-from src.network_configuration import read_network_configuration
+from src.network_configuration import read_network_configuration, read_network_routes
 from src.store import failed
 
 export func configure_network_configuration_history(db,mode) {
@@ -47,6 +47,15 @@ func different(left,right) {
     return false
 }
 
+func route_projection(snapshot) {
+    routes := {}
+    for row in snapshot["routes"] {
+        key := to_json([row["family"],row["destination"],row["prefix_length"],row["gateway"],row["interface"],row["scoped"],row["state"]])
+        routes[key] = true
+    }
+    return routes
+}
+
 func categories(before,current) {
     changes := []
     previous_links := before["links"]
@@ -72,22 +81,38 @@ export func poll_configuration_history(db,previous,claim) {
     if claim["configuration_history"]!=1 {
         return {}
     }
-    snapshot := read_network_configuration()
-    # A partial read cannot establish that a component disappeared.
-    if snapshot["status"]!="ready" || snapshot["configuration"]!="ready" || snapshot["truncated"] {
-        return previous
-    }
-    current := projection(snapshot)
     epoch := claim["configuration_epoch"]
+    baseline := {}
     if has_key(previous,"epoch")==1 && previous["epoch"]==epoch {
-        changes := categories(previous["configuration"],current)
-        if len(changes)>0 {
-            sql := "INSERT INTO audit(ts,action,subject) SELECT unixepoch(),?,'network' FROM modules WHERE id='network' AND enabled=1 AND configuration_history=1 AND configuration_epoch=? AND last_attempt=? RETURNING id"
-            saved := db_query(db,sql,["network-configuration-change:"+join(changes,","),epoch,claim["last_attempt"]])
-            if failed(saved) || len(saved)!=1 {
-                return previous
-            }
+        baseline = previous
+    }
+    current := {"epoch":epoch}
+    changes := []
+    # Each input keeps its own last complete read when the other input fails.
+    snapshot := read_network_configuration()
+    if snapshot["status"]=="ready" && snapshot["configuration"]=="ready" && !snapshot["truncated"] {
+        current["configuration"] = projection(snapshot)
+        if has_key(baseline,"configuration")==1 {
+            changes = categories(baseline["configuration"],current["configuration"])
+        }
+    } else if has_key(baseline,"configuration")==1 {
+        current["configuration"] = baseline["configuration"]
+    }
+    routes := read_network_routes()
+    if routes["status"]=="ready" && !routes["truncated"] {
+        current["routes"] = route_projection(routes)
+        if has_key(baseline,"routes")==1 && different(baseline["routes"],current["routes"]) {
+            changes = append(changes,"routes")
+        }
+    } else if has_key(baseline,"routes")==1 {
+        current["routes"] = baseline["routes"]
+    }
+    if len(changes)>0 {
+        sql := "INSERT INTO audit(ts,action,subject) SELECT unixepoch(),?,'network' FROM modules WHERE id='network' AND enabled=1 AND configuration_history=1 AND configuration_epoch=? AND last_attempt=? RETURNING id"
+        saved := db_query(db,sql,["network-configuration-change:"+join(changes,","),epoch,claim["last_attempt"]])
+        if failed(saved) || len(saved)!=1 {
+            return previous
         }
     }
-    return {"epoch":epoch,"configuration":current}
+    return current
 }
