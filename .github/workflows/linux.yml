@@ -135,8 +135,9 @@ jobs:
           stream_args=()
           if [[ "$STREAM_QUALIFICATION" == true ]]; then
             stream_args+=(--stream)
-            OVERWATCH_REQUIRE_LIVE_EVENTS=1 python3 tests/event_feed.py
+            export OVERWATCH_REQUIRE_LIVE_EVENTS=1
           fi
+          python3 tests/event_feed.py
           archive="$RUNNER_TEMP/$ARCHIVE_NAME.tar.gz"
           ./scripts/package-linux "$archive"
           tar -xzf "$archive" -C "$RUNNER_TEMP"
