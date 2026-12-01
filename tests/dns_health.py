@@ -38,6 +38,7 @@ def response_for(data, mode):
     other = alias + struct.pack("!HHIH", 1, 1, 30, 4) + socket.inet_aton("192.0.2.27")
     responses["unrelated"] = (0, other, 1)
     responses["alias"] = (0, other + cname, 2)
+    responses["missing-alias"] = (3, cname, 1)
     if mode == "other-question":
         question = name_wire("other.example.") + question[-4:]
     code, answer, count = responses[mode]
@@ -119,7 +120,7 @@ def verify_windows_dns(adapter):
 
     with running_resolver(Resolver(("127.0.0.1", 0), Handler)) as ipv4, \
             running_resolver(IPv6Resolver(("::1", 0), Handler)) as ipv6:
-        for mode, state in (("resolved", 1), ("alias", 1), ("unrelated", 3), ("missing", 2), ("empty", 3),
+        for mode, state in (("resolved", 1), ("alias", 1), ("unrelated", 3), ("missing", 2), ("missing-alias", 2), ("empty", 3),
                             ("refused", 4), ("silence", 0), ("other-question", None)):
             resolve(ipv4, "A", mode, state)
         resolve(ipv6, "AAAA", "ipv6", 1)

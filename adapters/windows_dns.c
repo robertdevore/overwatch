@@ -114,18 +114,21 @@ static bool has_answer(const DNS_RECORDA *records, const char *name, WORD type) 
     return false;
 }
 
-static int reply_state(union dns_message *response, int length, const char *name, WORD type) {
+static int reply_state(union dns_message *response, int length, int question_end, const char *name, WORD type) {
     unsigned int code = (unsigned char)response->bytes[3] & 0x0f;
+    int empty_state = code == DNS_RCODE_NOERROR ? 3 : code == DNS_RCODE_NXDOMAIN ? 2 : 4;
+    if (length == question_end && memcmp(response->bytes + 6, "\0\0\0\0\0\0", 6) == 0) {
+        return empty_state;
+    }
     DNS_RECORDA *records = NULL;
     DNS_BYTE_FLIP_HEADER_COUNTS(&response->message.MessageHead);
     DNS_STATUS parsed = DnsExtractRecordsFromMessage_UTF8(&response->message, (WORD)length, (PDNS_RECORD *)&records);
     int state = -1;
     if (parsed == ERROR_SUCCESS) {
-        if (code == DNS_RCODE_NOERROR) {
-            state = has_answer(records, name, type) ? 1 : 3;
-        } else {
-            state = code == DNS_RCODE_NXDOMAIN ? 2 : 4;
-        }
+        state = code == DNS_RCODE_NOERROR && has_answer(records, name, type) ? 1 : empty_state;
+    } else if ((code != DNS_RCODE_NOERROR && parsed == DNS_ERROR_RESPONSE_CODES_BASE + (DNS_STATUS)code) ||
+               (code == DNS_RCODE_NOERROR && parsed == DNS_INFO_NO_RECORDS)) {
+        state = empty_state;
     }
     if (records) DnsRecordListFree((PDNS_RECORD)records, DnsFreeRecordList);
     return state;
@@ -168,7 +171,7 @@ static int probe(const SOCKADDR *resolver, int address_length, const char *name,
         return 1;
     } else {
         ULONGLONG elapsed = GetTickCount64() - start;
-        int state = reply_state(&response, length, name, type);
+        int state = reply_state(&response, length, size, name, type);
         if (state < 0 || elapsed > 2500) return 1;
         printf("{\"state\":%d,\"latency\":%llu}\n", state, elapsed);
     }
