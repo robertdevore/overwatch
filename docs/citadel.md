@@ -60,3 +60,7 @@ A valid MAC shows that a holder of the shared key authenticated the payload. Att
 ## Integration fixtures
 
 [Signed synthetic summary](../fixtures/citadel-exchange-v1/synthetic-summary.json) and [tampered summary](../fixtures/citadel-exchange-v1/tampered-summary.json) use a public test key of `11` repeated 32 times. This key is for testing only. The [independent Python tests](../tests/citadel.py) check the digest and MAC on every exported kind and exercise wrong keys, tampering, redaction, strict shape validation and read-only verification.
+
+## Separate consumer qualification
+
+Run `python3 tests/citadel_consumer.py /path/to/built/citadel` from an Overwatch checkout with Kujo 1.10.0 on `PATH`. The test creates temporary producer state, recipient vaults and a dedicated share key. It passes the exact output of `overwatch citadel-export` to Citadel through protected stdin and exercises review, approval, import, original verification, compartment isolation and linked evidence. [Qualification receipt](../artifacts/citadel-consumer.json)

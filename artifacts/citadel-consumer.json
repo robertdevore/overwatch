@@ -1,0 +1,28 @@
+{
+  "date": "2026-12-01",
+  "platform": "Intel macOS 26.6.2",
+  "producer_commit": "19505874ed5706a35cca437594a8d920d9b73ae3",
+  "consumer_commit": "7f48604ba2a38dc8ee29b82e5b038b46495c04ca",
+  "consumer_version": "Citadel 0.1.0-dev",
+  "kujo": "1.10.0",
+  "contract": "overwatch.citadel-exchange/v1",
+  "transport": "offline JSON over protected local stdin into a temporary encrypted recipient vault",
+  "accepted_kinds": [
+    "summary",
+    "findings",
+    "evidence",
+    "reports",
+    "events",
+    "assets",
+    "health"
+  ],
+  "checks": [
+    "built the separate consumer from an archived tracked revision",
+    "reviewed and explicitly authorized actual exports from the Overwatch CLI",
+    "verified preserved original packet hashes and expected dossier, finding, event and entity registrations",
+    "deduplicated repeated imports within the compartment and applied the higher floor in a separate compartment",
+    "rejected an unapproved import, wrong share key, wrong reviewed digest and changed MAC without adding documents",
+    "matched the genuine linked evidence packet to the matching imported finding",
+    "passed the independent producer exchange suite and Spec validation"
+  ]
+}
