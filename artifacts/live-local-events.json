@@ -1,0 +1,29 @@
+{
+  "date": "2026-12-01",
+  "application_commit": "733f29bc77de7c9646142d6ddc597834a55bea06",
+  "runtime_commit": "dae46676d72b9c4e5e3e6568ba25b1d6e350f9c2",
+  "runtime_binary_sha256": "4005ed11509e4cebab4aa4f2d51ebce50fd1a62067ec78c10f3f877428f10275",
+  "qualification_host": "Intel macOS",
+  "source_runtime_features": ["runtime-network", "runtime-db"],
+  "transport": {
+    "path": "/api/v1/events/stream",
+    "schema": "overwatch.events/v1",
+    "content_type": "text/event-stream",
+    "lease_seconds": 60,
+    "parallel_stream_limit": 8,
+    "max_page_changes": 64
+  },
+  "checks": [
+    "The Kujo HTTP route concurrency suite passed all six tests. The generated body test exercised both VM and interpreter, flushed a delayed second chunk, and served an ordinary route while another stream admission was rejected.",
+    "The authenticated API test observed an idle checkpoint, a committed mutation on the same open connection, and resumption after closing the first connection. It verified source scope, authentication, invalid cursors, and redaction.",
+    "Chromium received bytes for an authorized mutation and refreshed module data while the original streaming response remained open.",
+    "The browser client fixture verified transport fragmentation, complete-page cursor advancement, clean reconnect, and paged fallback at stream capacity.",
+    "The installed stable runtime passed the existing page tests and omitted the streaming capability. Spec validation passed."
+  ],
+  "hosted_runs": {
+    "apple_silicon": 46672068544,
+    "linux_x64_and_arm64": 46672068800,
+    "windows_x64": 46672068697,
+    "status": "GitHub blocked every job before execution due to account payments or spending limits."
+  }
+}
