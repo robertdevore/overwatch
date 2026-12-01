@@ -27,7 +27,20 @@
   "extended_qualification": {
     "started_at_utc": "2026-12-01T23:51:04.228403+00:00",
     "target_seconds": 172800,
-    "result": "pending",
-    "prior_disqualified_trial": "stopped after a private SQLite snapshot passed integrity and retained the failure evidence"
+    "result": "failed zero-warning gate",
+    "prior_disqualified_trial": "stopped after a private SQLite snapshot passed integrity and retained the failure evidence",
+    "trial_disposition": "continued for endurance evidence",
+    "warning": "OW-ADAPTER-DEGRADED",
+    "native_health": "bluetooth-initialization-timeout",
+    "first_warning_at_utc": "2026-12-01T23:52:29+00:00",
+    "first_checkpoint_with_warning_seconds": 120.24,
+    "recovered_after_seconds": 18,
+    "observation_age_seconds_after_recovery": {
+      "local/bluetooth": 6.44,
+      "local/network": 15.44,
+      "local/wifi": 15.44,
+      "sensor/network": 12.44
+    },
+    "host_level_cause": "unknown"
   }
 }
