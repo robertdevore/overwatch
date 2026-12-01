@@ -1,0 +1,39 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "78888cdf372b9270fa03a0c59770be9bd8d1d51d",
+  "qualification_commit": "ad94494e73864c02559cf0cc41a4357bd120f8f8",
+  "kujo": "1.10.0",
+  "schema": 32,
+  "windows": {
+    "host": "GitHub-hosted Windows Server 2025 x64",
+    "run_id": 46571356190,
+    "checks": [
+      "scheduled IPv4 and IPv6 loopback echo checks with three and five requests",
+      "authenticated readings, opaque series rollover and opt-out via the Windows CLI",
+      "CLI interruption policy registration and removal, and dashboard write rejection",
+      "multicast and malformed IPv6 scope rejection, and adapter rejection of a local IPv4 broadcast",
+      "source and extracted ZIP, transport and archive checksums, and x64 executables with IP Helper echo imports"
+    ],
+    "unverified": [
+      "physical network paths",
+      "live interruption and recovery on Windows"
+    ],
+    "archive": {
+      "artifact_id": 15450691835,
+      "filename": "Overwatch-windows-x64.zip",
+      "sha256": "4e6655379a0f25c2fafa18a5f84a5cfa5de0592c69ab0dced0f19c93ffc3a22c",
+      "bytes": 21800916,
+      "transport_digest": "sha256:60933339660b10ef7b89897f3fc8b88da9f1c9f15f3a41ca68cc66ae049f514f",
+      "local_filename": "Overwatch-windows-x64-icmp.zip"
+    }
+  },
+  "regression": {
+    "apple_silicon_run_id": 46571356167,
+    "apple_silicon_verdict": "pass",
+    "linux_run_id": 46571356251,
+    "linux_verdict": "pass for x64 and ARM64",
+    "intel_macos_icmp_integration": "pass",
+    "icmp_summary_fixtures": "pass",
+    "spec": "pass"
+  }
+}

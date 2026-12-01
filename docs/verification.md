@@ -481,3 +481,9 @@ The ZIP matched its transport and package checksums and contained three x64 exec
 The hosted Windows Server 2025 x64 checkout and extracted ZIP sampled physical memory, the state volume and the collector’s working set. The diagnostic API left CPU unavailable on the first sample and reported host and collector CPU after the next scheduled sample. The native probe omitted volume fields for a missing state directory, and the API omitted the raw counters and process identity from retained measurements. [Windows qualification run](https://github.com/robertdevore/overwatch/actions/runs/46570085722)
 
 The Intel macOS diagnostic fixture and a separate continuous-collector smoke check passed. See the [Windows resource receipt](../artifacts/windows-resources.json).
+
+## Windows authorized ICMP checkpoint
+
+The Windows Server 2025 x64 tests authorized IPv4 and IPv6 loopback targets through PowerShell. The continuous collector recorded loss and latency for each target under separate opaque series. The tests rejected multicast, invalid IPv6 scope suffixes, and a local IPv4 broadcast. They also configured and removed interruption rules through the CLI and checked authenticated access through the read-only dashboard. [Windows qualification run](https://github.com/robertdevore/overwatch/actions/runs/46571356190)
+
+Deterministic summary fixtures exercised partial and total loss, malformed output and local adapter errors. The native Windows end-to-end checks used successful loopback replies. Physical paths and live interrupted batches remain unverified on Windows. See the [Windows ICMP receipt](../artifacts/windows-icmp.json).
