@@ -63,28 +63,49 @@ if [ "${1:-}" = restore ]; then
         [ -f "$receipt" ] && [ ! -L "$receipt" ] || { echo "Snapshot receipt is missing" >&2; exit 1; }
     fi
     [ -f "$backup" ] && [ ! -L "$backup" ] || { echo "Backup file is missing" >&2; exit 1; }
-    mkdir -m 700 "$OVERWATCH_STATE" || { echo "Restore requires a new state directory" >&2; exit 1; }
-    restored="$OVERWATCH_STATE/overwatch.sqlite"
+    parent=$(dirname "$OVERWATCH_STATE")
+    destination="$parent/$(basename "$OVERWATCH_STATE")"
+    require_new_restore_destination() {
+        [ ! -e "$destination" ] && [ ! -L "$destination" ] ||
+            { echo "Restore requires a new state directory" >&2; return 1; }
+    }
+    require_new_restore_destination
+    stage=$(mktemp -d "$parent/.overwatch-restore.XXXXXXXX")
+    reserved=""
+    clean_restore() {
+        rm -f "$stage/overwatch.sqlite" "$stage/overwatch.sqlite-wal" \
+            "$stage/overwatch.sqlite-shm" "$stage/overwatch.sqlite-journal"
+        rmdir "$stage"
+        if [ -n "$reserved" ]; then rmdir "$reserved" 2>/dev/null || :; fi
+    }
+    trap clean_restore EXIT
+    trap 'exit 1' HUP INT TERM
+    restored="$stage/overwatch.sqlite"
     verify_restore() {
         cp "$backup" "$restored" || return 1
         chmod 600 "$restored" || return 1
         if [ -n "$receipt" ]; then
-            "$project/overwatch" backup-check-files "$restored" "$receipt" >/dev/null || return 1
+            OVERWATCH_STATE="$stage" "$project/overwatch" backup-check-files "$restored" "$receipt" >/dev/null || return 1
         fi
         database_check=$(sqlite3 -readonly "$restored" 'PRAGMA quick_check; SELECT user_version>0 FROM pragma_user_version;') || return 1
         if [ "$database_check" != "$(printf 'ok\n1')" ]; then
             echo "Backup is corrupt or has an incompatible schema" >&2
             return 1
         fi
-        kujo run --untrusted --allow-clock --allow-env-read --allow-database --allow-fs-read --allow-process-exec src/cli.kujo -- verify
+        OVERWATCH_STATE="$stage" kujo run --untrusted --allow-clock --allow-env-read --allow-database --allow-fs-read --allow-process-exec src/cli.kujo -- verify
     }
-    if ! verify_restore; then
-        for file in "$restored" "$restored-wal" "$restored-shm"; do
-            if [ -f "$file" ]; then unlink "$file"; fi
-        done
-        rmdir "$OVERWATCH_STATE"
+    if ! result=$(verify_restore); then
+        if [ -n "$result" ]; then printf '%s\n' "$result"; fi
         exit 1
     fi
+    # Publish a self-contained database, including any migrations committed to WAL.
+    [ "$(sqlite3 "$restored" 'PRAGMA journal_mode=DELETE;')" = delete ] || exit 1
+    mkdir -m 700 "$destination" || { echo "Restore requires a new state directory" >&2; exit 1; }
+    reserved="$destination"
+    # A competing initializer may already have claimed the database filename.
+    ln "$restored" "$destination"
+    reserved=""
+    printf '%s\n' "$result"
     exit 0
 fi
 mkdir -p -m 700 "$OVERWATCH_STATE"

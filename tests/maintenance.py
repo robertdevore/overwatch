@@ -3,8 +3,11 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import resource
 import shutil
+import signal
 import sqlite3
+import subprocess
 import tempfile
 import time
 
@@ -18,6 +21,74 @@ def make_due(state, name):
 
 def snapshot_paths(env):
     return [Path(line) for line in run(env, APP, "backup-list").splitlines()]
+
+
+def check_interrupted_restore(root, env, snapshot):
+    destination = root / "recovery under pressure"
+    settings = dict(env, OVERWATCH_STATE=str(destination))
+    command = [APP, "restore", snapshot]
+
+    def limit_copy_size():
+        resource.setrlimit(resource.RLIMIT_FSIZE, (4096, 4096))
+
+    constrained = subprocess.run(command, cwd=ROOT, env=settings, capture_output=True,
+                                 preexec_fn=limit_copy_size, timeout=15)
+    assert constrained.returncode != 0 and not destination.exists()
+    assert not list(root.glob(".overwatch-restore.*"))
+
+    tools = root / "fixture tools"
+    tools.mkdir()
+    copy = tools / "cp"
+    copy.write_text('''#!/bin/sh
+set -eu
+dd if="$1" of="$2" bs=4096 count=1 2>/dev/null
+touch "$RESTORE_COPY_STARTED"
+while [ ! -f "$RESTORE_COPY_RELEASE" ]; do sleep 0.05; done
+exec "$RESTORE_REAL_COPY" "$@"
+''')
+    copy.chmod(0o700)
+    started = root / "copy started"
+    release = root / "copy release"
+    paused = dict(settings, PATH=str(tools) + os.pathsep + settings["PATH"],
+                  RESTORE_REAL_COPY=shutil.which("cp"), RESTORE_COPY_STARTED=str(started),
+                  RESTORE_COPY_RELEASE=str(release))
+
+    def exercise(kill):
+        with subprocess.Popen(command, cwd=ROOT, env=paused, stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, start_new_session=True) as attempt:
+            try:
+                for _ in range(100):
+                    if started.is_file():
+                        break
+                    assert attempt.poll() is None
+                    time.sleep(0.05)
+                assert started.is_file() and not destination.exists()
+                if kill:
+                    os.killpg(attempt.pid, signal.SIGKILL)
+                else:
+                    assert json.loads(run(settings, *command)) == {"verified": 36}
+                    database = destination / "overwatch.sqlite"
+                    verified = hashlib.sha256(database.read_bytes()).hexdigest()
+                    release.touch()
+                stdout, stderr = attempt.communicate(timeout=15)
+                assert attempt.returncode != 0 and not stdout, (stdout, stderr)
+                if not kill:
+                    assert hashlib.sha256(database.read_bytes()).hexdigest() == verified
+            finally:
+                if attempt.poll() is None:
+                    os.killpg(attempt.pid, signal.SIGKILL)
+                    attempt.communicate(timeout=5)
+        started.unlink()
+
+    exercise(kill=True)
+    assert not destination.exists()
+    abandoned, = root.glob(".overwatch-restore.*")
+    assert abandoned.stat().st_mode & 0o777 == 0o700
+    assert (abandoned / "overwatch.sqlite").stat().st_size == 4096
+    exercise(kill=False)
+    assert list(root.glob(".overwatch-restore.*")) == [abandoned]
+    assert json.loads(run(settings, APP, "verify")) == {"verified": 36}
+    print("Overwatch restore recovered from a bounded write, forced termination and competing restore")
 
 
 def main():
@@ -67,6 +138,7 @@ def main():
         rejected = root / "rejected"
         run(dict(env, OVERWATCH_STATE=str(rejected)), APP, "restore", damaged, ok=False)
         assert not rejected.exists()
+        check_interrupted_restore(root, env, newest)
 
         with sqlite3.connect(state / "overwatch.sqlite") as database:
             database.executescript("CREATE TABLE padding(value BLOB); INSERT INTO padding VALUES(zeroblob(2097152));")

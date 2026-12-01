@@ -12,6 +12,7 @@ on:
       - 'scripts/**'
       - 'src/**'
       - 'tests/desktop.py'
+      - 'tests/maintenance.py'
       - 'tests/macos_sensor_service.py'
       - 'tests/sensors.py'
       - 'ui/**'
@@ -40,6 +41,9 @@ jobs:
           tar -xzf "$runtime/$archive" -C "$runtime"
           "$runtime/kujo" --version
           printf 'OVERWATCH_PACKAGE_KUJO=%s\n' "$runtime/kujo" >> "$GITHUB_ENV"
+          printf '%s\n' "$runtime" >> "$GITHUB_PATH"
+      - name: Qualify backup and restore
+        run: python3 tests/maintenance.py
       - name: Build and qualify the extracted desktop bundle
         run: |
           set -euo pipefail

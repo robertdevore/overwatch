@@ -68,6 +68,7 @@ jobs:
       - name: Build and qualify the source checkout
         run: |
           ./scripts/build-native
+          python3 tests/maintenance.py
           sudo unshare --net python3 tests/linux_routes.py .build/workstation
           sudo unshare --mount --propagation private python3 tests/linux_resolvers.py .build/workstation
           python3 tests/linux.py
