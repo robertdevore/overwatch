@@ -253,6 +253,8 @@ An extended run reached a healthy checkpoint at 90 minutes before the sensor age
 
 The RAM-backed extended run completed its 80-minute checkpoint before an authenticated dashboard request returned HTTP 408. A later schema 38 run hit a socket connection timeout after its two-minute checkpoint. The originating failure and the relationship between those observations remain open. The instrumented 90-second workload subsequently completed 108 requests and restored 76 verified observations. [Dashboard timeout evidence](../artifacts/mixed-soak-dashboard-timeout.json)
 
+A later run with persistent evidence recorded a Bluetooth degradation after 25 minutes. The module reported ready again after 31 seconds, and all four observation series continued advancing. The adapter grouped controller availability and permission states in its status, so the cause remains open. The warning precludes a pass under the zero-warning gate. [Bluetooth degradation evidence](../artifacts/mixed-soak-bluetooth-degradation.json)
+
 ## Observation activity checkpoint
 
 Chromium rendered the rings with data, opened measurement evidence from the keyboard and inspected a linked registry asset. It also checked source isolation, playback, module selection, the five-minute window, the mobile layout and clearing data on lock. The full integration run took 35.31 seconds. A separate Chromium DevTools probe counted 53 canvas paints with motion enabled and 1 paint with reduced motion. The animated view stopped repainting after the pulse.

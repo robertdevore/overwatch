@@ -1,0 +1,35 @@
+{
+  "date": "2026-12-01",
+  "runtime_commit": "c2db72ccbdfb4369f740241b916031cbce90a5c6",
+  "host": "Intel macOS development workstation",
+  "target_seconds": 172800,
+  "first_checkpoint_with_warning_seconds": 1500.26,
+  "operational_log": [
+    {
+      "at_utc": "2026-12-01T12:12:43Z",
+      "module": "bluetooth",
+      "code": "OW-ADAPTER-DEGRADED",
+      "audit_health": "bluetooth-unavailable-or-permission-required"
+    },
+    {
+      "at_utc": "2026-12-01T12:13:14Z",
+      "module": "bluetooth",
+      "code": "OW-ADAPTER-READY",
+      "audit_health": "ready"
+    }
+  ],
+  "recovery_seconds": 31,
+  "nearby_host_log": {
+    "at_utc": "2026-12-01T12:12:34.851416Z",
+    "subsystem": "com.apple.bluetooth",
+    "category": "CBStackBLEScanner",
+    "event_class": "reset-related message",
+    "causal_relationship": "unconfirmed"
+  },
+  "observation_checkpoint_after_recovery": {
+    "elapsed_seconds": 1560.26,
+    "all_expected_series_advancing": true
+  },
+  "qualification": "Cannot satisfy the zero-warning gate. The isolated run remained active and can supply endurance evidence.",
+  "root_cause": "Unresolved. The native Bluetooth outcome groups readiness and permission states."
+}
