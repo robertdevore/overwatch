@@ -1,0 +1,22 @@
+{
+  "date": "2026-12-01",
+  "qualification_commit": "011b8b1ece11c8eff0c36e62f7357109a1a2e65a",
+  "verification": {
+    "intel_macos": [
+      "Chromium integration and accessibility tree",
+      "live synthetic preview and isolated simulated receiver snapshot"
+    ],
+    "apple_silicon": 46608128852
+  },
+  "checks": [
+    "opens the table with the keyboard and exposes native table and frequency row-header semantics",
+    "matches synthetic bin values with the frame slider, selected frequency range and comparison settings",
+    "labels simulated RTL-SDR power as uncalibrated relative dB",
+    "a standalone receiver snapshot has exact fixture powers and keeps timeline-only columns hidden",
+    "clears the table and comparison timestamp on dashboard lock"
+  ],
+  "remaining_qualification": [
+    "manual screen-reader use",
+    "receiver display and measurement accuracy with a physical RTL-SDR device"
+  ]
+}
