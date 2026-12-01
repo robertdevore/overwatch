@@ -555,19 +555,6 @@ def main():
         notification_run = json.loads(run(env, APP, "jobs-tick"))
         assert notification_run["name"] == "fixture-digest" and notification_run["status"] == "completed"
         run(env, APP, "alert-webhook", "disable")
-        for scope in ("8.8.8.8/32", "10.12.0.0/15", "169.254.1.1/32"):
-            denied = json.loads(run(env, APP, "schedule", "fixture-denied", "inventory-scan", scope, "5", ok=False))
-            assert denied == {"error": "inventory-scope-invalid"}
-        run(env, APP, "schedule", "fixture-inventory", "inventory-scan", "192.168.222.99/32", "5")
-        duplicate = json.loads(run(env, APP, "schedule", "fixture-duplicate", "inventory-scan", "192.168.222.099/32", "5", ok=False))
-        assert duplicate == {"error": "duplicate-or-capacity"}
-        job_list = json.loads(run(env, APP, "jobs"))
-        inventory_job = next(job for job in job_list if job["name"] == "fixture-inventory")
-        assert (inventory_job["scan_scope"], inventory_job["permission"]) == (
-            "192.168.222.99/32", "authorized-local-neighbor-cache")
-        inventory_run = json.loads(run(env, APP, "jobs-tick"))
-        assert inventory_run["name"] == "fixture-inventory" and inventory_run["status"] == "completed"
-        run(env, APP, "job-enable", "fixture-inventory", "off")
         backup = root / "snapshot.sqlite"
         run(env, APP, "backup", str(backup))
         restored = dict(env, OVERWATCH_STATE=str(root / "restored"))
@@ -661,6 +648,20 @@ def main():
         rejected = dict(env, OVERWATCH_STATE=str(root / "rejected"))
         run(rejected, APP, "restore", str(backup), ok=False)
         assert not Path(rejected["OVERWATCH_STATE"]).exists()
+
+        for scope in ("8.8.8.8/32", "10.12.0.0/15", "169.254.1.1/32"):
+            denied = json.loads(run(env, APP, "schedule", "fixture-denied", "inventory-scan", scope, "5", ok=False))
+            assert denied == {"error": "inventory-scope-invalid"}
+        run(env, APP, "schedule", "fixture-inventory", "inventory-scan", "192.168.222.99/32", "5")
+        duplicate = json.loads(run(env, APP, "schedule", "fixture-duplicate", "inventory-scan", "192.168.222.099/32", "5", ok=False))
+        assert duplicate == {"error": "duplicate-or-capacity"}
+        job_list = json.loads(run(env, APP, "jobs"))
+        inventory_job = next(job for job in job_list if job["name"] == "fixture-inventory")
+        assert (inventory_job["scan_scope"], inventory_job["permission"]) == (
+            "192.168.222.99/32", "authorized-local-neighbor-cache")
+        inventory_run = json.loads(run(env, APP, "jobs-tick"))
+        assert inventory_run["name"] == "fixture-inventory" and inventory_run["status"] == "completed"
+        run(env, APP, "job-enable", "fixture-inventory", "off")
 
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
