@@ -261,8 +261,9 @@ def verify(launcher):
                 server.wait(timeout=10)
 
         def listener_closed():
-            query = (f"Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort {port} "
-                     "-State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess")
+            query = ("Get-NetTCPConnection -State Listen -ErrorAction Stop | "
+                     f"Where-Object {{ $_.LocalAddress -eq '127.0.0.1' -and $_.LocalPort -eq {port} }} | "
+                     "Select-Object -ExpandProperty OwningProcess")
             listeners = subprocess.check_output(
                 ["pwsh", "-NoProfile", "-NonInteractive", "-Command", query], text=True, timeout=10)
             return not listeners.strip()
