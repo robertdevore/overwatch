@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The Windows dashboard shows read-only settings and probe results, with a PowerShell notice for Network configuration.
 - Windows x64 can measure DNS resolution state and response time for one explicitly authorized resolver, port, name and record type.
 - Windows x64 can measure ICMP latency and loss for one explicitly authorized target and configure interruption alerts through the CLI.
 - Windows x64 workstation diagnostics show CPU, memory, and state-volume usage from the continuous collector.

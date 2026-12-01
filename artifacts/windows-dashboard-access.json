@@ -1,0 +1,36 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "4815010cf39cf7b2fe565c9fd1e2dfc9d5d56033",
+  "qualification_commit": "462627dc041eaf010a72965fd68a9708d26ae2bb",
+  "kujo": "1.10.0",
+  "schema": 32,
+  "windows": {
+    "host": "GitHub-hosted Windows Server 2025 x64, Chromium",
+    "run_id": 46574357664,
+    "checks": [
+      "source and extracted ZIP serve the read-only dashboard with the PowerShell notice",
+      "module status, observation and retention settings remain visible without write actions",
+      "DNS and ICMP findings render, refresh and show the configured interruption rule",
+      "layout and asset write controls are hidden and probe write forms are omitted",
+      "authorized API writes return HTTP 405 before spooling",
+      "transport and ZIP checksums, packaged dashboard metadata and x64 binaries verified"
+    ],
+    "archive": {
+      "artifact_id": 15451219143,
+      "filename": "Overwatch-windows-x64.zip",
+      "sha256": "cfe62869141d00a757980fdcd5e080a18fc85a0ca4a40a37ffb43c753f915e3d",
+      "bytes": 21805014,
+      "transport_digest": "sha256:97ab868868525f7fc5f45c39c290c3eb9c4799f209f0fe86b4ad9a6e9fb5afa4",
+      "local_filename": "Overwatch-windows-x64-read-only-dashboard.zip"
+    }
+  },
+  "regression": {
+    "apple_silicon_run_id": 46574357571,
+    "apple_silicon_verdict": "pass",
+    "linux_run_id": 46574357707,
+    "linux_verdict": "pass for x64 and ARM64",
+    "intel_macos_integration_with_writable_Chromium": "pass",
+    "intel_macos_read_only_Chromium_fixture": "pass",
+    "spec": "pass"
+  }
+}

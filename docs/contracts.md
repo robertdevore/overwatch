@@ -8,6 +8,8 @@ The [normalized observation schema](../schemas/observation.schema.json) includes
 
 Requests must target `127.0.0.1:<port>`. Static UI files require the expected Host. Data routes also require `X-Overwatch-Key`. Requests with an Origin must have the exact loopback origin. POST requests use `application/json` and are preauthorized before spooling into private temporary storage. Dashboard layout updates allow 16 KiB. Asset revisions allow 8 KiB and the hypothesis route allows 2 KiB. Other routes allow up to 1 KiB.
 
+The Windows preview serves the dashboard in read-only mode. Authenticated POST requests receive HTTP 405 before request spooling. The dashboard shows current settings and readings, and the PowerShell CLI handles supported Windows configuration.
+
 | Method | Path | Details |
 |---|---|---|
 | GET | `/api/v1/capabilities` | Versioned local API and event feed capabilities |

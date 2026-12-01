@@ -493,3 +493,9 @@ Deterministic summary fixtures exercised partial and total loss, malformed outpu
 The hosted Windows x64 tests used controlled IPv4 and IPv6 loopback resolvers on their assigned ports. They matched the wire question, exercised A and AAAA answers, followed a CNAME, rejected an unrelated answer as evidence of resolution, and checked NXDOMAIN, an empty answer, refusal, and silence. They also rejected a response for a different question and confirmed that a truncated UDP reply retried the same question over TCP. [Windows qualification run](https://github.com/robertdevore/overwatch/actions/runs/46573402078)
 
 The continuous collector saved the authorized resolver’s state and latency under an opaque series. The authenticated dashboard read the result. The retained observations omitted the resolver address, query name and answer. The Intel macOS fixture passed. See the [Windows DNS receipt](../artifacts/windows-dns-health.json).
+
+## Windows dashboard access checkpoint
+
+Hosted Windows Chromium opened the source and extracted Windows x64 ZIP, unlocked the dashboard, and verified its read-only notice. Module, observation and retention settings remained visible for inspection. DNS and ICMP results could be refreshed, and the ICMP interruption rule was visible. Controls that require writes were hidden. Raw API checks still returned HTTP 405 for authenticated POST requests. [Windows qualification run](https://github.com/robertdevore/overwatch/actions/runs/46574357664)
+
+The Intel macOS integration suite and writable Chromium flow passed. See the [dashboard access receipt](../artifacts/windows-dashboard-access.json).
