@@ -1,5 +1,6 @@
 from src.adapter_poll import run_native_poll
 from src.store import failed
+from src.operational_log import record_operational_event
 from src.observations import valid_record, ingest_poll, store_measurement
 
 export func valid_equipment_id(id) {
@@ -166,7 +167,11 @@ export func bluetooth_poll(db,options) {
         }
         matches = envelope["matches"]
     }
-    return ingest_bluetooth_poll(db,envelope["rows"],matches,allowed)
+    health := ingest_bluetooth_poll(db,envelope["rows"],matches,allowed)
+    if health=="ready" && has_key(envelope,"startup_retried")==1 && envelope["startup_retried"]==true {
+        record_operational_event(db,"OW-BLUETOOTH-STARTUP-RECOVERED","bluetooth")
+    }
+    return health
 }
 
 export func equipment_list(db,until) {

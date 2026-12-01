@@ -3,17 +3,28 @@
 #import <CoreBluetooth/CoreBluetooth.h>
 
 static const NSTimeInterval BluetoothStartupLimit = 2.0;
+static const NSTimeInterval BluetoothStartupRetryDelay = 1.25;
 static const NSTimeInterval BluetoothObservationDuration = 4.0;
 
 typedef struct {
     NSTimeInterval deadline;
+    NSTimeInterval retryAt;
     CBManagerState state;
+    BOOL startupRetried;
     BOOL observing;
     BOOL interrupted;
 } BluetoothWindow;
 
 static inline BluetoothWindow bluetoothWindow(NSTimeInterval start) {
-    return (BluetoothWindow){ .deadline = start + BluetoothStartupLimit, .state = CBManagerStateUnknown };
+    return (BluetoothWindow){ .deadline = start + BluetoothStartupLimit,
+                              .retryAt = start + BluetoothStartupRetryDelay, .state = CBManagerStateUnknown };
+}
+
+static inline BOOL bluetoothWindowRetryStartup(BluetoothWindow *window, NSTimeInterval now) {
+    if (window->observing || window->startupRetried || window->state != CBManagerStateUnknown ||
+        now < window->retryAt || now >= window->deadline) return NO;
+    window->startupRetried = YES;
+    return YES;
 }
 
 // Return YES once, when an on-time powered-on transition starts the observation.

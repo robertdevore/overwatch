@@ -148,10 +148,15 @@ def capture_checkpoint(database, timestamp, coverage, workflows):
         for run_id, name, status in connection.execute("SELECT id,name,status FROM job_runs"):
             workflows[name][run_id] = status
         archived = connection.execute("SELECT COALESCE(SUM(samples),0) FROM observation_rollups WHERE span=3600").fetchone()[0]
+        bluetooth_recoveries = connection.execute(
+            "SELECT COALESCE(SUM(occurrences),0) FROM operational_log "
+            "WHERE code='OW-BLUETOOTH-STARTUP-RECOVERED' AND module='bluetooth'"
+        ).fetchone()[0]
     return {
         "latest_observation_age_seconds": {f"{source}/{module}": round(timestamp - last, 2)
                                            for (source, module), (_, last) in sorted(coverage.items())},
         "hourly_archived_observations": archived,
+        "retained_bluetooth_startup_recoveries": bluetooth_recoveries,
         "workflow_completions": {name: sum(status == "completed" for status in runs.values())
                                  for name, runs in workflows.items()},
     }
@@ -307,6 +312,7 @@ def main():
             "module_health": {row["id"]: row["health"] for row in latest},
             "workflows": {name: list(reversed(runs.values())) for name, runs in workflow_runs.items()},
             "hourly_archived_observations": checkpoint["hourly_archived_observations"],
+            "retained_bluetooth_startup_recoveries": checkpoint["retained_bluetooth_startup_recoveries"],
             "resource_samples": len(resources),
             "collector_cpu_intervals": len(useful_cpu),
             "collector_cpu_mean_percent_of_core": statistics.mean(

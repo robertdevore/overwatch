@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- macOS can replace an unresponsive Bluetooth manager once before sampling and records successful startup recoveries.
 - macOS Bluetooth records specific readiness failures and retains measurements only from a complete observation window.
 - macOS and Linux can schedule passive inventory of an explicitly authorized private IPv4 prefix with local workflow receipts.
 - Explicitly authorized macOS and Linux notification workflows can send scoped alert counts to a configured local webhook.
