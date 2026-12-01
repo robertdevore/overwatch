@@ -131,8 +131,11 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
     self.backend = [NSTask new];
     self.backend.executableURL = cli;
     self.backend.arguments = @[@"start"];
-    self.backend.environment = @{@"HOME":home, @"PATH":@"/usr/bin:/bin:/usr/sbin:/sbin",
-        @"OVERWATCH_STATE":state, @"OVERWATCH_PORT":[@(port) stringValue], @"OVERWATCH_DESKTOP_KEY":self.key};
+    NSMutableDictionary<NSString *, NSString *> *environment = [@{@"HOME":home, @"PATH":@"/usr/bin:/bin:/usr/sbin:/sbin",
+        @"OVERWATCH_STATE":state, @"OVERWATCH_PORT":[@(port) stringValue], @"OVERWATCH_DESKTOP_KEY":self.key} mutableCopy];
+    NSString *dashboardLimit = NSProcessInfo.processInfo.environment[@"OVERWATCH_DASHBOARD_MAX_IN_FLIGHT"];
+    if (dashboardLimit) environment[@"OVERWATCH_DASHBOARD_MAX_IN_FLIGHT"] = dashboardLimit;
+    self.backend.environment = environment;
     self.backend.standardOutput = NSFileHandle.fileHandleWithNullDevice;
     self.backend.standardError = NSFileHandle.fileHandleWithNullDevice;
     __weak OverwatchApp *weakApp = self;

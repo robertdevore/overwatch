@@ -9,6 +9,7 @@ import tempfile
 
 DEFAULTS = {
     "OVERWATCH_PORT": 8754,
+    "OVERWATCH_DASHBOARD_MAX_IN_FLIGHT": 8,
     "OVERWATCH_DB_MAX_PAGES": 16384,
     "OVERWATCH_RETENTION_DAYS": 30,
     "OVERWATCH_RAW_MAX_ROWS": 100000,
@@ -36,10 +37,12 @@ def verify(launcher, state):
     assert default == {"schema": "overwatch.config-validation/v1", "status": "valid", "settings": DEFAULTS}
     assert not state.exists()
     overrides = json.loads(call("config-validate", OVERWATCH_PORT="+" + "0" * 20 + "65535", OVERWATCH_DB_MAX_PAGES="1024",
+                                OVERWATCH_DASHBOARD_MAX_IN_FLIGHT="32",
                                 OVERWATCH_RETENTION_DAYS=" 001 ", OVERWATCH_RAW_MAX_ROWS="1000",
                                 OVERWATCH_HOURLY_DAYS="0", OVERWATCH_DAILY_DAYS="1095", OVERWATCH_LOG_LEVEL="warn"))
-    assert overrides["settings"] == dict(zip(DEFAULTS, (65535, 1024, 1, 1000, 0, 1095, "warn")))
+    assert overrides["settings"] == dict(zip(DEFAULTS, (65535, 32, 1024, 1, 1000, 0, 1095, "warn")))
     invalid = json.loads(call("config-validate", ok=False, OVERWATCH_PORT=sentinel,
+                              OVERWATCH_DASHBOARD_MAX_IN_FLIGHT="33",
                               OVERWATCH_DB_MAX_PAGES="65537", OVERWATCH_RETENTION_DAYS="366",
                               OVERWATCH_RAW_MAX_ROWS="999", OVERWATCH_HOURLY_DAYS="-1",
                               OVERWATCH_DAILY_DAYS="9999999999999999999999999999999", OVERWATCH_LOG_LEVEL=sentinel))
@@ -53,6 +56,10 @@ def verify(launcher, state):
     call("auth-init")
     call("dashboard", ok=False, OVERWATCH_PORT=sentinel)
     assert not (state / "overwatch.sqlite").exists()
+    for invalid_limit in ("7", "33", sentinel):
+        result = call("dashboard", ok=False, OVERWATCH_DASHBOARD_MAX_IN_FLIGHT=invalid_limit)
+        assert "OVERWATCH_DASHBOARD_MAX_IN_FLIGHT" in result
+        assert not (state / "overwatch.sqlite").exists()
     call("init", OVERWATCH_DB_MAX_PAGES="1024")
     if not windows:
         call("retain", "30", ok=False, OVERWATCH_HOURLY_DAYS=sentinel)

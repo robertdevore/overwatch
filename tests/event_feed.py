@@ -1,5 +1,5 @@
 """Exercise authenticated event framing, cursor resumption and bounded delivery."""
-from contextlib import closing
+from contextlib import ExitStack, closing
 import http.client
 import json
 import os
@@ -55,7 +55,15 @@ def check_persistent_feed(base, env, key, path):
             assert stream.status == 200 and stream.chunked
             initial = read_stream_page(stream)
             assert len(initial) == 1 and initial[0][0] == "checkpoint"
-            expect(base, "/api/v1/modules", 200, key)
+            with ExitStack() as connections:
+                # Eight streams fit at a configured limit of nine. The default allows seven.
+                for _ in range(7):
+                    request = urllib.request.Request(base + path + "?source=synthetic", headers={"X-Overwatch-Key": key})
+                    extra = connections.enter_context(urllib.request.urlopen(request, timeout=7))
+                    assert extra.chunked and read_stream_page(extra)[-1][0] == "checkpoint"
+                limit = expect(base, path + "?source=synthetic", 429, key)
+                assert limit["error"] == "Streaming response capacity exhausted"
+                expect(base, "/api/v1/modules", 200, key)
             heartbeat = read_stream_page(stream)
             assert heartbeat == initial, "idle stream did not retain its resume checkpoint"
             run(env, APP, "register", "stream-fixture", "Private stream fixture", "computer", "feed-lab")
@@ -64,20 +72,26 @@ def check_persistent_feed(base, env, key, path):
             assert "Private stream fixture" not in json.dumps(page)
             last = page[-1][1]
     run(env, APP, "register", "stream-resume-fixture", "Private resume fixture", "computer", "feed-lab")
-    with closing(http.client.HTTPConnection("127.0.0.1", int(env["OVERWATCH_PORT"]), timeout=7)) as client:
-        client.request("GET", path + "?source=local", headers={"X-Overwatch-Key": key, "Last-Event-ID": last})
-        with client.getresponse() as stream:
-            assert stream.status == 200 and stream.chunked
-            resumed = read_stream_page(stream)
-            assert len(resumed) == 2 and resumed[0][2]["kind"] == "operational"
-            assert resumed[0][2]["sequence"] > page[-1][2]["sequence"]
-    print("Overwatch live event stream delivered a commit and resumed by cursor")
+    for _ in range(8):
+        with closing(http.client.HTTPConnection("127.0.0.1", int(env["OVERWATCH_PORT"]), timeout=7)) as client:
+            client.request("GET", path + "?source=local", headers={"X-Overwatch-Key": key, "Last-Event-ID": last})
+            with client.getresponse() as stream:
+                if stream.status != 429:
+                    assert stream.status == 200 and stream.chunked
+                    resumed = read_stream_page(stream)
+                    assert len(resumed) == 2 and resumed[0][2]["kind"] == "operational"
+                    assert resumed[0][2]["sequence"] > page[-1][2]["sequence"]
+                    print("Overwatch live event stream reserved request capacity and resumed by cursor")
+                    return
+        # The runtime releases the previous stream's slot when it detects the disconnect.
+        time.sleep(1)
+    raise AssertionError("Disconnected stream did not release its capacity")
 
 
 def main():
     with tempfile.TemporaryDirectory(prefix="overwatch-events-") as directory:
         state = Path(directory) / "state"
-        env = dict(os.environ, OVERWATCH_STATE=str(state))
+        env = dict(os.environ, OVERWATCH_STATE=str(state), OVERWATCH_DASHBOARD_MAX_IN_FLIGHT="+0009")
         run(env, APP, "auth-init")
         key = (state / "dashboard-key").read_text().strip()
         with socket.socket() as port:

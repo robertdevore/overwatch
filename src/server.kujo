@@ -46,6 +46,10 @@ if port==null {
     print("Invalid OVERWATCH_PORT. Run overwatch config-validate.")
     exit(1)
 }
+if read_numeric_setting("OVERWATCH_DASHBOARD_MAX_IN_FLIGHT")==null {
+    print("Invalid OVERWATCH_DASHBOARD_MAX_IN_FLIGHT. Run overwatch config-validate.")
+    exit(1)
+}
 db := connection()
 desktop_key := env("OVERWATCH_DESKTOP_KEY")
 token := desktop_key

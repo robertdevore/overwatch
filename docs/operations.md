@@ -28,7 +28,7 @@ The collector takes an SQLite claim for each scheduled sample, calls the fixed a
 | `dashboard`, `collect [once]` | Run one service or a single due collection pass |
 | `status` | Show current module and database status using the normal initialization path |
 | `doctor` | Check the existing SQLite database, including committed WAL pages, without migrating it |
-| `config-validate` | Check workstation port, storage, retention and logging environment settings without opening state |
+| `config-validate` | Check workstation port, dashboard concurrency, storage, retention and logging settings without opening state |
 | `module ID enable\|disable SECONDS` | Configure a writable module and interval of 15–3,600 seconds |
 | `radio` | Inspect known RTL USB candidates without opening a receiver |
 | `inventory AUTHORIZED_PRIVATE_IPV4_CIDR` | Read OS-cached neighbors on macOS or Linux in the supplied RFC 1918 prefix, with prefix lengths 16–32. This command sends no discovery packets and does not retain entries. |
@@ -54,6 +54,8 @@ Successful data commands emit JSON. Failed validation, rejected mutations and st
 From another terminal, run `overwatch stop` with the same `OVERWATCH_STATE`. On Windows, use `pwsh -File ./overwatch.ps1 stop`. A successful request waits for the supervised run to finish. If several headless starts share that state, the command returns their supervisor-launcher PIDs and requires an explicit one. For a workstation started by an earlier launcher, stop it from its original terminal. Use the window's close control for desktop sessions and the service manager for installed sensor services. [Workstation stop verification](../artifacts/workstation-stop.json)
 
 Run `./overwatch config-validate` before starting with changed environment settings. On Windows, use `pwsh -File ./overwatch.ps1 config-validate`. Success reports the effective values and defaults as `overwatch.config-validation/v1`. Failure returns a nonzero exit code with setting names and supported ranges or choices. Rejected values are omitted. The check works without an initialized state directory or dashboard key. The dashboard rejects invalid ports before opening the database, and the collector reports invalid retention configuration before its first collection pass. [Storage limits](storage.md#retention-and-archival) · [Configuration verification](../artifacts/workstation-config-validation.json)
+
+Set `OVERWATCH_DASHBOARD_MAX_IN_FLIGHT` in the launcher environment to limit concurrent dashboard HTTP requests. It defaults to 8 and accepts integers from 8 to 32. The minimum supports the dashboard's parallel resource loading. The setting takes effect when the dashboard starts. Stream-capable runtimes reserve capacity for ordinary requests so a long-lived event stream can coexist with dashboard reads.
 
 Use `./overwatch network-configuration` to view current macOS or Linux link flags, addresses, prefix lengths, configured defaults, and the primary DNS settings. The command can run before database initialization. In the dashboard, open **Network**, then **Local network configuration**.
 

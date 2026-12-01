@@ -11,6 +11,18 @@
     "invalid page limits and ports are rejected before creating or migrating SQLite state",
     "invalid retention settings reject manual retention and stop the Unix collector before collection"
   ],
+  "dashboard_request_concurrency": {
+    "setting": "OVERWATCH_DASHBOARD_MAX_IN_FLIGHT",
+    "default": 8,
+    "range": [8, 32],
+    "checks": [
+      "Intel macOS and Linux x86-64 accepted 32 and rejected 7, 33 and malformed values before the dashboard opened SQLite.",
+      "At a limit of 9, both stream-capable runtimes admitted eight live streams, rejected the next stream with HTTP 429 and still served an authenticated module read. Cursor resumption passed.",
+      "Chromium authenticated and refreshed on an open event stream at limits 8 and 32.",
+      "The signed Intel desktop bundle passed embedded WebKit replay and fresh-state checks with a limit of 9. The foreground WebKit stream check requires an unlocked session."
+    ],
+    "windows": "Launcher and configuration coverage updated. Native execution remains unverified."
+  },
   "verification": {
     "intel_macos": [
       "launcher and runtime configuration checks",
