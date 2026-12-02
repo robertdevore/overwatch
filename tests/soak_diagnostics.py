@@ -5,6 +5,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import io
 import json
 import os
+import subprocess
 from pathlib import Path
 import tempfile
 from threading import Thread
@@ -47,10 +48,48 @@ def check_dashboard_failure():
     assert record["request_ms"] >= 0 and record["tick_lag_ms"] >= 1000 and record["elapsed_seconds"] >= 2
 
 
+def check_cleanup_preserves_failure(root):
+    launcher = root / "managed-service-fixture"
+    launcher.write_text('''#!/bin/sh
+trap '' TERM
+/bin/sleep 60 &
+printf '%s\n' "$!" > "$OVERWATCH_TEST_READY"
+wait
+''')
+    launcher.chmod(0o700)
+    ready = root / "child-pid"
+    env = dict(os.environ, OVERWATCH_TEST_READY=str(ready))
+    captured = io.StringIO()
+    with patch("mixed_soak.APP", launcher), patch("mixed_soak.SERVICE_STOP_TIMEOUT", 0.1), redirect_stderr(captured):
+        try:
+            with service(env, "fixture"):
+                deadline = time.monotonic() + 5
+                while not ready.exists() and time.monotonic() < deadline:
+                    time.sleep(0.02)
+                assert ready.exists(), "fixture did not start its child"
+                raise ValueError("original probe failure")
+        except ValueError as error:
+            assert str(error) == "original probe failure"
+        else:
+            raise AssertionError("fixture lost the original probe failure")
+    assert json.loads(captured.getvalue()) == {
+        "schema": "overwatch.soak-cleanup-failure/v1", "service": "fixture", "reason": "cooperative-stop-timeout",
+    }
+    pid = int(ready.read_text())
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        status = subprocess.run(["ps", "-p", str(pid), "-o", "stat="], capture_output=True, text=True).stdout.strip()
+        if not status or "Z" in status:
+            return
+        time.sleep(0.02)
+    raise AssertionError("service child survived the process-group cleanup")
+
+
 def main():
     check_dashboard_failure()
     with tempfile.TemporaryDirectory(prefix="overwatch-soak-diagnostics-") as folder:
         root = Path(folder)
+        check_cleanup_preserves_failure(root)
         runtime = root / "kujo"
         runtime.write_text('''#!/bin/sh
 if [ "$1" = --version ]; then

@@ -25,6 +25,7 @@ from sensors import CERTIFICATE_CONF
 MODULES = ("wifi", "bluetooth", "network")
 WORKFLOWS = ("mixed-report", "mixed-verify", "mixed-backup")
 SERIES = {("local", module) for module in MODULES} | {("sensor", "network")}
+SERVICE_STOP_TIMEOUT = 15
 
 
 def free_port():
@@ -44,9 +45,9 @@ def service(env, *args, tail=None):
             tail.extend(chunk)
             del tail[:-4096]
 
-    with output, writer, subprocess.Popen(
-        [APP, *args], cwd=ROOT, env=env, stdout=writer, stderr=subprocess.STDOUT
-    ) as process:
+    with output, writer:
+        process = subprocess.Popen([APP, *args], cwd=ROOT, env=env, stdout=writer,
+                                   stderr=subprocess.STDOUT, start_new_session=True)
         writer.close()
         reader = Thread(target=drain_output)
         reader.start()
@@ -55,23 +56,36 @@ def service(env, *args, tail=None):
             try:
                 yield process
             finally:
+                unwinding = sys.exc_info()[0] is not None
                 code = process.poll()
+                cleanup_failure = None
                 try:
                     if code is None:
                         process.terminate()
                         try:
-                            process.wait(timeout=15)
+                            process.wait(timeout=SERVICE_STOP_TIMEOUT)
                         except subprocess.TimeoutExpired:
-                            process.kill()
-                            process.wait(timeout=5)
-                            raise
+                            cleanup_failure = "cooperative-stop-timeout"
                 finally:
+                    # A supervisor may exit before its subprocesses, or stall during shutdown.
+                    with suppress(ProcessLookupError):
+                        os.killpg(process.pid, signal.SIGKILL)
+                    if process.poll() is None:
+                        try:
+                            process.wait(timeout=5)
+                        except subprocess.TimeoutExpired:
+                            cleanup_failure = "forced-stop-timeout"
                     reader.join(timeout=1)
                     if reader.is_alive():
-                        # A surviving descendant may still hold the write end.
                         with suppress(OSError):
                             output.shutdown(socket.SHUT_RD)
                         reader.join()
+                if cleanup_failure:
+                    if unwinding:
+                        print(json.dumps({"schema":"overwatch.soak-cleanup-failure/v1",
+                                          "service":args[0], "reason":cleanup_failure}), file=sys.stderr, flush=True)
+                    else:
+                        raise AssertionError(f"{args[0]} cleanup failed: {cleanup_failure}")
         except Exception as error:
             if code is not None:
                 detail = tail.decode("utf-8", errors="replace").strip()
@@ -79,7 +93,6 @@ def service(env, *args, tail=None):
                     f"{args[0]} exited with status {code}; last 4 KiB of output:\n{detail}"
                 ) from error
             raise
-
 
 def ready(process, check):
     limit = time.monotonic() + 12
