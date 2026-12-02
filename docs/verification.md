@@ -121,6 +121,8 @@ The post-reboot Intel Eval at `4c74330` passed all 14 checks in 328.482 seconds,
 
 The Intel Eval at `67a4755` passed all 14 workstation checks in 398.883 seconds, including Chromium and required persistent event delivery. The separate intelligence suite passed all five checks in 39.473 seconds. Both eight-artifact manifests verified again after copying the evidence to persistent storage. The release Spec also passed validation. [Workstation Eval receipt](../artifacts/workstation-phased-eval.json) · [Intelligence Eval receipt](../artifacts/intelligence-evaluation.json)
 
+The Intel qualification at `295b2cb` passed all 14 workstation checks in 388.980 seconds and all five intelligence checks in 27.896 seconds. The workstation run included the complete Chromium flow and required persistent event delivery. Both SHA-256 manifests verified all eight artifacts in persistent storage. [Workstation Eval receipt](../artifacts/workstation-phased-eval.json) · [Intelligence Eval receipt](../artifacts/intelligence-evaluation.json)
+
 | Area | Preview result | Outstanding production evidence |
 |---|---|---|
 | Core, storage and CLI | Local and synthetic suites pass | Extended retention, corruption, multi-day soak, resource and upgrade coverage |
@@ -427,6 +429,8 @@ The next Bluetooth retry keeps the original CoreBluetooth manager alive while an
 The revised trial recorded a Bluetooth initialization timeout by the 485.5-second checkpoint and a Bluetooth adapter timeout by the 543.9-second checkpoint. It missed the zero-warning gate. Resource samples around the warnings measured 84.54% and 96.28% host CPU. Those measurements do not establish why the adapter timed out. The same trial continued to collect stability evidence. [Revised trial warnings](../artifacts/mixed-soak.json)
 
 The next adapter allows five seconds for Bluetooth readiness before the existing four-second scan. The inherited poll limit is ten seconds, and explicitly configured limits still apply. The collector and sensor agent honor a stop request before starting another poll. Boundary and cooperative-stop fixtures passed. The Intel smoke ran for 90.147 seconds with zero warnings, recorded one successful startup retry, and restored 77 verified observations. Dashboard startup and all six request P95s exceeded their comparison targets. The previous trial was stopped after its 36-minute checkpoint and a fresh 48-hour trial started with the new budget. [Bluetooth budget verification](../artifacts/mixed-soak.json)
+
+The replacement 48-hour trial reached the two-hour checkpoint with no warnings, fresh observations from all four series, 24 completed reports, 24 verification jobs and two backups. The trial continued running. [Two-hour checkpoint](../artifacts/mixed-soak.json)
 
 ## Observation activity checkpoint
 

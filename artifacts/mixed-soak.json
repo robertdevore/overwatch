@@ -2631,5 +2631,32 @@
     "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
     "platform": "Intel macOS",
     "workload": "Five-route Synthetic replay refresh. Threshold findings seeded through Kujo only on a private SQLite copy of the native workstation and sensor database."
+  },
+  "current_endurance_second_hour": {
+    "source_commit": "5a296e59a1be44d3b6db060d32c319baf203a11b",
+    "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "adapter_sha256": "34a42a560068370dfb98b60b0ca6a0293f51da76f846ef9be6fc6fa4264744f9",
+    "planned_seconds": 172800,
+    "checkpoint": {
+      "latest_observation_age_seconds": {
+        "local/bluetooth": 4.8,
+        "local/network": 15.8,
+        "local/wifi": 15.8,
+        "sensor/network": 4.8
+      },
+      "hourly_archived_observations": 0,
+      "retained_bluetooth_startup_recoveries": 0,
+      "workflow_completions": {
+        "mixed-report": 24,
+        "mixed-verify": 24,
+        "mixed-backup": 2
+      },
+      "elapsed_seconds": 7200.41,
+      "sqlite_bytes": 7172096,
+      "work_volume_free_bytes": 504500224,
+      "warning_codes": []
+    },
+    "warning_codes_through_checkpoint": [],
+    "status_at_retrieval": "running"
   }
 }
