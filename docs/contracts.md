@@ -71,7 +71,7 @@ A desktop host starts a private dashboard session with a fresh key and an IPv4 l
 | GET | `/api/v1/hypotheses` | `source`, finding `id`, and optional `until`. Returns the recorded correlation, competing explanations, and their revision history at the cutoff. |
 | POST | `/api/v1/hypotheses` | `source` and finding `id` with a [hypothesis revision body](correlation.md). Current view only. Stale revisions return HTTP 409. |
 | GET | `/api/v1/finding-replay` | `source`, finding `id`, and optional `until`. Recompute the detector against retained observations and the applicable baseline, threshold or availability rule. Use `samples=1` to include the verified target and baseline points for a successfully reproduced rolling-deviation finding. |
-| GET | `/api/v1/evidence` | `digest`, `source`, and optional `until` |
+| GET | `/api/v1/evidence` | `digest`, `source`, and optional `until`. A verified observation with an authorized registry link at the cutoff includes `linked_asset` with its ID, label, and operational importance. |
 | POST | `/api/v1/modules` | Body with `id`, integer `enabled` (0 or 1) and integer `interval_s` |
 | POST | `/api/v1/alerts` | Body with integer `id` and `state` (acknowledged or resolved). An optional `source` query parameter scopes the update. Requires a current view. |
 | POST | `/api/v1/findings` | Legacy disposition endpoint with integer `id` and `state` |

@@ -72,6 +72,9 @@ async function viewEvidence(digest, includeEarlier = false, source) {
     params.set("digest", digest);
     const record = await api("evidence?" + params);
     if (!key || generation !== requestedView) return;
+    const asset = byId("evidence-asset");
+    asset.hidden = !record.linked_asset;
+    asset.textContent = record.linked_asset ? `${record.linked_asset.label} · Operational importance: ${record.linked_asset.importance}` : "";
     byId("evidence-body").textContent = JSON.stringify(record, null, 2);
     byId("evidence").showModal();
   } catch (error) {
@@ -91,6 +94,7 @@ const assetProfileFields = [
   ["manufacturer", "Manufacturer"], ["model", "Model"], ["interfaces", "Interfaces", "list"],
   ["network_identifiers", "Network identifiers", "list"], ["bluetooth_identifiers", "Bluetooth identifiers", "list"],
   ["expected_availability", "Expected availability", ["unspecified", "continuous", "scheduled", "on-demand"]],
+  ["operational_importance", "Operational importance", ["unspecified", "routine", "important", "critical"]],
   ["operating_characteristics", "Operating characteristics", "area"], ["sensors", "Enrolled sensor IDs", "list"],
   ["routers", "Router profile IDs", "list"], ["tags", "Tags", "list"], ["notes", "Notes", "area"],
 ];
@@ -2104,6 +2108,8 @@ byId("lock").addEventListener("click", () => {
   byId("review-entries").replaceChildren();
   byId("replay-output").replaceChildren();
   byId("evidence-body").replaceChildren();
+  byId("evidence-asset").replaceChildren();
+  byId("evidence-asset").hidden = true;
   for (const id of ["assets", "observations", "findings", "series", "modules", "alerts", "timeline", "sensor-list"]) byId(id).replaceChildren();
   historyChart.clear();
   showError();

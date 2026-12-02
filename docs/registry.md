@@ -25,6 +25,7 @@ A correction carries the displayed revision and a reason. A stale revision retur
     "manufacturer": "Example manufacturer",
     "model": "Workstation A",
     "interfaces": ["en0"],
+    "operational_importance": "important",
     "expected_availability": "scheduled",
     "operating_characteristics": "Used during maintenance windows",
     "tags": ["workstation"]
@@ -32,7 +33,7 @@ A correction carries the displayed revision and a reason. A stale revision retur
 }
 ```
 
-The revision number in this example is illustrative. The profile accepts `manufacturer`, `model`, `interfaces`, `network_identifiers`, `bluetooth_identifiers`, `expected_availability`, `operating_characteristics`, `sensors`, `routers`, `tags`, and `notes`. List fields accept up to 16 distinct entries. Expected availability is `unspecified`, `continuous`, `scheduled` or `on-demand`. These profile fields describe operator expectations. The [alert rules](alerts.md) control availability detection. Enrolled sensors must share the asset's scope. Adding a router profile is an explicit authorization decision by the operator.
+The revision number in this example is illustrative. The profile accepts `manufacturer`, `model`, `interfaces`, `network_identifiers`, `bluetooth_identifiers`, `expected_availability`, `operational_importance`, `operating_characteristics`, `sensors`, `routers`, `tags`, and `notes`. List fields accept up to 16 distinct entries. Expected availability is `unspecified`, `continuous`, `scheduled` or `on-demand`. Operational importance is `unspecified`, `routine`, `important` or `critical`. The evidence inspector shows the operator's importance assessment for a verified observation linked to an authorized asset at the current view's cutoff. Severity and confidence continue to come from the detector. The [alert rules](alerts.md) control availability detection. Enrolled sensors must share the asset's scope. Adding a router profile is an explicit authorization decision by the operator.
 
 Linking an observation requires its digest and your evidence for the association. Overwatch verifies that the retained reading belongs to an eligible source and that its payload matches the digest. Eligibility includes a local workstation observation for a computer, a positive authorized Bluetooth detection, an associated enrolled sensor's good measurement, or a recorded status or measurement from an associated router profile. Each retained sample can have one current asset link. Similar measurements, vendor names or timestamps cannot establish an identity. The last verified observation is the most recent currently linked measurement at the chosen cutoff. It records the operator-approved association and sample time.
 

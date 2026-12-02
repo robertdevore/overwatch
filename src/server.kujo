@@ -12,7 +12,7 @@ from src.availability_history import availability_history
 from src.operational_log import operational_events, configure_module_log_level
 from src.diagnostics import diagnostics_source, operational_diagnostics
 from src.dashboard_layouts import dashboard_layouts, save_dashboard_layouts
-from src.registry import asset_list, asset_detail, revise_asset, change_asset_evidence
+from src.registry import asset_list, asset_detail, revise_asset, change_asset_evidence, linked_asset_context
 from src.store import connection, migrate, failed
 from src.observations import verify_record, valid_identifier
 from src.alerts import alert_list, update_alert_scoped, alert_history
@@ -992,7 +992,18 @@ server := server.route("GET", "/api/v1/evidence", func(req) {
     if len(rows) != 1 {
         return respond(404, {"error":"Evidence unavailable"})
     }
-    return respond(200, {"digest":digest,"verified":verify_record(rows[0]),"record":parse_json(rows[0]["payload"])})
+    verified := verify_record(rows[0])
+    result := {"digest":digest,"verified":verified,"record":parse_json(rows[0]["payload"])}
+    if verified && rows[0]["source"]!="synthetic" {
+        assets := linked_asset_context(db,digest,rows[0]["source"],until)
+        if failed(assets) {
+            return respond(503,{"error":"Storage unavailable"})
+        }
+        if len(assets)==1 {
+            result["linked_asset"] = assets[0]
+        }
+    }
+    return respond(200,result)
 })
 server := server.route_upload("POST", "/api/v1/module-intelligence", spool, 1024, authorize_write, func(req) {
     if source_for(req)!="local" || has_key(req["query"],"until") {

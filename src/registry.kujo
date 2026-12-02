@@ -19,6 +19,10 @@ func apply_profile_patch(db,patch,profile,scope) {
             if !contains(["unspecified","continuous","scheduled","on-demand"],value) {
                 return "invalid"
             }
+        } else if field=="operational_importance" {
+            if !contains(["unspecified","routine","important","critical"],value) {
+                return "invalid"
+            }
         } else if contains(list_fields,field) {
             if type(value)!="array" || len(value)>16 {
                 return "invalid"
@@ -223,6 +227,15 @@ export func change_asset_evidence(db,id,action,digest,reason) {
 export func asset_list(db,scope,until,limit) {
     sql := "SELECT a.id,a.scope,a.created,r.label,r.category,r.authorization,r.identity_confidence,r.id AS revision,(SELECT MAX(e.observed_at) FROM asset_evidence e WHERE e.asset=a.id AND e.linked_at<=? AND (e.unlinked_at IS NULL OR e.unlinked_at>?)) AS last_verified_observation FROM assets a JOIN asset_revisions r ON r.id=(SELECT id FROM asset_revisions WHERE asset=a.id AND recorded_at<=? ORDER BY recorded_at DESC,id DESC LIMIT 1) WHERE a.created<? AND (?='' OR a.scope=?) ORDER BY a.scope,a.id LIMIT ?"
     return db_query(db,sql,[until,until,until,until+1,scope,scope,limit])
+}
+
+export func linked_asset_context(db,digest,source,until) {
+    sql := "SELECT a.id,r.label,COALESCE(json_extract(r.profile,'$.operational_importance'),'unspecified') AS importance "+
+        "FROM asset_evidence e JOIN assets a ON a.id=e.asset JOIN asset_revisions r ON r.id="+
+        "(SELECT id FROM asset_revisions WHERE asset=a.id AND recorded_at<=? ORDER BY recorded_at DESC,id DESC LIMIT 1) "+
+        "WHERE e.digest=? AND e.source=? AND e.linked_at<=? AND (e.unlinked_at IS NULL OR e.unlinked_at>?) "+
+        "AND r.authorization IN ('owned','authorized') ORDER BY e.linked_at DESC,e.id DESC LIMIT 1"
+    return db_query(db,sql,[until,digest,source,until,until])
 }
 
 func asset_snapshot(db,id,until) {

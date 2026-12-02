@@ -2,7 +2,7 @@ from src.store import connection, failed, migrate
 from src.service import register_asset, configure_module
 from src.observations import ingest
 from src.sensors import enroll_sensor
-from src.registry import asset_detail, asset_list, revise_asset, change_asset_evidence
+from src.registry import asset_detail, asset_list, revise_asset, change_asset_evidence, linked_asset_context
 from src.correlation import configure_dependency, dependencies
 from src.topology import registry_topology
 from src.timeline import timeline
@@ -21,6 +21,8 @@ original := asset_detail(db,"lab-host",clock)
 assert(original["authorization"]=="authorized" && original["identity_confidence"]=="declared","preserve authorization provenance")
 correction := {"revision":original["revision"],"reason":"Label and scope review","label":"Lab host","authorization":"owned","identity_confidence":"operator-confirmed","profile":{"manufacturer":"Fixture Co.","model":"Fixture host","interfaces":["en0"],"network_identifiers":["private alias"],"bluetooth_identifiers":["owned peripheral alias"],"expected_availability":"continuous","operating_characteristics":"Lab workload","sensors":["probe"],"tags":["critical"],"notes":"Owner-only note"}}
 assert(revise_asset(db,"lab-host",{"revision":original["revision"],"reason":"Wrong scope","profile":{"sensors":["outside"]}})=="invalid-association","reject out-of-scope sensor association")
+assert(revise_asset(db,"lab-host",{"revision":original["revision"],"reason":"Invalid importance","profile":{"operational_importance":"high"}})=="invalid","reject unknown importance")
+correction["profile"]["operational_importance"] = "critical"
 assert(revise_asset(db,"lab-host",correction)=="updated","save explicit owner correction")
 assert(revise_asset(db,"lab-host",correction)=="conflict","stale write cannot overwrite")
 asset := asset_detail(db,"lab-host",to_int(now()))
@@ -39,16 +41,21 @@ assert(change_asset_evidence(db,"lab-host","link",digest,"Explicit workstation i
 assert(change_asset_evidence(db,"monitor","link",digest,"Conflicting identity")=="conflict","same sample cannot confirm two identities")
 linked := asset_detail(db,"lab-host",to_int(now()))
 assert(linked["last_verified_observation"]==clock-30 && linked["observation_links"][0]["retained"]==1,"project verified observation")
+assert(linked_asset_context(db,digest,"local",to_int(now()))==[{"id":"lab-host","label":"Lab host","importance":"critical"}],"project only linked operational importance")
+assert(linked_asset_context(db,digest,"sensor",to_int(now()))==[],"respect the selected source")
 assert(!failed(db_execute(db,"UPDATE assets SET created=? WHERE id='lab-host'",[clock-20])),"set deterministic historical registration")
 assert(!failed(db_execute(db,"UPDATE asset_revisions SET recorded_at=CASE WHEN id=? THEN ? ELSE ? END WHERE asset='lab-host'",[original["revision"],clock-20,clock-10])),"set historical edit cutoff")
 assert(!failed(db_execute(db,"UPDATE asset_evidence SET linked_at=? WHERE asset='lab-host'",[clock-5])),"set historical link cutoff")
 past := asset_detail(db,"lab-host",clock-15)
 assert(past["label"]=="Original host" && len(past["history"])==1 && len(past["observation_links"])==0,"historical view excludes later edits and links")
+assert(linked_asset_context(db,digest,"local",clock-6)==[] && len(linked_asset_context(db,digest,"local",clock-5))==1,"respect the evidence link cutoff")
 assert(change_asset_evidence(db,"lab-host","unlink",digest,"Correct original attribution")=="updated","record link correction")
 assert(change_asset_evidence(db,"lab-host","link",digest,"Reconfirm owner attribution")=="updated","explicit relink changes only current state")
 assert(revise_asset(db,"lab-host",{"revision":asset["revision"],"reason":"Owner withdrew authorization","authorization":"revoked"})=="updated","revoke registry authorization")
 revoked := asset_detail(db,"lab-host",to_int(now()))
 assert(revoked["authorization"]=="revoked" && type(revoked["last_verified_observation"])=="null","revoke in-use links")
+assert(linked_asset_context(db,digest,"local",to_int(now()))==[],"hide revoked asset context")
+assert(linked_asset_context(db,digest,"local",clock-5)[0]["importance"]=="critical","preserve past asset context")
 assert(len(dependencies(db))==0 && configure_dependency(db,"lab-host","gateway","add")=="dependency-unchanged","retire live dependency edges")
 assert(change_asset_evidence(db,"lab-host","link",digest,"Stale authorization")=="missing","refuse evidence on revoked registry entry")
 assert(!failed(db_execute(db,"DELETE FROM observations WHERE digest=?",[digest])),"expire raw sample")
