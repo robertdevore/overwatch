@@ -12,6 +12,7 @@ on:
       - 'scripts/**'
       - 'src/**'
       - 'tests/desktop.py'
+      - 'tests/desktop_deadline.*'
       - 'tests/backup_recovery.py'
       - 'tests/alert_webhook.py'
       - 'tests/browser.mjs'
@@ -138,6 +139,7 @@ jobs:
           done
           ditto -c -k --keepParent "$app" "$archive"
           ditto -x -k "$archive" "$RUNNER_TEMP/extracted"
+          python3 tests/desktop_deadline.py
           python3 tests/desktop.py "$RUNNER_TEMP/extracted/Overwatch.app" --install "${stream_args[@]}"
           python3 tests/macos_sensor_service.py "$RUNNER_TEMP/extracted/Overwatch.app"
           shasum -a 256 "$archive"
