@@ -1147,7 +1147,121 @@
       "adapter_sha256": "7cd90d295d26b48de1dce52063ff5bd9d8f92081d7e8c9d9b90ab12b61ccab04",
       "target_seconds": 172800,
       "status_at_receipt": "running",
-      "launch_attempts": 1
+      "launch_attempts": 1,
+      "bluetooth_initialization_timeout": {
+        "first_reported_checkpoint_seconds": 420.51,
+        "occurred_unix_seconds": 1796235293,
+        "recovered_unix_seconds": 1796235309,
+        "zero_warning_gate": "failed",
+        "cause": "undetermined"
+      }
     }
+  },
+  "dashboard_read_connections": {
+    "date": "2026-12-02",
+    "platform": "Intel macOS",
+    "baseline_commit": "7bb5e61845e3da5b4e9fb822fd260cc7b9ade0bf",
+    "candidate_commit": "430ba39efb8f41b5223f73a73dcf501e7ac3a928",
+    "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "synthetic_observations": 2772,
+    "synthetic_findings": 252,
+    "requests_per_refresh": 5,
+    "matched_responses": true,
+    "concurrent_native_load": "open",
+    "method": "Two private SQLite backups of the same synthetic fixture, alternated in forward and reverse order. Each refresh launched five concurrent authenticated requests. Timings include JSON decoding.",
+    "results": {
+      "baseline": {
+        "measured_cpu_seconds": 3.16,
+        "rss_before_bytes": 34410496,
+        "rss_after_bytes": 40738816,
+        "routes": {
+          "observations": {
+            "requests": 20,
+            "median_ms": 70.436,
+            "p95_ms": 97.272,
+            "max_ms": 105.079
+          },
+          "findings": {
+            "requests": 20,
+            "median_ms": 78.085,
+            "p95_ms": 92.347,
+            "max_ms": 94.584
+          },
+          "timeline": {
+            "requests": 20,
+            "median_ms": 48.881,
+            "p95_ms": 68.145,
+            "max_ms": 87.948
+          },
+          "modules": {
+            "requests": 20,
+            "median_ms": 22.984,
+            "p95_ms": 33.563,
+            "max_ms": 41.568
+          },
+          "alerts": {
+            "requests": 20,
+            "median_ms": 53.282,
+            "p95_ms": 62.984,
+            "max_ms": 65.619
+          },
+          "refresh": {
+            "requests": 20,
+            "median_ms": 83.068,
+            "p95_ms": 97.639,
+            "max_ms": 105.362
+          }
+        },
+        "committed_review_visible": true
+      },
+      "candidate": {
+        "measured_cpu_seconds": 3.39,
+        "rss_before_bytes": 38793216,
+        "rss_after_bytes": 45469696,
+        "routes": {
+          "observations": {
+            "requests": 20,
+            "median_ms": 67.176,
+            "p95_ms": 72.607,
+            "max_ms": 74.824
+          },
+          "findings": {
+            "requests": 20,
+            "median_ms": 67.598,
+            "p95_ms": 76.263,
+            "max_ms": 90.986
+          },
+          "timeline": {
+            "requests": 20,
+            "median_ms": 44.085,
+            "p95_ms": 47.133,
+            "max_ms": 69.234
+          },
+          "modules": {
+            "requests": 20,
+            "median_ms": 21.336,
+            "p95_ms": 24.093,
+            "max_ms": 51.131
+          },
+          "alerts": {
+            "requests": 20,
+            "median_ms": 54.767,
+            "p95_ms": 63.582,
+            "max_ms": 77.263
+          },
+          "refresh": {
+            "requests": 20,
+            "median_ms": 69.112,
+            "p95_ms": 77.051,
+            "max_ms": 92.057
+          }
+        },
+        "committed_review_visible": true
+      }
+    },
+    "smokes": [
+      "authenticated persistent event feed and cursor resumption",
+      "storage health and read-only inspection"
+    ]
   }
 }
