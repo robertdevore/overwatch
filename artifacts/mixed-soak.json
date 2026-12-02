@@ -2485,5 +2485,151 @@
     "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
     "platform": "Intel macOS",
     "workload": "Read-only snapshot of native workstation and sensor history, copied to private state with synthetic writes during measurement"
+  },
+  "retained_full_synthetic_refresh": {
+    "schema": "overwatch.retained-refresh/v1",
+    "retained_observations_by_source": {
+      "local": 4959,
+      "sensor": 422
+    },
+    "refresh_source": "synthetic",
+    "synthetic_observations_seeded": 560,
+    "synthetic_observations_written": 59,
+    "retained_findings_per_refresh": 250,
+    "retained_observations_per_refresh": 250,
+    "verified_observations_after_test": 6000,
+    "refresh_rate_seconds": 1.0,
+    "routes": {
+      "full": {
+        "modules": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 14.485,
+            "p95_ms": 16.685,
+            "max_ms": 17.36
+          },
+          "failures": {}
+        },
+        "observations": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 26.257,
+            "p95_ms": 28.477,
+            "max_ms": 29.405
+          },
+          "failures": {}
+        },
+        "findings": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 31.424,
+            "p95_ms": 33.73,
+            "max_ms": 34.042
+          },
+          "failures": {}
+        },
+        "alerts": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 14.111,
+            "p95_ms": 17.197,
+            "max_ms": 18.405
+          },
+          "failures": {}
+        },
+        "timeline": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 30.582,
+            "p95_ms": 33.915,
+            "max_ms": 33.941
+          },
+          "failures": {}
+        },
+        "refresh": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 32.883,
+            "p95_ms": 35.789,
+            "max_ms": 35.916
+          },
+          "failures": {}
+        }
+      },
+      "summary": {
+        "modules": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 15.291,
+            "p95_ms": 17.856,
+            "max_ms": 18.825
+          },
+          "failures": {}
+        },
+        "observations": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 26.901,
+            "p95_ms": 30.071,
+            "max_ms": 30.573
+          },
+          "failures": {}
+        },
+        "findings": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 33.047,
+            "p95_ms": 36.264,
+            "max_ms": 37.755
+          },
+          "failures": {}
+        },
+        "alerts": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 14.494,
+            "p95_ms": 17.395,
+            "max_ms": 18.105
+          },
+          "failures": {}
+        },
+        "timeline": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 31.243,
+            "p95_ms": 33.915,
+            "max_ms": 34.173
+          },
+          "failures": {}
+        },
+        "refresh": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 34.521,
+            "p95_ms": 37.303,
+            "max_ms": 38.866
+          },
+          "failures": {}
+        }
+      }
+    },
+    "application_commit": "55bcb28c8cbc0d7d3c6f15375582e77d97e34595",
+    "harness_commit": "cd314998eed44b032a3ee245ccc83f51dc57135a",
+    "source_snapshot_commit": "5a296e59a1be44d3b6db060d32c319baf203a11b",
+    "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "platform": "Intel macOS",
+    "workload": "Five-route Synthetic replay refresh. Threshold findings seeded through Kujo only on a private SQLite copy of the native workstation and sensor database."
   }
 }
