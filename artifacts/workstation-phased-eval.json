@@ -494,6 +494,30 @@
       }
     }
   },
+  "isolated_demo_qualification": {
+    "source_commit": "7f4e818073ec7d23228bf5d3fdc7e655aaf300f4",
+    "eval_commit": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "run_id": "eval-ea8ab275-bc25-481e-9929-fab0314f3d35",
+    "definition_sha256": "4d567eb6f4c2275d6550eef050c98a0270dbccc6378384e19702e52afe66471f",
+    "duration_ms": 304062,
+    "total": 14,
+    "passed": 14,
+    "failed": 0,
+    "gate": "pass",
+    "manifest": {
+      "algorithm": "sha256",
+      "sha256": "a3168b636bfec0b8ef04c900cc80810dd3f3d9bb51a11fa418ab7d1c7673ef60",
+      "verified_count": 8
+    },
+    "scope": "Intel macOS with live event delivery required and Chromium enabled",
+    "demo_checks": [
+      "Private state and key isolation, labeled default synthetic view and no collectors",
+      "36 synthetic observations, historical playback, digest verification and correlated findings",
+      "Fixture topology, enrolled sensor awaiting first contact and 18-frame spectrum replay",
+      "Completed baseline and brief workflows, module controls and alert resolution",
+      "Chromium rendering, spectrum waterfall and enrolled fixture sensor"
+    ]
+  },
   "native_soak_one_hour_checkpoint": {
     "source_commit": "1c94ed47231d5b457bf982056396141e9c79c604",
     "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",

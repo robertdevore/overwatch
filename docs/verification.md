@@ -105,6 +105,8 @@ One of three Chromium startup probes timed out before the first loopback connect
 
 The macOS Chromium test now places its singleton socket on the same volume as the test profile. With only `TMPDIR` set, Chromium failed to create the socket directory on a nearly full host. Two probes using `MAC_CHROMIUM_TMPDIR` opened DevTools with the socket on the dedicated RAM volume. The full workstation Eval at `808ec76` passed all 13 checks in 302.25 seconds, including Chromium in 117.053 seconds. The separate manifest check verified all eight artifacts. [Chromium's macOS temporary directory implementation](https://chromium.googlesource.com/chromium/src/+/689912289c/base/files/file_util_mac.mm) · [Phased workstation evidence](../artifacts/workstation-phased-eval.json)
 
+The workstation Eval at `7f4e818` passed all 14 checks in 304.062 seconds and verified eight manifest artifacts. The added demonstration check verified private state and key isolation, synthetic measurements, playback and evidence, topology, sensor enrollment, alert resolution, completed workflows, and module controls. Chromium opened the labeled demo, rendered the waterfall and showed the fixture sensor awaiting first contact. [Demonstration qualification](../artifacts/workstation-phased-eval.json)
+
 | Area | Preview result | Outstanding production evidence |
 |---|---|---|
 | Core, storage and CLI | Local and synthetic suites pass | Extended retention, corruption, multi-day soak, resource and upgrade coverage |
