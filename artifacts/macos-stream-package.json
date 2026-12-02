@@ -201,6 +201,27 @@
       ]
     }
   },
+  "installed_demo_requalification": {
+    "date": "2026-12-02",
+    "source_commit": "20f313284978002aadeaf546e962088ce5727c98",
+    "platform": "Intel macOS 26.6.2 (25G83)",
+    "archive": {
+      "file": "Overwatch-macos-x86_64-stream-20f3132.zip",
+      "bytes": 24313256,
+      "sha256": "eda674b1153a7f10a08654725e9a30573746f9b2f2941d2ebc6ce9da87ae328b",
+      "signing": "local ad hoc"
+    },
+    "bundled_runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "bundled_adapter_sha256": "6af735dd249421045c27d3efed786845b05ab888c814781881dad2aa80aad768",
+    "verification_log_sha256": "c9238d9480f83c643ec6fcec751085dd819dabbef54b87b90deaf262fddfd3e7",
+    "verified": [
+      "ZIP integrity, extracted app signature and packaged demonstration launcher bytes",
+      "Installed Intel WebKit authentication, persistent event delivery and shutdown",
+      "Demo command in a separately installed app under a path containing spaces, with Chromium",
+      "Same demo test against the source launcher"
+    ],
+    "archive_storage": "Local RAM volume for qualification"
+  },
   "current_intel_requalification": {
     "date": "2026-12-02",
     "application_commit": "cbf0333dd59d47c794706b4ca984faf8fc31cb54",
