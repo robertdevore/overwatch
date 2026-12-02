@@ -1,0 +1,37 @@
+{
+  "runs_per_path": 7,
+  "wall_ms": {
+    "reference": [
+      1618.608,
+      1158.635,
+      880.259,
+      1056.081,
+      976.043,
+      958.257,
+      1412.351
+    ],
+    "candidate": [
+      288.419,
+      273.988,
+      275.212,
+      281.442,
+      272.646,
+      285.085,
+      299.768
+    ]
+  },
+  "median_ms": {
+    "reference": 1056.081,
+    "candidate": 281.442
+  },
+  "json_capability_parity": true,
+  "data_files_created": false,
+  "unsafe_state_rejected": true,
+  "extra_argument_rejected": true,
+  "date": "2026-12-02",
+  "reference_commit": "ae93dd20f241f80cf370549c557e7bc2e96eeeba",
+  "environment": "Intel macOS workstation, Kujo 1.10.0, interleaved samples while independent verification workloads ran",
+  "reference_invocation": "Previous general Kujo CLI entry point invoked directly with its launcher permissions",
+  "candidate_invocation": "./overwatch capabilities",
+  "packaged_cli": "Signed Intel application bundle, capabilities succeeded using its embedded Kujo runtime and did not create a database"
+}

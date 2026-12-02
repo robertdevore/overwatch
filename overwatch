@@ -121,6 +121,9 @@ case "$(uname -s)" in
 esac
 [ "$mode" = 700 ] || { echo "State directory needs mode 700" >&2; exit 1; }
 
+if [ "$#" -eq 1 ] && [ "$1" = capabilities ]; then
+    exec kujo run --untrusted --allow-env-read --allow-fs-read --allow-process-exec src/capabilities.kujo
+fi
 
 
 run_collector() {

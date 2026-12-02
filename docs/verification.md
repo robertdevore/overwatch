@@ -54,6 +54,10 @@ The benchmark starts the normal supervisor against fresh private state on the In
 
 Both runs released their listener after shutdown and recorded no warnings. For this workload and development machine, compare future runs against 1% of one core for the three processes combined, 0.5% for the collector, 64 MiB of combined sampled RSS, and 2 seconds to authenticated API readiness. Energy draw and battery impact remain unmeasured. [Idle workstation benchmark receipt](../artifacts/idle-workstation-benchmark.json)
 
+## Capability command startup
+
+The POSIX launcher uses a small Kujo entry point for `capabilities`. On the Intel development workstation, seven interleaved calls per path measured a median of 281 ms through the launcher and 1,056 ms through the previous general CLI entry point. Independent verification workloads were active during the measurement. Both paths returned identical JSON. The new path rejected symlinked state and invalid arguments. A rebuilt signed Intel bundle also returned adapter capability data using its embedded runtime, without creating a database. [Capability startup receipt](../artifacts/cli-capabilities-startup.json)
+
 ## Release gate
 
 | Area | Preview result | Outstanding production evidence |
