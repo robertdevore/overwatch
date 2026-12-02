@@ -396,6 +396,8 @@ The new trial recorded a Bluetooth initialization timeout at the seven-minute ch
 
 The next Bluetooth retry keeps the original CoreBluetooth manager alive while an alternate starts. Fixtures verified that either manager can win, at most one begins scanning, the startup deadline still applies, and authorization failures prevent scanning. The disqualified trial was stopped after its 13-minute checkpoint to avoid overlapping Bluetooth polls. The revised native smoke completed 90.148 seconds without warnings and restored 77 verified observations. It did not exercise the alternate on hardware. A fresh 48-hour trial started with the revised adapter. [Bluetooth retry verification](../artifacts/mixed-soak.json)
 
+The revised trial recorded a Bluetooth initialization timeout by the 485.5-second checkpoint and a Bluetooth adapter timeout by the 543.9-second checkpoint. It missed the zero-warning gate. Resource samples around the warnings measured 84.54% and 96.28% host CPU. Those measurements do not establish why the adapter timed out. The same trial continued to collect stability evidence. [Revised trial warnings](../artifacts/mixed-soak.json)
+
 ## Observation activity checkpoint
 
 Chromium rendered the rings with data, opened measurement evidence from the keyboard and inspected a linked registry asset. It also checked source isolation, playback, module selection, the five-minute window, the mobile layout and clearing data on lock. The full integration run took 35.31 seconds. A separate Chromium DevTools probe counted 53 canvas paints with motion enabled and 1 paint with reduced motion. The animated view stopped repainting after the pulse.

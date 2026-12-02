@@ -1385,7 +1385,65 @@
       "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
       "adapter_sha256": "a36e86b7754dd7868e31ff1b96ed6f38a3c438bcf1099d1e357971de0b28f69d",
       "target_seconds": 172800,
-      "status_at_receipt": "running"
+      "status_at_receipt": "running",
+      "warnings": {
+        "first_initialization_timeout_checkpoint_seconds": 485.5,
+        "first_adapter_timeout_checkpoint_seconds": 543.9,
+        "zero_warning_gate": "failed",
+        "records": [
+          {
+            "events": [
+              [
+                "OW-BLUETOOTH-INITIALIZATION-TIMEOUT",
+                "bluetooth",
+                1796236329,
+                1796236329,
+                1
+              ],
+              [
+                "OW-ADAPTER-TIMEOUT",
+                "bluetooth",
+                1796236403,
+                1796236403,
+                1
+              ]
+            ]
+          },
+          {
+            "at": 1796236329,
+            "module": "bluetooth",
+            "next_ready": 1796236384
+          },
+          {
+            "at": 1796236403,
+            "module": "bluetooth",
+            "next_ready": null
+          }
+        ],
+        "resource_samples": [
+          {
+            "stamp": 1796236266,
+            "host_cpu_percent": 60.44388541751197,
+            "bluetooth_adapter_max_ms": 4417.1141430000425
+          },
+          {
+            "stamp": 1796236337,
+            "host_cpu_percent": 84.53904568143645,
+            "bluetooth_adapter_max_ms": 5526.933408000041
+          },
+          {
+            "stamp": 1796236411,
+            "host_cpu_percent": 96.28201031633725,
+            "bluetooth_adapter_max_ms": 8785.198819000041
+          },
+          {
+            "stamp": 1796236469,
+            "host_cpu_percent": 94.30615083307315,
+            "bluetooth_adapter_max_ms": 7570.0745180000085
+          }
+        ],
+        "cause": "undetermined"
+      }
     }
   }
 }
