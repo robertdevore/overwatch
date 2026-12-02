@@ -29,7 +29,7 @@
     "target_seconds": 172800,
     "result": "failed zero-warning gate",
     "prior_disqualified_trial": "stopped after a private SQLite snapshot passed integrity and retained the failure evidence",
-    "trial_disposition": "continued for endurance evidence",
+    "trial_disposition": "ended without final workload or restore results",
     "warning": "OW-ADAPTER-DEGRADED",
     "native_health": "bluetooth-initialization-timeout",
     "first_warning_at_utc": "2026-12-01T23:52:29+00:00",
@@ -41,6 +41,32 @@
       "local/wifi": 15.44,
       "sensor/network": 12.44
     },
-    "host_level_cause": "unknown"
+    "host_level_cause": "unknown",
+    "interruption": {
+      "exit_code": 1,
+      "last_checkpoint": {
+        "latest_observation_age_seconds": {
+          "local/bluetooth": 4.71,
+          "local/network": 1.71,
+          "local/wifi": 15.71,
+          "sensor/network": 4.71
+        },
+        "hourly_archived_observations": 0,
+        "retained_bluetooth_startup_recoveries": 2,
+        "workflow_completions": {
+          "mixed-report": 10,
+          "mixed-verify": 10,
+          "mixed-backup": 1
+        },
+        "elapsed_seconds": 3000.46,
+        "sqlite_bytes": 3293184,
+        "warning_codes": [
+          "OW-ADAPTER-DEGRADED",
+          "OW-ADAPTER-TIMEOUT"
+        ]
+      },
+      "diagnostic_output_present": false,
+      "cause": "undetermined"
+    }
   }
 }

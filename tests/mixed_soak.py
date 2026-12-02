@@ -261,15 +261,17 @@ def main():
                 tick = time.monotonic()
                 if tick >= next_checkpoint:
                     assert tick - next_checkpoint < 90, "checkpoint cadence was interrupted"
-                    if extended:
-                        assert shutil.disk_usage(state).free >= 128 * 1024 * 1024, "test volume has less than 128 MiB free"
+                    volume_free_bytes = shutil.disk_usage(state).free
                     checkpoint = capture_checkpoint(database, time.time(), coverage, workflow_runs)
                     logs = expect(base, "/api/v1/diagnostic-events?level=warn", 200, key)
                     warnings.update(row["code"] for row in logs["events"])
                     if args.progress_file:
                         with args.progress_file.open("a") as progress:
                             print(json.dumps(dict(checkpoint, elapsed_seconds=round(tick - measurement_start, 2),
-                                                  sqlite_bytes=size(database), warning_codes=sorted(warnings))), file=progress)
+                                                  sqlite_bytes=size(database), work_volume_free_bytes=volume_free_bytes,
+                                                  warning_codes=sorted(warnings))), file=progress)
+                    if extended:
+                        assert volume_free_bytes >= 128 * 1024 * 1024, "test volume has less than 128 MiB free"
                     if tick - measurement_start >= 60:
                         assert SERIES <= coverage.keys(), "an expected observation series never started"
                         assert all(age <= 90 for age in checkpoint["latest_observation_age_seconds"].values()), "an observation series stopped advancing"
