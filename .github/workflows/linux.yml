@@ -129,6 +129,7 @@ jobs:
           sudo unshare --net sh tests/linux_icmp_namespace.sh "$PATH" ./overwatch
           sudo unshare --mount --net --propagation private sh tests/linux_network_link.sh "$PATH" ./overwatch
           sudo unshare --net python3 tests/linux_sensor_link.py "$PATH" ./overwatch
+          python3 tests/linux_desktop_proof.py
           xvfb-run -a /usr/bin/python3 tests/linux_desktop.py ./overwatch /usr/bin/python3 desktop/linux.py
       - name: Package and qualify the Linux archive
         run: |

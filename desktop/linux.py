@@ -24,7 +24,7 @@ def private_port():
         return listener.getsockname()[1]
 
 
-def verify_service(port, key):
+def service_proof_status(port, key):
     challenge = secrets.token_hex(32)
     expected = hmac.digest(key.encode(), f"overwatch-desktop/v1/{challenge}".encode(), "sha256").hex()
     connection = HTTPConnection("127.0.0.1", port, timeout=0.4)
@@ -32,19 +32,29 @@ def verify_service(port, key):
         connection.request("GET", f"/api/v1/desktop-proof?challenge={challenge}")
         with connection.getresponse() as response:
             if response.status != 200:
-                return False
+                return f"HTTP {response.status}"
             data = json.loads(response.read(512))
             proof = data.get("proof") if isinstance(data, dict) else None
-            return isinstance(proof, str) and proof.isascii() and hmac.compare_digest(proof, expected)
-    except (OSError, HTTPException, ValueError):
-        return False
+            if not isinstance(proof, str) or not proof.isascii():
+                return "invalid proof response"
+            return "verified" if hmac.compare_digest(proof, expected) else "proof mismatch"
+    except ConnectionRefusedError:
+        return "connection refused"
+    except TimeoutError:
+        return "HTTP probe timed out"
+    except (OSError, HTTPException):
+        return "HTTP transport error"
+    except ValueError:
+        return "invalid proof response"
     finally:
         connection.close()
 
 
-def wait_for_verified_service(port, key, deadline, backend):
+def wait_for_verified_service(port, key, deadline, backend, record_status):
     while time.monotonic() < deadline and backend.poll() is None:
-        if verify_service(port, key):
+        status = service_proof_status(port, key)
+        record_status(status)
+        if status == "verified":
             return time.monotonic() < deadline and backend.poll() is None
         time.sleep(0.15)
     return False
@@ -65,6 +75,7 @@ def run(launcher, smoke, Gtk, GLib, WebKit):
     finished = False
     ready = False
     checking = False
+    last_proof_status = "no completed probe"
     window = Gtk.Window(title="Overwatch")
     window.set_default_size(1180, 800)
     message = Gtk.Label(label="Starting the local workstation…")
@@ -88,6 +99,10 @@ def run(launcher, smoke, Gtk, GLib, WebKit):
             message.set_text(text)
             window.add(message)
             window.show_all()
+
+    def record_proof_status(value):
+        nonlocal last_proof_status
+        last_proof_status = value
 
     def checked(view, result, *_):
         nonlocal ready, checking, status
@@ -117,7 +132,7 @@ def run(launcher, smoke, Gtk, GLib, WebKit):
             return False
         now = time.monotonic()
         if view_deadline is None and now >= service_deadline:
-            fail(f"The local workstation did not verify its service within {STARTUP_PHASE_SECONDS} seconds. Check the private state directory.")
+            fail(f"The local workstation did not verify its service within {STARTUP_PHASE_SECONDS} seconds ({last_proof_status}).")
             return False
         if view_deadline is not None and not ready and now >= view_deadline:
             fail(f"The local service verified, but the embedded command center did not become ready within {STARTUP_PHASE_SECONDS} seconds.")
@@ -196,10 +211,10 @@ def run(launcher, smoke, Gtk, GLib, WebKit):
         checking = True
 
         def confirm():
-            if wait_for_verified_service(port, key, view_deadline, backend):
+            if wait_for_verified_service(port, key, view_deadline, backend, record_proof_status):
                 GLib.idle_add(inject, view)
             else:
-                GLib.idle_add(fail, "Could not verify the loaded dashboard.")
+                GLib.idle_add(fail, f"Could not verify the loaded dashboard ({last_proof_status}).")
 
         threading.Thread(target=confirm, daemon=True).start()
 
@@ -235,7 +250,7 @@ def run(launcher, smoke, Gtk, GLib, WebKit):
         return False
 
     def wait_for_service():
-        if wait_for_verified_service(port, key, service_deadline, backend):
+        if wait_for_verified_service(port, key, service_deadline, backend, record_proof_status):
             GLib.idle_add(open_view)
 
     def close():
