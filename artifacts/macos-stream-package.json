@@ -101,7 +101,7 @@
       "bytes": 24302299,
       "sha256": "07573916cecc7530ab866ce5b75c80400007eebaa79a4c590b0a7fcd5d32f271",
       "zip_integrity_verified": true,
-      "storage": "Local RAM-backed staging"
+      "storage": "Verified persistent host copy. The local export directory is recorded in .build/current-release-evidence-export."
     },
     "bundle_signature": "Ad hoc signature passed deep, strict verification",
     "verified": [

@@ -86,6 +86,10 @@
       "scoped_router_integration": "passed",
       "transport_failure_after_disable": "reported interruption",
       "remaining": "Full Eval qualification after the timed-out checks."
+    },
+    "persistent_evidence_export": {
+      "manifest_verified_after_copy": true,
+      "verified_artifact_count": 8
     }
   }
 }
