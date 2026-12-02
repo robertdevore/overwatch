@@ -20,7 +20,7 @@ from src.alerts import alert_list, update_alert_scoped, alert_history
 from src.alert_webhook import webhook_settings, enable_webhook, disable_webhook
 from src.correlation import valid_source
 from src.workstation_health import module_list
-from src.service import configure_module, configure_module_intelligence, register_asset, observation_page, finding_page, history_filter, rollup_span, archived_measurements, configure_module_identity_policy
+from src.service import configure_module, configure_module_intelligence, register_asset, observation_page, serialized_finding_page, history_filter, rollup_span, archived_measurements, configure_module_identity_policy
 from src.reviews import add_review, review_entries
 from src.replay import replay_finding, replay_finding_with_samples
 from src.timeline import timeline
@@ -106,11 +106,17 @@ func header(req, name) {
     return value
 }
 
+func safety_headers() {
+    return {
+        "X-Content-Type-Options":"nosniff",
+        "Cache-Control":"no-store",
+        "Referrer-Policy":"no-referrer",
+        "Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'; base-uri 'none'; connect-src 'self'; style-src 'self'; script-src 'self'"
+    }
+}
+
 func safe_response(response) {
-    response := set_header(response, "X-Content-Type-Options", "nosniff")
-    response := set_header(response, "Cache-Control", "no-store")
-    response := set_header(response, "Referrer-Policy", "no-referrer")
-    return set_header(response, "Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; connect-src 'self'; style-src 'self'; script-src 'self'")
+    return set_headers(response,safety_headers())
 }
 
 func respond(status, body) {
@@ -849,7 +855,13 @@ server := server.route("GET", "/api/v1/findings", func(req) {
     if len(filter) == 0 {
         return respond(400, {"error":"Invalid findings query"})
     }
-    return deliver(finding_page(db, source_for(req), filter))
+    rows := serialized_finding_page(db,source_for(req),filter)
+    if failed(rows) || len(rows)!=1 {
+        return respond(503,{"error":"Storage unavailable"})
+    }
+    headers := safety_headers()
+    headers["Content-Type"] = "application/json"
+    return set_headers(http_response(200,rows[0]["payload"]),headers)
 })
 server := server.route("GET", "/api/v1/timeline", func(req) {
     if !authorized(req) {

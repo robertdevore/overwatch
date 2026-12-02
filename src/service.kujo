@@ -76,7 +76,7 @@ export func observation_page(db, source, filter) {
     return db_query(db, sql + order, [source,filter["module"],filter["module"],filter["sensor"],filter["sensor"],filter["subject"],filter["subject"],filter["metric"],filter["metric"],filter["digest"],filter["digest"],filter["since"],filter["until"],filter["until"],filter["after"]])
 }
 
-export func finding_page(db, source, filter) {
+func find_page(db, source, filter, serialized) {
     projection := "COALESCE((SELECT r.value FROM finding_reviews r WHERE r.finding_id=f.id AND r.action='state' AND r.recorded_at<=? ORDER BY r.recorded_at DESC,r.seq DESC LIMIT 1),'open') AS state,EXISTS(SELECT 1 FROM finding_reviews future WHERE future.finding_id=f.id AND future.recorded_at>?) AS later_review"
     sql := "SELECT f.id,f.title,f.severity,f.confidence,f.method,f.evidence," + projection + ",o.digest,o.module,o.sensor,o.subject,o.metric,o.ts,o.ingested,o.source FROM findings f JOIN observations o ON o.seq=f.id WHERE o.source=? AND (?='' OR o.module=? OR (? AND o.module='bluetooth')) AND (?='' OR o.sensor=?) AND (?='' OR o.subject=?) AND (?='' OR f.severity=?) AND (?='' OR f.confidence=?) AND o.ts BETWEEN ? AND ? AND (o.source='synthetic' OR CAST(o.ingested AS INTEGER)<=?) AND f.id>?"
     order := " ORDER BY f.id LIMIT 250"
@@ -85,7 +85,23 @@ export func finding_page(db, source, filter) {
         sql = "SELECT * FROM (" + sql + order + ") ORDER BY id"
         order = ""
     }
-    return db_query(db, sql + order, [filter["until"],filter["until"],source,filter["module"],filter["module"],filter["wireless"],filter["sensor"],filter["sensor"],filter["subject"],filter["subject"],filter["severity"],filter["severity"],filter["confidence"],filter["confidence"],filter["since"],filter["until"],filter["until"],filter["after"]])
+    sql = sql + order
+    if serialized {
+        # Encode the bounded page before transferring evidence strings through Kujo.
+        sql = "SELECT json_group_array(json_object(" +
+            "'id',id,'title',title,'severity',severity,'confidence',confidence,'method',method,'evidence',evidence," +
+            "'state',state,'later_review',later_review,'digest',digest,'module',module,'sensor',sensor,'subject',subject," +
+            "'metric',metric,'ts',ts,'ingested',ingested,'source',source)) AS payload FROM (" + sql + ")"
+    }
+    return db_query(db, sql, [filter["until"],filter["until"],source,filter["module"],filter["module"],filter["wireless"],filter["sensor"],filter["sensor"],filter["subject"],filter["subject"],filter["severity"],filter["severity"],filter["confidence"],filter["confidence"],filter["since"],filter["until"],filter["until"],filter["after"]])
+}
+
+export func finding_page(db, source, filter) {
+    return find_page(db,source,filter,false)
+}
+
+export func serialized_finding_page(db, source, filter) {
+    return find_page(db,source,filter,true)
 }
 
 export func history_filter(module, after, until, latest) {
