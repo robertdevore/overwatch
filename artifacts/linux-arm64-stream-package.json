@@ -150,6 +150,17 @@
           "Physical ARM64 qualification"
         ]
       }
+    },
+    "fresh_archived_package_check": {
+      "archive_sha256": "d2a275773a22ca4e5461cac48fcf8926612bc5b66f949e44d264b55261cbb5d1",
+      "capability_result": {
+        "platform": "linux",
+        "architecture": "arm64",
+        "native_adapter": "ready",
+        "elapsed_seconds": 48
+      },
+      "environment": "Fresh full-system Debian ARM64 QEMU guest booted from the original cloud image size.",
+      "scope": "The packaged capability command passed with a 90-second test harness bound. Headless installer and WebKitGTK suites remain in progress."
     }
   }
 }
