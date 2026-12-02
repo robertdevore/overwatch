@@ -1029,5 +1029,125 @@
       "job_unloaded": true,
       "progress_preserved": true
     }
+  },
+  "native_endurance_one_shot": {
+    "date": "2026-12-02",
+    "launcher_commit": "d3653052aa2aeac05cd19679915e2764c70a984d",
+    "failure_fixture": {
+      "original_exit_status": 23,
+      "original_result_retained": true,
+      "launch_attempts": 1,
+      "rechecked_seconds_after_exit": 12
+    },
+    "native_smoke": {
+      "duration_seconds": 90.142,
+      "dashboard_startup_ms": 2096.355,
+      "interval_seconds": 15,
+      "dashboard_request_interval_seconds": 5,
+      "request_latency": {
+        "modules": {
+          "requests": 18,
+          "median_ms": 15.032,
+          "p95_ms": 148.855,
+          "max_ms": 148.855
+        },
+        "diagnostics": {
+          "requests": 18,
+          "median_ms": 36.309,
+          "p95_ms": 97.799,
+          "max_ms": 97.799
+        },
+        "local_history": {
+          "requests": 18,
+          "median_ms": 33.74,
+          "p95_ms": 191.211,
+          "max_ms": 191.211
+        },
+        "local_findings": {
+          "requests": 18,
+          "median_ms": 34.126,
+          "p95_ms": 200.65,
+          "max_ms": 200.65
+        },
+        "sensor_history": {
+          "requests": 18,
+          "median_ms": 31.207,
+          "p95_ms": 150.343,
+          "max_ms": 150.343
+        },
+        "event_page": {
+          "requests": 18,
+          "median_ms": 36.737,
+          "p95_ms": 254.247,
+          "max_ms": 254.247
+        }
+      },
+      "observation_counts": [
+        {
+          "source": "local",
+          "module": "bluetooth",
+          "count": 6,
+          "span_seconds": 79
+        },
+        {
+          "source": "local",
+          "module": "network",
+          "count": 16,
+          "span_seconds": 84
+        },
+        {
+          "source": "local",
+          "module": "wifi",
+          "count": 48,
+          "span_seconds": 83
+        },
+        {
+          "source": "sensor",
+          "module": "network",
+          "count": 6,
+          "span_seconds": 78
+        }
+      ],
+      "module_health": {
+        "bluetooth": "ready",
+        "network": "ready",
+        "radio": "idle",
+        "wifi": "ready"
+      },
+      "workflows": {
+        "mixed-report": [
+          "completed"
+        ],
+        "mixed-verify": [
+          "completed"
+        ],
+        "mixed-backup": [
+          "completed"
+        ]
+      },
+      "hourly_archived_observations": 0,
+      "retained_bluetooth_startup_recoveries": 1,
+      "resource_samples": 2,
+      "collector_cpu_intervals": 1,
+      "collector_cpu_mean_percent_of_core": 1.359963952684219,
+      "collector_cpu_peak_percent_of_core": 1.359963952684219,
+      "collector_peak_resident_bytes": 29077504,
+      "initial_sqlite_bytes": 438272,
+      "final_sqlite_bytes": 503808,
+      "peak_observed_sqlite_bytes": 438272,
+      "peak_observed_wal_bytes": 1417312,
+      "verified_restored_observations": 76,
+      "warning_codes": [],
+      "shutdown_seconds": 4.704,
+      "exit_status": 0
+    },
+    "extended_trial": {
+      "source_commit": "d3653052aa2aeac05cd19679915e2764c70a984d",
+      "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+      "adapter_sha256": "7cd90d295d26b48de1dce52063ff5bd9d8f92081d7e8c9d9b90ab12b61ccab04",
+      "target_seconds": 172800,
+      "status_at_receipt": "running",
+      "launch_attempts": 1
+    }
   }
 }
