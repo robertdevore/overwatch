@@ -133,7 +133,23 @@
         "Runtime SHA-256 verified on the block device",
         "Shell syntax check for the qualifier"
       ],
-      "qualification_status": "Guest restarted. Installed headless and WebKitGTK results remain pending."
+      "qualification_status": "Archive built and exported. The fresh installer reached the installed capabilities probe, which exceeded its 15-second test deadline under full-system QEMU.",
+      "archive": {
+        "name": "Overwatch-linux-arm64-stream-f939bb9.tar.gz",
+        "bytes": 10781979,
+        "sha256": "d2a275773a22ca4e5461cac48fcf8926612bc5b66f949e44d264b55261cbb5d1",
+        "host_gzip_and_sha256_verified": true,
+        "guest_extracted_installer_manifest_verified": true
+      },
+      "terminal": {
+        "stage": "installer-and-events",
+        "exit_code": 1,
+        "remaining": [
+          "Complete headless installer and event tests",
+          "WebKitGTK and desktop menu",
+          "Physical ARM64 qualification"
+        ]
+      }
     }
   }
 }
