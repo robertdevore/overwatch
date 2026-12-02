@@ -8,6 +8,10 @@ export func correlation_policies(db) {
     return db_query(db,"SELECT s.source,COALESCE(p.window_seconds,120) AS window_seconds FROM (SELECT 'local' AS source UNION ALL SELECT 'synthetic' UNION ALL SELECT 'sensor' UNION ALL SELECT 'router') s LEFT JOIN correlation_policy p ON p.source=s.source",[])
 }
 
+export func correlation_window(db,source) {
+    return db_query(db,"SELECT COALESCE((SELECT window_seconds FROM correlation_policy WHERE source=?),120) AS seconds",[source])
+}
+
 export func configure_correlation(db,source,seconds) {
     if !valid_source(source) || type(seconds)!="int" || seconds<15 || seconds>900 {
         return "invalid"
@@ -65,7 +69,7 @@ func recurring_pair(db,record,peer,seconds) {
 const neighborhood = "WITH neighborhood(subject,kind,upstream,weight) AS (SELECT subject,CASE WHEN EXISTS(SELECT 1 FROM assets WHERE id=subject AND authorization!='revoked') THEN 'authorized-asset' ELSE 'same-subject' END,NULL,2 FROM (SELECT ? AS subject) UNION ALL SELECT upstream,'direct-dependency',upstream,4 FROM asset_dependencies WHERE dependent=? UNION ALL SELECT b.dependent,'shared-upstream',a.upstream,3 FROM asset_dependencies a JOIN asset_dependencies b ON b.upstream=a.upstream WHERE a.dependent=? AND b.dependent!=a.dependent), candidates AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY subject ORDER BY weight DESC,upstream) AS preference FROM neighborhood) "
 
 export func correlate(db,record,seq,delta) {
-    policy := db_query(db,"SELECT COALESCE((SELECT window_seconds FROM correlation_policy WHERE source=?),120) AS seconds",[record["source"]])
+    policy := correlation_window(db,record["source"])
     if failed(policy) {
         return policy
     }

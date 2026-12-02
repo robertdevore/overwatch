@@ -548,6 +548,19 @@ def main():
         assert (series["first_active_bins"], series["last_active_bins"], series["sustained_active_bins"]) == (6, 16, 12)
         assert (series["bins_became_active"], series["bins_became_inactive"]) == (11, 1)
         assert series["first_evidence_digest"] == series["last_evidence_digest"] == spectrum["peak_evidence_digest"]
+        assert "network_context" not in spectrum
+        radio_window = (APP, "brief", "radio", "synthetic", "1780000000", "1780000391")
+        context = json.loads(run(env, *radio_window))["operational_records"][0]["network_context"]
+        link, = context["findings"]
+        assert context["anchor_ts"] == 1780000390 and context["source"] == "synthetic"
+        assert (link["metric"], link["observed_at"], link["seconds_before_frame"]) == ("latency", 1780000360, 30)
+        assert "authorized_asset_id" not in link
+        policies = json.loads(run(env, APP, "correlation-policy"))
+        previous_window = next(row["window_seconds"] for row in policies if row["source"] == "synthetic")
+        run(env, APP, "correlation-policy", "synthetic", "15")
+        narrowed = json.loads(run(env, *radio_window))["operational_records"][0]["network_context"]
+        assert narrowed["window_seconds"] == 15 and narrowed["findings"] == []
+        run(env, APP, "correlation-policy", "synthetic", str(previous_window))
         bundle_file = root / "report.json"
         bundle_file.write_text(run(env, APP, "brief", "evidence", "synthetic", "1780000000", "1780000700", "bundle"))
         assert json.loads(run(env, APP, "brief-verify", bundle_file))["verified"]

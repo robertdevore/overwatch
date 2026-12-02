@@ -1,5 +1,6 @@
 """Qualify paced receiver history with a simulated device."""
 from contextlib import closing, contextmanager
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -46,6 +47,61 @@ def recording(env):
                     if worker.poll() is None:
                         worker.terminate()
                         worker.wait(timeout=10)
+
+
+def verify_network_context(root, state, env, base, key, recent, history):
+    anchor = recent[-1]
+    run(env, APP, "module", "network", "enable", "15")
+    run(env, APP, "threshold-add", "local", "network", "local", "workstation",
+        "interfaces_up", "count", "above", "5", "4", "2")
+    run(env, APP, "threshold-add", "synthetic", "network", "local", "fixture-gateway",
+        "latency", "ms", "above", "80", "70", "2")
+    fixture = root / "network-context.kujo"
+    fixture.write_text(f"""
+from src.observations import ingest
+from src.store import connection
+db := connection()
+row := {{"module":"network","subject":"workstation","metric":"interfaces_up","unit":"count",
+         "ts":{anchor - 3},"value":9,"quality":"good"}}
+local_result := ingest(db,row,"local")
+assert(local_result=="stored","seed local Network finding: "+local_result)
+synthetic := {{"module":"network","subject":"fixture-gateway","metric":"latency","unit":"ms",
+               "ts":{anchor - 1},"value":100,"quality":"good"}}
+assert(ingest(db,synthetic,"synthetic")=="stored","seed near synthetic finding")
+""")
+    run(dict(env, KUJO_MODULE_PATH=str(ROOT)), "kujo", "run", fixture)
+    observation, = expect(base, "/api/v1/observations?source=local&module=network", 200, key)
+    assert len(expect(base, "/api/v1/findings?source=synthetic&module=network", 200, key)) == 1
+    run(env, APP, "register", "rf-fixture-computer", "Private fixture label", "computer", "radio-lab")
+    run(env, APP, "asset-evidence", "rf-fixture-computer", "link", observation["digest"], "Receiver report fixture")
+    latest = json.loads(history["captures"][-1]["capture_json"])
+    latest["frame"]["bins"][0] = -70
+    payload = json.dumps(latest, separators=(",", ":"))
+    digest = hashlib.sha256(payload.encode()).hexdigest()
+    with sqlite3.connect(state / "radio-history.sqlite") as database:
+        database.execute("UPDATE radio_frames SET capture_json=?,sha256=? WHERE captured_at=?", (payload, digest, anchor))
+    # Report cutoffs are exclusive and the API rejects future timestamps.
+    time.sleep(1.05)
+    scope = f"/api/v1/reports?kind=radio&source=local&since={recent[0]}"
+    initial_route = scope + f"&until={int(time.time())}"
+    report, = expect(base, initial_route, 200, key)["operational_records"]
+    expected = {"finding_id": observation["seq"], "observation_digest": observation["digest"],
+                "metric": "interfaces_up", "observed_at": anchor - 3, "seconds_before_frame": 3,
+                "authorized_asset_id": "rf-fixture-computer"}
+    assert report["last_evidence_digest"] == digest
+    assert report["network_context"] == {"status": "evaluated", "method": "preceding-network-findings-v1",
+                                         "source": "local", "anchor_ts": anchor,
+                                         "window_seconds": 120, "findings": [expected]}
+    run(env, APP, "finding", str(observation["seq"]), "dismissed")
+    time.sleep(1.05)
+    dismissed, = expect(base, scope + f"&until={int(time.time())}", 200, key)["operational_records"]
+    assert dismissed["network_context"]["findings"] == []
+    historical, = expect(base, initial_route, 200, key)["operational_records"]
+    assert historical["network_context"]["findings"] == [expected]
+    with sqlite3.connect(state / "overwatch.sqlite") as database:
+        database.execute("UPDATE observations SET payload=payload||' ' WHERE seq=?", (observation["seq"],))
+    report, = expect(base, initial_route, 200, key)["operational_records"]
+    assert report["network_context"]["findings"] == []
 
 
 def verify(root):
@@ -134,6 +190,7 @@ def verify(root):
             assert expect(base, monitor_path, 200, key) == dict(failed, status="recording")
             with sqlite3.connect(state / "radio-history.sqlite") as database:
                 database.execute("DELETE FROM radio_recording WHERE token='replacement'")
+            verify_network_context(root, state, env, base, key, recent, history)
             assert json.loads(run(env, APP, "radio-monitor-clear"))["status"] == "cleared"
             assert expect(base, path, 200, key)["captures"] == []
             assert expect(base, briefing + f"&until={recent[1]+1}", 200, key)["operational_records"] == []
