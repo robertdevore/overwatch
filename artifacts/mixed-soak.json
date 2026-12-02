@@ -2295,5 +2295,31 @@
       "event_client_fixture": "passed",
       "browser_event_source_switch": "held the observations reply and verified new event feed began only after render"
     }
+  },
+  "current_endurance_first_hour": {
+    "source_commit": "5a296e59a1be44d3b6db060d32c319baf203a11b",
+    "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "adapter_sha256": "34a42a560068370dfb98b60b0ca6a0293f51da76f846ef9be6fc6fa4264744f9",
+    "planned_seconds": 172800,
+    "checkpoint": {
+      "latest_observation_age_seconds": {
+        "local/bluetooth": 1.71,
+        "local/network": 10.71,
+        "local/wifi": 10.71,
+        "sensor/network": 12.71
+      },
+      "hourly_archived_observations": 0,
+      "retained_bluetooth_startup_recoveries": 0,
+      "workflow_completions": {
+        "mixed-report": 12,
+        "mixed-verify": 12,
+        "mixed-backup": 1
+      },
+      "elapsed_seconds": 3600.36,
+      "sqlite_bytes": 3969024,
+      "work_volume_free_bytes": 511639552,
+      "warning_codes": []
+    },
+    "status_at_retrieval": "running"
   }
 }
