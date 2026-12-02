@@ -92,6 +92,8 @@ Use `python3 tests/desktop.py --stream-hidden` in a locked desktop session to ve
 
 On Intel, a locked-session regression exited cleanly in 18.07 seconds including setup. The smoke process itself took 13.96 seconds and recorded a clean collector stop. The same rebuilt host passed ordinary WebKit replay and fresh-state Launch Services. A visible-window delivery check remains open for this build. [Hidden-window regression receipt](../artifacts/macos-stream-package.json)
 
+The Intel archive built from `2f3fb85` includes the desktop smoke cleanup and the updated observations API. The extracted, ad-hoc signed bundle passed installation, upgrade, rollback, Launch Services, WebKit replay, the Chromium demonstration and persistent event delivery through the bundled CLI. Both direct and Launch Services WebKit streaming attempts reported a hidden page. A diagnostic-only build reported an on-console session and an ordered window with no visible occlusion region. Visible-window streaming remains open for this archive. [Integrated Intel package receipt](../artifacts/macos-stream-package.json)
+
 To qualify streaming on the hosted Apple Silicon runner, choose **Run workflow** in **Apple Silicon desktop qualification** and enable **stream**. That mode builds the pinned Kujo source with the locked dependencies and requires persistent event delivery in the API and in the installed WebKit app. A successful run produces `Overwatch-macos-arm64-stream.zip`.
 
 After the native window unlocks, focus starts at the command center’s destination selector. The skip link moves focus to the observation filters. These focus targets work in the macOS WebKit and Windows WebView2 previews. [Desktop focus verification](verification.md#native-desktop-focus-checkpoint)

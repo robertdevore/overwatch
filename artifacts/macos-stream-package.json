@@ -427,5 +427,51 @@
       "all_passed": true
     },
     "visible_stream": "open"
+  },
+  "integrated_intel_candidate": {
+    "date": "2026-12-02",
+    "application_commit": "2f3fb85b27cd3073dbd1bfe31289032a89063ea4",
+    "platform": "Intel macOS 26.6.2 (25G83)",
+    "archive": {
+      "file": "Overwatch-macos-x86_64-stream-2f3fb85.zip",
+      "sha256": "730e8cbd72fa5ed3d18efa477fec16424fd6470fbdbd3eea4881b7286eb99941",
+      "bytes": 24326600,
+      "signing": "local ad hoc",
+      "storage": "persistent local filesystem"
+    },
+    "desktop_host_sha256": "2e8e98455bcd8f049818fa8f5b4858ea333b7e11d81eed3f54b5df52b5fc83e6",
+    "bundled_runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "bundled_adapter_sha256": "b0720aa7d3d1a2268effe340cc8c19482e08bd5c500f0be45ffbbda87985f479",
+    "matched_files_and_modes": 114,
+    "verified": [
+      "ZIP integrity and strict signature verification after extraction",
+      "Install, upgrade, rollback, Launch Services and embedded WebKit replay",
+      "Bundled CLI Chromium demonstration",
+      "Bundled CLI live event capacity and cursor resumption",
+      "Exact comparison of packaged observations, module and workflow entry points"
+    ],
+    "webkit_stream": {
+      "direct_installed": "hidden page; smoke exited",
+      "launch_services_extracted": "hidden page; smoke exited",
+      "diagnostic_only": {
+        "on_console": true,
+        "lock_marker": "absent",
+        "application_active": false,
+        "window_ordered": true,
+        "window_occlusion_visible": false,
+        "web_view_hidden": false,
+        "display_count": 1
+      },
+      "diagnostic_experiments": [
+        "orderFrontRegardless and move to active Space still reported hidden",
+        "regular activation policy and activate still reported hidden"
+      ],
+      "qualification": "open"
+    },
+    "open": [
+      "Visible-window WebKit streaming",
+      "Packaged Bluetooth device and permission qualification",
+      "Developer ID and notarization"
+    ]
   }
 }
