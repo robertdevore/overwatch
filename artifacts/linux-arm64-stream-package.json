@@ -160,7 +160,17 @@
         "elapsed_seconds": 48
       },
       "environment": "Fresh full-system Debian ARM64 QEMU guest booted from the original cloud image size.",
-      "scope": "The packaged capability command passed with a 90-second test harness bound. Headless installer and WebKitGTK suites remain in progress."
+      "scope": "The packaged capability command passed with a 90-second test harness bound.",
+      "installer_event_result": {
+        "stage": "installer-and-events",
+        "exit_code": 1,
+        "failure": "After the installer reached the authenticated stream, the test assumed the next page after a write contained two frames and received one.",
+        "test_followup": "e9f74f5 skips only unchanged idle checkpoints before checking the change and subsequent checkpoint. Repeated idle checkpoints were exercised with fixtures and a delayed live write on Intel.",
+        "remaining": [
+          "Repeat the installed ARM64 persistent stream test",
+          "Complete the headless and WebKitGTK checks"
+        ]
+      }
     }
   }
 }
