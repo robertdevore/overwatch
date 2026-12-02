@@ -36,6 +36,21 @@ function showError(message = "") {
   byId("error").hidden = !message;
 }
 
+function waitForRetry(milliseconds, signal) {
+  signal.throwIfAborted();
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", cancel);
+      resolve();
+    }, milliseconds);
+    function cancel() {
+      clearTimeout(timer);
+      reject(signal.reason);
+    }
+    signal.addEventListener("abort", cancel, { once: true });
+  });
+}
+
 async function api(path, data, pendingRefresh) {
   const headers = { "X-Overwatch-Key": key };
   const deadline = AbortSignal.timeout(8000);
@@ -49,7 +64,13 @@ async function api(path, data, pendingRefresh) {
   }
   const url = "/api/v1/" + path;
   let response = await fetch(url, options);
-  if (!data && response.status === 408 && !signal.aborted && key === headers["X-Overwatch-Key"]) {
+  // The runtime sends Retry-After when its bounded HTTP worker pool is full.
+  const retryAfter = response.status === 503 ? response.headers.get("Retry-After") : null;
+  const retryDelay = /^[1-7]$/.test(retryAfter) ? Number(retryAfter) * 1000 : null;
+  if (!data && (response.status === 408 || retryDelay !== null) && !signal.aborted && key === headers["X-Overwatch-Key"]) {
+    await response.body?.cancel();
+    if (retryDelay !== null) await waitForRetry(retryDelay, signal);
+    if (key !== headers["X-Overwatch-Key"]) throw new DOMException("Dashboard session changed", "AbortError");
     response = await fetch(url, options);
   }
   if (!response.ok) {

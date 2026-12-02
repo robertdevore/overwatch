@@ -341,23 +341,27 @@ dashboard: try {
     console.log("Chromium downloaded manual and saved PackWrite reports with matching saved evidence");
     break dashboard;
   }
-  if (dashboardMode === "radio-refresh" || dashboardMode === "radio-retry") {
-    const injectTimeout = dashboardMode === "radio-retry";
+  if (["radio-refresh", "radio-retry", "radio-overload-retry"].includes(dashboardMode)) {
+    const retryStatus = { "radio-retry": 408, "radio-overload-retry": 503 }[dashboardMode] ?? 0;
     await evaluate(`{
       // Pause event-driven refreshes so the replay fetch has one caller.
-      if (${injectTimeout}) {
+      if (${retryStatus}) {
         Object.defineProperty(document, "hidden", { configurable: true, value: true });
         document.dispatchEvent(new Event("visibilitychange"));
       }
       const fetchOriginal = window.fetch;
       window.fetch = (input, options) => {
         const url = new URL(input, location.href);
-        if (${injectTimeout} && url.pathname === "/api/v1/radio/replay") {
+        if (${retryStatus} && url.pathname === "/api/v1/radio/replay") {
           window.radioReplayAttempts = (window.radioReplayAttempts ?? 0) + 1;
           if (window.radioReplayAttempts === 1) {
             window.radioReplaySignal = options.signal;
-            return Promise.resolve(new Response(null, { status: 408 }));
+            window.radioReplayFirstAttempt = performance.now();
+            return Promise.resolve(new Response(null, {
+              status: ${retryStatus}, headers: ${retryStatus} === 503 ? { "Retry-After": "1" } : {},
+            }));
           }
+          window.radioReplayRetryDelay = performance.now() - window.radioReplayFirstAttempt;
           window.radioReplayReusedDeadline = window.radioReplaySignal === options.signal;
         }
         if (url.pathname !== "/api/v1/observations" || !url.searchParams.has("until")) {
@@ -385,13 +389,14 @@ dashboard: try {
       throw new Error(`Radio transition failed: ${JSON.stringify(view)}`, { cause: error });
     }
     assert.equal(await evaluate('document.getElementById("radio-title").textContent'), "Synthetic spectrum replay");
-    if (injectTimeout) {
+    if (retryStatus) {
       assert.equal(await evaluate("window.radioReplayAttempts"), 2);
       assert.equal(await evaluate("window.radioReplayReusedDeadline"), true);
     }
+    if (retryStatus === 503) assert.ok(await evaluate("window.radioReplayRetryDelay >= 1000"));
     assert.equal(await evaluate('document.getElementById("error").hidden'), true);
     assert.deepEqual(faults, []);
-    console.log(injectTimeout ? "Chromium retried the Radio replay GET once after HTTP 408" :
+    console.log(retryStatus ? `Chromium retried the Radio replay GET once after HTTP ${retryStatus}` :
       "Chromium canceled a stale historical read and rendered the Radio view");
     break dashboard;
   }

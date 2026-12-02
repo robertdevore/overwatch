@@ -1155,6 +1155,8 @@ def main():
                         wait_until(lambda: len(retained_frames(state)) == 2, timeout=25)
                     record_progress(progress, "browser-radio-refresh", started_at)
                     print(run(env, "node", "tests/browser.mjs", base, str(key_file), "radio-refresh", timeout=30).strip())
+                    record_progress(progress, "browser-radio-overload-retry", started_at)
+                    print(run(env, "node", "tests/browser.mjs", base, str(key_file), "radio-overload-retry", timeout=30).strip())
                     record_progress(progress, "browser-report-downloads", started_at)
                     print(run(env, "node", "tests/browser.mjs", base, str(key_file), "packwrite", timeout=30).strip())
                     record_progress(progress, "browser-full-flow", started_at)
