@@ -146,6 +146,46 @@ dashboard: try {
     console.log("Chromium dashboard refreshed on an open event stream");
     break dashboard;
   }
+  if (dashboardMode === "packwrite") {
+    async function download(format, folder) {
+      const path = join(directory, folder);
+      await call("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: path });
+      await evaluate(`document.getElementById("report-format").value = ${JSON.stringify(format)}; document.getElementById("export-report").click()`);
+      const contents = await until(async () => {
+        try {
+          return await readFile(join(path, `overwatch-${format}.json`), "utf8");
+        } catch (error) {
+          if (error.code !== "ENOENT") throw error;
+          return null;
+        }
+      });
+      return JSON.parse(contents);
+    }
+
+    await evaluate('const source = document.getElementById("source"); source.value = "synthetic"; source.dispatchEvent(new Event("change"))');
+    await until(() => evaluate('document.getElementById("source-status").textContent === "Synthetic replay"'));
+    await evaluate('document.querySelector("#report-tools summary").click()');
+    await until(() => evaluate('document.getElementById("report-type").options.length === 12'));
+    await evaluate('document.getElementById("report-type").value = "daily"; document.getElementById("generate-report").requestSubmit()');
+    await until(() => evaluate('document.getElementById("report-preview").textContent.includes("36 measurements")'));
+    const manual = await download("packwrite", "manual");
+    assert.equal(manual.files.length, 8);
+    assert.match(manual.files.find(file => file.path === "agent/MASTER.md").content, /- Source synthetic/);
+
+    await until(() => evaluate('!!document.querySelector("#job-list [data-workflow=fixture-brief] summary")'));
+    await evaluate('document.querySelector("#job-list [data-workflow=fixture-brief] summary").click()');
+    await until(() => evaluate('!!document.querySelector("#job-list [data-workflow=fixture-brief] [data-run-status=completed] button")'));
+    await evaluate('document.querySelector("#job-list [data-workflow=fixture-brief] [data-run-status=completed] button").click()');
+    await until(() => evaluate('document.getElementById("report-status").textContent.includes("fixture-brief")'));
+    const bundle = await download("bundle", "saved");
+    const saved = await download("packwrite", "saved");
+    assert.equal(saved.files.length, 8);
+    assert.match(saved.files.find(file => file.path === "agent/MASTER.md").content,
+      new RegExp(`- Report SHA-256 ${bundle.digest}\n`));
+    assert.deepEqual(faults, []);
+    console.log("Chromium downloaded manual and saved PackWrite reports with matching saved evidence");
+    break dashboard;
+  }
   if (dashboardMode === "radio-refresh") {
     await evaluate(`{
       const fetchOriginal = window.fetch;

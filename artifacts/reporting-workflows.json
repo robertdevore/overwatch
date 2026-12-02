@@ -25,5 +25,18 @@
     "failed": 0,
     "verdict": "pass"
   },
-  "runledger": "2026-11-30-codex-overwatch-reporting-and-local-workflow-qualification-001"
+  "runledger": "2026-11-30-codex-overwatch-reporting-and-local-workflow-qualification-001",
+  "packwrite_browser_downloads": {
+    "date_utc": "2026-12-02",
+    "application_commit": "bfefcc116510ab3fb67465ffc6d8b4ddeca3718c",
+    "browser_harness_sha256": "ab0ed535e8d67d16a6fb8841fedadaacef77fb19acf9987d8d83d467a12ec3d7",
+    "chromium": "158.0.8127.38",
+    "qualification_host": "Intel macOS 26.6.2",
+    "verdict": "pass",
+    "checks": [
+      "Browser downloaded a manual synthetic report manifest with eight files",
+      "Browser downloaded a completed report manifest and evidence bundle",
+      "Saved manifest report digest matched its evidence bundle"
+    ]
+  }
 }

@@ -53,7 +53,7 @@ PACKWRITE_FAKE_RESPONSE_FILE="$PWD/review-manifest.json" packwrite init brief.md
 packwrite validate --config packwrite.toml --output agent
 ```
 
-The dashboard also offers the manifest as a download. Exporting or validating it makes no model requests.
+The dashboard also offers the manifest as a download. Exporting or validating it makes no model requests. The Chromium check downloaded both a manual manifest and a completed report manifest, then compared the saved manifest digest with its evidence bundle. [Browser download verification](../artifacts/reporting-workflows.json)
 
 ## Schedule a workflow
 
