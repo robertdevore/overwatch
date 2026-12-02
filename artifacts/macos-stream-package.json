@@ -277,5 +277,26 @@
       "Developer ID signing and notarization"
     ],
     "archive_storage": "Local RAM volume for qualification"
+  },
+  "packaged_reporting_preview": {
+    "date": "2026-12-02",
+    "application_commit": "d8773fe25e461cba546088e8f2f39a2810a73053",
+    "platform": "Intel macOS 26.6.2 (25G83)",
+    "archive": {
+      "file": "Overwatch-macos-x86_64-stream-d8773fe.zip",
+      "bytes": 24317315,
+      "sha256": "e58c44b16c698fde1f7d61a463142f18e0e1a7ea0958f773e45b867eaa373485",
+      "signing": "local ad hoc"
+    },
+    "bundled_runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "bundled_adapter_sha256": "6af735dd249421045c27d3efed786845b05ab888c814781881dad2aa80aad768",
+    "verified": [
+      "ZIP integrity, bundle file comparison and deep strict signature verification after extraction",
+      "Extracted bundle installation, upgrade, rollback, embedded WebKit replay and fresh-state Launch Services",
+      "Extracted bundle CLI authenticated persistent event delivery, request capacity reservation and cursor resumption",
+      "Packaged isolated demo in Chromium and authenticated read-only verification of all 18 synthetic spectrum frames in the live preview"
+    ],
+    "webkit_stream_retest": "The workstation did not present a visible WebKit window for the stream check. The retry and the subsequent replay-only pass used the extracted archive.",
+    "archive_storage": "Local RAM volume for qualification"
   }
 }

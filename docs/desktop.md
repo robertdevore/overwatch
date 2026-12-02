@@ -80,6 +80,8 @@ Run `python3 tests/desktop.py` after building. It verifies the code seal, uses t
 
 Add `--launch-services` to open the app bundle through macOS Launch Services for the fresh-state check. The test verifies that the embedded page renders and that the private service removes its temporary key on shutdown. Collector permission prompts require a separate hardware check.
 
+The Intel archive built from `d8773fe` passed install, upgrade, rollback, WebKit replay and Launch Services on extraction. The embedded stream retest did not receive a visible window. The bundled CLI passed authenticated persistent delivery separately, and the packaged demonstration rendered in Chromium. [Packaged reporting preview receipt](../artifacts/macos-stream-package.json)
+
 To qualify streaming on the hosted Apple Silicon runner, choose **Run workflow** in **Apple Silicon desktop qualification** and enable **stream**. That mode builds the pinned Kujo source with the locked dependencies and requires persistent event delivery in the API and in the installed WebKit app. A successful run produces `Overwatch-macos-arm64-stream.zip`.
 
 After the native window unlocks, focus starts at the command center’s destination selector. The skip link moves focus to the observation filters. These focus targets work in the macOS WebKit and Windows WebView2 previews. [Desktop focus verification](verification.md#native-desktop-focus-checkpoint)
