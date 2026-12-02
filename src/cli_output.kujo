@@ -1,0 +1,20 @@
+from src.store import failed
+
+export func abort(message) {
+    print(to_json({"error": message}))
+    exit(1)
+}
+
+export func output(result) {
+    if failed(result) {
+        abort("Storage operation failed")
+    }
+    print(to_json(result))
+}
+
+export func mutation(status, success) {
+    if status != success {
+        abort(status)
+    }
+    output({"status": status})
+}

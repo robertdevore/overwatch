@@ -576,4 +576,9 @@ case "${1:-}:$#" in
         exec kujo run --untrusted --allow-clock --allow-env-read --allow-database --allow-fs-read src/workstation_storage.kujo -- "$@"
         ;;
 esac
+case "${1:-}" in
+    module|module-intelligence|module-log|module-observations|module-interfaces|module-identity-policy|module-interface|module-poll-limits|module-retention)
+        exec kujo run --untrusted --allow-clock --allow-env-read --allow-database --allow-fs-read --allow-process-exec src/workstation_module.kujo -- "$@"
+        ;;
+esac
 exec kujo run --untrusted --allow-clock --allow-env-read --allow-database --allow-fs-read --allow-process-exec src/cli.kujo -- "$@"

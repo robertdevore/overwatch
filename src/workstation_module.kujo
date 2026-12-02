@@ -1,0 +1,9 @@
+from src.cli_output import abort
+from src.module_cli import run_module_cli
+from src.store import connection, migrate, failed
+
+db := connection()
+if failed(db) || !migrate(db) {
+    abort("Storage initialization failed")
+}
+run_module_cli(db,args())

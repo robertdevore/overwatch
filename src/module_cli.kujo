@@ -1,0 +1,80 @@
+from src.cli_output import abort, output, mutation
+from src.service import configure_module, configure_module_intelligence, configure_module_identity_policy
+from src.operational_log import configure_module_log_level
+from src.module_interfaces import configure_module_interface, discover_module_interfaces
+from src.adapter_poll import configure_adapter_poll
+from src.module_observations import module_observation_types, configure_module_observations
+from src.module_retention import module_retention, configure_module_retention
+
+func nullable_decimal(token) {
+    if token=="inherit" {
+        return null
+    }
+    if !regex_match(token,"^[0-9]{1,6}$") {
+        abort("invalid")
+    }
+    return to_int(token)
+}
+
+export func module_cli_command(command) {
+    return contains(["module","module-intelligence","module-log","module-observations","module-interfaces","module-identity-policy","module-interface","module-poll-limits","module-retention"],command)
+}
+
+export func run_module_cli(db,argv) {
+    command := argv[0]
+    if command == "module" && len(argv) == 4 && contains(["enable","disable"], argv[2]) {
+        enabled := 0
+        if argv[2] == "enable" {
+            enabled = 1
+        }
+        mutation(configure_module(db, argv[1], enabled, to_int(argv[3])), "updated")
+    } else if command=="module-intelligence" && len(argv)==3 {
+        mutation(configure_module_intelligence(db,argv[1],argv[2]),"updated")
+    } else if command=="module-log" && len(argv)==3 {
+        level := argv[2]
+        if level=="inherit" {
+            level = null
+        }
+        mutation(configure_module_log_level(db,argv[1],level),"updated")
+    } else if command=="module-observations" && len(argv)==1 {
+        output(module_observation_types(db))
+    } else if command=="module-observations" && len(argv)>=3 {
+        metrics := null
+        if len(argv)!=3 || argv[2]!="all" {
+            metrics = []
+            if len(argv)!=3 || argv[2]!="none" {
+                for i in range(2,len(argv)) {
+                    metrics = append(metrics,argv[i])
+                }
+            }
+        }
+        mutation(configure_module_observations(db,argv[1],metrics),"updated")
+    } else if command=="module-interfaces" && len(argv)==2 {
+        result := discover_module_interfaces(argv[1])
+        if has_key(result,"error") {
+            abort(result["error"])
+        }
+        output(result)
+    } else if command=="module-identity-policy" && len(argv)==3 {
+        mutation(configure_module_identity_policy(db,argv[1],argv[2]),"updated")
+    } else if command=="module-interface" && len(argv)==3 {
+        interface := argv[2]
+        if interface=="auto" {
+            interface = null
+        }
+        mutation(configure_module_interface(db,argv[1],interface),"updated")
+    } else if command=="module-poll-limits" && len(argv)==4 {
+        mutation(configure_adapter_poll(db,argv[1],nullable_decimal(argv[2]),nullable_decimal(argv[3])),"updated")
+    } else if command=="module-retention" && len(argv)==1 {
+        output(module_retention(db))
+    } else if command=="module-retention" && len(argv)==6 {
+        policy := {"id":argv[1]}
+        fields := ["raw_days","raw_rows","hourly_days","daily_days"]
+        for i in range(0,len(fields)) {
+            policy[fields[i]] = nullable_decimal(argv[i+2])
+        }
+        mutation(configure_module_retention(db,policy),"updated")
+    } else {
+        abort("Invalid command or arguments. Run overwatch help")
+    }
+}
