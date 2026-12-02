@@ -936,7 +936,19 @@ dashboard: try {
   await until(() => evaluate('document.getElementById("baseline-comparison").textContent.includes("minimum 6")'));
   await evaluate('document.querySelector("#wifi-tools summary").click()');
   await until(() => evaluate('document.getElementById("wifi-status").textContent.includes("9 associated-link observations")'));
-  assert.match(await evaluate('document.querySelector("#wifi-diagnostics .wifi-radial").getAttribute("aria-label")'), /observed signal/);
+  const signalArc = await accessibleNode("#wifi-diagnostics .wifi-radial");
+  assert.equal(signalArc.role.value, "image");
+  assert.match(signalArc.name.value, /^Latest observed signal -[0-9.]+ dBm$/);
+  assert.match(signalArc.description.value, /^Synthetic replay · Good-quality reading at .*Longer arcs indicate stronger received signal/);
+  assert.match(signalArc.description.value, /clips at −90 and −40 dBm/);
+  const linkTable = await accessibleNode("#wifi-diagnostics table");
+  assert.equal(linkTable.role.value, "table");
+  assert.equal(linkTable.name.value, "Link observations");
+  assert.equal((await accessibleNode("#wifi-diagnostics thead th")).role.value, "columnheader");
+  const signalButtons = await Promise.all([1, 2].map(row =>
+    accessibleNode(`#wifi-diagnostics tbody tr:nth-child(${row}) button`)));
+  assert.ok(signalButtons.every(node => node.role.value === "button" && /^Inspect signal -[0-9.]+ dBm at /.test(node.name.value)));
+  assert.notEqual(signalButtons[0].name.value, signalButtons[1].name.value);
   assert.match(await evaluate('document.getElementById("wifi-diagnostics").textContent'), /Channel metadata is unavailable/);
   assert.equal(await evaluate('document.querySelectorAll("#wifi-diagnostics .wifi-overlap").length'), 0);
   await evaluate('const band = document.getElementById("wifi-band"); band.value = "5"; band.dispatchEvent(new Event("change"))');

@@ -87,11 +87,16 @@ function wifiDistribution(buckets) {
 
 function wifiObservations(samples) {
   const section = element("section");
-  section.append(element("h3", "Link observations"));
+  const title = element("h3", "Link observations");
+  title.id = "wifi-observations-heading";
+  section.append(title);
   const table = document.createElement("table");
+  table.setAttribute("aria-labelledby", title.id);
   const header = table.createTHead().insertRow();
   for (const label of ["Time", "Signal", "Noise", "SNR", "Channel", "Primary frequency", "Width", "PHY", "Security", "Link rate", "Evidence"]) {
-    header.append(element("th", label));
+    const column = element("th", label);
+    column.scope = "col";
+    header.append(column);
   }
   const numeric = (value, unit) => value == null ? "Unavailable" : `${value} ${unit}`;
   const body = table.createTBody();
@@ -103,7 +108,9 @@ function wifiObservations(samples) {
       numeric(sample.frequency_mhz, "MHz"), wifiValue("width", sample.width), wifiValue("phy", sample.phy),
       wifiValue("security", sample.security), numeric(sample.link_rate, "Mbps"),
     ]) row.append(element("td", value));
-    row.insertCell().append(button("Inspect signal", () => viewEvidence(sample.signal_digest, true)));
+    const inspect = button("Inspect signal", () => viewEvidence(sample.signal_digest, true));
+    inspect.setAttribute("aria-label", `Inspect signal ${sample.signal} dBm at ${time(sample.ts)}`);
+    row.insertCell().append(inspect);
   }
   const scroll = element("div", "", "scroll");
   scroll.append(table);
@@ -311,7 +318,11 @@ function createWifiPanel() {
         comparison.append(element("p", "Both authorized access points reported the same network name."));
       }
     }
-    comparison.append(element("p", "The signal arc spans −90 to −40 dBm."));
+    const sourceLabel = { local: "Workstation", synthetic: "Synthetic replay", sensor: "Enrolled sensor", router: "Router telemetry" }[result.source];
+    const guide = element("p", `${sourceLabel} · Good-quality reading at ${time(latest.ts)}. Longer arcs indicate stronger received signal. The scale clips at −90 and −40 dBm and shows signal strength only.`);
+    guide.id = "wifi-signal-arc-guide";
+    gauge.setAttribute("aria-describedby", guide.id);
+    comparison.append(guide);
     summary.append(gauge, comparison);
     content.append(summary);
     if (selected) content.append(wifiSignalHistory(samples));
