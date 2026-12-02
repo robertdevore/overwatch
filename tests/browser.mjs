@@ -57,8 +57,11 @@ dashboard: try {
   const pending = new Map();
   const faults = [];
   const eventRequests = [];
-  const dashboardUrl = new URL(base).href;
+  const dashboard = new URL(base);
+  const dashboardUrl = dashboard.href;
   const navigation = {};
+  const startupAssets = new Map();
+  let trackingStartup = true;
   let liveStream;
   let liveBytes = 0;
   connection.addEventListener("message", event => {
@@ -73,6 +76,19 @@ dashboard: try {
     } else if (message.method === "Network.loadingFailed" &&
                message.params.requestId === navigation.requestId) {
       navigation.error = message.params.errorText;
+    }
+    if (trackingStartup && message.method === "Network.requestWillBeSent" &&
+        ["Script", "Stylesheet"].includes(message.params.type)) {
+      const url = new URL(message.params.request.url);
+      if (url.origin === dashboard.origin) {
+        startupAssets.set(message.params.requestId, { path: url.pathname, type: message.params.type });
+      }
+    }
+    const asset = trackingStartup && startupAssets.get(message.params?.requestId);
+    if (asset) {
+      if (message.method === "Network.responseReceived") asset.status = message.params.response.status;
+      if (message.method === "Network.loadingFinished") asset.finished = true;
+      if (message.method === "Network.loadingFailed") asset.error = message.params.errorText;
     }
     if (dashboardMode === "events") {
       if (message.method === "Network.requestWillBeSent") {
@@ -160,7 +176,10 @@ dashboard: try {
   } catch (error) {
     throw new Error(`Dashboard navigation failed: ${JSON.stringify({
       status: navigation.status, networkError: navigation.error, readiness,
+      assets: [...startupAssets.values()].filter(asset => !asset.finished || asset.status >= 400),
     })}`, { cause: error });
+  } finally {
+    trackingStartup = false;
   }
   await checkBoundary("#key", "body");
   const key = (await readFile(keyFile, "utf8")).trim();
