@@ -607,5 +607,28 @@
         "sha256": "0d2e3c2a18e45bd434e8693f980a72fa0ea5a8dd8b45844d9f63baf86948a8e7"
       }
     }
+  },
+  "portable_replay_full_qualification": {
+    "run_id": "eval-55dce587-8fc2-4d04-93ca-5bf5139fe8da",
+    "definition_sha256": "4d567eb6f4c2275d6550eef050c98a0270dbccc6378384e19702e52afe66471f",
+    "duration_ms": 521012,
+    "total": 14,
+    "passed": 14,
+    "failed": 0,
+    "skipped": 0,
+    "source_commit": "72f7cabb4ed9596a2658715e679665dec251220d",
+    "eval_commit": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "gate": "pass",
+    "manifest": {
+      "algorithm": "sha256",
+      "verified_count": 8,
+      "sha256": "6c0be64d7467ea537dc64661b84f11b9ecb3535953b45cbdd4c9a72656dee690"
+    },
+    "scope": "Intel macOS with native Network adapter, Chromium and persistent local event delivery",
+    "verified": [
+      "All 14 workstation checks executed, including the full Chromium flow and isolated demonstration",
+      "Portable evidence replay for baseline, threshold, sensor contact and router gateway fixtures",
+      "Explicit artifact manifest verification"
+    ]
   }
 }

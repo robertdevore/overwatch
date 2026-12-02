@@ -109,6 +109,8 @@ The workstation Eval at `7f4e818` passed all 14 checks in 304.062 seconds and ve
 
 The later Intel workstation Eval at `b202803` passed 13 of 14 checks and verified all eight manifest artifacts. The full Chromium flow timed out waiting for the empty observation status of an enrolled sensor that had never connected. The earlier Chromium download flow passed with the new observation-bearing bundle. The test now waits through the bounded request deadline and records the panel status when the wait fails. The focused retry at `b701030` passed the end-to-end case in 212.659 seconds and verified all eight artifacts from that retry. [Current source qualification](../artifacts/workstation-phased-eval.json)
 
+The full Intel Eval at `72f7cab` passed all 14 checks in 521.012 seconds and verified all eight manifest artifacts. It included Chromium, persistent event delivery, the isolated demo, and portable evidence replay for the baseline, threshold, sensor contact and gateway fixtures. [Portable replay qualification](../artifacts/workstation-phased-eval.json)
+
 | Area | Preview result | Outstanding production evidence |
 |---|---|---|
 | Core, storage and CLI | Local and synthetic suites pass | Extended retention, corruption, multi-day soak, resource and upgrade coverage |
