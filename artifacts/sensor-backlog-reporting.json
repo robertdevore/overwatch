@@ -91,5 +91,38 @@
     "guest_image_sha512": "2fc43c1c977c4e1d81aef0789b410e3d2b663aec32bc6b9340e102669b822311608aa93aa5fb9d98b585902134fb850a09e5aeaadfaf43be271d462b938c9397",
     "transport": "Restricted QEMU virtual TCP forwarding to exactly one macOS loopback port, with end-to-end pinned TLS",
     "harness_sha256": "0600bfeacdd3b1ee1ee74389f86fa1d7ddf8a4cff3e07632af952d1853dc6576"
+  },
+  "windows_outbox_qualification": {
+    "fixture_commit": "fcac3a9b7c9ab15edc0e40dad92592c47e9d3924",
+    "last_verified_windows_runtime": "Earlier enrolled sensor fixture only",
+    "fixture_cases": [
+      "Uninitialized path without SQLite creation",
+      "Invalid arguments",
+      "Corrupt database is preserved and reports unavailable",
+      "Blocked native sender reports one pending batch",
+      "TLS delivery drains the outbox",
+      "Revocation leaves the next batch queued"
+    ],
+    "runs_against": [
+      "Windows source launcher",
+      "Extracted Windows archive launcher"
+    ],
+    "macos_powershell_syntax_verification": {
+      "version": "7.4.22",
+      "parsed_files": 5,
+      "launcher_help_and_dispatch_literals": 2
+    },
+    "powershell_archive_sha256": "09a7af0ec9ecac489725e9c22343c6ca33ee35d02a448f6ee20f596fdd2e2446",
+    "macos_shared_kujo_code_path": {
+      "uri_path_with_spaces_percent_hash": true,
+      "metadata_fields": 8,
+      "private_content_exposed": false
+    },
+    "hosted_windows_job": {
+      "run_id": 46999398650,
+      "job_id": 143887566348,
+      "executed_steps": 0,
+      "result": "blocked by Actions budget"
+    }
   }
 }
