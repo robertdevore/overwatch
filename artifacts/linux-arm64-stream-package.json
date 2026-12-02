@@ -216,5 +216,20 @@
     "event_exit": 0,
     "event_fixture_commit": "e9f74f56d27943294a3722c0b341816cd47d1016",
     "retained_marker_sha256": "1698bb06f72b010fccfb2ee192aeff78f9fc9339cb616c59efff43b032a2dc31"
+  },
+  "warm_gtk_guest": {
+    "date_utc": "2026-12-02",
+    "application_commit": "f939bb9f4d49e9b0258f89bb5feeded169d53780",
+    "fixture_commit": "e9f74f56d27943294a3722c0b341816cd47d1016",
+    "archive_sha256": "d2a275773a22ca4e5461cac48fcf8926612bc5b66f949e44d264b55261cbb5d1",
+    "passed": [
+      "Archive digest verification",
+      "Installation into a path containing spaces",
+      "Synthetic demo initialization completed within the expanded fixture limit"
+    ],
+    "guest_terminal": "ARM64 warm GTK terminal 8",
+    "host_exit": 0,
+    "failure": "The installed GTK host reported that the local workstation did not start or stopped unexpectedly. The collector emitted start and stop records. The smoke did not establish embedded WebKit readiness or authenticated streaming.",
+    "console_sha256": "da601f789ffc151184ec5a5e5e2de2f0cd0e31c9f02a175437ee270434f566aa"
   }
 }
