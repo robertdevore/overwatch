@@ -327,5 +327,76 @@
     "native_soak_source_commit": "1c94ed47231d5b457bf982056396141e9c79c604",
     "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
     "method": "Same read-only SQLite backup and packaged Kujo runtime, authenticated dashboard only, fixed cutoff, latest local findings, 60 requests per batch, baseline-candidate-candidate-baseline order. P95 includes response receipt and JSON decoding. API parity compared ascending and latest pages, module filtering, cursor, and an empty synthetic page."
+  },
+  "retained_findings_dashboard": {
+    "snapshot_rows_by_source": {
+      "local": 8978,
+      "sensor": 768
+    },
+    "runs": {
+      "full": [
+        {
+          "requests": 60,
+          "median_ms": 105.833,
+          "p95_ms": 120.584,
+          "max_ms": 127.056,
+          "server_cpu_ms_per_request": 88.833
+        },
+        {
+          "requests": 60,
+          "median_ms": 113.316,
+          "p95_ms": 139.606,
+          "max_ms": 197.557,
+          "server_cpu_ms_per_request": 95.5
+        }
+      ],
+      "summary": [
+        {
+          "requests": 60,
+          "median_ms": 71.231,
+          "p95_ms": 86.45,
+          "max_ms": 98.338,
+          "server_cpu_ms_per_request": 68.0
+        },
+        {
+          "requests": 60,
+          "median_ms": 76.461,
+          "p95_ms": 89.366,
+          "max_ms": 102.797,
+          "server_cpu_ms_per_request": 72.0
+        }
+      ],
+      "detail": [
+        {
+          "requests": 60,
+          "median_ms": 15.4,
+          "p95_ms": 18.619,
+          "max_ms": 19.536,
+          "server_cpu_ms_per_request": 13.333
+        },
+        {
+          "requests": 60,
+          "median_ms": 17.42,
+          "p95_ms": 83.959,
+          "max_ms": 88.407,
+          "server_cpu_ms_per_request": 16.167
+        }
+      ]
+    },
+    "response_bytes": {
+      "full": 1681996,
+      "summary": 108985
+    },
+    "findings_per_page": 250,
+    "matching_rows_and_counts": true,
+    "matching_exact_detail": true,
+    "date": "2026-12-02",
+    "platform": "macOS Intel",
+    "source_commit": "3a48e87df330c46361a0bc88ccc9939ee2251b38",
+    "native_soak_source_commit": "1c94ed47231d5b457bf982056396141e9c79c604",
+    "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "browser_integration_seconds": 235.398,
+    "browser_integration_status": "passed",
+    "method": "One SQLite backup and one Kujo dashboard. Authenticated requests with fixed cutoff, 60 per batch, full-summary-detail and reverse order. P95 includes transfer and JSON decoding. Run did not supervise a separate collector, sensor, or workflow."
   }
 }
