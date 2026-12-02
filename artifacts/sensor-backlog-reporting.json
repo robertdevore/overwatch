@@ -11,6 +11,23 @@
     "the sender retries an older receiver in baseline v1 format and keeps the same sequence and payload",
     "native measurement evidence verifies after the backlog drains"
   ],
+  "intel_native_receiver_outage": {
+    "date": "2026-12-02",
+    "source_commit": "2b52e0c95215a7c97779e165b07c9b801f6bea8c",
+    "fixture_commit": "a3d6ee41783d3c09a2b6828d517940c5f68ad7ba",
+    "platform": "Intel macOS 26.6.2 (25G83)",
+    "transport": "Pinned TLS on IPv4 loopback with isolated sender and receiver states",
+    "outage_seconds": 195.37,
+    "drain_seconds_after_receiver_restart": 95.63,
+    "queued_native_batches": 12,
+    "queued_observations": 12,
+    "verified_observations": 21,
+    "same_sender": true,
+    "alert_resolved": true,
+    "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "adapter_sha256": "c43258fd1ee03c7295f91ab79ec4ea022903b72188974a9322e322d64e3c7177",
+    "process_exit_code": 0
+  },
   "verification": {
     "intel_macos": ["native and protocol sensor integration", "full backlog and legacy receiver fixture", "Spec validation"],
     "hosted_runs": {

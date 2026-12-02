@@ -362,6 +362,8 @@ The replacement run reached one hour with zero warnings, fresh observations from
 
 The same run reached two hours with zero warnings, fresh observations from all four sources, 24 reports, 24 verifications and two backups. [Two-hour checkpoint](../artifacts/workstation-phased-eval.json)
 
+At three hours, all four sources remained fresh with zero warnings. The same run had completed 36 reports, 36 verifications and three backups. [Three-hour checkpoint](../artifacts/workstation-phased-eval.json)
+
 ## Observation activity checkpoint
 
 Chromium rendered the rings with data, opened measurement evidence from the keyboard and inspected a linked registry asset. It also checked source isolation, playback, module selection, the five-minute window, the mobile layout and clearing data on lock. The full integration run took 35.31 seconds. A separate Chromium DevTools probe counted 53 canvas paints with motion enabled and 1 paint with reduced motion. The animated view stopped repainting after the pulse.
