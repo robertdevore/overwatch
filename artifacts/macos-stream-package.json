@@ -185,6 +185,20 @@
       "outcome": "blocked",
       "reason": "Screen locked; WebKit reported a hidden document",
       "fixture_timeout_seconds": 35
+    },
+    "visible_session_retest": {
+      "started_at_utc": "2026-12-02T12:58:40Z",
+      "command": "python3 tests/desktop.py <extracted bundle> --install --stream",
+      "exit_code": 0,
+      "log_sha256": "f3d88d45435d6c772c27a74de4a450118e140535b2d120fad5d527dcab050cf8",
+      "qualified": [
+        "isolated installation, upgrade, rollback and recovery",
+        "verified 36 synthetic observations from the CLI",
+        "authenticated WebKit persistent event stream",
+        "focus and rendered evidence plots",
+        "fresh and unsafe-state behavior",
+        "collector cleanup after closing the app"
+      ]
     }
   }
 }
