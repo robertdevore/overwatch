@@ -22,7 +22,7 @@ def verify(launcher):
     with tempfile.TemporaryDirectory(prefix="Overwatch Windows sensors ") as directory:
         root = Path(directory)
         central = dict(os.environ, OVERWATCH_STATE=str(root / "receiver state"))
-        sender = dict(os.environ, OVERWATCH_STATE=str(root / "agent state"))
+        sender = dict(os.environ, OVERWATCH_STATE=str(root / "agent state #100%"))
 
         def cli(*args, settings=central, ok=True):
             result = subprocess.run([*command, *args], cwd=root, env=settings,
@@ -42,6 +42,32 @@ def verify(launcher):
                         subprocess.run(["taskkill", "/PID", str(child.pid), "/T", "/F"], capture_output=True, timeout=10)
                         child.wait(timeout=10)
                     assert token not in log.read_text(errors="replace")
+
+        state = Path(sender["OVERWATCH_STATE"])
+        outbox = state / "sensor-outbox.sqlite"
+        schema = "overwatch.sensor-outbox-status/v1"
+
+        def outbox_status():
+            status = json.loads(cli("sensor-outbox-status", settings=sender))
+            assert status["schema"] == schema and status["capacity"] == 32
+            assert not (state / "overwatch.sqlite").exists()
+            return status
+
+        assert outbox_status() == {
+            "schema": schema, "status": "uninitialized", "capacity": 32, "pending_batches": 0,
+            "oldest_sequence": None, "newest_sequence": None, "next_sequence": None, "next_sample_at": None,
+        }
+        assert not outbox.exists()
+        assert json.loads(cli("sensor-outbox-status", "unexpected", settings=sender, ok=False)) == {
+            "error": "sensor-outbox-status takes no arguments",
+        }
+        corrupt = b"Invalid SQLite test fixture"
+        outbox.write_bytes(corrupt)
+        assert json.loads(cli("sensor-outbox-status", settings=sender, ok=False)) == {
+            "schema": schema, "status": "unavailable",
+        }
+        assert outbox.read_bytes() == corrupt
+        outbox.unlink()
 
         credentials = dict(central, OVERWATCH_STATE=str(root / "credentials"))
         token_file = Path(cli("sensor-token-init", settings=credentials))
@@ -67,11 +93,16 @@ def verify(launcher):
         assert "explicit private IPv4 bind" in cli("sensor-listen", "0.0.0.0", port, ca, key, ok=False)
 
         def agent(pin, module="network"):
-            return ("sensor-agent", "windows-fixture", "127.0.0.1", port, ca, pin, token_file, module, "15")
+            return ("sensor-agent", "windows-fixture", "127.0.0.1", port, ca, pin, token_file, module, "120")
 
         assert "supports only the network module" in cli(*agent(fingerprint, "wifi"), "once", settings=sender, ok=False)
         assert json.loads(cli(*agent(fingerprint), "once", settings=sender, ok=False))["status"] == "offline"
-        outbox = Path(sender["OVERWATCH_STATE"]) / "sensor-outbox.sqlite"
+        pending = outbox_status()
+        assert pending["next_sample_at"] > 0
+        assert pending == {
+            "schema": schema, "status": "ready", "capacity": 32, "pending_batches": 1,
+            "oldest_sequence": 1, "newest_sequence": 1, "next_sequence": 2, "next_sample_at": pending["next_sample_at"],
+        }
         with closing(sqlite3.connect(outbox)) as db:
             seq, payload = db.execute("SELECT seq,payload FROM outbox").fetchone()
         queued = json.loads(payload)
@@ -91,7 +122,7 @@ def verify(launcher):
             assert json.loads(cli(*agent("0" * 64), "once", settings=sender, ok=False))["status"] == "untrusted-receiver"
             with closing(sqlite3.connect(outbox)) as db:
                 assert db.execute("SELECT seq,payload FROM outbox").fetchall() == [(seq, payload)]
-            stop = Path(sender["OVERWATCH_STATE"]) / "sensor-stop"
+            stop = state / "sensor-stop"
             with process(agent(fingerprint), dict(sender, OVERWATCH_STOP_FILE=str(stop)), "agent") as (worker, worker_log):
                 def delivered():
                     assert worker.poll() is None, worker_log.read_text(errors="replace")
@@ -102,6 +133,7 @@ def verify(launcher):
                 stop.touch()
                 assert worker.wait(timeout=10) == 0, worker_log.read_text(errors="replace")
                 stop.unlink()
+            assert outbox_status() == dict(pending, pending_batches=0, oldest_sequence=None, newest_sequence=None)
             sensor, = json.loads(cli("sensors"))
             assert sensor["status"] == "online" and sensor["adapter"] == "windows-host-v1" and sensor["last_sequence"] == 1
             reading, = json.loads(cli("sensor-readings", "network"))
@@ -113,7 +145,10 @@ def verify(launcher):
                 db.commit()
             assert json.loads(cli(*agent(fingerprint), "once", settings=sender, ok=False))["status"] == "denied"
             assert json.loads(cli("sensor-readings", "network")) == [reading]
-    print("Windows enrolled sensor delivered native observations over pinned TLS and honored revocation")
+            denied = outbox_status()
+            assert denied["pending_batches"] == 1 and denied["oldest_sequence"] == denied["newest_sequence"] == 2
+            assert denied["next_sequence"] == 3
+    print("Windows enrolled sensor delivered native observations over pinned TLS, reported private outbox status, and honored revocation")
 
 
 if __name__ == "__main__":
