@@ -2839,5 +2839,32 @@
     "method": "Read-only snapshot into private state; application retention through the CLI, concurrent native Network collection and alternating archive reads, then backup and restore with exact aggregate-row comparison.",
     "retention_sequence_cap_in_private_copy": 4000,
     "benchmark_script_sha256": "f71354b7d10374219ddee8999b030c5f4ae01a9ea6a5aef3b7b4e6b0c0f87d6d"
+  },
+  "current_endurance_third_hour": {
+    "source_commit": "5a296e59a1be44d3b6db060d32c319baf203a11b",
+    "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "adapter_sha256": "34a42a560068370dfb98b60b0ca6a0293f51da76f846ef9be6fc6fa4264744f9",
+    "planned_seconds": 172800,
+    "checkpoint": {
+      "latest_observation_age_seconds": {
+        "local/bluetooth": 0.77,
+        "local/network": 10.77,
+        "local/wifi": 8.77,
+        "sensor/network": 1.77
+      },
+      "hourly_archived_observations": 0,
+      "retained_bluetooth_startup_recoveries": 0,
+      "workflow_completions": {
+        "mixed-report": 36,
+        "mixed-verify": 36,
+        "mixed-backup": 3
+      },
+      "elapsed_seconds": 10800.29,
+      "sqlite_bytes": 10289152,
+      "work_volume_free_bytes": 494764032,
+      "warning_codes": []
+    },
+    "warning_codes_through_checkpoint": [],
+    "status_at_retrieval": "running"
   }
 }
