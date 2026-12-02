@@ -202,5 +202,17 @@
     "verified_artifact_count": 8,
     "fixture": "Prewarmed Kujo controls with a ready handshake, explicit isolated import root and TLS request signal.",
     "suite_timeout_seconds": 120
+  },
+  "eval_after_arm64": {
+    "date_utc": "2026-12-02",
+    "application_commit": "fb1435361b7fca9841e101ccbe8a6467325dcdb7",
+    "eval_commit": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "verdict": "fail",
+    "passed": 12,
+    "failed": 1,
+    "timed_out": 0,
+    "failure": "The end-to-end Chromium check timed out waiting for the synthetic radio panel after leaving historical playback and selecting Radio.",
+    "verified_artifact_count": 8,
+    "artifact_manifest_sha256": "0283f4abd5f6c94dca951bf921732d7cbb8e76ccaa84ab6e512cc26ca3b2903e"
   }
 }

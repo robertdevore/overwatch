@@ -617,8 +617,7 @@ dashboard: try {
   await until(() => evaluate('document.getElementById("finding-baseline-legend").textContent.includes("Synthetic replay playback")'));
   assert.equal(await evaluate('document.getElementById("new-hypothesis").hidden'), true);
   assert.equal(await evaluate('document.getElementById("hypothesis-list").textContent.includes("test-context")'), false);
-  await evaluate('document.getElementById("review").close(); document.getElementById("return-live").click()');
-  await evaluate('const moduleFilter = document.getElementById("module"); moduleFilter.value = "radio"; moduleFilter.dispatchEvent(new Event("change"));');
+  await evaluate('document.getElementById("review").close(); document.getElementById("module").value = "radio"; document.getElementById("return-live").click()');
   await until(() => evaluate('!document.getElementById("radio-replay").hidden'));
   assert.match(await evaluate('document.getElementById("spectrum").getAttribute("aria-label")'), /Synthetic spectrum/);
   const frame = await accessibleNode("#radio-frame");

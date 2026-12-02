@@ -74,6 +74,8 @@ A full rerun with the new limits passed seven checks, timed out on four, and fai
 
 The router fixture now starts its control process before the timed TLS request, with an explicit module root under isolated Eval. A focused rerun passed in 57 seconds and verified all eight artifacts. The case has a 120-second suite deadline. [Router fixture follow-up](../artifacts/verification.json)
 
+The next full Eval ran after ARM64 guest shutdown. It passed 12 of 13 checks with no suite timeouts and verified all eight artifacts. The Chromium flow timed out waiting for the synthetic Radio panel after leaving historical playback. The release gate remains open. [Full Eval receipt](../artifacts/verification.json)
+
 | Area | Preview result | Outstanding production evidence |
 |---|---|---|
 | Core, storage and CLI | Local and synthetic suites pass | Extended retention, corruption, multi-day soak, resource and upgrade coverage |
