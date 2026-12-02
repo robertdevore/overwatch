@@ -12,6 +12,14 @@
       }
     },
     {
+      "name": "isolated labeled demonstration workspace",
+      "timeout_seconds": 90,
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/demo_workstation.py"
+      }
+    },
+    {
       "name": "authenticated TLS receiver and sensor scope checks",
       "timeout_seconds": 60,
       "check": "command_succeeds",

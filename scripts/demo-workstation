@@ -1,0 +1,36 @@
+#!/bin/sh
+set -eu
+umask 077
+[ "$#" -le 1 ] || { echo "Usage: scripts/demo-workstation [PORT]" >&2; exit 2; }
+command -v openssl >/dev/null || { echo "Install OpenSSL to create a private fixture sensor credential." >&2; exit 1; }
+
+project=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd -P)
+app="$project/overwatch"
+OVERWATCH_PORT=${1:-8765}
+export OVERWATCH_PORT
+"$app" config-validate >/dev/null
+
+OVERWATCH_STATE=$(mktemp -d "${TMPDIR:-/tmp}/overwatch-demo.XXXXXXXX")
+OVERWATCH_DEMO_WORKSPACE=1
+export OVERWATCH_STATE OVERWATCH_DEMO_WORKSPACE
+unset OVERWATCH_DESKTOP_KEY
+
+"$app" init
+"$app" auth-init
+"$app" register lab-gateway "Fixture gateway" router demo-lab
+"$app" register demo-access-point "Fixture access point" access-point demo-lab
+"$app" dependency demo-access-point lab-gateway add
+openssl rand -hex 32 > "$OVERWATCH_STATE/fixture-sensor-key"
+"$app" sensor-enroll demo-sensor "Fixture sensor" demo-lab network "$OVERWATCH_STATE/fixture-sensor-key"
+rm -- "$OVERWATCH_STATE/fixture-sensor-key"
+"$app" threshold-add synthetic network local lab-gateway latency ms above 80 70 2
+"$app" demo
+"$app" schedule demo-baseline baseline-evaluation synthetic 5
+"$app" jobs-tick
+"$app" job-enable demo-baseline off
+"$app" schedule demo-brief report daily synthetic 5
+"$app" jobs-tick
+"$app" job-enable demo-brief off
+
+printf 'Demonstration dashboard http://127.0.0.1:%s/\nPrivate demo state %s\n' "$OVERWATCH_PORT" "$OVERWATCH_STATE"
+exec "$app" dashboard

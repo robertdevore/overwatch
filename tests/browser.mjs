@@ -273,6 +273,19 @@ dashboard: try {
   assert.equal(await evaluate('document.getElementById("workspace").hidden'), true);
   await evaluate(`document.getElementById("key").value = ${JSON.stringify(key)}; document.getElementById("unlock").requestSubmit()`);
   await waitForUnlockState('!document.getElementById("workspace").hidden', "unlock");
+  if (dashboardMode === "demo-workspace") {
+    assert.equal(await evaluate('!document.getElementById("demo-workspace-notice").hidden'), true);
+    assert.equal(await evaluate('document.getElementById("source").value'), "synthetic");
+    await until(() => evaluate('document.getElementById("observation-count").textContent === "36"'));
+    await evaluate('document.getElementById("dashboard-destination").value = "radio-replay"; document.getElementById("dashboard-navigation").requestSubmit()');
+    await until(() => evaluate('!document.getElementById("waterfall").hidden && document.getElementById("radio-title").textContent === "Synthetic spectrum replay"'));
+    await evaluate('document.getElementById("dashboard-destination").value = "sensor-panel"; document.getElementById("dashboard-navigation").requestSubmit()');
+    await until(() => evaluate('!document.getElementById("sensor-panel").hidden && document.getElementById("sensor-list").textContent.includes("Fixture sensor")'));
+    assert.match(await evaluate('document.querySelector("#sensor-list [data-sensor-id=demo-sensor] summary").textContent'), /Awaiting first contact/);
+    assert.deepEqual(faults, []);
+    console.log("Chromium rendered the isolated demo, spectrum replay and fixture sensor");
+    break dashboard;
+  }
   if (dashboardMode === "layout-reload") {
     await saveCompactLayout();
     await verifyReloadedLayout();

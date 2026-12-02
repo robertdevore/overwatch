@@ -75,6 +75,7 @@ proof := hmac_sha256(token, "overwatch-dashboard-v1")
 host := "127.0.0.1:" + to_string(port)
 spool := env("OVERWATCH_STATE") + "/request-spool"
 dashboard_writable := env("OVERWATCH_NATIVE_PLATFORM")!="windows-x64-preview"
+demo_workspace := env("OVERWATCH_DEMO_WORKSPACE")=="1"
 platform_snapshot := read_platform_capabilities()
 server := http_listen("127.0.0.1", port)
 
@@ -138,8 +139,14 @@ func static_file(req, path, content_type) {
         return denied()
     }
     content := read_file(path)
-    if path=="ui/index.html" && !dashboard_writable {
-        content = replace(content,"data-dashboard-access=\"read-write\"","data-dashboard-access=\"read-only\"")
+    if path=="ui/index.html" {
+        if !dashboard_writable {
+            content = replace(content,"data-dashboard-access=\"read-write\"","data-dashboard-access=\"read-only\"")
+        }
+        if demo_workspace {
+            content = replace(content,"id=\"demo-workspace-notice\" class=\"note\" hidden","id=\"demo-workspace-notice\" class=\"note\"")
+            content = replace(content,"value=\"synthetic\">Synthetic replay","value=\"synthetic\" selected>Synthetic replay")
+        }
     }
     return safe_response(set_header(http_response(200, content), "Content-Type", content_type))
 }

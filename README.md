@@ -22,7 +22,23 @@ Open [the command center](http://127.0.0.1:8754/) in a browser. Paste the key fr
 
 All collectors start disabled. To enable authorized workstation Wi-Fi, run `./overwatch module wifi enable 60`, then use **Live workstation** in the dashboard. Modules can also be controlled there. Bluetooth uses the operating system permission prompt if available. The synthetic scenario runs without building the adapter.
 
-To inspect completed workflow runs in a separate dashboard, use the [synthetic workflow demo](docs/reporting.md#preview-saved-synthetic-workflows).
+## Isolated demonstration
+
+On macOS or Linux with Kujo 1.10.0 and OpenSSL on PATH, run this from the checkout.
+
+```sh
+./scripts/demo-workstation
+```
+
+Open the [demonstration dashboard](http://127.0.0.1:8765/) and unlock it with the new key file printed by the launcher. Pass a different loopback port if 8765 is in use. The launcher creates a private state directory, starts the dashboard with **Synthetic replay** selected, and runs without collectors or specialized hardware. Ctrl+C stops the dashboard. The launcher prints the separate state path so you can identify the demo data after the run.
+
+- Select **Wi-Fi**, **Bluetooth**, or **Network** from the module filter to inspect replayed measurements. The fixture includes a gateway latency spike and a Wi-Fi signal drop. Open a finding's **Review** panel and expand **Correlated findings and hypotheses** to inspect available related evidence. Set **Playback through** to a time from the observation log to compare the earlier view.
+- Choose **Radio** from **Go to** to open the spectrum and waterfall. Use the frame controls to step through the recorded synthetic changes.
+- Choose **Network** to inspect the fixture gateway and access point and their registered dependency. Choose **Sensors** to see the enrolled fixture sensor awaiting first contact.
+- Return to **Synthetic replay** and clear the module filter. In **Reports and workflows**, open **demo-baseline** or **demo-brief** and select a completed run. In **Current alerts**, resolve one of the fixture alerts and inspect the decision in **Alert history**.
+- In **Live workstation**, use **Collection diagnostics** to enable or disable a module. Those settings apply only to the private demo state. This dashboard session has no collector process.
+
+The [manual workflow demo](docs/reporting.md#preview-saved-synthetic-workflows) shows the individual scheduling commands.
 
 ## Reference
 

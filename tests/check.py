@@ -721,6 +721,8 @@ def main():
                 else:
                     raise RuntimeError("dashboard did not start")
                 assert dashboard.count(b"<script ") == 1 and b'<script defer src="/dashboard.js"></script>' in dashboard
+                assert b'id="demo-workspace-notice" class="note" hidden' in dashboard
+                assert b'value="synthetic" selected' not in dashboard
                 scripts = expect(base, "/dashboard.js", 200)
                 assert all(path.read_bytes() in scripts for path in (ROOT / "ui").glob("*.js"))
                 expect(base, "/api/v1/modules", 401)
