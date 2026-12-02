@@ -62,6 +62,8 @@ Network configuration, route inspection, and DNS configuration now share the sma
 
 The POSIX `init` command uses the existing Kujo storage initializer through a smaller entry point. Five interleaved cold starts per path measured 470 ms median through the launcher and 1,080 ms through the general CLI. Two simultaneous launches upgraded an actual schema 40 fixture to schema 41 and preserved all 36 observation digests. The command refused a newer schema. [Initialization measurements](../artifacts/cli-capabilities-startup.json)
 
+The demo loader validates its fixture before writing the replay in one SQLite transaction. An induced storage error rolled back the entire replay. Five interleaved cold starts on the Intel Mac measured 1,001 ms median with the transaction and 1,065 ms before it. Both paths produced the same 36 observation digests, six findings and three alerts. Repeated and concurrent loads retained exactly 36 observations. The updated loader is still unqualified on ARM64. [Demo load measurements](../artifacts/cli-capabilities-startup.json)
+
 ## Release gate
 
 Five workstation checks that timed out in the December 2 serialized Eval all passed when timed individually on the Intel Mac. They took 27 seconds for local network configuration, 29 for sensor TLS and scope, 31 for Citadel exchange, 65 for storage maintenance, and 207 for the end-to-end workstation check. The suite now gives those checks 60, 60, 60, 120, and 420 seconds respectively. See the [timing receipt](../artifacts/verification.json).
@@ -468,6 +470,8 @@ All 13 Intel macOS Eval checks passed, including Chromium. Intel desktop install
 ## ARM64 platform qualification checkpoint
 
 The independent Debian ARM64 rerun verified package checksums, installed upgrade and rollback, authenticated replay and a persistent event, configuration validation, and GTK desktop menu registration and removal. The GTK smoke test stopped while initializing the synthetic demo after 90 seconds. The WebKitGTK event and shutdown checks are pending a warm retry using the installed dependencies. [Independent ARM64 receipt](../artifacts/linux-arm64-stream-package.json)
+
+The packaged ARM64 resource recheck verified the retained archive and passed two CPU and memory intervals and the per-module timing summaries with the bundled adapter. The authenticated event suite ran separately after the resource check. [Packaged resource receipt](../artifacts/linux-arm64-stream-package.json)
 
 The hosted macOS 15.8.2 ARM64 runner built and extracted the ad-hoc signed bundle, verified native app, adapter and runtime architectures, and passed installation, upgrade, network configuration and route reads, CLI evidence verification, WebKit and shutdown. Physical hardware permissions and Developer ID distribution remain open. [Apple Silicon qualification run](https://github.com/robertdevore/overwatch/actions/runs/46554424709)
 

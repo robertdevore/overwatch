@@ -1,19 +1,47 @@
-from src.observations import ingest
+from src.observations import store_measurement, valid_record
+from src.store import failed
 
 export func demo(db) {
     fixture := parse_json(read_file("fixtures/scenario.json"))
-    if type(fixture) != "dict" || fixture["version"] != 1 {
+    if type(fixture) != "dict" || fixture["version"] != 1 || type(fixture["series"])!="array" || len(fixture["series"])==0 ||
+        type(fixture["start"])!="int" || type(fixture["interval_s"])!="int" {
         return false
     }
+    for series in fixture["series"] {
+        if type(series)!="dict" || type(series["values"])!="array" || len(series["values"])<9 {
+            return false
+        }
+    }
+    rows := []
+    clock := now()
     for index in range(0, 9) {
         for series in fixture["series"] {
             row := {"module": series["module"], "subject": series["subject"], "metric": series["metric"], "unit": series["unit"], "quality": "good", "ts": fixture["start"] + fixture["interval_s"] * index, "value": series["values"][index]}
-            result := ingest(db, row, "synthetic")
+            if !valid_record(row,"synthetic") || row["ts"]>clock+120 {
+                return false
+            }
+            rows = append(rows,row)
+        }
+    }
+    if failed(db_begin_immediate(db)) {
+        return false
+    }
+    try {
+        for row in rows {
+            result := store_measurement(db,row,"synthetic","local")
             if !contains(["stored","duplicate","filtered"],result) {
+                db_rollback(db)
                 print("Replay rejected a reading: " + result)
                 return false
             }
         }
+        if failed(db_commit(db)) {
+            db_rollback(db)
+            return false
+        }
+    } except err {
+        db_rollback(db)
+        return false
     }
     return true
 }

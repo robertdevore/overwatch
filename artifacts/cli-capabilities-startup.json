@@ -98,5 +98,37 @@
       "parallel_initializers": 2
     },
     "environment": "Intel macOS, five interleaved cold calls per path with independent verification work running"
+  },
+  "synthetic_demo_initialization": {
+    "cold_samples_ms": {
+      "baseline": [
+        1009.435,
+        1109.344,
+        1098.283,
+        1064.569,
+        1029.882
+      ],
+      "candidate": [
+        978.02,
+        1000.805,
+        1032.429,
+        957.973,
+        1031.456
+      ]
+    },
+    "median_ms": {
+      "baseline": 1064.569,
+      "candidate": 1000.805
+    },
+    "matching_observations": 36,
+    "matching_findings": 6,
+    "matching_alerts": 3,
+    "concurrent_launches": 2,
+    "baseline_commit": "fb1435361b7fca9841e101ccbe8a6467325dcdb7",
+    "candidate_demo_source_sha256": "31e4ec5b268b7d908a9c6624dd883ee5f97cdd2b9813786dcf4a3af77285fcc6",
+    "runtime": "signed Intel Kujo 1.10.0",
+    "environment": "Intel development workstation, private RAM-backed state, with ARM64 emulation and endurance active",
+    "late_storage_failure_rolled_back": true,
+    "comparison": "five interleaved cold calls per implementation, full POSIX launcher wall time"
   }
 }

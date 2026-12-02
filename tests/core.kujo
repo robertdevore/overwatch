@@ -44,6 +44,9 @@ assert(!failed(db_execute(db,"UPDATE observations SET ingested=? WHERE source='l
 row["value"] = 20
 assert(ingest(db, row, "local") == "invalid", "reject malformed RSSI")
 assert(len(history(db,"synthetic","",0,now())) == 0, "source isolation")
+assert(!failed(db_execute(db,"CREATE TRIGGER fail_replay_fixture BEFORE INSERT ON observations WHEN new.source='synthetic' AND new.module='radio' BEGIN SELECT RAISE(ABORT,'fixture rejected'); END",[])),"add controlled replay failure")
+assert(!demo(db) && len(history(db,"synthetic","",0,now()))==0,"roll back the whole demo when a later reading cannot be stored")
+assert(!failed(db_execute(db,"DROP TRIGGER fail_replay_fixture",[])),"restore normal replay writes")
 assert(demo(db) && demo(db), "deterministic replay")
 assert(len(history(db,"synthetic","",0,now())) == 36, "replay is idempotent")
 assert(len(history(db,"synthetic","wifi",0,1780000060)) == 2, "filter timeline")
