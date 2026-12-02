@@ -15,7 +15,8 @@ import threading
 import time
 
 
-STARTUP_PHASE_SECONDS = 30
+SERVICE_STARTUP_SECONDS = 30
+VIEW_STARTUP_SECONDS = 60
 
 
 def private_port():
@@ -69,7 +70,7 @@ def run(launcher, smoke, Gtk, GLib, WebKit):
                OVERWATCH_STATE=os.environ.get("OVERWATCH_STATE") or str(state))
     backend = subprocess.Popen([launcher, "start"], env=env, start_new_session=True)
     env.pop("OVERWATCH_DESKTOP_KEY")
-    service_deadline = time.monotonic() + STARTUP_PHASE_SECONDS
+    service_deadline = time.monotonic() + SERVICE_STARTUP_SECONDS
     view_deadline = None
     status = 1
     finished = False
@@ -132,10 +133,10 @@ def run(launcher, smoke, Gtk, GLib, WebKit):
             return False
         now = time.monotonic()
         if view_deadline is None and now >= service_deadline:
-            fail(f"The local workstation did not verify its service within {STARTUP_PHASE_SECONDS} seconds ({last_proof_status}).")
+            fail(f"The local workstation did not verify its service within {SERVICE_STARTUP_SECONDS} seconds ({last_proof_status}).")
             return False
         if view_deadline is not None and not ready and now >= view_deadline:
-            fail(f"The local service verified, but the embedded command center did not become ready within {STARTUP_PHASE_SECONDS} seconds.")
+            fail(f"The local service verified, but the embedded command center did not become ready within {VIEW_STARTUP_SECONDS} seconds.")
             return False
         if not ready and not checking and not key:
             checking = True
@@ -231,7 +232,7 @@ def run(launcher, smoke, Gtk, GLib, WebKit):
         now = time.monotonic()
         if finished or now >= service_deadline:
             return False
-        view_deadline = now + STARTUP_PHASE_SECONDS
+        view_deadline = now + VIEW_STARTUP_SECONDS
         context = WebKit.WebContext.new_ephemeral()
         context.get_website_data_manager().set_network_proxy_settings(WebKit.NetworkProxyMode.NO_PROXY, None)
         context.connect("download-started", check_download)

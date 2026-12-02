@@ -17,7 +17,7 @@ def verify(launcher, command, check_stream=False):
         env.pop("OVERWATCH_DESKTOP_KEY", None)
         subprocess.run([launcher, "demo"], env=env, check=True, stdout=subprocess.DEVNULL, timeout=10)
         smoke_mode = "--smoke-stream" if check_stream else "--smoke"
-        result = subprocess.run([*command, smoke_mode], env=env, capture_output=True, text=True, timeout=80)
+        result = subprocess.run([*command, smoke_mode], env=env, capture_output=True, text=True, timeout=110)
         assert result.returncode == 0, (result.stdout, result.stderr)
         marker = re.search(r"Linux WebKitGTK authenticated, focused and rendered 36 replay records on port (\d+)", result.stdout)
         assert marker is not None, (result.stdout, result.stderr)
