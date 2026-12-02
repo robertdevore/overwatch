@@ -247,5 +247,48 @@
     "qemu_exit_status": -6,
     "host_error": "qemu_memfd_alloc: failed to allocate shared memory: No such file or directory",
     "desktop_stream_attempted": false
+  },
+  "startup_proof_diagnostics": {
+    "date": "2026-12-02",
+    "source_commit": "d801b7a46254b259343e0e2664100f18c7bdd213",
+    "fixture": "tests/linux_desktop_proof.py",
+    "verified_on": "Intel macOS Python loopback",
+    "covered": [
+      "valid proof",
+      "proof mismatch",
+      "invalid response",
+      "HTTP 503",
+      "connection refused",
+      "HTTP timeout",
+      "backend exited after proof"
+    ],
+    "arm64_webkit_streaming": "open"
+  },
+  "hosted_budget_preflight": {
+    "date": "2026-12-02",
+    "steps_per_selected_job": 0,
+    "annotation": "The job was not started because an Actions budget is preventing further use.",
+    "jobs": [
+      {
+        "platform": "Apple Silicon",
+        "run_id": 46935170216,
+        "job_id": 143654747029
+      },
+      {
+        "platform": "Windows x64",
+        "run_id": 46935170207,
+        "job_id": 143654747009
+      },
+      {
+        "platform": "Linux ARM64",
+        "run_id": 46935170249,
+        "job_id": 143654747162
+      },
+      {
+        "platform": "Linux ARM64",
+        "run_id": 46935838367,
+        "job_id": 143657188537
+      }
+    ]
   }
 }
