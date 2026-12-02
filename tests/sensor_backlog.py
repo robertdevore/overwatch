@@ -16,7 +16,7 @@ import time
 from check import APP, run
 from mixed_soak import free_port, ready, service, signal_port
 from recovery import wait_until
-from sensors import CERTIFICATE_CONF
+from sensors import CERTIFICATE_CONF, message
 
 
 
@@ -113,7 +113,64 @@ def verify_native_outage(central, agent, options, port, cert, key, seconds):
                       "verified_observations": verified, "same_sender": True, "alert_resolved": True}))
 
 
-def verify(root, outage_seconds=None):
+def verify_lost_ack(central, agent, options, port, cert, key):
+    receiver_port = free_port()
+    while receiver_port == port:
+        receiver_port = free_port()
+    peer = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    peer.minimum_version = ssl.TLSVersion.TLSv1_3
+    peer.load_cert_chain(cert, key)
+    trusted = ssl.create_default_context(cafile=str(cert))
+    trusted.minimum_version = ssl.TLSVersion.TLSv1_3
+    outbox = Path(agent["OVERWATCH_STATE"]) / "sensor-outbox.sqlite"
+
+    def queued():
+        with closing(sqlite3.connect(outbox)) as db:
+            return db.execute("SELECT seq,payload FROM outbox ORDER BY seq").fetchall()
+
+    with socket.socket() as proxy:
+        proxy.bind(("127.0.0.1", port))
+        proxy.listen()
+        proxy.settimeout(20)
+
+        def relay(deliver_reply):
+            connection, _ = proxy.accept()
+            connection.settimeout(5)
+            with connection, peer.wrap_socket(connection, server_side=True) as downstream:
+                with downstream.makefile("rb") as request:
+                    frame = json.loads(request.readline(8193))
+                reply = message(trusted, receiver_port, frame)
+                if deliver_reply:
+                    downstream.sendall(json.dumps(reply).encode() + b"\n")
+                    downstream.unwrap().close()
+                return frame, reply
+
+        tail = bytearray()
+        with service(central, "sensor-listen", "127.0.0.1", str(receiver_port), cert, key) as receiver:
+            ready(receiver, lambda: signal_port(receiver_port))
+            with service(agent, *options, tail=tail) as sender:
+                first, accepted = relay(deliver_reply=False)
+                reply_dropped_at = time.monotonic()
+                assert first["sequence"] == 1 and accepted["status"] == "accepted"
+                assert accepted["stored"] > 0
+                seq, payload = queued()[0]
+                assert seq == 1 and json.loads(payload) == first["payload"]
+                retained = json.loads(run(central, APP, "sensor-readings", "network"))
+                retry, duplicate = relay(deliver_reply=True)
+                retry_wait_seconds = time.monotonic() - reply_dropped_at
+                assert retry["sequence"] == 1 and retry["payload"] == first["payload"]
+                assert duplicate["status"] == "duplicate" and duplicate["sequence"] == 1
+                wait_until(lambda: all(sequence > 1 for sequence, _ in queued()))
+                assert sender.poll() is None and b'"status":"offline"' in tail
+                assert json.loads(run(central, APP, "sensor-readings", "network")) == retained
+                verified = json.loads(run(central, APP, "verify"))["verified"]
+                assert verified == len(retained) == accepted["stored"]
+    print(json.dumps({"sender_continued": True, "outbox_head_cleared": True,
+                      "verified_observations": verified, "duplicate_acknowledged": True,
+                      "retry_wait_seconds": round(retry_wait_seconds, 3)}))
+
+
+def verify(root, outage_seconds=None, lost_ack=False):
     central = dict(os.environ, OVERWATCH_STATE=str(root / "receiver"))
     agent = dict(os.environ, OVERWATCH_STATE=str(root / "sender"), OVERWATCH_LOG_LEVEL="info")
     cert, key, config, credential = (root / name for name in ("ca.pem", "key.pem", "openssl.cnf", "token"))
@@ -129,6 +186,9 @@ def verify(root, outage_seconds=None):
     options = ("sensor-agent", "backlog-node", "localhost", str(port), cert, fingerprint, credential, "network", "15")
     if outage_seconds:
         verify_native_outage(central, agent, options, port, cert, key, outage_seconds)
+        return
+    if lost_ack:
+        verify_lost_ack(central, agent, options, port, cert, key)
         return
     assert json.loads(run(agent, APP, *options, "once", ok=False))["status"] == "offline"
 
@@ -194,12 +254,14 @@ def verify(root, outage_seconds=None):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--native-outage-seconds", type=int,
-                        help="interrupt a connected receiver long enough for the native sensor to go offline")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--native-outage-seconds", type=int,
+                      help="interrupt a connected receiver long enough for the native sensor to go offline")
+    mode.add_argument("--lost-ack", action="store_true", help="drop the first receiver reply after it commits the batch")
     args = parser.parse_args()
     if args.native_outage_seconds is not None and args.native_outage_seconds <= 180:
         parser.error("the native outage must exceed the 180-second contact freshness window")
     with tempfile.TemporaryDirectory(prefix="overwatch-sensor-backlog-") as directory:
-        verify(Path(directory), args.native_outage_seconds)
-    if args.native_outage_seconds is None:
+        verify(Path(directory), args.native_outage_seconds, args.lost_ack)
+    if args.native_outage_seconds is None and not args.lost_ack:
         print("Sensor FIFO recovery, negotiated queue depth, and legacy receiver fallback passed")
