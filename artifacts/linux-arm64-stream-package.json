@@ -172,5 +172,33 @@
         ]
       }
     }
+  },
+  "corrected_idle_checkpoint_guest": {
+    "date_utc": "2026-12-02",
+    "application_commit": "f939bb9f4d49e9b0258f89bb5feeded169d53780",
+    "checked_archive_sha256": "d2a275773a22ca4e5461cac48fcf8926612bc5b66f949e44d264b55261cbb5d1",
+    "fixture_commit": "e9f74f56d27943294a3722c0b341816cd47d1016",
+    "passed": [
+      "Installed upgrade, rollback, authenticated replay and manifest verification",
+      "An authenticated persistent event after rollback",
+      "Workstation configuration preflight and runtime rejection",
+      "GTK package dependency installation and desktop menu lifecycle"
+    ],
+    "remaining": [
+      "The separate CPU counter check ran from a source directory without the packaged adapter.",
+      "GTK smoke did not reach WebKit assertions because synthetic demo initialization exceeded its 90-second fixture deadline."
+    ],
+    "terminal": "gtk-desktop 1",
+    "gtk_versions": {
+      "gir1.2-gtk-3.0:arm64": "3.24.38-2~deb12u3",
+      "gir1.2-webkit2-4.1:arm64": "2.50.6-1~deb12u2",
+      "xvfb": "2:21.1.7-3+deb12u13"
+    },
+    "retained_evidence_sha256": {
+      "gtk-versions.txt": "1aeeebeedb59b59aee65e55aa3d1f81cea7b0a5ac8d143d1cf41e34a4501016c",
+      "qualification.log": "fbe55b00291848f26ed69df6f8f6609fb446a6c47d53ab69195556b7fe47b79d",
+      "terminal": "53191e2416836593d4cb1c09c7e735cdba90061fe9b8cb623b9c4847eec15e10"
+    },
+    "followup": "A separately queued warm GTK retry retains the original package and assertions, with larger fixture time limits."
   }
 }
