@@ -298,5 +298,26 @@
     ],
     "webkit_stream_retest": "The workstation did not present a visible WebKit window for the stream check. The retry and the subsequent replay-only pass used the extracted archive.",
     "archive_storage": "Local RAM volume for qualification"
+  },
+  "portable_replay_package": {
+    "date": "2026-12-02",
+    "application_commit": "72f7cabb4ed9596a2658715e679665dec251220d",
+    "platform": "Intel macOS 26.6.2 (25G83)",
+    "archive": {
+      "file": "Overwatch-macos-x86_64-stream-72f7cab.zip",
+      "bytes": 24321169,
+      "sha256": "ff321fa72e714acb7f6525f80ebf662b84f93c53ba945d62aa81ed76d8e268d1",
+      "signing": "local ad hoc"
+    },
+    "bundled_runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "bundled_adapter_sha256": "6af735dd249421045c27d3efed786845b05ab888c814781881dad2aa80aad768",
+    "verified": [
+      "ZIP integrity, exact bundle file comparison and deep strict signature verification after extraction",
+      "Extracted bundle installation, upgrade, rollback, embedded WebKit replay and fresh-state Launch Services",
+      "Extracted CLI authenticated persistent event delivery, reserved request capacity and cursor resumption",
+      "Extracted CLI demo with Chromium, stateless replay of a threshold crossing, and rejection of inconsistent recorded rule arithmetic"
+    ],
+    "webkit_stream_retest": "The embedded stream check did not receive a visible window. The extracted bundle passed the replay and Launch Services check.",
+    "archive_storage": "Local RAM volume for qualification"
   }
 }
