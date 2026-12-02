@@ -174,6 +174,29 @@
     "non_aggregate_capture_rejected": true,
     "limitations": "A short unlabelled capture of one associated link. It verifies acquisition, evidence and consistency of recorded detector decisions. It provides no field false-positive rate, false-negative rate or confidence calibration."
   },
+  "packaged_authorized_capture": {
+    "date_utc": "2026-12-02",
+    "application_commit": "20f313284978002aadeaf546e962088ce5727c98",
+    "platform": "Intel macOS development workstation",
+    "runtime": "Kujo 1.10.0 bundled with the installed Intel app",
+    "scope": "One associated Wi-Fi link in dedicated aggregate-only state, with only Wi-Fi enabled",
+    "capture": {
+      "observations_verified": 95,
+      "usable_signal_samples": 12,
+      "signal_span_seconds": 180,
+      "configured_poll_interval_seconds": 15
+    },
+    "evaluation": {
+      "insufficient_history": 5,
+      "evaluated": 7,
+      "within_baseline": 7,
+      "detected_deviations": 0,
+      "reproduced_findings": 0
+    },
+    "exact_repeat": true,
+    "input_database_unchanged": true,
+    "limitations": "Unlabelled readings from a single associated link. The capture exercises acquisition, evidence integrity and consistency of recorded decisions. Field error rates and confidence calibration require labelled examples."
+  },
   "current_intel_requalification": {
     "source_commit": "8916e948530fcdd4171dd79c89e7c9d5c9b9282f",
     "eval_commit": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
