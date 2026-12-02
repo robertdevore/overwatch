@@ -1,6 +1,6 @@
 """Bounded workload on an isolated workstation, sensor and loopback dashboard."""
 import argparse
-from contextlib import ExitStack, contextmanager, suppress
+from contextlib import ExitStack, closing, contextmanager, suppress
 import hashlib
 import json
 import math
@@ -146,6 +146,21 @@ def retained(database):
             "SELECT source,module,count(*),min(ts),max(ts) FROM observations "
             "GROUP BY source,module ORDER BY source,module"
         ).fetchall()
+
+
+def verified_restored_rollups(database, restored_database):
+    def read_rollups(path):
+        with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)) as connection:
+            return connection.execute(
+                "SELECT span,source,bucket,module,metric,unit,samples,value_sum,low,high,"
+                "first_ts,last_ts,finding_count FROM observation_rollups "
+                "ORDER BY span,source,bucket,module,metric,unit"
+            ).fetchall()
+
+    rollups = read_rollups(database)
+    assert rollups == read_rollups(restored_database), "restored observation rollups differ from the source"
+    return {"hourly": sum(row[0] == 3600 for row in rollups),
+            "daily": sum(row[0] == 86400 for row in rollups)}
 
 
 def size(path):
@@ -313,7 +328,9 @@ def main():
         run(env, APP, "backup", backup)
         restored = dict(env, OVERWATCH_STATE=str(root / "restored"))
         assert json.loads(run(restored, APP, "restore", backup))["verified"] == verified
-        assert retained(Path(restored["OVERWATCH_STATE"]) / "overwatch.sqlite") == rows
+        restored_database = Path(restored["OVERWATCH_STATE"]) / "overwatch.sqlite"
+        assert retained(restored_database) == rows
+        restored_rollup_rows = verified_restored_rollups(database, restored_database)
         useful_cpu = [point for point in resources.values() if point["collector_cpu_percent_of_core"] is not None]
         payload = {
             "duration_seconds": observed_seconds,
@@ -346,6 +363,7 @@ def main():
             "peak_observed_sqlite_bytes": highest_file_bytes,
             "peak_observed_wal_bytes": highest_wal_bytes,
             "verified_restored_observations": verified,
+            "verified_restored_rollup_rows": restored_rollup_rows,
             "warning_codes": sorted(warnings),
             "shutdown_seconds": shutdown_seconds,
         }
@@ -357,7 +375,7 @@ def main():
                                                  for key in SERIES), "observation coverage did not span the run"
         assert all(runs and all(status == "completed" for status in runs.values())
                    for runs in workflow_runs.values()), "scheduled workflow did not complete"
-        assert not extended or payload["hourly_archived_observations"] > 0, "retention did not produce hourly rollups"
+        assert not extended or all(restored_rollup_rows.values()), "retention did not produce both archive tiers"
         assert not payload["warning_codes"], "supervised workload reported warnings"
 
 

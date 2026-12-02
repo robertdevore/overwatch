@@ -12,6 +12,7 @@ import tempfile
 import time
 
 from check import drop_event_schema, APP, ROOT, run
+from mixed_soak import verified_restored_rollups
 
 
 # The scheduler gives its maintenance subprocess 35 seconds. Allow time for the
@@ -237,6 +238,22 @@ def main():
         report = json.loads(run(tiers, APP, "brief", "daily", "synthetic", str(int(time.time()) - 7 * 86400), str(int(time.time()))))
         assert report["measurements"] == []
         assert sum(item["samples"] for item in report["archived_measurements"]) == 7
+        tiered_snapshot = root / "tiered.sqlite"
+        run(tiers, APP, "backup", tiered_snapshot)
+        restored_tiers = dict(tiers, OVERWATCH_STATE=str(root / "restored-tiers"))
+        assert json.loads(run(restored_tiers, APP, "restore", tiered_snapshot)) == {"verified": 0}
+        source_tiers = Path(tiers["OVERWATCH_STATE"]) / "overwatch.sqlite"
+        restored_archive = Path(restored_tiers["OVERWATCH_STATE"]) / "overwatch.sqlite"
+        counts = verified_restored_rollups(source_tiers, restored_archive)
+        assert counts["hourly"] == len(hourly) and counts["daily"] > 0
+        with sqlite3.connect(restored_archive) as database:
+            database.execute("UPDATE observation_rollups SET value_sum=value_sum+1 WHERE span=86400")
+        try:
+            verified_restored_rollups(source_tiers, restored_archive)
+        except AssertionError as error:
+            assert str(error) == "restored observation rollups differ from the source"
+        else:
+            raise AssertionError("changed daily rollup passed restore verification")
         run(tiers, APP, "module-retention", "wifi", "inherit", "inherit", "180", "1095")
         run(dict(tiers, OVERWATCH_HOURLY_DAYS="0", OVERWATCH_DAILY_DAYS="0"), APP, "retain", "1")
         assert json.loads(run(tiers, APP, "rollups", "synthetic", "daily", "0", str(int(time.time())))) == []
