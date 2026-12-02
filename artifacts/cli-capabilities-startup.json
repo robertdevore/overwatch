@@ -162,5 +162,31 @@
     "environment": "Intel development workstation, private RAM-backed state, with workstation Eval and endurance running",
     "comparison": "five interleaved calls per path from fresh state through the POSIX launcher",
     "malformed_fixture_response_matched": true
+  },
+  "workstation_health_startup": {
+    "performance": {
+      "status": {
+        "samples_per_variant": 5,
+        "baseline_median_ms": 1309.286,
+        "candidate_median_ms": 299.05
+      },
+      "doctor": {
+        "samples_per_variant": 5,
+        "baseline_median_ms": 889.685,
+        "candidate_median_ms": 223.519
+      }
+    },
+    "supported_states": [
+      "current",
+      "missing",
+      "fresh",
+      "future",
+      "damaged"
+    ],
+    "outputs_and_exit_codes": "matched",
+    "reference_commit": "6dee129eb4bb867a754e3c83faf5d62701e391f5",
+    "candidate_entry_point": "src/workstation_status.kujo",
+    "host": "Intel macOS 26.6.2",
+    "conditions": "Five interleaved comparisons per command against matching synthetic state, with independent workstation qualification active."
   }
 }

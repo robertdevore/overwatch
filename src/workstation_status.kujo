@@ -1,0 +1,13 @@
+from src.store import connection, migrate, failed
+from src.workstation_health import report_database_health, report_workstation_doctor
+
+if args()[0] == "doctor" {
+    report_workstation_doctor()
+    exit(0)
+}
+db := connection()
+if failed(db) || !migrate(db) {
+    print(to_json({"error":"Storage initialization failed"}))
+    exit(1)
+}
+report_database_health(db)

@@ -1,0 +1,52 @@
+from src.adapter_poll import adapter_poll_limits
+from src.store import current_schema_version, failed
+from src.storage_health import check_storage, open_storage_for_check
+
+export func module_list(db) {
+    rows := db_query(db, "SELECT id,enabled,interval_s,intelligence,log_level,last_attempt,poll_timeout_ms,poll_output_bytes,adapter_interface,CASE WHEN id='network' THEN CASE configuration_history WHEN 1 THEN 'on' ELSE 'off' END END AS configuration_history,CASE WHEN id IN ('wifi','bluetooth') THEN identity_policy END AS identity_policy,CASE WHEN enabled=1 AND last_attempt IS NOT NULL AND last_attempt+MAX(interval_s*2,30)<? THEN 'stale' ELSE health END AS health FROM modules ORDER BY id", [now()])
+    if failed(rows) {
+        return rows
+    }
+    output := []
+    for row in rows {
+        row["adapter_poll_limits"] = adapter_poll_limits(row["id"])
+        output = append(output,row)
+    }
+    return output
+}
+
+func report_storage_health(health,modules) {
+    print(to_json({"version":"0.1.0","modules":modules,"database":health["database"],"database_status":health["status"],
+        "schema":health["schema"],"current_schema":current_schema_version,
+        "radio":"synthetic replay and explicit RTL-SDR capture on macOS and Linux","external_services":"disabled"}))
+    if health["status"]!="ok" { exit(1) }
+}
+
+export func report_database_health(db) {
+    health := check_storage(db)
+    modules := []
+    if health["status"]=="ok" {
+        try {
+            modules = module_list(db)
+        } except err {
+            modules = null
+        }
+        if modules==null || failed(modules) {
+            health["status"] = "unavailable"
+            modules = []
+        }
+    }
+    report_storage_health(health,modules)
+}
+
+export func report_workstation_doctor() {
+    path := env("OVERWATCH_STATE")+"/overwatch.sqlite"
+    if !file_exists(path) {
+        report_storage_health({"status":"missing","database":[],"schema":null},[])
+    }
+    inspection := open_storage_for_check(path)
+    if inspection==null || failed(inspection) {
+        report_storage_health({"status":"unavailable","database":[],"schema":null},[])
+    }
+    report_database_health(inspection)
+}

@@ -66,6 +66,8 @@ The demo loader validates its fixture before writing the replay in one SQLite tr
 
 The POSIX demo command now uses a smaller Kujo entry point with the same loader. A separate five-call comparison measured 859 ms median through the new path and 1,295 ms through the general CLI. The two paths produced identical findings, alerts and observation digests, and rejected the same malformed fixture. The launcher rejected writable-by-others and symlinked state before opening a database. [Demo command measurements](../artifacts/cli-capabilities-startup.json)
 
+The POSIX `status` and `doctor` commands now share a smaller Kujo entry point. Five interleaved calls per path measured a median of 299 ms for `status` and 224 ms for `doctor`, compared with 1,309 ms and 890 ms through the general CLI. Standard output, standard error and exit status matched across current, missing, newly initialized, future-schema and damaged database fixtures. `doctor` left the missing database absent. [Workstation health startup receipt](../artifacts/cli-capabilities-startup.json)
+
 ## Synthetic Radio dashboard timing
 
 On the Intel development Mac, Chromium measured 224.9 ms to show the first synthetic Radio chart. Six returns to Radio after the browser cached the fixture had a 63.0 ms median and an 89.3 ms maximum. Timing starts at the dashboard filter change and ends on the animation frame after the spectrum canvas becomes visible. It includes loopback data loading, dashboard rendering and animation frame scheduling. The first measurement switches from local measurements to Synthetic replay. Later measurements keep Synthetic replay selected and switch between All modules and Radio.

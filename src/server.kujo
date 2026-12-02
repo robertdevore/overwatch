@@ -19,7 +19,8 @@ from src.observations import verify_record, valid_identifier
 from src.alerts import alert_list, update_alert_scoped, alert_history
 from src.alert_webhook import webhook_settings, enable_webhook, disable_webhook
 from src.correlation import valid_source
-from src.service import module_list, configure_module, configure_module_intelligence, register_asset, observation_page, finding_page, history_filter, rollup_span, archived_measurements, configure_module_identity_policy
+from src.workstation_health import module_list
+from src.service import configure_module, configure_module_intelligence, register_asset, observation_page, finding_page, history_filter, rollup_span, archived_measurements, configure_module_identity_policy
 from src.reviews import add_review, review_entries
 from src.replay import replay_finding, replay_finding_with_samples
 from src.timeline import timeline
