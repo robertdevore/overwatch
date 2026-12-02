@@ -78,21 +78,21 @@ dashboard: try {
   const eventRequests = [];
   const dashboard = new URL(base);
   const dashboardUrl = dashboard.href;
-  const navigation = {};
+  let navigation;
   const startupAssets = new Map();
-  let trackingStartup = true;
+  let trackingStartup = false;
   let liveStream;
   let liveBytes = 0;
   connection.addEventListener("message", event => {
     const message = JSON.parse(event.data);
     if (message.method === "Runtime.exceptionThrown") faults.push(message.params.exceptionDetails.text);
-    if (message.method === "Network.requestWillBeSent" &&
+    if (trackingStartup && message.method === "Network.requestWillBeSent" &&
         message.params.type === "Document" && message.params.request.url === dashboardUrl) {
       navigation.requestId = message.params.requestId;
-    } else if (message.method === "Network.responseReceived" &&
+    } else if (trackingStartup && message.method === "Network.responseReceived" &&
                message.params.type === "Document" && message.params.response.url === dashboardUrl) {
       navigation.status = message.params.response.status;
-    } else if (message.method === "Network.loadingFailed" &&
+    } else if (trackingStartup && message.method === "Network.loadingFailed" &&
                message.params.requestId === navigation.requestId) {
       navigation.error = message.params.errorText;
     }
@@ -183,31 +183,41 @@ dashboard: try {
   }
   await call("Runtime.enable");
   await call("Network.enable");
-  let readiness;
-  try {
-    const pageLoad = await call("Page.navigate", { url: dashboardUrl });
-    if (pageLoad.errorText) navigation.error = pageLoad.errorText;
-    await until(async () => {
-      if (navigation.error || navigation.status >= 400) throw new Error("Dashboard document request failed");
-      readiness = await evaluate('({ windowState: document.readyState, unlock: !!document.getElementById("unlock") })');
-      if (readiness.windowState === "complete" &&
-          [...startupAssets.values()].some(asset => asset.error || asset.status >= 400)) {
-        throw new Error("Dashboard script or stylesheet request failed");
-      }
-      return readiness.unlock && readiness.windowState === "complete";
-    });
-  } catch (error) {
-    trackingStartup = false;
-    const assets = [...startupAssets.values()].filter(asset => !asset.finished || asset.status >= 400);
-    const waiting = assets.find(asset => !asset.status && !asset.error);
-    const directProbe = waiting && dashboard.protocol === "http:" ? await probeStartupAsset(dashboard, waiting) : undefined;
-    throw new Error(`Dashboard navigation failed: ${JSON.stringify({
-      status: navigation.status, networkError: navigation.error, readiness,
-      assets, directProbe,
-    })}`, { cause: error });
-  } finally {
-    trackingStartup = false;
+  async function loadLockedDashboard(method, params) {
+    navigation = {};
+    startupAssets.clear();
+    trackingStartup = true;
+    let readiness;
+    try {
+      const pageLoad = await call(method, params);
+      if (pageLoad?.errorText) navigation.error = pageLoad.errorText;
+      await until(async () => {
+        if (navigation.error || navigation.status >= 400) throw new Error("Dashboard document request failed");
+        readiness = await evaluate(`({
+          windowState: document.readyState,
+          unlock: !!document.getElementById("unlock"),
+          locked: document.getElementById("workspace")?.hidden,
+          initialized: !!document.documentElement.dataset.density,
+        })`);
+        if (readiness.windowState === "complete" &&
+            [...startupAssets.values()].some(asset => asset.error || asset.status >= 400)) {
+          throw new Error("Dashboard script or stylesheet request failed");
+        }
+        return navigation.status === 200 && readiness.unlock && readiness.locked && readiness.initialized && readiness.windowState === "complete";
+      });
+    } catch (error) {
+      trackingStartup = false;
+      const assets = [...startupAssets.values()].filter(asset => !asset.finished || asset.status >= 400);
+      const waiting = assets.find(asset => !asset.status && !asset.error);
+      const directProbe = waiting && dashboard.protocol === "http:" ? await probeStartupAsset(dashboard, waiting) : undefined;
+      throw new Error(`Dashboard ${method} failed: ${JSON.stringify({
+        status: navigation.status, networkError: navigation.error, readiness, assets, directProbe, scriptFaults: faults,
+      })}`, { cause: error });
+    } finally {
+      trackingStartup = false;
+    }
   }
+  await loadLockedDashboard("Page.navigate", { url: dashboardUrl });
   await checkBoundary("#key", "body");
   const key = (await readFile(keyFile, "utf8")).trim();
   async function waitForUnlockState(check, action) {
@@ -243,8 +253,7 @@ dashboard: try {
     await evaluate('document.getElementById("dashboard-layout-settings").close()');
   }
   async function verifyReloadedLayout() {
-    await call("Page.reload");
-    await until(() => evaluate('document.getElementById("workspace")?.hidden && document.readyState === "complete"'));
+    await loadLockedDashboard("Page.reload");
     await evaluate(`document.getElementById("key").value = ${JSON.stringify(key)}; document.getElementById("unlock").requestSubmit()`);
     await waitForUnlockState('!document.getElementById("workspace").hidden && document.documentElement.dataset.density === "compact"', "saved layout after reload");
     assert.equal(await evaluate('document.documentElement.dataset.motion'), "reduced");
