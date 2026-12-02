@@ -451,7 +451,22 @@
       "served_javascript_bytes": 217669,
       "http_response_and_javascript_syntax": "pass",
       "installed_intel_webkit_stream": "pass",
-      "chromium_recheck": "Host disk exhaustion prevented Chromium startup"
+      "initial_chromium_recheck": "Host disk exhaustion prevented Chromium startup",
+      "chromium_followup": {
+        "application_commit": "1cf59feded2e01246d946eacf7e41f00656e4a6b",
+        "exit_code": 0,
+        "elapsed_seconds": 117.15,
+        "browser_flags": ["--disable-crash-reporter", "--disable-breakpad"],
+        "verified": ["Radio cancellation", "HTTP 503 retry", "PackWrite downloads", "full Chromium dashboard flow"],
+        "full_eval": {
+          "run_id": "eval-ac687577-b061-46e3-9ace-f894c35f447d",
+          "passed": 12,
+          "total": 13,
+          "verified_artifacts": 8,
+          "failed_case": "end-to-end isolated workstation checks",
+          "failure": "Chromium exited with status 21 before DevTools on the first Radio check"
+        }
+      }
     }
   }
 }
