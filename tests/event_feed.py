@@ -65,7 +65,7 @@ def check_persistent_feed(base, env, key, path):
             initial = read_stream_page(stream)
             assert len(initial) == 1 and initial[0][0] == "checkpoint"
             with ExitStack() as connections:
-                # Eight streams fit at a configured limit of nine. The default allows seven.
+                # Eight streams fit at a configured limit of nine. The default allows eleven.
                 for _ in range(7):
                     request = urllib.request.Request(base + path + "?source=synthetic", headers={"X-Overwatch-Key": key})
                     extra = connections.enter_context(urllib.request.urlopen(request, timeout=7))

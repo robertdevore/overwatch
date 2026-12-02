@@ -1,6 +1,6 @@
 export const numeric_settings = {
     "OVERWATCH_PORT": {"default":8754,"min":1024,"max":65535},
-    "OVERWATCH_DASHBOARD_MAX_IN_FLIGHT": {"default":8,"min":8,"max":32},
+    "OVERWATCH_DASHBOARD_MAX_IN_FLIGHT": {"default":12,"min":8,"max":32},
     "OVERWATCH_DB_MAX_PAGES": {"default":16384,"min":1024,"max":65536},
     "OVERWATCH_RETENTION_DAYS": {"default":30,"min":1,"max":365},
     "OVERWATCH_RAW_MAX_ROWS": {"default":100000,"min":1000,"max":100000},
