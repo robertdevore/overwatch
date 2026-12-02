@@ -65,6 +65,7 @@
     },
     {
       "name": "isolated native adapter budgets and interface selection",
+      "timeout_seconds": 60,
       "check": "command_succeeds",
       "params": {
         "command": "python3 tests/poll_limits.py"
