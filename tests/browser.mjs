@@ -57,11 +57,23 @@ dashboard: try {
   const pending = new Map();
   const faults = [];
   const eventRequests = [];
+  const dashboardUrl = new URL(base).href;
+  const navigation = {};
   let liveStream;
   let liveBytes = 0;
   connection.addEventListener("message", event => {
     const message = JSON.parse(event.data);
     if (message.method === "Runtime.exceptionThrown") faults.push(message.params.exceptionDetails.text);
+    if (message.method === "Network.requestWillBeSent" &&
+        message.params.type === "Document" && message.params.request.url === dashboardUrl) {
+      navigation.requestId = message.params.requestId;
+    } else if (message.method === "Network.responseReceived" &&
+               message.params.type === "Document" && message.params.response.url === dashboardUrl) {
+      navigation.status = message.params.response.status;
+    } else if (message.method === "Network.loadingFailed" &&
+               message.params.requestId === navigation.requestId) {
+      navigation.error = message.params.errorText;
+    }
     if (dashboardMode === "events") {
       if (message.method === "Network.requestWillBeSent") {
         eventRequests.push(new URL(message.params.request.url).pathname);
@@ -135,9 +147,21 @@ dashboard: try {
     assert.equal(await evaluate("document.activeElement === window.sensorSummary && window.sensorSummary.parentElement.open"), true);
   }
   await call("Runtime.enable");
-  if (dashboardMode === "events") await call("Network.enable");
-  await call("Page.navigate", { url: base });
-  await until(() => evaluate('!!document.getElementById("unlock") && document.readyState === "complete"'));
+  await call("Network.enable");
+  let readiness;
+  try {
+    const pageLoad = await call("Page.navigate", { url: dashboardUrl });
+    if (pageLoad.errorText) navigation.error = pageLoad.errorText;
+    await until(async () => {
+      if (navigation.error || navigation.status >= 400) throw new Error("Dashboard document request failed");
+      readiness = await evaluate('({ windowState: document.readyState, unlock: !!document.getElementById("unlock") })');
+      return readiness.unlock && readiness.windowState === "complete";
+    });
+  } catch (error) {
+    throw new Error(`Dashboard navigation failed: ${JSON.stringify({
+      status: navigation.status, networkError: navigation.error, readiness,
+    })}`, { cause: error });
+  }
   await checkBoundary("#key", "body");
   const key = (await readFile(keyFile, "utf8")).trim();
   await evaluate('document.getElementById("key").focus(); document.getElementById("key").value = "0".repeat(64); document.getElementById("unlock").requestSubmit()');
