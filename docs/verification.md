@@ -384,6 +384,8 @@ At three hours, all four sources remained fresh with zero warnings. The same run
 
 At the 3-hour 53-minute checkpoint, the same run recorded one Bluetooth adapter timeout and failed the zero-warning gate. Bluetooth reported ready 13 seconds later, and all four observation series remained fresh at the next checkpoint. The resource sample at the timeout recorded 61.62% host CPU and a 7.447-second maximum Bluetooth adapter call. The following sample recorded 88.53% host CPU. The resource sample establishes timing and does not establish the cause. The run continued to collect stability evidence. [Bluetooth timeout receipt](../artifacts/mixed-soak.json)
 
+The trial stopped after its last recorded checkpoint at 3 hours 55 minutes. The supervisor restarted the command with the same progress path, and the harness refused to overwrite that file. The captured result log contains the restart failure. The original exit cause remains unknown. The retrying job was unloaded and the progress file retained. [Terminal supervisor evidence](../artifacts/mixed-soak.json)
+
 ## Observation activity checkpoint
 
 Chromium rendered the rings with data, opened measurement evidence from the keyboard and inspected a linked registry asset. It also checked source isolation, playback, module selection, the five-minute window, the mobile layout and clearing data on lock. The full integration run took 35.31 seconds. A separate Chromium DevTools probe counted 53 canvas paints with motion enabled and 1 paint with reduced motion. The animated view stopped repainting after the pulse.

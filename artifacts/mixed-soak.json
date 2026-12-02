@@ -1009,6 +1009,25 @@
         "bluetooth_adapter_max_ms": 7145.304940000176
       }
     ],
-    "cause": "undetermined"
+    "cause": "undetermined",
+    "terminal": {
+      "last_checkpoint_seconds": 14100.65,
+      "latest_age_seconds": {
+        "bluetooth": 9.94,
+        "network": 3.94,
+        "wifi": 0.94,
+        "tls_sensor": 3.94
+      },
+      "completed_result": false,
+      "launchctl_before_unload": {
+        "state": "spawn scheduled",
+        "runs": 14,
+        "last_exit_code": 1
+      },
+      "retry_failure": "FileExistsError: existing progress path",
+      "original_exit_cause": "undetermined",
+      "job_unloaded": true,
+      "progress_preserved": true
+    }
   }
 }
