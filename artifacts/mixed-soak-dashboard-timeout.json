@@ -119,5 +119,48 @@
       "errors.log": "502d571794e603df5993cf989395aaca863978227cff615358008a5ff0cf81f4"
     },
     "next_qualification": "Use the current instrumented harness after the workstation Eval so the next failure records HTTP status and request timing."
+  },
+  "instrumented_recurrence": {
+    "source_commit": "d6d5a64f583467e52ad51555b79ef3da41a80596",
+    "last_complete_checkpoint": {
+      "latest_observation_age_seconds": {
+        "local/bluetooth": 5.0,
+        "local/network": 3.0,
+        "local/wifi": 12.0,
+        "sensor/network": 15.0
+      },
+      "hourly_archived_observations": 0,
+      "retained_bluetooth_startup_recoveries": 6,
+      "workflow_completions": {
+        "mixed-report": 14,
+        "mixed-verify": 14,
+        "mixed-backup": 2
+      },
+      "elapsed_seconds": 4141.21,
+      "sqlite_bytes": 4161536,
+      "work_volume_free_bytes": 389894144,
+      "warning_codes": [
+        "OW-ADAPTER-TIMEOUT",
+        "OW-BLUETOOTH-INITIALIZATION-TIMEOUT"
+      ]
+    },
+    "failure": {
+      "schema": "overwatch.soak-dashboard-failure/v1",
+      "route": "/api/v1/diagnostics",
+      "error_type": "TimeoutError",
+      "elapsed_seconds": 4191.391,
+      "request_ms": 5362.908,
+      "tick_lag_ms": 1390.696
+    },
+    "client_stage": "read HTTP status line",
+    "cleanup_timeouts": [
+      "sensor-agent",
+      "workstation supervisor"
+    ],
+    "terminal_exit": 1,
+    "archive_sha256": {
+      "errors.log": "632d1ad2e16e80665fcbd6130b93139385bd2bbde2c0c5b4b53fdf1aa309c44a",
+      "checkpoints.jsonl": "7d9e95255543477475f28aad478bef48fb4c3d6d1a8681463c1b5bdaef23422b"
+    }
   }
 }
