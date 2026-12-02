@@ -22,7 +22,7 @@ from src.sensors import enroll_sensor, rotate_sensor, revoke_sensor, list_sensor
 from src.reporting import report_catalog, generate_report
 from src.report_formats import report_format, render_report, inspect_report_bundle
 from src.routers import router_adapters, register_router, router_enabled, list_routers, router_history, poll_router, configure_router_neighbor_policy
-from src.backups import backup_receipt, verify_backup, workstation_storage_operation
+from src.backups import workstation_backup_receipt, workstation_storage_operation
 from src.jobs import schedule_job, job_enabled, jobs, job_history, job_result, run_due_job
 from src.inventory import inventory
 from src.alerts import alert_list, alert_policies, configure_alerts, update_alert, configure_alert_priority, add_alert_window, cancel_alert_window, list_alert_windows, alert_history
@@ -139,16 +139,8 @@ if command == "version" {
     exit(0)
 }
 
-if command == "backup-receipt" && len(argv)==3 {
-    result := backup_receipt(argv[1],to_int(argv[2]))
-    if has_key(result,"error") {
-        abort(result["error"])
-    }
-    output(result)
-    exit(0)
-}
-if command == "backup-check-files" && len(argv)==3 {
-    result := verify_backup(argv[1],argv[2])
+if contains(["backup-receipt","backup-check-files"],command) && len(argv)==3 {
+    result := workstation_backup_receipt(argv)
     if has_key(result,"error") {
         abort(result["error"])
     }

@@ -265,5 +265,50 @@
       "Identical exit status and output on existing destination, invalid limit, invalid arguments, and damaged database",
       "Existing snapshot remained byte-identical and fresh state was migrated"
     ]
+  },
+  "workstation_backup_receipt_startup": {
+    "samples_ms": {
+      "backup-receipt": {
+        "general": [
+          6698,
+          2604,
+          4127
+        ],
+        "launcher": [
+          488,
+          547,
+          1426
+        ]
+      },
+      "backup-check-files": {
+        "general": [
+          2113,
+          3593,
+          5468
+        ],
+        "launcher": [
+          271,
+          1006,
+          839
+        ]
+      }
+    },
+    "medians_ms": {
+      "backup-receipt": {
+        "general": 4127,
+        "launcher": 547
+      },
+      "backup-check-files": {
+        "general": 3593,
+        "launcher": 839
+      }
+    },
+    "error_exit_and_output_parity": true,
+    "tampering_rejected": true,
+    "public_verification_left_state_absent": true,
+    "comparison": "Three interleaved pairs per command using the same implementation through the general entry point and POSIX launcher. Independent maintenance work was running.",
+    "runtime": "Signed Intel Kujo 1.10.0",
+    "snapshot_values_match": true,
+    "verification_always_read_only": true
   }
 }

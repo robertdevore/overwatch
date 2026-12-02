@@ -47,6 +47,13 @@ export func verify_backup(path,receipt_path) {
     return receipt
 }
 
+export func workstation_backup_receipt(argv) {
+    if argv[0]=="backup-receipt" {
+        return backup_receipt(argv[1],to_int(argv[2]))
+    }
+    return verify_backup(argv[1],argv[2])
+}
+
 export func compact_database(db) {
     before := db_query(db,"PRAGMA page_count",[])
     checkpoint := db_query(db,"PRAGMA wal_checkpoint(TRUNCATE)",[])

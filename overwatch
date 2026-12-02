@@ -50,7 +50,7 @@ if [ "${1:-}" = backup-verify ]; then
     [ -d "$snapshot" ] && [ ! -L "$snapshot" ] && [ -f "$snapshot/database.sqlite" ] &&
         [ ! -L "$snapshot/database.sqlite" ] && [ -f "$snapshot/receipt.json" ] && [ ! -L "$snapshot/receipt.json" ] ||
         { echo "Specify a regular snapshot directory and files" >&2; exit 1; }
-    exec kujo run --untrusted --allow-clock --allow-fs-read src/cli.kujo -- backup-check-files "$snapshot/database.sqlite" "$snapshot/receipt.json"
+    exec kujo run --untrusted --allow-clock --allow-fs-read src/workstation_backup_receipt.kujo -- backup-check-files "$snapshot/database.sqlite" "$snapshot/receipt.json"
 fi
 
 if [ -L "$OVERWATCH_STATE" ]; then
@@ -545,6 +545,9 @@ case "${1:-}" in
         ;;
 esac
 case "${1:-}:$#" in
+    backup-receipt:3|backup-check-files:3)
+        exec kujo run --untrusted --allow-clock --allow-fs-read src/workstation_backup_receipt.kujo -- "$@"
+        ;;
     backup:2|backup-limited:3|compact:1)
         exec kujo run --untrusted --allow-clock --allow-env-read --allow-database --allow-fs-read src/workstation_storage.kujo -- "$@"
         ;;

@@ -14,6 +14,11 @@ import time
 from check import drop_event_schema, APP, ROOT, run
 
 
+# The scheduler gives its maintenance subprocess 35 seconds. Allow time for the
+# outer Kujo startup, claim and result publication as well.
+JOB_TICK_TIMEOUT = 50
+
+
 def make_due(state, name):
     with sqlite3.connect(state / "overwatch.sqlite") as database:
         database.execute("UPDATE jobs SET next_due=0 WHERE name=?", (name,))
@@ -105,7 +110,7 @@ def main():
         ids = []
         for _ in range(4):
             make_due(state, "snapshots")
-            result = json.loads(run(env, APP, "jobs-tick"))
+            result = json.loads(run(env, APP, "jobs-tick", timeout=JOB_TICK_TIMEOUT))
             assert result["status"] == "completed"
             ids.append(result["id"])
 
@@ -143,14 +148,14 @@ def main():
         with sqlite3.connect(state / "overwatch.sqlite") as database:
             database.executescript("CREATE TABLE padding(value BLOB); INSERT INTO padding VALUES(zeroblob(2097152));")
         make_due(state, "snapshots")
-        failure = json.loads(run(env, APP, "jobs-tick", ok=False))
+        failure = json.loads(run(env, APP, "jobs-tick", ok=False, timeout=JOB_TICK_TIMEOUT))
         assert failure["status"] == "failed"
         assert snapshot_paths(env) == available and not list(pool.glob(".pending-*"))
         with sqlite3.connect(state / "overwatch.sqlite") as database:
             database.execute("DROP TABLE padding")
 
         run(env, APP, "schedule", "compact-db", "compact", "60")
-        compacted = json.loads(run(env, APP, "jobs-tick"))
+        compacted = json.loads(run(env, APP, "jobs-tick", timeout=JOB_TICK_TIMEOUT))
         compact = json.loads(run(env, APP, "job-result", str(compacted["id"])))
         assert compact["schema"] == "overwatch.compaction/v1"
         assert compact["after_pages"] < compact["before_pages"]
@@ -207,7 +212,12 @@ def main():
         assert len(json.loads(run(upgrade_env, APP, "jobs"))) == 2
         make_due(upgraded, "snapshots")
         run(upgrade_env, APP, "job-enable", "compact-db", "off")
-        assert json.loads(run(upgrade_env, APP, "jobs-tick"))["id"] == 501
+        result = json.loads(run(upgrade_env, APP, "jobs-tick", timeout=JOB_TICK_TIMEOUT))
+        assert result == {"id": 501, "name": "snapshots", "status": "completed"}
+        snapshot = upgraded / "backups" / "snapshot-501"
+        receipt = json.loads(run(upgrade_env, APP, "backup-verify", snapshot))
+        assert receipt["run_id"] == 501
+        assert receipt == json.loads(run(upgrade_env, APP, "job-result", "501"))
 
         tiers = dict(env, OVERWATCH_STATE=str(root / "tiered"), KUJO_MODULE_PATH=str(ROOT))
         run(tiers, APP, "init")

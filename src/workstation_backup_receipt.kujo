@@ -1,0 +1,7 @@
+from src.backups import workstation_backup_receipt
+
+result := workstation_backup_receipt(args())
+print(to_json(result))
+if has_key(result,"error") {
+    exit(1)
+}
