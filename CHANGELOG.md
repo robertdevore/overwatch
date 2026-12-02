@@ -2,11 +2,14 @@
 
 ## Unreleased
 
+- Sensor senders can inspect private queue depth, sequence bounds and the next sample time with `sensor-outbox-status`.
+- The Radio view and CLI show whether the monitor is recording, stopping or idle, plus the last recording outcome.
+- Radio reports summarize retained band noise and occupancy. They can cite nearby verified Network findings and linked equipment within the same observation source.
 - Changing dashboard filters or leaving historical playback cancels obsolete reads so the current view can load immediately.
 - Export briefing review packs for offline PackWrite validation. Exports from saved runs include the matching evidence bundle digest.
 - Workstation diagnostics show the count, mean and maximum elapsed time for recent local module polls.
 - Radio waterfalls show UTC and frequency axes. Selecting a cell pauses playback and shows its exact timestamp, frequency and power.
-- Dashboard launchers support a configurable concurrent request limit of 8–32. The default remains 8.
+- Dashboard launchers support a configurable concurrent request limit of 8–32. The default is 12.
 - macOS can replace an unresponsive Bluetooth manager once before sampling and records successful startup recoveries.
 - macOS packaging validates system-only runtime linkage and supports a persistent WebKit event stream smoke check.
 - Stream authenticated local event pages over a persistent response on runtimes that support generated HTTP bodies.
