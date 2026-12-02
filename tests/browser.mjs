@@ -293,7 +293,7 @@ dashboard: try {
     console.log("Chromium restored a saved layout after reload and unlock");
     break dashboard;
   }
-  if (dashboardMode === "empty-radio-monitor") {
+  if (["empty-radio-monitor", "failed-radio-monitor"].includes(dashboardMode)) {
     await evaluate(`(() => {
       const source = document.getElementById("source");
       const module = document.getElementById("module");
@@ -302,11 +302,16 @@ dashboard: try {
       module.dispatchEvent(new Event("change"));
     })()`);
     await until(() => evaluate('!document.getElementById("radio-monitor-status").hidden'));
-    assert.equal(await evaluate('document.getElementById("radio-monitor-status").textContent'), "Monitor idle · 0 retained frames");
+    const monitorStatus = await evaluate('document.getElementById("radio-monitor-status").textContent');
+    if (dashboardMode === "failed-radio-monitor") {
+      assert.match(monitorStatus, /^Monitor idle · 0 retained frames · Last session: Capture failed at /);
+    } else {
+      assert.equal(monitorStatus, "Monitor idle · 0 retained frames");
+    }
     assert.equal(await evaluate('document.getElementById("radio-plot").hidden && document.getElementById("radio-export").hidden'), true);
     assert.equal((await accessibleNode("#radio-monitor-status")).role.value, "status");
     assert.deepEqual(faults, []);
-    console.log("Chromium exposed idle radio status without a spectrum capture");
+    console.log("Chromium exposed radio monitor diagnostics without a spectrum capture");
     break dashboard;
   }
   if (dashboardMode === "events") {
@@ -1184,7 +1189,8 @@ dashboard: try {
   await evaluate('URL.createObjectURL = originalCreate; HTMLAnchorElement.prototype.click = originalAnchor');
   await evaluate('(() => { for (const id of ["since", "until"]) document.getElementById(id).value = ""; const source = document.getElementById("source"); source.value = "local"; source.dispatchEvent(new Event("change")); })()');
   await until(() => evaluate('!document.getElementById("radio-replay").hidden && document.getElementById("radio-title").textContent === "RTL-SDR receiver history"'));
-  assert.match(await evaluate('document.getElementById("radio-monitor-status").textContent'), /^Monitor idle · 2 retained frames · Latest frame /);
+  assert.match(await evaluate('document.getElementById("radio-monitor-status").textContent'),
+    /^Monitor idle · 2 retained frames · Latest frame .+ · Last session: Stopped cleanly at /);
   assert.equal((await accessibleNode("#radio-monitor-status")).role.value, "status");
   assert.match(await evaluate('document.getElementById("spectrum").getAttribute("aria-label")'), /RTL-SDR receiver spectrum.*Peak -80 relative dB/);
   assert.match(await evaluate('document.getElementById("radio-legend").textContent'), /Uncalibrated receiver power/);

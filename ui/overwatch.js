@@ -2126,6 +2126,13 @@ async function refresh() {
         if (monitor?.latest_frame_at !== null && monitor?.latest_frame_at !== undefined) {
           receiverStatus += ` · Latest frame ${time(monitor.latest_frame_at)}`;
         }
+        if (monitor?.last_exit) {
+          const outcomes = { stopped: "Stopped cleanly", "receiver-capture-failed": "Capture failed",
+            "invalid-receiver-output": "Invalid receiver output", "invalid-receiver-selection": "Invalid receiver selection",
+            "invalid-receiver-gain": "Invalid tuner gain", "receiver-clock-or-grid-changed": "Receiver clock or frequency grid changed",
+            "storage-error": "Storage error" };
+          receiverStatus += ` · Last session: ${outcomes[monitor.last_exit.code] ?? "Unknown receiver error"} at ${time(monitor.last_exit.finished_at)}`;
+        }
       }
       const snapshots = history?.captures ?? [];
       const latest = snapshots.at(-1);

@@ -44,6 +44,8 @@ In **Local measurements → Radio**, the latest frame and waterfall update with 
 
 The current Radio view shows the monitor state, the retained frame count and the latest retained frame time, including when no spectrum is available. Run `./overwatch radio-monitor-status` for the same information as JSON. An expired monitor lease means the previous process stopped renewing its recording lease. The monitor state describes the local recording process.
 
+The monitor saves the most recent clean stop or application error code with its completion time. A failed acquisition leaves retained frames available. Clearing frames preserves this exit diagnostic. Forced exits that prevented a final write leave the lease to expire. Driver output stays out of the diagnostic.
+
 Run `./overwatch radio-monitor-stop` from another terminal to request a clean stop. Use `./overwatch radio-monitor-clear` after the monitor stops to remove its frames. Only one monitor can write to the private history database. A new session replaces the existing history when it saves its first successful frame. A failed acquisition leaves prior data available. The monitor retains averaged power bins exclusively.
 
 The subprocess, parsing, storage, display and source boundaries were checked with a simulated driver. Physical receiver operating range, gain and bandwidth behavior, calibration, and signal accuracy still require qualification. See the [receiver history verification receipt](../artifacts/rtl-sdr-receiver-history.json).

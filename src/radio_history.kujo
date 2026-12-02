@@ -24,6 +24,7 @@ export func radio_history_open(create) {
         for sql in [
             "CREATE TABLE IF NOT EXISTS radio_recording (id INTEGER PRIMARY KEY CHECK(id=1),token TEXT NOT NULL,expires INTEGER NOT NULL,stopping INTEGER NOT NULL DEFAULT 0)",
             "CREATE TABLE IF NOT EXISTS radio_frames (captured_at INTEGER PRIMARY KEY,sha256 TEXT NOT NULL,capture_json TEXT NOT NULL CHECK(length(capture_json)<=12000))",
+            "CREATE TABLE IF NOT EXISTS radio_recording_exit (id INTEGER PRIMARY KEY CHECK(id=1),code TEXT NOT NULL,finished_at INTEGER NOT NULL)",
         ] {
             result := db_execute(db,sql,[])
             if failed(result) {
@@ -43,13 +44,21 @@ export func radio_recording_open(db,token,stamp) {
     return !failed(rows) && rows[0]["ready"]==1
 }
 
-export func release_radio_recording(db,token) {
-    db_execute(db,"DELETE FROM radio_recording WHERE token=?",[token])
-}
-
 func rollback(db) {
     db_rollback(db)
     return false
+}
+
+export func release_radio_recording(db,token,code,stamp) {
+    if failed(db_begin_immediate(db)) { return false }
+    released := db_query(db,"DELETE FROM radio_recording WHERE token=? RETURNING id",[token])
+    if failed(released) { return rollback(db) }
+    if len(released)==1 && failed(db_execute(db,"INSERT INTO radio_recording_exit(id,code,finished_at) VALUES(1,?,?) "+
+        "ON CONFLICT(id) DO UPDATE SET code=excluded.code,finished_at=excluded.finished_at",[code,stamp])) {
+        return rollback(db)
+    }
+    if failed(db_commit(db)) { return rollback(db) }
+    return true
 }
 
 export func retain_radio_frame(db,token,wrapped,stamp,interval,limit,first) {
@@ -91,16 +100,26 @@ export func radio_monitor_status() {
     db := radio_history_open(false)
     schema := "overwatch.radio-monitor-status/v1"
     if db==null {
-        return {"schema":schema,"status":"idle","retained_frames":0,"latest_frame_at":null}
+        return {"schema":schema,"status":"idle","retained_frames":0,"latest_frame_at":null,"last_exit":null}
     }
     if failed(db) { return {"error":"receiver-history-unavailable"} }
+    tables := db_query(db,"SELECT 1 FROM sqlite_schema WHERE type='table' AND name='radio_recording_exit'",[])
+    if failed(tables) { return {"error":"receiver-history-unavailable"} }
+    fields := "NULL AS exit_code,NULL AS finished_at"
+    join_exit := ""
+    if len(tables)>0 {
+        fields = "e.code AS exit_code,e.finished_at"
+        join_exit = " LEFT JOIN radio_recording_exit e ON e.id=1"
+    }
     rows := db_query(db,"SELECT CASE WHEN r.id IS NULL THEN 'idle' WHEN r.expires<=? THEN 'expired' WHEN r.stopping=1 THEN 'stopping' ELSE 'recording' END AS status,"+
-        "(SELECT count(*) FROM radio_frames) AS retained_frames,(SELECT max(captured_at) FROM radio_frames) AS latest_frame_at "+
-        "FROM (SELECT 1) LEFT JOIN radio_recording r ON r.id=1",[to_int(now())])
+        "(SELECT count(*) FROM radio_frames) AS retained_frames,(SELECT max(captured_at) FROM radio_frames) AS latest_frame_at,"+
+        fields+" FROM (SELECT 1) LEFT JOIN radio_recording r ON r.id=1"+join_exit,[to_int(now())])
     if failed(rows) { return {"error":"receiver-history-unavailable"} }
     row := rows[0]
-    row["schema"] = schema
-    return row
+    last_exit := null
+    if row["exit_code"]!=null { last_exit = {"code":row["exit_code"],"finished_at":row["finished_at"]} }
+    return {"schema":schema,"status":row["status"],"retained_frames":row["retained_frames"],
+            "latest_frame_at":row["latest_frame_at"],"last_exit":last_exit}
 }
 
 export func clear_radio_history() {

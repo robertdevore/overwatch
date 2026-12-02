@@ -58,5 +58,7 @@ while radio_recording_open(db,token,to_int(now())) {
         sleep(1000)
     }
 }
-release_radio_recording(db,token)
+if !release_radio_recording(db,token,status,to_int(now())) && status=="stopped" {
+    status = "storage-error"
+}
 finish(status)
