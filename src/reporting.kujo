@@ -10,6 +10,7 @@ from src.sensors import sensor_report_roster
 from src.baselines import baseline_report
 from src.routers import router_gateway_changes
 from src.radio_report import radio_report_records
+from src.report_evidence import attach_report_observations
 
 export func report_catalog() {
     return [
@@ -271,7 +272,7 @@ func report_snapshot(db, spec, source, since, until) {
     return report
 }
 
-export func generate_report(db, kind, source, since, until) {
+func generate(db, kind, source, since, until, observations) {
     definition := report_definition(kind)
     if len(definition) == 0 || !contains(["local","synthetic","sensor","router"],source) || type(since) != "int" || type(until) != "int" || since < 0 || until <= since || until-since > 31622400 || until > to_int(now())+1 {
         return {"error":"invalid-report-query"}
@@ -280,6 +281,9 @@ export func generate_report(db, kind, source, since, until) {
         return {"error":"report-snapshot-unavailable"}
     }
     report := report_snapshot(db,definition,source,since,until)
+    if observations && has_key(report,"error")==0 {
+        report = attach_report_observations(db,report,until)
+    }
     if has_key(report,"error") {
         db_rollback(db)
         return report
@@ -289,4 +293,12 @@ export func generate_report(db, kind, source, since, until) {
         return {"error":"report-snapshot-unavailable"}
     }
     return report
+}
+
+export func generate_report(db,kind,source,since,until) {
+    return generate(db,kind,source,since,until,false)
+}
+
+export func generate_evidence_report(db,source,since,until) {
+    return generate(db,"evidence",source,since,until,true)
 }

@@ -20,8 +20,8 @@ from src.reviews import add_review, review_entries
 from src.replay import replay_finding
 from src.timeline import timeline
 from src.sensors import enroll_sensor, rotate_sensor, revoke_sensor, list_sensors
-from src.reporting import report_catalog, generate_report
-from src.report_formats import report_format, render_report, inspect_report_bundle
+from src.reporting import report_catalog, generate_report, generate_evidence_report
+from src.report_formats import report_format, render_report, inspect_report_bundle, report_bundle_too_large
 from src.routers import router_adapters, register_router, router_enabled, list_routers, router_history, poll_router, configure_router_neighbor_policy
 from src.backups import workstation_backup_receipt, workstation_storage_operation
 from src.jobs import schedule_job, job_enabled, jobs, job_history, job_result, run_due_job
@@ -106,6 +106,7 @@ if command == "help" {
     print("availability-disable bluetooth|sensor|icmp ID | availability-disable gateway ROUTER GATEWAY")
     print("threshold-add SOURCE MODULE SENSOR SUBJECT METRIC UNIT above|below TRIP CLEAR RANK | threshold-disable ID | thresholds SOURCE")
     print("brief-types | brief TYPE SOURCE SINCE UNTIL [json|csv|markdown|html|bundle|packwrite] | brief-verify FILE")
+    print("brief evidence SOURCE SINCE UNTIL bundle --observations")
     print("jobs | schedule NAME report TYPE SOURCE MINUTES | schedule NAME verify|backup|compact|retain|sensor-diagnostics MINUTES")
     print("schedule NAME baseline-evaluation local|synthetic|sensor|router MINUTES")
     print("schedule NAME asset-availability local|sensor|router MINUTES")
@@ -650,19 +651,34 @@ if command == "init" {
     output(history(db, "local", filter, 0, now()))
 } else if command == "brief-types" && len(argv)==1 {
     output(report_catalog())
-} else if command == "brief" && contains([5,6],len(argv)) {
+} else if command == "brief" && contains([5,6,7],len(argv)) {
     format := "json"
-    if len(argv)==6 {
+    if len(argv)>=6 {
         format = argv[5]
     }
     if !report_format(format) {
         abort("Unknown report format")
     }
-    report := generate_report(db,argv[1],argv[2],to_int(argv[3]),to_int(argv[4]))
+    source := argv[2]
+    since := to_int(argv[3])
+    until := to_int(argv[4])
+    report := {}
+    if len(argv)==7 {
+        if argv[1]!="evidence" || format!="bundle" || argv[6]!="--observations" {
+            abort("Observation export requires an evidence report bundle")
+        }
+        report = generate_evidence_report(db,source,since,until)
+    } else {
+        report = generate_report(db,argv[1],source,since,until)
+    }
     if has_key(report,"error") {
         abort(report["error"])
     }
-    print(render_report(report,format))
+    rendered := render_report(report,format)
+    if format=="bundle" && report_bundle_too_large(rendered+"\n") {
+        abort("report-bundle-too-large")
+    }
+    print(rendered)
 } else if command == "brief-verify" && len(argv)==2 {
     contents := read_file(argv[1])
     if failed(contents) {

@@ -396,12 +396,20 @@ dashboard: try {
     const manual = await download("packwrite", "manual");
     assert.equal(manual.files.length, 8);
     assert.match(manual.files.find(file => file.path === "agent/MASTER.md").content, /- Source synthetic/);
+    assert.equal(await evaluate('document.querySelector(\'#report-format option[value="bundle-observations"]\').disabled'), true);
+    await evaluate('document.getElementById("report-type").value = "evidence"; document.getElementById("generate-report").requestSubmit()');
+    await until(() => evaluate('document.querySelector("#report-preview h3")?.textContent === "Evidence Review"'));
+    const attached = await download("bundle-observations", "observations");
+    const replay = JSON.parse(attached.payload_json);
+    assert.equal(replay.source, "synthetic");
+    assert.ok(replay.observation_evidence.records.length);
 
     await until(() => evaluate('!!document.querySelector("#job-list [data-workflow=fixture-brief] summary")'));
     await evaluate('document.querySelector("#job-list [data-workflow=fixture-brief] summary").click()');
     await until(() => evaluate('!!document.querySelector("#job-list [data-workflow=fixture-brief] [data-run-status=completed] button")'));
     await evaluate('document.querySelector("#job-list [data-workflow=fixture-brief] [data-run-status=completed] button").click()');
     await until(() => evaluate('document.getElementById("report-status").textContent.includes("fixture-brief")'));
+    assert.equal(await evaluate('document.querySelector(\'#report-format option[value="bundle-observations"]\').disabled'), true);
     const bundle = await download("bundle", "saved");
     const saved = await download("packwrite", "saved");
     assert.equal(saved.files.length, 8);

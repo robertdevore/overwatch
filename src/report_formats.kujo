@@ -1,3 +1,5 @@
+from src.report_evidence import verify_report_observations
+
 export func report_format(format) {
     return contains(["json","csv","markdown","html","bundle","packwrite"],format)
 }
@@ -200,8 +202,12 @@ export func render_report(report, format) {
     return output
 }
 
+export func report_bundle_too_large(text) {
+    return len(text)>131072
+}
+
 export func inspect_report_bundle(text) {
-    if len(text) > 131072 {
+    if report_bundle_too_large(text) {
         return {"error":"report-bundle-too-large"}
     }
     bundle := parse_json(text)
@@ -219,6 +225,13 @@ export func inspect_report_bundle(text) {
     data := parse_json(bundle["payload_json"])
     if type(data)!="dict" || has_key(data,"schema")==0 || data["schema"]!="overwatch.report/v1" {
         return {"error":"unsupported-report-schema"}
+    }
+    if has_key(data,"observation_evidence") {
+        if !verify_report_observations(data) {
+            return {"error":"invalid-report-observations"}
+        }
+        return {"verified":true,"digest":bundle["digest"],"schema":data["schema"],"verification":"payload-and-observation-integrity",
+            "observation_count":len(data["observation_evidence"]["records"]),"omitted":data["observation_evidence"]["omitted"]}
     }
     return {"verified":true,"digest":bundle["digest"],"schema":data["schema"],"verification":"payload-integrity-only"}
 }

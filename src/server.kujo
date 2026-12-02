@@ -25,8 +25,8 @@ from src.reviews import add_review, review_entries
 from src.replay import replay_finding, replay_finding_with_samples
 from src.timeline import timeline
 from src.sensors import list_sensors
-from src.reporting import report_catalog, generate_report
-from src.report_formats import report_format, render_report
+from src.reporting import report_catalog, generate_report, generate_evidence_report
+from src.report_formats import report_format, render_report, report_bundle_too_large
 from src.routers import list_routers, router_history, configure_router_neighbor_policy
 from src.baselines import baseline_series, baseline_comparison, change_baseline
 from src.hypotheses import inspect_hypotheses, revise_hypothesis
@@ -921,7 +921,11 @@ server := server.route("GET", "/api/v1/finding-replay", func(req) {
 func format_response(data,format) {
     extension := {"json":"json","csv":"csv","markdown":"md","html":"html","bundle":"json","packwrite":"json"}
     content := {"json":"application/json","csv":"text/csv","markdown":"text/markdown","html":"text/html","bundle":"application/json","packwrite":"application/json"}
-    response := http_response(200,render_report(data,format))
+    rendered := render_report(data,format)
+    if format=="bundle" && report_bundle_too_large(rendered) {
+        return respond(413,{"error":"report-bundle-too-large"})
+    }
+    response := http_response(200,rendered)
     response = set_header(response,"Content-Type",content[format]+"; charset=utf-8")
     if format!="json" {
         response = set_header(response,"Content-Disposition","attachment; filename=overwatch-report."+extension[format])
@@ -944,10 +948,19 @@ server := server.route("GET", "/api/v1/reports", func(req) {
     since := to_int(param(req,"since","0"))
     until := to_int(param(req,"until","0"))
     format := param(req,"format","json")
+    observations := param(req,"observations","0")
     if !report_format(format) {
         return respond(400,{"error":"Unknown report format"})
     }
-    report := generate_report(db,kind,source,since,until)
+    if !contains(["0","1"],observations) || (observations=="1" && (kind!="evidence" || format!="bundle")) {
+        return respond(400,{"error":"Observation export requires an evidence report bundle"})
+    }
+    report := {}
+    if observations=="1" {
+        report = generate_evidence_report(db,source,since,until)
+    } else {
+        report = generate_report(db,kind,source,since,until)
+    }
     if has_key(report,"error") {
         status := 503
         if report["error"]=="invalid-report-query" {

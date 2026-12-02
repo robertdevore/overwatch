@@ -546,6 +546,21 @@ def main():
         envelope["payload_json"] += " "
         bundle_file.write_text(json.dumps(envelope))
         run(env, APP, "brief-verify", bundle_file, ok=False)
+        bundle_file.write_text(run(env, APP, "brief", "evidence", "synthetic", "1780000000", "1780000700", "bundle", "--observations"))
+        verified = json.loads(run(env, APP, "brief-verify", bundle_file))
+        assert verified["verification"] == "payload-and-observation-integrity" and verified["observation_count"] > 0
+        envelope = json.loads(bundle_file.read_text())
+        payload = json.loads(envelope["payload_json"])
+        raw = payload["observation_evidence"]["records"]
+        assert len(raw) == verified["observation_count"] <= 48
+        assert all(json.loads(row["payload_json"])["source"] == "synthetic" for row in raw)
+        assert all(hashlib.sha256(row["payload_json"].encode()).hexdigest() == row["digest"] for row in raw)
+        raw[0]["payload_json"] += " "
+        envelope["payload_json"] = json.dumps(payload)
+        envelope["digest"] = hashlib.sha256(envelope["payload_json"].encode()).hexdigest()
+        bundle_file.write_text(json.dumps(envelope))
+        assert "invalid-report-observations" in run(env, APP, "brief-verify", bundle_file, ok=False)
+        run(env, APP, "brief", "daily", "synthetic", "1780000000", "1780000700", "bundle", "--observations", ok=False)
 
         run(env, APP, "schedule", "fixture-brief", "report", "daily", "synthetic", "5")
         run(env, APP, "schedule", "fixture-brief", "report", "daily", "synthetic", "5", ok=False)
@@ -952,6 +967,12 @@ def main():
                 report = expect(base, "/api/v1/reports?" + report_selector, 200, key)
                 assert len(report["measurements"]) == 4
                 assert b"section,record,field,value" in expect(base, "/api/v1/reports?" + report_selector + "&format=csv", 200, key)
+                expect(base, "/api/v1/reports?" + report_selector + "&format=bundle&observations=1", 400, key)
+                evidence_selector = report_selector.replace("kind=daily", "kind=evidence")
+                attached_route = "/api/v1/reports?" + evidence_selector + "&format=bundle&observations=1"
+                expect(base, attached_route, 401)
+                evidence_bundle = expect(base, attached_route, 200, key)
+                assert json.loads(evidence_bundle["payload_json"])["observation_evidence"]["records"]
                 api_jobs = expect(base, "/api/v1/jobs", 200, key)
                 assert {row["name"] for row in api_jobs} == {row["name"] for row in job_list}
                 assert next(row["scan_scope"] for row in api_jobs if row["name"] == "fixture-inventory") == "192.168.222.99/32"

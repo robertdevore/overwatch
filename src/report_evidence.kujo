@@ -1,0 +1,108 @@
+from src.store import failed
+from src.observations import verify_record
+
+const evidence_limit = 48
+const evidence_schema = "overwatch.report-observations/v1"
+
+func add_reference(refs,digest) {
+    if type(digest)=="string" && regex_match(digest,"^[0-9a-f]{64}$") && !contains(refs,digest) {
+        return append(refs,digest)
+    }
+    return refs
+}
+
+func observation_references(report) {
+    refs := []
+    if has_key(report,"findings")==0 || has_key(report,"events")==0 ||
+        type(report["findings"])!="array" || type(report["events"])!="array" {
+        return refs
+    }
+    for finding in report["findings"] {
+        if type(finding)!="dict" {
+            continue
+        }
+        if has_key(finding,"evidence_digest") {
+            refs = add_reference(refs,finding["evidence_digest"])
+        }
+        for field in ["baseline_digests","availability_evidence_digests","correlated_observation_digests","counterevidence_digests"] {
+            if has_key(finding,field) && type(finding[field])=="array" {
+                for digest in finding[field] {
+                    refs = add_reference(refs,digest)
+                }
+            }
+        }
+    }
+    for event in report["events"] {
+        if type(event)=="dict" && has_key(event,"digest") {
+            refs = add_reference(refs,event["digest"])
+        }
+    }
+    return refs
+}
+
+export func attach_report_observations(db,report,until) {
+    refs := observation_references(report)
+    candidates := slice(refs,0,to_int(min(len(refs),evidence_limit)))
+    sql := "SELECT o.* FROM json_each(?) AS requested JOIN observations o ON o.digest=requested.value " +
+        "WHERE o.source=? AND o.ts<? AND (o.source='synthetic' OR o.ingested<?) ORDER BY requested.key"
+    rows := db_query(db,sql,[to_json(candidates),report["source"],until,until])
+    if failed(rows) {
+        return {"error":"report-evidence-unavailable"}
+    }
+    records := []
+    for row in rows {
+        if verify_record(row) {
+            records = append(records,{"digest":row["digest"],"payload_json":row["payload"]})
+        }
+    }
+    report["observation_evidence"] = {"schema":evidence_schema,"records":records,
+        "omitted":len(refs)-len(records)}
+    return report
+}
+
+export func verify_report_observations(report) {
+    evidence := report["observation_evidence"]
+    for field in ["kind","source","period","findings","events"] {
+        if has_key(report,field)==0 {
+            return false
+        }
+    }
+    if report["kind"]!="evidence" || !contains(["local","synthetic","sensor","router"],report["source"]) ||
+        type(report["findings"])!="array" || type(report["events"])!="array" || type(evidence)!="dict" || len(evidence)!=3 ||
+        has_key(evidence,"schema")==0 || has_key(evidence,"records")==0 || has_key(evidence,"omitted")==0 || evidence["schema"]!=evidence_schema ||
+        type(evidence["records"])!="array" || len(evidence["records"])>evidence_limit || type(evidence["omitted"])!="int" ||
+        type(report["period"])!="dict" || has_key(report["period"],"until_exclusive")==0 || type(report["period"]["until_exclusive"])!="int" {
+        return false
+    }
+    refs := observation_references(report)
+    records := evidence["records"]
+    if evidence["omitted"]!=len(refs)-len(records) {
+        return false
+    }
+    seen := []
+    candidates := slice(refs,0,to_int(min(len(refs),evidence_limit)))
+    for item in records {
+        if type(item)!="dict" || len(item)!=2 || has_key(item,"digest")==0 || has_key(item,"payload_json")==0 ||
+            type(item["digest"])!="string" || type(item["payload_json"])!="string" ||
+            !contains(candidates,item["digest"]) || contains(seen,item["digest"]) {
+            return false
+        }
+        row := null
+        try {
+            row = parse_json(item["payload_json"])
+        } except err {
+            return false
+        }
+        if type(row)!="dict" || has_key(row,"source")==0 || has_key(row,"ts")==0 ||
+            row["source"]!=report["source"] || type(row["ts"])!="int" || row["ts"]>=report["period"]["until_exclusive"] {
+            return false
+        }
+        row["digest"] = item["digest"]
+        row["payload"] = item["payload_json"]
+        if !verify_record(row) {
+            return false
+        }
+        seen = append(seen,item["digest"])
+    }
+    return true
+}

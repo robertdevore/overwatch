@@ -42,6 +42,13 @@ The Radio Activity Assessment reports rolling receiver history and the latest st
 
 JSON preserves the full typed report. CSV is a section/record/field/value export and escapes spreadsheet formulas in text. Markdown and standalone HTML are rendered locally. Print the HTML from a browser to create a PDF. The evidence bundle contains the exact report JSON and its SHA-256 digest. Verifying a bundle checks the bytes and envelope schema. It supplies neither a signature nor copies of the underlying observations. A report can contain private infrastructure labels and evidence references. Review it before sharing.
 
+For a manual **Evidence Review**, choose **Evidence bundle with observations** to include exact retained observation payloads cited by the report. The export considers up to 48 unique references and includes an omitted count for unavailable, out-of-scope or excess references. Baseline evidence can predate the interval. The bundle can contain private infrastructure measurements. `brief-verify` verifies the report and each attached observation digest and schema. Exporting and verifying the bundle does not require the receiver or an AI model.
+
+```sh
+./overwatch brief evidence synthetic 1780000000 1780000700 bundle --observations > observations.json
+./overwatch brief-verify observations.json
+```
+
 ## Review a saved report with PackWrite
 
 Export a completed report run as a PackWrite file manifest. It contains the report scope, counts, SHA-256 digest and a review checklist. Use the private evidence bundle from the same run to inspect the full report. Separately generated reports can have different digests.

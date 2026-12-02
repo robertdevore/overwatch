@@ -1010,6 +1010,10 @@ function showReport(report, path) {
     preview.replaceChildren(element("pre", JSON.stringify(report, null, 2)));
   }
   generatedReport = path;
+  const format = byId("report-format");
+  const observations = format.querySelector('option[value="bundle-observations"]');
+  observations.disabled = !path?.startsWith("reports?") || report.kind !== "evidence";
+  if (observations.disabled && format.value === observations.value) format.value = "bundle";
   byId("export-report").disabled = !path;
   byId("report-status").textContent = "";
 }
@@ -1074,9 +1078,10 @@ byId("export-report").addEventListener("click", async () => {
   const selected = generatedReport;
   if (!selected) return;
   const format = byId("report-format").value;
-  const extension = {json:"json",csv:"csv",markdown:"md",html:"html",bundle:"json",packwrite:"json"};
+  const extension = {json:"json",csv:"csv",markdown:"md",html:"html",bundle:"json","bundle-observations":"json",packwrite:"json"};
+  const requestedFormat = format === "bundle-observations" ? "bundle&observations=1" : format;
   try {
-    const response = await fetch("/api/v1/" + selected + "&format=" + format, { headers: { "X-Overwatch-Key":key }, signal:AbortSignal.timeout(8000) });
+    const response = await fetch("/api/v1/" + selected + "&format=" + requestedFormat, { headers: { "X-Overwatch-Key":key }, signal:AbortSignal.timeout(8000) });
     if (!response.ok) throw new Error(`Export failed (${response.status})`);
     const contents = await response.blob();
     if (generatedReport !== selected || !key) return;
