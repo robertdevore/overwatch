@@ -272,5 +272,60 @@
         "mean_sql_cpu_ms": 0.3007
       }
     }
+  },
+  "retained_findings_serialization": {
+    "snapshot_rows_by_source": {
+      "local": 8643,
+      "sensor": 739
+    },
+    "matching_query_variants": 5,
+    "matching_response_headers": 5,
+    "findings_per_timed_page": 250,
+    "evidence_characters_per_timed_page": 1463091,
+    "runs": {
+      "baseline": [
+        {
+          "requests": 60,
+          "median_ms": 247.561,
+          "p95_ms": 262.02,
+          "max_ms": 286.731,
+          "server_cpu_ms_per_request": 234.833
+        },
+        {
+          "requests": 60,
+          "median_ms": 269.867,
+          "p95_ms": 290.57,
+          "max_ms": 311.097,
+          "server_cpu_ms_per_request": 256.833
+        }
+      ],
+      "candidate": [
+        {
+          "requests": 60,
+          "median_ms": 93.191,
+          "p95_ms": 101.683,
+          "max_ms": 110.314,
+          "server_cpu_ms_per_request": 77.833
+        },
+        {
+          "requests": 60,
+          "median_ms": 91.876,
+          "p95_ms": 104.691,
+          "max_ms": 107.84,
+          "server_cpu_ms_per_request": 77.333
+        }
+      ]
+    },
+    "mean_server_cpu_ms_per_request": {
+      "baseline": 245.833,
+      "candidate": 77.583
+    },
+    "date": "2026-12-02",
+    "platform": "macOS Intel",
+    "baseline_source_commit": "d377358aee5a1fc26ac44a044bbda7db76fac350",
+    "candidate_source_commit": "cd9af46b190211d9c7fe46ba67c4660e631bc81f",
+    "native_soak_source_commit": "1c94ed47231d5b457bf982056396141e9c79c604",
+    "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "method": "Same read-only SQLite backup and packaged Kujo runtime, authenticated dashboard only, fixed cutoff, latest local findings, 60 requests per batch, baseline-candidate-candidate-baseline order. P95 includes response receipt and JSON decoding. API parity compared ascending and latest pages, module filtering, cursor, and an empty synthetic page."
   }
 }
