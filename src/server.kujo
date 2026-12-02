@@ -144,6 +144,23 @@ func static_file(req, path, content_type) {
     return safe_response(set_header(http_response(200, content), "Content-Type", content_type))
 }
 
+func dashboard_script(req) {
+    if header(req, "host") != host {
+        return denied()
+    }
+    // Load the shared globals before the dashboard that initializes them.
+    parts := []
+    for path in ["spectrum.js","topology.js","wifi.js","bluetooth.js","event-feed.js","diagnostics.js",
+        "dashboard-layout.js","activity.js","availability-matrix.js","measurement-history.js","finding-visuals.js","overwatch.js"] {
+        script := read_file("ui/"+path)
+        if type(script)!="string" {
+            return respond(503,{"error":"Dashboard script unavailable"})
+        }
+        parts = append(parts,script)
+    }
+    return safe_response(set_header(http_response(200, join(parts,"\n;\n")), "Content-Type", "text/javascript; charset=utf-8"))
+}
+
 func param(req, name, fallback) {
     query := req["query"]
     if has_key(query, name) {
@@ -200,6 +217,7 @@ func body(req) {
 
 server := server.route("GET", "/", func(req) { return static_file(req, "ui/index.html", "text/html; charset=utf-8") })
 server := server.route("GET", "/overwatch.css", func(req) { return static_file(req, "ui/overwatch.css", "text/css; charset=utf-8") })
+server := server.route("GET", "/dashboard.js", func(req) { return dashboard_script(req) })
 server := server.route("GET", "/overwatch.js", func(req) { return static_file(req, "ui/overwatch.js", "text/javascript; charset=utf-8") })
 server := server.route("GET", "/event-feed.js", func(req) { return static_file(req, "ui/event-feed.js", "text/javascript; charset=utf-8") })
 server := server.route("GET", "/bluetooth.js", func(req) { return static_file(req, "ui/bluetooth.js", "text/javascript; charset=utf-8") })

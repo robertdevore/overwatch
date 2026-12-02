@@ -713,12 +713,16 @@ def main():
             try:
                 for _ in range(60):
                     try:
-                        assert b"Command Center" in expect(base, "/", 200)
+                        dashboard = expect(base, "/", 200)
+                        assert b"Command Center" in dashboard
                         break
                     except urllib.error.URLError:
                         time.sleep(0.05)
                 else:
                     raise RuntimeError("dashboard did not start")
+                assert dashboard.count(b"<script ") == 1 and b'<script defer src="/dashboard.js"></script>' in dashboard
+                scripts = expect(base, "/dashboard.js", 200)
+                assert all(path.read_bytes() in scripts for path in (ROOT / "ui").glob("*.js"))
                 expect(base, "/api/v1/modules", 401)
                 interface_path = "/api/v1/module-interface"
                 interface_options = "/api/v1/module-interfaces?id=wifi"
