@@ -9,7 +9,7 @@ $cliCommands = @('version', 'capabilities', 'config-validate', 'init', 'status',
     'diagnostics', 'radio-replay', 'timeline', 'synthetic-report', 'network-configuration', 'network-routes',
     'dns-configuration', 'module-interfaces', 'module', 'module-interface', 'icmp-health', 'dns-health', 'availability', 'availability-disable',
     'jobs', 'schedule', 'job-enable', 'job-runs', 'job-result', 'jobs-tick',
-    'sensors', 'sensor-enroll', 'sensor-rotate', 'sensor-revoke', 'sensor-readings')
+    'sensors', 'sensor-enroll', 'sensor-rotate', 'sensor-revoke', 'sensor-readings', 'sensor-outbox-status')
 if ($command -eq 'help') {
     'Overwatch Windows headless preview'
     'auth-init | start | stop [PID] | dashboard | init | demo | status | doctor | verify | capabilities | diagnostics | config-validate | version'
@@ -25,6 +25,7 @@ if ($command -eq 'help') {
     'availability | availability icmp SERIES COUNT RANK | availability-disable icmp SERIES'
     'sensors | sensor-readings MODULE | sensor-enroll ID LABEL SCOPE MODULES TOKEN_FILE | sensor-rotate ID TOKEN_FILE | sensor-revoke ID'
     'sensor-token-init creates an owner-only sensor-token file in the selected state directory'
+    'sensor-outbox-status'
     'sensor-listen PRIVATE_BIND PORT CERT_PEM KEY_PEM | sensor-agent ID HOST PORT CA_PEM CERT_SHA256 TOKEN_FILE network SECONDS [once]'
     exit 0
 }

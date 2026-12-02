@@ -124,6 +124,39 @@ def verify_lost_ack(central, agent, options, port, cert, key):
     trusted.minimum_version = ssl.TLSVersion.TLSv1_3
     outbox = Path(agent["OVERWATCH_STATE"]) / "sensor-outbox.sqlite"
 
+    def outbox_status():
+        status = json.loads(run(agent, APP, "sensor-outbox-status"))
+        assert status.keys() == {
+            "schema", "status", "capacity", "pending_batches", "oldest_sequence",
+            "newest_sequence", "next_sequence", "next_sample_at",
+        }
+        assert status["schema"] == "overwatch.sensor-outbox-status/v1"
+        assert status["capacity"] == 32
+        assert not (outbox.parent / "overwatch.sqlite").exists()
+        return status
+
+    assert outbox_status() == {
+        "schema": "overwatch.sensor-outbox-status/v1",
+        "status": "uninitialized",
+        "capacity": 32,
+        "pending_batches": 0,
+        "oldest_sequence": None,
+        "newest_sequence": None,
+        "next_sequence": None,
+        "next_sample_at": None,
+    }
+    assert not outbox.exists()
+
+    invalid = outbox.parent / "corrupt"
+    invalid.write_bytes(b"invalid SQLite")
+    outbox.symlink_to(invalid)
+    assert json.loads(run(agent, APP, "sensor-outbox-status", ok=False))["status"] == "unavailable"
+    outbox.unlink()
+    invalid.rename(outbox)
+    assert json.loads(run(agent, APP, "sensor-outbox-status", ok=False))["status"] == "unavailable"
+    assert outbox.read_bytes() == b"invalid SQLite"
+    outbox.unlink()
+
     def queued():
         with closing(sqlite3.connect(outbox)) as db:
             return db.execute("SELECT seq,payload FROM outbox ORDER BY seq").fetchall()
@@ -155,19 +188,29 @@ def verify_lost_ack(central, agent, options, port, cert, key):
                 assert accepted["stored"] > 0
                 seq, payload = queued()[0]
                 assert seq == 1 and json.loads(payload) == first["payload"]
+                pending = outbox_status()
+                assert pending["status"] == "ready" and pending["pending_batches"] == 1
+                assert pending["oldest_sequence"] == pending["newest_sequence"] == 1
+                assert pending["next_sequence"] == 2 and pending["next_sample_at"] > 0
                 retained = json.loads(run(central, APP, "sensor-readings", "network"))
                 retry, duplicate = relay(deliver_reply=True)
                 retry_wait_seconds = time.monotonic() - reply_dropped_at
                 assert retry["sequence"] == 1 and retry["payload"] == first["payload"]
                 assert duplicate["status"] == "duplicate" and duplicate["sequence"] == 1
                 wait_until(lambda: all(sequence > 1 for sequence, _ in queued()))
+                drained = outbox_status()
+                assert drained["status"] == "ready" and drained["pending_batches"] == 0
+                assert drained["oldest_sequence"] is None and drained["newest_sequence"] is None
+                assert drained["next_sequence"] == pending["next_sequence"]
+                assert drained["next_sample_at"] == pending["next_sample_at"]
                 assert sender.poll() is None and b'"status":"offline"' in tail
                 assert json.loads(run(central, APP, "sensor-readings", "network")) == retained
                 verified = json.loads(run(central, APP, "verify"))["verified"]
                 assert verified == len(retained) == accepted["stored"]
     print(json.dumps({"sender_continued": True, "outbox_head_cleared": True,
                       "verified_observations": verified, "duplicate_acknowledged": True,
-                      "retry_wait_seconds": round(retry_wait_seconds, 3)}))
+                      "retry_wait_seconds": round(retry_wait_seconds, 3),
+                      "outbox_status_verified": ["uninitialized", "unavailable", "pending", "drained"]}))
 
 
 def verify(root, outage_seconds=None, lost_ack=False):

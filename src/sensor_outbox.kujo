@@ -1,0 +1,35 @@
+from src.store import failed
+from src.storage_health import open_storage_for_check
+
+export const sensor_outbox_capacity = 32
+
+export func sensor_outbox_path() {
+    return env("OVERWATCH_STATE")+"/sensor-outbox.sqlite"
+}
+
+export func sensor_outbox_status() {
+    path := sensor_outbox_path()
+    schema := "overwatch.sensor-outbox-status/v1"
+    if !file_exists(path) {
+        return {"schema":schema,"status":"uninitialized","capacity":sensor_outbox_capacity,
+            "pending_batches":0,"oldest_sequence":null,"newest_sequence":null,"next_sequence":null,"next_sample_at":null}
+    }
+    unavailable := {"schema":schema,"status":"unavailable"}
+    try {
+        db := open_storage_for_check(path)
+        if db==null || failed(db) || failed(db_query(db,"PRAGMA busy_timeout=4000",[])) {
+            return unavailable
+        }
+        rows := db_query(db,"SELECT count(o.seq) AS pending_batches,min(o.seq) AS oldest_sequence,max(o.seq) AS newest_sequence,i.next_sequence,NULLIF(i.next_sample,0) AS next_sample_at FROM identity i LEFT JOIN outbox o ON 1=1 WHERE i.slot=1 GROUP BY i.slot",[])
+        if failed(rows) || len(rows)!=1 {
+            return unavailable
+        }
+        result := rows[0]
+        result["schema"] = schema
+        result["status"] = "ready"
+        result["capacity"] = sensor_outbox_capacity
+        return result
+    } except err {
+        return unavailable
+    }
+}

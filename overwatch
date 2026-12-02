@@ -470,6 +470,14 @@ case "${1:-}" in
             exit 1
         fi
         ;;
+    sensor-outbox-status)
+        outbox="$OVERWATCH_STATE/sensor-outbox.sqlite"
+        if [ -L "$outbox" ] || { [ -e "$outbox" ] && { [ ! -f "$outbox" ] || [ ! -O "$outbox" ]; }; }; then
+            printf '%s\n' '{"schema":"overwatch.sensor-outbox-status/v1","status":"unavailable"}'
+            exit 1
+        fi
+        exec kujo run --untrusted --allow-env-read --allow-database --allow-fs-read src/cli.kujo -- "$@"
+        ;;
     sensor-listen)
         shift
         [ "$#" -eq 4 ] || { echo "Specify a private bind, port, certificate and key" >&2; exit 1; }

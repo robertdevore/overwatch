@@ -17,6 +17,7 @@ from src.demo import demo
 from src.reviews import add_review, review_entries
 from src.replay import replay_finding
 from src.timeline import timeline
+from src.sensor_outbox import sensor_outbox_status
 from src.sensors import enroll_sensor, rotate_sensor, revoke_sensor, list_sensors
 from src.report_catalog import report_catalog
 from src.reporting import generate_report, generate_evidence_report
@@ -88,7 +89,7 @@ if command == "help" {
     print("router-neighbor-policy ID gateway-only|scoped-neighbors")
     print("router-poll ID CA_PEM CREDENTIAL_JSON | router-history ID")
     print("sensors | sensor-readings MODULE | sensor-enroll ID LABEL SCOPE MODULES TOKEN_FILE | sensor-rotate ID TOKEN_FILE | sensor-revoke ID")
-    print("sensor-listen PRIVATE_BIND PORT CERT_PEM KEY_PEM")
+    print("sensor-listen PRIVATE_BIND PORT CERT_PEM KEY_PEM | sensor-outbox-status")
     print("sensor-agent ID HOST PORT CA_PEM CERT_SHA256 TOKEN_FILE MODULES SECONDS [once]")
     print("baseline SOURCE MODULE SENSOR SUBJECT METRIC [AT_UNIX_SECONDS]")
     print("baseline-approve SOURCE MODULE SENSOR SUBJECT METRIC EXPECTED_VERSION HOURS MIN_SAMPLES all|hour|weekday")
@@ -190,6 +191,14 @@ if command=="capabilities" && len(argv)==1 {
 if command=="doctor" {
     if len(argv)!=1 { abort("doctor takes no arguments") }
     report_workstation_doctor()
+    exit(0)
+}
+
+if command=="sensor-outbox-status" {
+    if len(argv)!=1 { abort("sensor-outbox-status takes no arguments") }
+    result := sensor_outbox_status()
+    output(result)
+    if result["status"]=="unavailable" { exit(1) }
     exit(0)
 }
 

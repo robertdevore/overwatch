@@ -24,6 +24,8 @@ The sensor verifies the server hostname or IP address and certificate chain and 
 
 The agent spools up to 32 observation batches in its private state. It retries delivery with a bounded delay, resumes after a temporary outage or device restart, and pauses new measurements when the queue reaches capacity. Persistent authorization, certificate pin, or sequence errors stop the agent and leave the queue available for operator inspection. An appended `once` argument processes one sample cycle and one pending delivery. Receiver credential rotation preserves sensor sequence and identity. Revocation is terminal for that enrollment. Backups may contain older authorization state, so review sensor enrollments and rotations before restarting a restored receiver.
 
+On the sender, set `OVERWATCH_STATE` to the agent's state directory and run `./overwatch sensor-outbox-status` (or `.\overwatch.ps1 sensor-outbox-status` on Windows). It reads the queue locally while the agent is running or stopped. The JSON reports the pending batch count and capacity, the oldest and newest queued sequences, the next sequence, and the next sample time in Unix seconds. An empty queue has null oldest and newest sequences. An uninitialized queue has no assigned next sequence or sample time. An unavailable queue returns exit status 1. The command leaves the queue unchanged and does not expose credentials or queued measurements.
+
 New Linux batches identify the adapter as `linux-host-v1`. Previously queued batches retain their original payload across upgrades so the receiver can recognize retries.
 
 ```sh
