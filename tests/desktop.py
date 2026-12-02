@@ -22,7 +22,8 @@ def run(args, env=None, ok=True, timeout=15):
 def main():
     check_installer = "--install" in sys.argv[1:]
     check_stream = "--stream" in sys.argv[1:]
-    arguments = [arg for arg in sys.argv[1:] if arg not in ("--install", "--stream")]
+    launch_services = "--launch-services" in sys.argv[1:]
+    arguments = [arg for arg in sys.argv[1:] if arg not in ("--install", "--stream", "--launch-services")]
     bundle = Path(arguments[0]).resolve() if arguments else ROOT / ".build/Overwatch.app"
     assets = bundle / "Contents/Resources/Overwatch"
     run(["codesign", "--verify", "--deep", "--strict", bundle])
@@ -95,8 +96,18 @@ def main():
         assert not list(state.glob(".collector.*"))
         assert not (state / "dashboard-key").exists()
         empty_state = Path(temp) / "fresh desktop"
-        empty = run([main_binary, "--smoke-empty", empty_state], env, timeout=25)
-        assert "Desktop WebKit rendered a fresh private workstation, availability matrix and module policy controls" in empty
+        empty_error = ""
+        if launch_services:
+            output = Path(temp) / "launch-services.stdout"
+            errors = Path(temp) / "launch-services.stderr"
+            run(["/usr/bin/open", "-n", "-W", "-a", installed,
+                 "--stdout", output, "--stderr", errors,
+                 "--args", "--smoke-empty", empty_state], env, timeout=40)
+            empty = output.read_text()
+            empty_error = errors.read_text()
+        else:
+            empty = run([main_binary, "--smoke-empty", empty_state], env, timeout=25)
+        assert "Desktop WebKit rendered a fresh private workstation, availability matrix and module policy controls" in empty, (empty, empty_error)
         assert (empty_state / "overwatch.sqlite").exists() and not (empty_state / "dashboard-key").exists()
         assert not list(empty_state.glob(".collector.*"))
         unsafe_state = Path(temp) / "public desktop"

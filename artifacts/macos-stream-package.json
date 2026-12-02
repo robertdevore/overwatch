@@ -248,5 +248,34 @@
       "Fresh state behavior, unsafe state rejection and private service shutdown",
       "Packaged CLI authenticated event delivery with stream capacity reservation and cursor resumption"
     ]
+  },
+  "launch_services_requalification": {
+    "date": "2026-12-02",
+    "application_commit": "43da8b26915c7928c6fd22642004fc1f7bb5236e",
+    "platform": "Intel macOS 26.6.2 (25G83)",
+    "archive": {
+      "file": "Overwatch-macos-x86_64-stream-43da8b2.zip",
+      "bytes": 24313758,
+      "sha256": "258016362daccfe3a28659b6b3ea04f8e100ca555cb81f542fb0755bce05b764",
+      "signing": "local ad hoc"
+    },
+    "bundled_runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "bundled_adapter_sha256": "6af735dd249421045c27d3efed786845b05ab888c814781881dad2aa80aad768",
+    "command": "python3 tests/desktop.py <extracted bundle> --install --stream --launch-services",
+    "exit_code": 0,
+    "verification_log_sha256": "f3d88d45435d6c772c27a74de4a450118e140535b2d120fad5d527dcab050cf8",
+    "verified": [
+      "ZIP integrity and deep, strict signature verification after extraction",
+      "Packaged Wi-Fi chart code matched the tested repository source",
+      "Isolated install, upgrade, rollback and interrupted installation recovery",
+      "Installed WebKit rendered the authenticated replay and received a persistent event page",
+      "Launch Services opened the installed bundle with fresh private state and rendered the availability matrix and module policies",
+      "Shutdown removed the private dashboard key and released the collector state"
+    ],
+    "remaining": [
+      "Collector permission prompts and physical Apple Silicon testing",
+      "Developer ID signing and notarization"
+    ],
+    "archive_storage": "Local RAM volume for qualification"
   }
 }
