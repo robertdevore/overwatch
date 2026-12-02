@@ -121,6 +121,19 @@ dashboard: try {
     ]`);
     assert.ok(contrast(border, background) >= 3, `${selector} border contrasts with ${surface}`);
   }
+  async function verifySensorRefreshPreservesFocus() {
+    const original = await evaluate(`{
+      const row = document.querySelector("#sensor-list [data-sensor-id=fixture-sensor]");
+      window.sensorSummary = row.querySelector("summary");
+      window.sensorSummary.focus();
+      const label = window.sensorSummary.textContent;
+      window.sensorSummary.textContent = "Waiting for the sensor refresh";
+      document.getElementById("source").dispatchEvent(new Event("change"));
+      label;
+    }`);
+    await until(() => evaluate(`window.sensorSummary.textContent === ${JSON.stringify(original)}`));
+    assert.equal(await evaluate("document.activeElement === window.sensorSummary && window.sensorSummary.parentElement.open"), true);
+  }
   await call("Runtime.enable");
   if (dashboardMode === "events") await call("Network.enable");
   await call("Page.navigate", { url: base });
@@ -144,6 +157,15 @@ dashboard: try {
     assert.equal(eventRequests.filter(path => path === "/api/v1/events/stream").length, 1);
     assert.deepEqual(faults, []);
     console.log("Chromium dashboard refreshed on an open event stream");
+    break dashboard;
+  }
+  if (dashboardMode === "sensor-refresh") {
+    await evaluate('const source = document.getElementById("source"); source.value = "sensor"; source.dispatchEvent(new Event("change"))');
+    await until(() => evaluate('!!document.querySelector("#sensor-list [data-sensor-id=fixture-sensor] summary")'));
+    await evaluate('document.querySelector("#sensor-list [data-sensor-id=fixture-sensor]").open = true');
+    await verifySensorRefreshPreservesFocus();
+    assert.deepEqual(faults, []);
+    console.log("Chromium retained focus and the open sensor details through a refreshed label");
     break dashboard;
   }
   if (dashboardMode === "packwrite") {
@@ -536,9 +558,8 @@ dashboard: try {
   assert.equal(sensorFields["Accepted observations"], "8 good · 2 limited");
   await evaluate('document.querySelector("#sensor-list [data-sensor-id=fixture-sensor] li button").click()');
   await until(() => evaluate('document.getElementById("evidence").open && document.getElementById("evidence-body").textContent.includes("fixture-sensor")'));
-  await evaluate('document.getElementById("evidence").close(); window.sensorSummary.focus(); document.getElementById("source").dispatchEvent(new Event("change"))');
-  await until(() => evaluate('!requestActive && !refreshRequested'));
-  assert.equal(await evaluate('document.activeElement === window.sensorSummary && window.sensorSummary.parentElement.open'), true);
+  await evaluate('document.getElementById("evidence").close()');
+  await verifySensorRefreshPreservesFocus();
   await evaluate('document.querySelector("#sensor-list [data-sensor-id=never-contacted] summary").click()');
   await until(() => evaluate('document.querySelector("#sensor-list [data-sensor-id=never-contacted] [role=status]").textContent === "No retained observations for this sensor."'));
   await until(() => evaluate('document.querySelector("#availability-table [data-state=contact-overdue]") !== null')).catch(async error => {

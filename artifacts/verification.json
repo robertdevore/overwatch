@@ -214,5 +214,28 @@
     "failure": "The end-to-end Chromium check timed out waiting for the synthetic radio panel after leaving historical playback and selecting Radio.",
     "verified_artifact_count": 8,
     "artifact_manifest_sha256": "0283f4abd5f6c94dca951bf921732d7cbb8e76ccaa84ab6e512cc26ca3b2903e"
+  },
+  "eval_after_refresh_cancellation": {
+    "date_utc": "2026-12-02",
+    "run_id": "eval-040c891c-00a1-4c8e-9c2f-871b2f4e709a",
+    "application_commit": "e991a2c0205f9a6513c2748a06d940b6d543a762",
+    "eval_commit": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "verdict": "fail",
+    "outcomes": {
+      "blocked": 0,
+      "cancelled": 0,
+      "evaluator_error": 0,
+      "failed": 1,
+      "inconclusive": 0,
+      "invalid_input": 0,
+      "not_executed": 0,
+      "passed": 12,
+      "skipped": 0,
+      "timed_out": 0
+    },
+    "failure": "The Chromium sensor focus assertion referenced a removed JavaScript variable. The focused cancellation case passed.",
+    "verified_artifact_count": 8,
+    "artifact_manifest_sha256": "295e60d2c49d64f64c335ea01612871a9e9d02d691de93872d6d3b6e7bd4f05c",
+    "focused_followup": "Chromium waited for the refreshed sensor label and confirmed the same summary retained focus and stayed open."
   }
 }
