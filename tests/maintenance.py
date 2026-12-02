@@ -52,11 +52,19 @@ while [ ! -f "$RESTORE_COPY_RELEASE" ]; do sleep 0.05; done
 exec "$RESTORE_REAL_COPY" "$@"
 ''')
     copy.chmod(0o700)
+    sqlite = tools / "sqlite3"
+    sqlite.write_text("""#!/bin/sh
+touch "$RESTORE_SQLITE_STARTED"
+exec "$RESTORE_REAL_SQLITE" "$@"
+""")
+    sqlite.chmod(0o700)
+    verification_started = root / "losing restore verification"
     started = root / "copy started"
     release = root / "copy release"
     paused = dict(settings, PATH=str(tools) + os.pathsep + settings["PATH"],
                   RESTORE_REAL_COPY=shutil.which("cp"), RESTORE_COPY_STARTED=str(started),
-                  RESTORE_COPY_RELEASE=str(release))
+                  RESTORE_COPY_RELEASE=str(release), RESTORE_REAL_SQLITE=shutil.which("sqlite3"),
+                  RESTORE_SQLITE_STARTED=str(verification_started))
 
     def exercise(kill):
         with subprocess.Popen(command, cwd=ROOT, env=paused, stdout=subprocess.PIPE,
@@ -78,6 +86,8 @@ exec "$RESTORE_REAL_COPY" "$@"
                 stdout, stderr = attempt.communicate(timeout=15)
                 assert attempt.returncode != 0 and not stdout, (stdout, stderr)
                 if not kill:
+                    assert b"Restore requires a new state directory" in stderr
+                    assert not verification_started.exists()
                     assert hashlib.sha256(database.read_bytes()).hexdigest() == verified
             finally:
                 if attempt.poll() is None:

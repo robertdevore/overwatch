@@ -72,8 +72,11 @@ if [ "${1:-}" = restore ]; then
     while [ "$destination" != / ] && [ "${destination%/}" != "$destination" ]; do
         destination=${destination%/}
     done
-    [ ! -e "$destination" ] && [ ! -L "$destination" ] ||
-        { echo "Restore requires a new state directory" >&2; exit 1; }
+    restore_destination_available() {
+        [ ! -e "$destination" ] && [ ! -L "$destination" ] ||
+            { echo "Restore requires a new state directory" >&2; return 1; }
+    }
+    restore_destination_available || exit 1
     stage=$(mktemp -d "${destination%/*}/.overwatch-restore.XXXXXXXX")
     reserved=""
     clean_restore() {
@@ -87,6 +90,7 @@ if [ "${1:-}" = restore ]; then
     restored="$stage/overwatch.sqlite"
     verify_restore() {
         cp "$backup" "$restored" || return 1
+        restore_destination_available || return 1
         chmod 600 "$restored" || return 1
         if [ -n "$receipt" ]; then
             OVERWATCH_STATE="$stage" "$project/overwatch" backup-check-files "$restored" "$receipt" >/dev/null || return 1
