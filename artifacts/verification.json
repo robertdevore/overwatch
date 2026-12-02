@@ -91,5 +91,44 @@
       "manifest_verified_after_copy": true,
       "verified_artifact_count": 8
     }
+  },
+  "timed_standalone_eval_checks": {
+    "date_utc": "2026-12-02",
+    "tested_application_commit": "8b86d871746d78293359938db4b3064d38c6f7c0",
+    "runtime": "signed Intel Kujo 1.10.0",
+    "execution": "serialized standalone commands with isolated state and live event delivery required",
+    "environment": "Intel development workstation while the independent ARM64 qualification guest was running",
+    "results": [
+      {
+        "command": "python3 tests/network_configuration.py",
+        "elapsed_seconds": 26.865,
+        "exit_status": 0,
+        "revised_eval_timeout_seconds": 60
+      },
+      {
+        "command": "python3 tests/maintenance.py",
+        "elapsed_seconds": 64.845,
+        "exit_status": 0,
+        "revised_eval_timeout_seconds": 120
+      },
+      {
+        "command": "python3 tests/citadel.py",
+        "elapsed_seconds": 30.652,
+        "exit_status": 0,
+        "revised_eval_timeout_seconds": 60
+      },
+      {
+        "command": "python3 tests/sensors.py",
+        "elapsed_seconds": 29.407,
+        "exit_status": 0,
+        "revised_eval_timeout_seconds": 60
+      },
+      {
+        "command": "python3 tests/check.py",
+        "elapsed_seconds": 207.425,
+        "exit_status": 0,
+        "revised_eval_timeout_seconds": 420
+      }
+    ]
   }
 }

@@ -64,6 +64,8 @@ The POSIX `init` command uses the existing Kujo storage initializer through a sm
 
 ## Release gate
 
+Five workstation checks that timed out in the December 2 serialized Eval all passed when timed individually on the Intel Mac. They took 27 seconds for local network configuration, 29 for sensor TLS and scope, 31 for Citadel exchange, 65 for storage maintenance, and 207 for the end-to-end workstation check. The suite now gives those checks 60, 60, 60, 120, and 420 seconds respectively. See the [timing receipt](../artifacts/verification.json).
+
 | Area | Preview result | Outstanding production evidence |
 |---|---|---|
 | Core, storage and CLI | Local and synthetic suites pass | Extended retention, corruption, multi-day soak, resource and upgrade coverage |

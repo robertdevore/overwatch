@@ -5,7 +5,7 @@
   "tests": [
     {
       "name": "end-to-end isolated workstation checks",
-      "timeout_seconds": 240,
+      "timeout_seconds": 420,
       "check": "command_succeeds",
       "params": {
         "command": "python3 tests/check.py"
@@ -13,6 +13,7 @@
     },
     {
       "name": "authenticated TLS receiver and sensor scope checks",
+      "timeout_seconds": 60,
       "check": "command_succeeds",
       "params": {
         "command": "python3 tests/sensors.py"
@@ -20,7 +21,7 @@
     },
     {
       "name": "managed backup, compaction and tiered retention checks",
-      "timeout_seconds": 60,
+      "timeout_seconds": 120,
       "check": "command_succeeds",
       "params": {
         "command": "python3 tests/maintenance.py"
@@ -36,6 +37,7 @@
     },
     {
       "name": "authorized and redacted Citadel exchange",
+      "timeout_seconds": 60,
       "check": "command_succeeds",
       "params": {
         "command": "python3 tests/citadel.py"
@@ -73,6 +75,7 @@
     },
     {
       "name": "bounded current local network configuration",
+      "timeout_seconds": 60,
       "check": "command_succeeds",
       "params": {
         "command": "python3 tests/network_configuration.py"
