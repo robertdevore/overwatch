@@ -507,13 +507,17 @@ All 13 Intel macOS Eval checks passed, including Chromium. Intel desktop install
 
 ## ARM64 platform qualification checkpoint
 
-The independent Debian ARM64 rerun verified package checksums, installed upgrade and rollback, authenticated replay and a persistent event, configuration validation, and GTK desktop menu registration and removal. The GTK smoke test stopped while initializing the synthetic demo after 90 seconds. The WebKitGTK event and shutdown checks are pending a warm retry using the installed dependencies. [Independent ARM64 receipt](../artifacts/linux-arm64-stream-package.json)
+The independent Debian ARM64 rerun verified package checksums, installed upgrade and rollback, authenticated replay and a persistent event, configuration validation, and GTK desktop menu registration and removal. The GTK smoke first timed out during demo initialization. The warm retry completed initialization and started the collector, but it ended before verifying WebKitGTK readiness, streaming or shutdown. The retained archive and both outcomes are in the [independent ARM64 receipt](../artifacts/linux-arm64-stream-package.json).
+
+The Linux desktop host now retries a failed proof request after the WebKit document loads, within the existing view startup deadline. A loopback fixture returned HTTP 503 before a valid proof. The desktop verifier recovered, rejected mismatched proofs through the deadline, and stopped querying when the backend exited. Installed ARM64 WebKitGTK verification remains open.
 
 The packaged ARM64 recheck verified the retained archive and passed two CPU and memory intervals and the per-module timing summaries with the bundled adapter. Its separate loopback event suite passed authentication, persistent delivery, reserved request capacity and cursor resumption. [Packaged resource and event receipt](../artifacts/linux-arm64-stream-package.json)
 
 The hosted macOS 15.8.2 ARM64 runner built and extracted the ad-hoc signed bundle, verified native app, adapter and runtime architectures, and passed installation, upgrade, network configuration and route reads, CLI evidence verification, WebKit and shutdown. Physical hardware permissions and Developer ID distribution remain open. [Apple Silicon qualification run](https://github.com/robertdevore/overwatch/actions/runs/46554424709)
 
 The hosted Ubuntu 24.04.5 ARM64 and x86-64 runners passed the same passive interface, throughput, evidence, and authenticated loopback checks from source and their extracted bundles. Downloaded ARM64 artifact checksums matched the original build logs. The expanded desktop smoke also passed on Intel. See the [ARM64 platform receipt](../artifacts/arm64-platforms.json). [Linux qualification run](https://github.com/robertdevore/overwatch/actions/runs/46554424471)
+
+GitHub Actions rejected the December 2 push runs for `e6c598d` before executing any job steps. Check annotations cited account payments or the spending limit. These runs produced no current platform qualification evidence. [Linux run](https://github.com/robertdevore/overwatch/actions/runs/46901120763) · [Apple Silicon run](https://github.com/robertdevore/overwatch/actions/runs/46901120598) · [Windows run](https://github.com/robertdevore/overwatch/actions/runs/46901120392)
 
 ## Linux workstation resource diagnostics checkpoint
 
