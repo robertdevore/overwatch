@@ -529,6 +529,15 @@ def main():
         assert sorted(r["status"] for r in results) == ["completed","idle"]
         snapshot = next(r["id"] for r in results if r["status"] == "completed")
         assert json.loads(run(env, APP, "job-result", str(snapshot)))["findings"]
+        saved_bundle = json.loads(run(env, APP, "job-result", str(snapshot), "bundle"))
+        review_manifest = json.loads(run(env, APP, "job-result", str(snapshot), "packwrite"))
+        review_files = {item["path"]: item["content"] for item in review_manifest["files"]}
+        assert set(review_files) == {
+            "agent/MASTER.md", "agent/TODO.md", "agent/HANDOFF.md", "agent/DECISIONS.md", "agent/REVIEW_CHECKLIST.md",
+            "agent/DEEPSEEK_START.md", "agent/CODEX_REVIEW_PROMPT.md", "agent/phases/01-review.md",
+        }
+        assert f"- Report SHA-256 {saved_bundle['digest']}\n" in review_files["agent/MASTER.md"]
+        assert "lab-gateway" not in json.dumps(review_manifest)
         run(env, APP, "job-enable", "fixture-brief", "off")
         run(env, APP, "schedule", "verify-workstation", "verify", "5")
         with sqlite3.connect(state / "overwatch.sqlite") as database:

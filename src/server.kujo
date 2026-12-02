@@ -891,8 +891,8 @@ server := server.route("GET", "/api/v1/finding-replay", func(req) {
     return respond(200,result)
 })
 func format_response(data,format) {
-    extension := {"json":"json","csv":"csv","markdown":"md","html":"html","bundle":"json"}
-    content := {"json":"application/json","csv":"text/csv","markdown":"text/markdown","html":"text/html","bundle":"application/json"}
+    extension := {"json":"json","csv":"csv","markdown":"md","html":"html","bundle":"json","packwrite":"json"}
+    content := {"json":"application/json","csv":"text/csv","markdown":"text/markdown","html":"text/html","bundle":"application/json","packwrite":"application/json"}
     response := http_response(200,render_report(data,format))
     response = set_header(response,"Content-Type",content[format]+"; charset=utf-8")
     if format!="json" {

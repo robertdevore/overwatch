@@ -23,7 +23,7 @@ Baseline: Kujo source 9cd7128e, installed executable 1.10.0. Host MacBookPro16,1
 | Lens / SiteKit | 20071d8 / 754c12f | Browser release QA and optional design reference. Desktop runtime uses static first-party UI assets. |
 | Eval / Spec | aadd932 / cd548f6 | Versioned acceptance and deterministic fixtures. Keep app checks runnable without separate installations. |
 | AI SDK / Agents SDK / Ollama | 4316452 / 70cd1fb / 5821d7b | Provider contracts for later qualified inference. Default runs are deterministic and local. |
-| PackWrite / RAG | b846753 / befd4cb | Candidate report and evidence-search extensions. App reports use local authoritative records. |
+| PackWrite / RAG | b846753 / befd4cb | PackWrite validates local briefing review packs exported from saved reports. RAG is an optional evidence-search extension. Reports use local authoritative records. |
 
 Reusable upstream candidates include bounded authenticated event feeds and OS-neutral native capability receipts. No upstream changes required for the initial slice.
 

@@ -104,7 +104,7 @@ if command == "help" {
     print("availability | availability bluetooth|sensor|icmp ID LIMIT RANK | availability gateway ROUTER GATEWAY COUNT RANK")
     print("availability-disable bluetooth|sensor|icmp ID | availability-disable gateway ROUTER GATEWAY")
     print("threshold-add SOURCE MODULE SENSOR SUBJECT METRIC UNIT above|below TRIP CLEAR RANK | threshold-disable ID | thresholds SOURCE")
-    print("brief-types | brief TYPE SOURCE SINCE UNTIL [json|csv|markdown|html|bundle] | brief-verify FILE")
+    print("brief-types | brief TYPE SOURCE SINCE UNTIL [json|csv|markdown|html|bundle|packwrite] | brief-verify FILE")
     print("jobs | schedule NAME report TYPE SOURCE MINUTES | schedule NAME verify|backup|compact|retain|sensor-diagnostics MINUTES")
     print("schedule NAME baseline-evaluation local|synthetic|sensor|router MINUTES")
     print("schedule NAME asset-availability local|sensor|router MINUTES")

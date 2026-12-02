@@ -34,6 +34,27 @@ Reports use deterministic data and templates. Synthetic reports omit workstation
 
 JSON preserves the full typed report. CSV is a section/record/field/value export and escapes spreadsheet formulas in text. Markdown and standalone HTML are rendered locally. Print the HTML from a browser to create a PDF. The evidence bundle contains the exact report JSON and its SHA-256 digest. Verifying a bundle checks the bytes and envelope schema. It supplies neither a signature nor copies of the underlying observations. A report can contain private infrastructure labels and evidence references. Review it before sharing.
 
+## Review a saved report with PackWrite
+
+Export a completed report run as a PackWrite file manifest. It contains the report scope, counts, SHA-256 digest and a review checklist. Use the private evidence bundle from the same run to inspect the full report. Separately generated reports can have different digests.
+
+```sh
+./overwatch job-result 1 bundle > evidence.json
+./overwatch brief-verify evidence.json
+./overwatch job-result 1 packwrite > review-manifest.json
+```
+
+In a private working directory with PackWrite installed, materialize and validate the review files using its offline fixture input.
+
+```sh
+printf '# Overwatch local briefing review\nReview the local evidence bundle.\n' > brief.md
+printf '[pack]\nmin_phases = 1\n' > packwrite.toml
+PACKWRITE_FAKE_RESPONSE_FILE="$PWD/review-manifest.json" packwrite init brief.md --config packwrite.toml --output agent
+packwrite validate --config packwrite.toml --output agent
+```
+
+The dashboard also offers the manifest as a download. Exporting or validating it makes no model requests.
+
 ## Schedule a workflow
 
 ```sh

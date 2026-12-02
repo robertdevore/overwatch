@@ -1011,7 +1011,7 @@ byId("export-report").addEventListener("click", async () => {
   const selected = generatedReport;
   if (!selected) return;
   const format = byId("report-format").value;
-  const extension = {json:"json",csv:"csv",markdown:"md",html:"html",bundle:"json"};
+  const extension = {json:"json",csv:"csv",markdown:"md",html:"html",bundle:"json",packwrite:"json"};
   try {
     const response = await fetch("/api/v1/" + selected + "&format=" + format, { headers: { "X-Overwatch-Key":key }, signal:AbortSignal.timeout(8000) });
     if (!response.ok) throw new Error(`Export failed (${response.status})`);

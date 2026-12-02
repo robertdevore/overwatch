@@ -1,5 +1,5 @@
 export func report_format(format) {
-    return contains(["json","csv","markdown","html","bundle"],format)
+    return contains(["json","csv","markdown","html","bundle","packwrite"],format)
 }
 
 func scalar(value) {
@@ -57,6 +57,83 @@ func report_sections(report) {
     return sections
 }
 
+func render_packwrite(report) {
+    period := report["period"]
+    overview := ["# Overwatch briefing review\n","- Report type " + report["kind"],"- Source " + report["source"],
+        "- Period start " + to_string(period["since"]),"- Exclusive period end " + to_string(period["until_exclusive"]),
+        "- Generated at " + to_string(report["generated_at"]),"- Report SHA-256 " + sha256(to_json(report)),
+        "- Measurement groups " + to_string(len(report["measurements"])),
+        "- Findings in report " + to_string(len(report["findings"])),
+        "\nUse the locally retained report to verify the period, coverage and evidence. Treat archived or missing readings as limitations."]
+    return to_json({"files":[
+        {"path":"agent/MASTER.md","content":join(overview,"\n")+"\n"},
+        {"path":"agent/TODO.md","content":"# Review tasks\n\n- [ ] [Review the local briefing](phases/01-review.md)\n"},
+        {"path": "agent/HANDOFF.md", "content": join([
+            "# Handoff",
+            "",
+            "## Current Status",
+            "Review pending.",
+            "",
+            "## Completed Phases",
+            "Briefing exported.",
+            "",
+            "## Known Issues",
+            "Report records remain in private local state.",
+            "",
+            "## Next Agent Notes",
+            "Check the report digest and coverage before drawing conclusions.",
+            ""
+        ],"\n")},
+        {"path":"agent/DECISIONS.md","content":"# Decisions\n\n## Confirmed\nKeep the review local.\n\n## Open\nWhich findings need independent verification?\n\n## Log\nReview pending.\n"},
+        {"path": "agent/REVIEW_CHECKLIST.md", "content": join([
+            "# Review checklist",
+            "",
+            "## Scope",
+            "- [ ] Confirm source",
+            "- [ ] Confirm period",
+            "",
+            "## Evidence",
+            "- [ ] Check report digest",
+            "- [ ] Reproduce supported findings",
+            "",
+            "## Handoff",
+            "- [ ] Record coverage limits and unanswered questions",
+            ""
+        ],"\n")},
+        {"path":"agent/DEEPSEEK_START.md","content":"# Local review\n\nWork autonomously through the review phase when authorized. Keep the report and evidence local. Record unresolved checks in HANDOFF.md.\n"},
+        {"path":"agent/CODEX_REVIEW_PROMPT.md","content":"# Independent review\n\nScore the briefing for evidence traceability and write a repair checklist. Base each conclusion on the approved local report.\n"},
+        {"path": "agent/phases/01-review.md", "content": join([
+            "# Review the briefing",
+            "",
+            "## Goal",
+            "Verify the briefing against the records available to the operator.",
+            "",
+            "## Read before starting",
+            "Read MASTER.md and use the privately retained report.",
+            "",
+            "## Scope",
+            "Check the report period, collection limits, and reproducible findings.",
+            "",
+            "## Out of scope",
+            "Network requests, new collection, and changes to the retained evidence.",
+            "",
+            "## Implementation notes",
+            "Treat missing evidence as an open question.",
+            "",
+            "## Suggested checks",
+            "Compare the report digest and inspect available observation references.",
+            "",
+            "## Acceptance criteria",
+            "- [ ] Confirm the report scope and digest",
+            "- [ ] Record findings, limitations, and follow-up questions",
+            "",
+            "## Handoff requirements",
+            "Record the review status and remaining checks in HANDOFF.md.",
+            ""
+        ],"\n")}
+    ]})
+}
+
 export func render_report(report, format) {
     if format == "json" {
         return to_json(report)
@@ -64,6 +141,9 @@ export func render_report(report, format) {
     if format == "bundle" {
         payload := to_json(report)
         return to_json({"schema":"overwatch.evidence-bundle/v1","digest_algorithm":"sha256","digest":sha256(payload),"payload_json":payload})
+    }
+    if format == "packwrite" {
+        return render_packwrite(report)
     }
     html := format == "html"
     markdown := format == "markdown"
