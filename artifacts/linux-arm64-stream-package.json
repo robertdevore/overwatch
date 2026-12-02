@@ -97,5 +97,26 @@
       "application_archive_exported": false,
       "runtime_retained_and_verified": true
     }
+  },
+  "independent_qemu_guest": {
+    "application_commit": "f939bb9f4d49e9b0258f89bb5feeded169d53780",
+    "image": {
+      "file": "debian-12-genericcloud-arm64.qcow2",
+      "sha512": "6cc556b7227ef0b5f4025aef39789030d252ea919ff33e9187d6e3bb085f051a3c8fcef929bf80b8f8f8fdfe885d7c998d95326ab033e08d33e3213107c7be47",
+      "source": "https://cloud.debian.org/images/cloud/bookworm/latest/",
+      "verification": "Image matched the Debian checksum manifest. Both were downloaded over HTTPS."
+    },
+    "environment": "Direct QEMU ARM64 guest with a private RAM-backed qcow2 overlay. Used a fresh guest after the Colima filesystem failed. Test workloads run unprivileged in a separate loopback-only network namespace.",
+    "observed": [
+      "UEFI started the Debian kernel",
+      "The root filesystem mounted and resized",
+      "systemd detected QEMU and arm64",
+      "Debian 12 boot banner appeared"
+    ],
+    "pending": [
+      "Guest package prerequisites",
+      "Archive creation and export",
+      "Installed headless and WebKitGTK checks"
+    ]
   }
 }
