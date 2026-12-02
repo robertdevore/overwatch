@@ -436,6 +436,8 @@ The replacement 48-hour trial reached the two-hour checkpoint with no warnings, 
 
 At three hours, the replacement trial still had zero warnings and fresh observations in all four series. It had completed 36 reports, 36 verification jobs and three backups. [Three-hour checkpoint](../artifacts/mixed-soak.json)
 
+The first native retention checkpoint at 3 hours 1 minute contained 1,038 archived observations. A read-only SQLite query confirmed that both archive tiers accounted for all 957 workstation and 81 sensor observations. Scheduled verification completed at the following checkpoint, with all four sources still fresh and zero warnings. [First archival checkpoint](../artifacts/mixed-soak.json)
+
 ## Observation activity checkpoint
 
 Chromium rendered the rings with data, opened measurement evidence from the keyboard and inspected a linked registry asset. It also checked source isolation, playback, module selection, the five-minute window, the mobile layout and clearing data on lock. The full integration run took 35.31 seconds. A separate Chromium DevTools probe counted 53 canvas paints with motion enabled and 1 paint with reduced motion. The animated view stopped repainting after the pulse.

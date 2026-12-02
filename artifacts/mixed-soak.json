@@ -2866,5 +2866,73 @@
     },
     "warning_codes_through_checkpoint": [],
     "status_at_retrieval": "running"
+  },
+  "current_endurance_first_archival": {
+    "source_commit": "5a296e59a1be44d3b6db060d32c319baf203a11b",
+    "first_checkpoint_with_rollups": {
+      "latest_observation_age_seconds": {
+        "local/bluetooth": 12.76,
+        "local/network": 8.76,
+        "local/wifi": 6.76,
+        "sensor/network": 13.76
+      },
+      "hourly_archived_observations": 1038,
+      "retained_bluetooth_startup_recoveries": 0,
+      "workflow_completions": {
+        "mixed-report": 36,
+        "mixed-verify": 36,
+        "mixed-backup": 4
+      },
+      "elapsed_seconds": 10860.29,
+      "sqlite_bytes": 10350592,
+      "work_volume_free_bytes": 486666240,
+      "warning_codes": []
+    },
+    "following_completed_verification_checkpoint": {
+      "latest_observation_age_seconds": {
+        "local/bluetooth": 11.76,
+        "local/network": 5.76,
+        "local/wifi": 5.76,
+        "sensor/network": 11.76
+      },
+      "hourly_archived_observations": 1038,
+      "retained_bluetooth_startup_recoveries": 0,
+      "workflow_completions": {
+        "mixed-report": 37,
+        "mixed-verify": 37,
+        "mixed-backup": 4
+      },
+      "elapsed_seconds": 10920.29,
+      "sqlite_bytes": 10350592,
+      "work_volume_free_bytes": 486666240,
+      "warning_codes": []
+    },
+    "aggregate_counts_read_directly_from_live_sqlite": [
+      {
+        "source": "local",
+        "span": 3600,
+        "rows": 24,
+        "samples": 957
+      },
+      {
+        "source": "local",
+        "span": 86400,
+        "rows": 12,
+        "samples": 957
+      },
+      {
+        "source": "sensor",
+        "span": 3600,
+        "rows": 2,
+        "samples": 81
+      },
+      {
+        "source": "sensor",
+        "span": 86400,
+        "rows": 1,
+        "samples": 81
+      }
+    ],
+    "status_at_retrieval": "running"
   }
 }
