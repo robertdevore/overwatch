@@ -665,7 +665,8 @@ dashboard: try {
   await evaluate('(() => { const kind = document.getElementById("history-chart-type"); kind.value = "line"; kind.dispatchEvent(new Event("change")); })()');
   await evaluate('const sensorSource = document.getElementById("source"); sensorSource.value = "sensor"; sensorSource.dispatchEvent(new Event("change"));');
   await until(() => evaluate('!document.getElementById("sensor-panel").hidden && document.getElementById("sensor-list").textContent.includes("Fixture sensor")'));
-  assert.equal(await evaluate('document.getElementById("source-status").textContent'), "Enrolled sensors");
+  // Sensor metadata can render before the dashboard's selected history.
+  await until(() => evaluate('document.getElementById("source-status").textContent === "Enrolled sensors"'));
   assert.match(await evaluate('document.querySelector("#sensor-list [data-sensor-id=never-contacted] summary").textContent'), /Awaiting first contact/);
   await evaluate('window.sensorSummary = document.querySelector("#sensor-list [data-sensor-id=fixture-sensor] summary"); window.sensorSummary.focus()');
   await call("Input.dispatchKeyEvent", { type: "keyDown", key: " ", code: "Space", windowsVirtualKeyCode: 32 });
