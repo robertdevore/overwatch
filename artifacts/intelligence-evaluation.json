@@ -1,0 +1,149 @@
+{
+  "date_utc": "2026-12-02",
+  "suite": "tests/intelligence-eval.json",
+  "tested_source_base": "3df7cdcc510f178e6582819644e731be5564e9a2",
+  "runtime": "Kujo 1.10.0",
+  "platform": "Intel macOS development workstation while ARM64 emulation was active",
+  "eval_run_id": "eval-94c9c5b7-1f33-4249-9ab6-ace7dbe70fe1",
+  "duration_ms": 75244,
+  "passed": 5,
+  "verified_artifact_count": 8,
+  "labeled_fixtures": {
+    "counts": {
+      "false_negative": 0,
+      "false_positive": 0,
+      "required_abstentions": 2,
+      "true_negative": 3,
+      "true_positive": 3,
+      "unsafe_abstention_findings": 0
+    },
+    "dataset": "labeled-synthetic-wifi-v1",
+    "false_negative_rate": 0.0,
+    "false_positive_rate": 0.0,
+    "scenarios": [
+      {
+        "expected": "normal",
+        "finding_generated": false,
+        "scenario": "normal-stable"
+      },
+      {
+        "expected": "normal",
+        "finding_generated": false,
+        "scenario": "normal-near-bound"
+      },
+      {
+        "expected": "normal",
+        "finding_generated": false,
+        "scenario": "normal-wide-variance"
+      },
+      {
+        "baseline_digests": [
+          "7142a5b1a34a4776ff5c3fe2d42b3e36f83e182521586f3e4aef2057399a867f",
+          "a6f21eca27cbc1a9fe1ea6f7b4d682932ee078ab89c369359652d53ca85c78cf",
+          "c6d961d2641ba93c141fe907d77afdfe8163e1658d8bdacc0a635e501cccace0",
+          "f16545fedec1897ba647404766dee42c1c5a115e5215a4c7634aa30dc10f7f21",
+          "c9271fc77f98f131aae224b8a7a0235bec64c21a8d35c6907badb4c42b42bcef"
+        ],
+        "expected": "anomaly",
+        "finding_generated": true,
+        "recomputed": {
+          "delta": 8.0,
+          "mean": -60.0,
+          "sample_count": 5,
+          "sd": 0.0,
+          "threshold": 8.0,
+          "triggered": true
+        },
+        "scenario": "anomaly-bound",
+        "target_digest": "b56b47a090f635f77d8865a4da575e7b4376d66ac4fb8e0780cd5b34f73fcb3d"
+      },
+      {
+        "baseline_digests": [
+          "59f22a3fa451863eab2b028f6d1d73ccd347f01454c4c895b1ac19413bf140c7",
+          "4598ab61f0b94fba0f87631ccc3809b35908281ed0bcb9c3cc9924c9b37efa69",
+          "4fbf3f86aad5e83511cdee2f6e8e6b8ba0f15ca7b6c1802f01cef58a740b6ea9",
+          "5140726e8fbef956f60dc41631ca2bf0c69e820f8907732eb27d52fe9312ae62",
+          "b0dfda901e3e612fe66ead93db8dcf9bcf0168924e6cc5eb19f7d30b285a4686"
+        ],
+        "expected": "anomaly",
+        "finding_generated": true,
+        "recomputed": {
+          "delta": -28.0,
+          "mean": -60.0,
+          "sample_count": 5,
+          "sd": 1.5811388300841898,
+          "threshold": 8.0,
+          "triggered": true
+        },
+        "scenario": "anomaly-degradation",
+        "target_digest": "8a3db735f0e71eeb3e789d53d65d19774898bb69d0f4d183a46198df27a6c4ad"
+      },
+      {
+        "baseline_digests": [
+          "67491cff3184f77782d45098e00427c7fee2c3dfdb4b111a92f7dd8fcfd4d61a",
+          "fab3e5223c0eae2f718a8e88a415ec8584013e18eb0764b9b32a104ea3da840b",
+          "ec4bae0334c7f65d63c165cc41245e85f07aa6a82a854d1f289e9445aa133680",
+          "581e73425a4b32507f3c6d26ebc9beac113eaec490f1a3602513696dadeca090",
+          "b75d04422385c2c2cb18cf0aa378489839f40cb98abec95f2b16c678009cab13"
+        ],
+        "expected": "anomaly",
+        "finding_generated": true,
+        "recomputed": {
+          "delta": -32.0,
+          "mean": -60.0,
+          "sample_count": 5,
+          "sd": 6.324555320336759,
+          "threshold": 18.973665961010276,
+          "triggered": true
+        },
+        "scenario": "anomaly-wide-variance",
+        "target_digest": "e071b0f4675113da25bc79680bf877fbc84f3de648cd6830683cb0bd095c7060"
+      },
+      {
+        "expected": "abstain",
+        "finding_generated": false,
+        "scenario": "insufficient-history"
+      },
+      {
+        "expected": "abstain",
+        "finding_generated": false,
+        "scenario": "insufficient-quality"
+      }
+    ]
+  },
+  "benchmark": {
+    "average_query_ms": 15.311796869999961,
+    "history_queries": 100,
+    "ingestion_ms": 63833.25987,
+    "ingestion_rows_per_second": 62.66325749532804,
+    "rows": 4000
+  },
+  "checks": [
+    {
+      "name": "Labeled classification, abstention and replay parity",
+      "elapsed_ms": 3298
+    },
+    {
+      "name": "Evidence lineage, alert deduplication and analytical review",
+      "elapsed_ms": 1929
+    },
+    {
+      "name": "Baseline policy stability and expired evidence",
+      "elapsed_ms": 1464
+    },
+    {
+      "name": "Dependency correlation, competing hypotheses and contradictory evidence",
+      "elapsed_ms": 2054
+    },
+    {
+      "name": "Bounded intelligence workload and history-query measurements",
+      "elapsed_ms": 66438
+    }
+  ],
+  "limitations": [
+    "Engineered Wi-Fi signal fixtures only. Rates describe three positive and three negative cases.",
+    "Two additional cases require no finding and are excluded from the rates.",
+    "No field capture or model inference. Confidence category coverage is not statistical calibration.",
+    "Timing is descriptive for this host under the observed concurrent workload."
+  ]
+}

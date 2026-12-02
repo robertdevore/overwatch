@@ -81,6 +81,19 @@ The current code is suitable for private workstation evaluation. The release can
 
 ## Historical intelligence checkpoint
 
+### Dedicated intelligence evaluation
+
+Run the deterministic intelligence suite from the Overwatch repository with Kujo 1.10.0 and Python 3 available.
+
+```sh
+kujo run --isolated-imports ../eval/main.kujo -- run tests/intelligence-eval.json --output-dir .build/intelligence-eval --artifact-checksums --json
+kujo run --isolated-imports ../eval/main.kujo -- verify-manifest --output-dir .build/intelligence-eval --json
+```
+
+The labeled fixture uses eight synthetic Wi-Fi series. Three represent anomalies, three are within the baseline, and two require no decision because history or measurement quality is insufficient. False-positive and false-negative rates use only the classifiable cases. The run compares two independent replays, including the digests and recomputed statistics. Separate checks cover baseline policy stability, competing explanations, contradictory and expired evidence, alert grouping, and the cost of a 4,000-reading workload. Benchmark timings describe the host and workload. They are measured without a wall-time performance target.
+
+The fixture exercises one measurement family around engineered boundaries. It provides no estimate of field accuracy or statistical confidence calibration. It contains no authorized field captures or model inference. The local provider policy fixture runs separately with `python3 tests/local_ai.py`. See the [intelligence evaluation receipt](../artifacts/intelligence-evaluation.json).
+
 Schema 3 verification exercised legacy disposition migration, current and historical review transcripts, sequence-bounded history, same-source evidence links, detector reproduction, expired evidence, and detection of changed stored score inputs. The Chromium flow saved an analyst note, reproduced a finding, and confirmed that replay hides controls and reviews added after the cutoff. The native test again observed Wi-Fi, Bluetooth and host network metrics. No compatible RTL USB candidate was detected.
 
 The [historical intelligence receipt](../artifacts/historical-intelligence.json) records the repeated synthetic microbenchmark. This run observed 441.27 ingested rows/s and 5.499 ms averaged over 100 bounded history queries. The initial workstation and schema 3 benchmarks ran separately on the same host. These runs do not isolate the cause of their performance difference.

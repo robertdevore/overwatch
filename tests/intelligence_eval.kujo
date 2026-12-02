@@ -1,0 +1,64 @@
+# Labeled synthetic inputs. Classifiable cases contribute to the confusion
+# matrix. Ineligible cases must abstain and have their own denominator.
+from src.store import connection, migrate, failed
+from src.observations import ingest
+from src.replay import replay_finding
+
+func measure(db,subject,stamp,value,quality) {
+    record := {"module":"wifi","subject":subject,"metric":"signal","unit":"dBm","ts":stamp,"value":value,"quality":quality}
+    assert(ingest(db,record,"synthetic")=="stored","store labeled fixture: "+subject)
+}
+
+cases := [
+    {"subject":"normal-stable","history":[-60,-60,-60,-60,-60],"value":-60,"quality":"good","expected":"normal"},
+    {"subject":"normal-near-bound","history":[-60,-60,-60,-60,-60],"value":-53,"quality":"good","expected":"normal"},
+    {"subject":"normal-wide-variance","history":[-68,-64,-60,-56,-52],"value":-50,"quality":"good","expected":"normal"},
+    {"subject":"anomaly-bound","history":[-60,-60,-60,-60,-60],"value":-52,"quality":"good","expected":"anomaly"},
+    {"subject":"anomaly-degradation","history":[-62,-61,-60,-59,-58],"value":-88,"quality":"good","expected":"anomaly"},
+    {"subject":"anomaly-wide-variance","history":[-68,-64,-60,-56,-52],"value":-92,"quality":"good","expected":"anomaly"},
+    {"subject":"insufficient-history","history":[-60,-60,-60,-60],"value":-95,"quality":"good","expected":"abstain"},
+    {"subject":"insufficient-quality","history":[-60,-60,-60,-60,-60],"value":-95,"quality":"limited","expected":"abstain"},
+]
+db := connection()
+assert(!failed(db) && migrate(db),"initialize labeled intelligence evaluation")
+clock := 1780000000
+counts := {"true_positive":0,"false_positive":0,"true_negative":0,"false_negative":0,"required_abstentions":0,"unsafe_abstention_findings":0}
+results := []
+for scenario in cases {
+    subject := scenario["subject"]
+    for index in range(0,len(scenario["history"])) {
+        measure(db,subject,clock+index*10,scenario["history"][index],"good")
+    }
+    measure(db,subject,clock+100,scenario["value"],scenario["quality"])
+    findings := db_query(db,"SELECT f.* FROM findings f JOIN observations o ON o.seq=f.id WHERE o.source='synthetic' AND o.subject=? ORDER BY f.id",[subject])
+    assert(!failed(findings) && len(findings)<=1,"one evaluation outcome per scenario")
+    detected := len(findings)==1
+    label := scenario["expected"]
+    if label=="abstain" {
+        counts["required_abstentions"] = counts["required_abstentions"]+1
+        if detected {
+            counts["unsafe_abstention_findings"] = counts["unsafe_abstention_findings"]+1
+        }
+    } else {
+        outcome := "true_negative"
+        if label=="anomaly" {
+            outcome = "false_negative"
+            if detected { outcome = "true_positive" }
+        } else if detected {
+            outcome = "false_positive"
+        }
+        counts[outcome] = counts[outcome]+1
+    }
+    result := {"scenario":subject,"expected":label,"finding_generated":detected}
+    if detected {
+        finding := findings[0]
+        replay := replay_finding(db,finding["id"],"synthetic",clock+100)
+        assert(replay["status"]=="reproduced" && replay["evidence_completeness"]=="complete","replay traced evidence: "+subject)
+        assert(finding["confidence"]=="limited" && finding["severity"]=="advisory","retain qualified confidence and severity")
+        result["target_digest"] = replay["observation_digest"]
+        result["baseline_digests"] = replay["baseline_digests"]
+        result["recomputed"] = replay["recomputed"]
+    }
+    results = append(results,result)
+}
+print(to_json({"dataset":"labeled-synthetic-wifi-v1","counts":counts,"scenarios":results}))

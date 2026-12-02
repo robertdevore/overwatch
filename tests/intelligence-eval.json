@@ -1,0 +1,47 @@
+{
+  "name": "overwatch-intelligence-evaluation",
+  "description": "Deterministic intelligence evaluation with labeled synthetic measurements and separate analytical checks",
+  "version": "1.0.0",
+  "tests": [
+    {
+      "name": "Labeled classification, abstention and replay parity",
+      "timeout_seconds": 120,
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/intelligence_eval.py classification"
+      }
+    },
+    {
+      "name": "Evidence lineage, alert deduplication and analytical review",
+      "timeout_seconds": 120,
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/intelligence_eval.py core"
+      }
+    },
+    {
+      "name": "Baseline policy stability and expired evidence",
+      "timeout_seconds": 60,
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/intelligence_eval.py baselines"
+      }
+    },
+    {
+      "name": "Dependency correlation, competing hypotheses and contradictory evidence",
+      "timeout_seconds": 60,
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/intelligence_eval.py correlation"
+      }
+    },
+    {
+      "name": "Bounded intelligence workload and history-query measurements",
+      "timeout_seconds": 150,
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/intelligence_eval.py benchmark"
+      }
+    }
+  ]
+}
