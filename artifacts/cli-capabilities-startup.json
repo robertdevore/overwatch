@@ -309,6 +309,22 @@
     "comparison": "Three interleaved pairs per command using the same implementation through the general entry point and POSIX launcher. Independent maintenance work was running.",
     "runtime": "Signed Intel Kujo 1.10.0",
     "snapshot_values_match": true,
-    "verification_always_read_only": true
+    "verification_always_read_only": true,
+    "standalone_maintenance": {
+      "source_commit": "aae77f14a615fc9be44cf86836e9c8dcf800372d",
+      "started_at_utc": "2026-12-02T05:42:05Z",
+      "wall_seconds": 237.0,
+      "command": "python3 tests/maintenance.py",
+      "exit_code": 0,
+      "log_sha256": "c3d000375aedcf9f2a2921817219bde8b99ec965a1a649bc00ac154826834590",
+      "verified": [
+        "managed snapshot rotation",
+        "compaction",
+        "repeatable restore after interruption",
+        "legacy schema upgrade followed by published and verified backup run 501",
+        "tiered retention"
+      ],
+      "full_eval_gate": "not run as part of this standalone verification"
+    }
   }
 }
