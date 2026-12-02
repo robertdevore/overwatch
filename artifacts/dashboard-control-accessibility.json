@@ -50,5 +50,60 @@
   "remaining": [
     "manual screen-reader review",
     "contrast audit across all populated views and states"
-  ]
+  ],
+  "evidence_actions": {
+    "application_commit": "1e11efa4bb8a212bf6478301d497780aaebfec97",
+    "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "platform": "Intel macOS and Chromium",
+    "scope": [
+      "Observation log table name and Evidence column role",
+      "Observation Inspect button role and name including the reading context",
+      "Finding Observation, Analysis and Review accessible names",
+      "Evidence dialog and finding review activation"
+    ],
+    "integration": {
+      "command": "python3 tests/check.py",
+      "chromium": true,
+      "exit_status": 0,
+      "phases": [
+        {
+          "phase": "schema-and-policy-fixtures",
+          "elapsed_seconds": 0.0
+        },
+        {
+          "phase": "cli-and-workflow-fixtures",
+          "elapsed_seconds": 41.579
+        },
+        {
+          "phase": "authenticated-dashboard-api",
+          "elapsed_seconds": 96.072
+        },
+        {
+          "phase": "browser-fixtures",
+          "elapsed_seconds": 99.6
+        },
+        {
+          "phase": "browser-radio-refresh",
+          "elapsed_seconds": 113.254
+        },
+        {
+          "phase": "browser-radio-overload-retry",
+          "elapsed_seconds": 116.586
+        },
+        {
+          "phase": "browser-report-downloads",
+          "elapsed_seconds": 119.956
+        },
+        {
+          "phase": "browser-full-flow",
+          "elapsed_seconds": 124.009
+        },
+        {
+          "phase": "complete",
+          "elapsed_seconds": 147.324
+        }
+      ]
+    },
+    "manual_screen_reader": "open"
+  }
 }

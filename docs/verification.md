@@ -739,6 +739,8 @@ The writable Chromium suite passed on Intel macOS. Windows Chromium passed again
 
 See the [dashboard control accessibility receipt](../artifacts/dashboard-control-accessibility.json). Manual screen-reader and full-dashboard contrast review remain open.
 
+Chromium on Intel macOS exposes Observation log as a named table with column headers. Its Inspect buttons include the metric, subject and observation time in their accessible names. Finding Observation, Analysis and Review actions include the title, subject and time. The authenticated integration run checked these names in the accessibility tree and exercised opening the observation evidence and finding review. [Evidence action accessibility receipt](../artifacts/dashboard-control-accessibility.json)
+
 On Intel macOS, Chromium exercised the populated availability matrix at 390 and 320 CSS pixels and kept its wide table inside the scrolling container. At 320 pixels, the page stayed within the viewport when switching to synthetic activity replay.
 
 ## Linux per-user installer checkpoint
