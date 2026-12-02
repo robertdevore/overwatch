@@ -53,7 +53,7 @@ def fill_volume(path, budget):
     raise AssertionError("the dedicated test volume did not return ENOSPC")
 
 
-def exercise(root, tail):
+def exercise(root, tail, pressure_seconds):
     state = root / "state"
     database = state / "overwatch.sqlite"
     port = free_port()
@@ -79,7 +79,8 @@ def exercise(root, tail):
             smallest_free_bytes = shutil.disk_usage(root).free
             assert smallest_free_bytes < 4096, "filesystem still has space for SQLite pages"
             started = time.monotonic()
-            deadline = started + PRESSURE_SECONDS
+            deadline = started + pressure_seconds
+            probes = 0
             while time.monotonic() < deadline:
                 assert process.poll() is None, "workstation exited under pressure"
                 expect(base, "/api/v1/modules", 200, key)
@@ -87,7 +88,9 @@ def exercise(root, tail):
                 assert record["verified"]
                 assert latest_sample(db) == first, "collection unexpectedly advanced under ENOSPC"
                 assert verification_runs(db) == []
+                probes += 1
                 time.sleep(0.5)
+            elapsed = time.monotonic() - started
         finally:
             filler.unlink(missing_ok=True)
 
@@ -100,7 +103,8 @@ def exercise(root, tail):
         assert b'"code":"OW-COLLECTOR-EXIT"' not in tail and b'"code":"OW-COLLECTOR-RETRY"' not in tail
         verified = json.loads(run(env, APP, "verify"))["verified"]
         assert verified >= 38
-        print(json.dumps({"pressure_seconds": round(deadline - started, 2), "free_bytes_at_enospc": smallest_free_bytes,
+        print(json.dumps({"pressure_seconds": round(elapsed, 2), "authenticated_probe_pairs": probes,
+                          "free_bytes_at_enospc": smallest_free_bytes,
                           "resumed_same_workstation": True, "first_local_sequence": first,
                           "recovered_local_sequence": next_sample, "verified_observations": verified,
                           "completed_workflows": len(verification_runs(db))}))
@@ -109,14 +113,18 @@ def exercise(root, tail):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("volume", type=Path, help="root of an empty, dedicated 8–32 MiB mount")
-    volume = parser.parse_args().volume.resolve()
+    parser.add_argument("--seconds", type=int, default=PRESSURE_SECONDS, help="seconds to hold the volume full (at least 65)")
+    args = parser.parse_args()
+    if args.seconds < PRESSURE_SECONDS:
+        parser.error("pressure duration must be at least 65 seconds")
+    volume = args.volume.resolve()
     usage = shutil.disk_usage(volume)
     if not volume.is_mount() or not (8 * MIB <= usage.total <= 32 * MIB) or usage.free < 7 * MIB:
         parser.error("provide a dedicated 8–32 MiB mounted test volume with at least 7 MiB free")
     tail = bytearray()
     with tempfile.TemporaryDirectory(prefix="overwatch-pressure-", dir=volume) as path:
         try:
-            exercise(Path(path), tail)
+            exercise(Path(path), tail, args.seconds)
         except Exception as error:
             raise AssertionError(f"{error}\n{tail.decode(errors='replace')}") from error
 
