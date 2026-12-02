@@ -43,6 +43,31 @@ Choose **Synthetic replay** in the window after loading the fixture. For a headl
 
 Use the bundled [`sensor-service` helper](sensors.md#install-macos-sensor-and-receiver-launchagents) to manage an enrolled sensor or TLS receiver in your logged-in macOS session.
 
+## Developer ID release archive
+
+The default build uses ad-hoc signatures for local use. A release operator can set `OVERWATCH_MACOS_SIGN_IDENTITY` to the 40-digit hash of a valid Developer ID Application identity from `security find-identity -v -p codesigning`. The packaging script applies the hardened runtime and requests Apple secure timestamps for the app, runtime, and adapter. It checks all three signatures before publishing the staged bundle to the output path. Developer ID signing and notarization still require release qualification with Apple credentials. [Apple signing and notarization requirements](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)
+
+On a Mac with Xcode's `notarytool` and `stapler`, set `SIGNING_IDENTITY_HASH` and `NOTARY_PROFILE` in your shell. The profile names credentials stored in the keychain with `xcrun notarytool store-credentials`. Build in a fresh directory, submit the initial ZIP, and check that Apple reports an `Accepted` result before stapling. [Apple notarization workflow](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow/)
+
+```sh
+release=$(mktemp -d)
+app="$release/Overwatch.app"
+OVERWATCH_MACOS_SIGN_IDENTITY="${SIGNING_IDENTITY_HASH:?}" ./scripts/package-macos "$app"
+ditto -c -k --keepParent "$app" "$release/Overwatch-submission.zip"
+xcrun notarytool submit "$release/Overwatch-submission.zip" \
+    --keychain-profile "${NOTARY_PROFILE:?}" --wait
+```
+
+After acceptance, run the following in the same shell. Test a fresh extraction of the final ZIP on the target architecture before distributing it.
+
+```sh
+xcrun stapler staple "$app"
+xcrun stapler validate "$app"
+codesign --verify --deep --strict "$app"
+spctl --assess --type execute --verbose "$app"
+ditto -c -k --keepParent "$app" "$release/Overwatch-macos-$(uname -m).zip"
+```
+
 ## Upgrade and uninstall
 
 Quit Overwatch before replacing it. Take a database backup with the existing CLI. Build the updated app and run `./scripts/install-macos --upgrade`. The installer leaves the previous bundle as `Overwatch.previous.app` in the same directory. Run `./scripts/install-macos --rollback` to switch back to that verified bundle. Pass the Applications directory if you installed to a custom location. Move the retained copy to an archival location before a further upgrade. Database migrations run on startup. To roll back an incompatible database change, use the pre-upgrade backup in a fresh state directory.

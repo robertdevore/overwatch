@@ -13,6 +13,24 @@ case "$dest" in *.app) ;; *) echo "Output must end in .app" >&2; exit 1 ;; esac
 for utility in xcrun clang lipo otool codesign plutil; do
     command -v "$utility" >/dev/null || { echo "Install Apple Command Line Tools" >&2; exit 1; }
 done
+identity=${OVERWATCH_MACOS_SIGN_IDENTITY:-}
+set -- --sign - --timestamp=none
+if [ -n "$identity" ]; then
+    case "$identity" in
+        *[!0-9A-Fa-f]*) echo "Use the 40-digit Developer ID Application identity hash" >&2; exit 1 ;;
+    esac
+    [ "${#identity}" -eq 40 ] ||
+        { echo "Use the 40-digit Developer ID Application identity hash" >&2; exit 1; }
+    identities=$(security find-identity -v -p codesigning)
+    if ! printf '%s\n' "$identities" | awk -v hash="$identity" '
+        $2 == toupper(hash) && $0 ~ /"Developer ID Application: / { found = 1 }
+        END { exit !found }
+    '; then
+        echo "The Developer ID Application identity is unavailable in the keychain" >&2
+        exit 1
+    fi
+    set -- --sign "$identity" --options runtime --timestamp
+fi
 runtime=${OVERWATCH_PACKAGE_KUJO:-}
 if [ -z "$runtime" ]; then
     runtime=$(command -v kujo) || { echo "Install Kujo 1.10.0 or set OVERWATCH_PACKAGE_KUJO" >&2; exit 1; }
@@ -55,9 +73,14 @@ cp .build/workstation "$assets/.build/"
 cp LICENSE "$assets/LICENSE"
 cp -R desktop/kujo-runtime-notices "$assets/kujo-runtime-notices"
 clang -Wall -Wextra -Werror -Wno-unused-parameter -fobjc-arc -mmacosx-version-min=13.0     -framework AppKit -framework WebKit -framework Security desktop/main.m -o "$bin/Overwatch"
-codesign --force --sign - --timestamp=none "$bin/kujo"
-codesign --force --sign - --timestamp=none "$assets/.build/workstation"
-codesign --force --sign - --timestamp=none "$bundle"
+codesign --force "$@" "$bin/kujo"
+codesign --force "$@" "$assets/.build/workstation"
+codesign --force "$@" "$bundle"
+codesign --verify --strict "$bin/kujo" "$assets/.build/workstation"
 codesign --verify --deep --strict "$bundle"
+if [ -n "$identity" ]; then
+    developer_id_app='anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists'
+    codesign --verify --strict -R="$developer_id_app" "$bin/kujo" "$assets/.build/workstation" "$bundle"
+fi
 mv "$bundle" "$dest"
 printf '%s\n' "$dest"
