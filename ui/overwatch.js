@@ -46,7 +46,11 @@ async function api(path, data, pendingRefresh) {
     options.body = JSON.stringify(data);
     headers["Content-Type"] = "application/json";
   }
-  const response = await fetch("/api/v1/" + path, options);
+  const url = "/api/v1/" + path;
+  let response = await fetch(url, options);
+  if (!data && response.status === 408 && !signal.aborted && key === headers["X-Overwatch-Key"]) {
+    response = await fetch(url, options);
+  }
   if (!response.ok) {
     const problem = await response.json().catch(() => ({}));
     throw new Error(problem.error ?? `Request failed (${response.status})`);

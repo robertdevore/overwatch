@@ -242,11 +242,25 @@ dashboard: try {
     console.log("Chromium downloaded manual and saved PackWrite reports with matching saved evidence");
     break dashboard;
   }
-  if (dashboardMode === "radio-refresh") {
+  if (dashboardMode === "radio-refresh" || dashboardMode === "radio-retry") {
+    const injectTimeout = dashboardMode === "radio-retry";
     await evaluate(`{
+      // Pause event-driven refreshes so the replay fetch has one caller.
+      if (${injectTimeout}) {
+        Object.defineProperty(document, "hidden", { configurable: true, value: true });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }
       const fetchOriginal = window.fetch;
       window.fetch = (input, options) => {
         const url = new URL(input, location.href);
+        if (${injectTimeout} && url.pathname === "/api/v1/radio/replay") {
+          window.radioReplayAttempts = (window.radioReplayAttempts ?? 0) + 1;
+          if (window.radioReplayAttempts === 1) {
+            window.radioReplaySignal = options.signal;
+            return Promise.resolve(new Response(null, { status: 408 }));
+          }
+          window.radioReplayReusedDeadline = window.radioReplaySignal === options.signal;
+        }
         if (url.pathname !== "/api/v1/observations" || !url.searchParams.has("until")) {
           return fetchOriginal(input, options);
         }
@@ -265,11 +279,21 @@ dashboard: try {
     }`);
     await until(() => evaluate("window.replayRequestHeld"));
     await evaluate('document.getElementById("module").value = "radio"; document.getElementById("return-live").click()');
-    await until(() => evaluate('window.replayRequestCanceled && !document.getElementById("radio-replay").hidden'));
+    try {
+      await until(() => evaluate('window.replayRequestCanceled && !document.getElementById("radio-replay").hidden'));
+    } catch (error) {
+      const view = await evaluate('({ canceled: window.replayRequestCanceled, attempts: window.radioReplayAttempts, error: document.getElementById("error").textContent })');
+      throw new Error(`Radio transition failed: ${JSON.stringify(view)}`, { cause: error });
+    }
     assert.equal(await evaluate('document.getElementById("radio-title").textContent'), "Synthetic spectrum replay");
+    if (injectTimeout) {
+      assert.equal(await evaluate("window.radioReplayAttempts"), 2);
+      assert.equal(await evaluate("window.radioReplayReusedDeadline"), true);
+    }
     assert.equal(await evaluate('document.getElementById("error").hidden'), true);
     assert.deepEqual(faults, []);
-    console.log("Chromium canceled a stale historical read and rendered the Radio view");
+    console.log(injectTimeout ? "Chromium retried the Radio replay GET once after HTTP 408" :
+      "Chromium canceled a stale historical read and rendered the Radio view");
     break dashboard;
   }
   if (dashboardMode === "radio-timing") {
