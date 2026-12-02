@@ -2658,5 +2658,186 @@
     },
     "warning_codes_through_checkpoint": [],
     "status_at_retrieval": "running"
+  },
+  "current_native_archive_refresh_and_restore": {
+    "snapshot": {
+      "by_source": {
+        "local": 8087,
+        "sensor": 689
+      },
+      "findings": 150,
+      "archive": []
+    },
+    "after_retention": {
+      "by_source": {
+        "local": 3686,
+        "sensor": 314
+      },
+      "findings": 36,
+      "archive": [
+        [
+          "local",
+          3600,
+          36,
+          4401
+        ],
+        [
+          "local",
+          86400,
+          12,
+          4401
+        ],
+        [
+          "sensor",
+          3600,
+          3,
+          375
+        ],
+        [
+          "sensor",
+          86400,
+          1,
+          375
+        ]
+      ]
+    },
+    "final": {
+      "by_source": {
+        "local": 3695,
+        "sensor": 314
+      },
+      "findings": 36,
+      "archive": [
+        [
+          "local",
+          3600,
+          36,
+          4401
+        ],
+        [
+          "local",
+          86400,
+          12,
+          4401
+        ],
+        [
+          "sensor",
+          3600,
+          3,
+          375
+        ],
+        [
+          "sensor",
+          86400,
+          1,
+          375
+        ]
+      ]
+    },
+    "expired_observations": 4776,
+    "new_local_network_rows_during_collection": 9,
+    "raw_observations_verified": 4009,
+    "restore": {
+      "raw_verified_after_restore": 4009,
+      "exact_rollup_rows_matched": 52
+    },
+    "refreshes": 40,
+    "refresh_interval_seconds": 1,
+    "request_successes": 280,
+    "returned_rows": {
+      "observations": [
+        250
+      ],
+      "findings": [
+        36
+      ],
+      "modules": [
+        4
+      ],
+      "assets": [
+        0
+      ],
+      "alerts": [
+        3
+      ],
+      "timeline": [
+        47
+      ],
+      "daily": [
+        12
+      ],
+      "hourly": [
+        36
+      ]
+    },
+    "latency": {
+      "observations": {
+        "requests": 40,
+        "median_ms": 30.003,
+        "p95_ms": 32.942,
+        "max_ms": 57.405
+      },
+      "findings": {
+        "requests": 40,
+        "median_ms": 31.985,
+        "p95_ms": 35.972,
+        "max_ms": 59.826
+      },
+      "modules": {
+        "requests": 40,
+        "median_ms": 14.732,
+        "p95_ms": 17.653,
+        "max_ms": 18.493
+      },
+      "assets": {
+        "requests": 40,
+        "median_ms": 16.945,
+        "p95_ms": 20.231,
+        "max_ms": 20.556
+      },
+      "alerts": {
+        "requests": 40,
+        "median_ms": 15.625,
+        "p95_ms": 17.99,
+        "max_ms": 18.979
+      },
+      "timeline": {
+        "requests": 40,
+        "median_ms": 27.058,
+        "p95_ms": 30.012,
+        "max_ms": 54.647
+      },
+      "hourly": {
+        "requests": 20,
+        "median_ms": 21.699,
+        "p95_ms": 25.247,
+        "max_ms": 25.452
+      },
+      "daily": {
+        "requests": 20,
+        "median_ms": 21.178,
+        "p95_ms": 23.469,
+        "max_ms": 25.297
+      },
+      "primary_refresh": {
+        "requests": 40,
+        "median_ms": 31.985,
+        "p95_ms": 35.972,
+        "max_ms": 59.826
+      },
+      "refresh_with_archive": {
+        "requests": 40,
+        "median_ms": 32.574,
+        "p95_ms": 36.409,
+        "max_ms": 60.41
+      }
+    },
+    "application_commit": "167f15a3690734a0ea93d4f46e3fb149ce36499c",
+    "native_snapshot_source_commit": "5a296e59a1be44d3b6db060d32c319baf203a11b",
+    "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "platform": "Intel macOS 26.6.2",
+    "method": "Read-only snapshot into private state; application retention through the CLI, concurrent native Network collection and alternating archive reads, then backup and restore with exact aggregate-row comparison.",
+    "retention_sequence_cap_in_private_copy": 4000,
+    "benchmark_script_sha256": "f71354b7d10374219ddee8999b030c5f4ae01a9ea6a5aef3b7b4e6b0c0f87d6d"
   }
 }
