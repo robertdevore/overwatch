@@ -1064,9 +1064,24 @@ def main():
                         provenance["privacy_classification"]) == ("synthetic-replay", "fixture-replay", "fixture", "synthetic")
                 findings = expect(base, "/api/v1/findings?source=synthetic", 200, key)
                 assert len(findings) == 6
+                summaries = expect(base, "/api/v1/findings?source=synthetic&summary=1", 200, key)
+                for full, summary in zip(findings, summaries, strict=True):
+                    measurements = json.loads(full["evidence"])
+                    assert summary == {
+                        **{name: value for name, value in full.items() if name != "evidence"},
+                        "sample_count": measurements.get("sample_count"),
+                        "related_deviation_count": len(measurements["related_deviations"]),
+                    }
                 expect(base, "/api/v1/findings", 200, key, json.dumps({"id": findings[0]["id"], "state": "resolved"}).encode())
                 selected = findings[0]["id"]
                 scoped = f"source=synthetic&id={selected}"
+                detail = f"/api/v1/findings?{scoped}"
+                expect(base, detail, 401)
+                assert expect(base, detail, 200, key) == [{**findings[0], "state": "resolved"}]
+                assert expect(base, f"/api/v1/findings?id={selected}", 200, key) == []
+                assert expect(base, detail + "&until=1780000300", 200, key) == []
+                expect(base, "/api/v1/findings?id=0", 400, key)
+                expect(base, "/api/v1/findings?summary=2", 400, key)
                 expect(base, f"/api/v1/finding-replay?id={selected}", 404, key)
                 expect(base, f"/api/v1/finding-replay?{scoped}&samples=1", 401)
                 expect(base, f"/api/v1/finding-replay?{scoped}&samples=2", 400, key)

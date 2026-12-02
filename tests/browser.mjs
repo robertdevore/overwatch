@@ -844,7 +844,10 @@ dashboard: try {
   await until(() => evaluate('document.getElementById("evidence").open && document.getElementById("evidence-body").textContent.includes("sensor_contact_age")'));
   await evaluate('document.getElementById("evidence").close()');
   await until(() => evaluate('document.getElementById("findings").textContent.includes("1 availability sample") && document.getElementById("alerts").textContent.includes("High")'));
-  await evaluate('document.querySelector("#findings details summary").click(); document.querySelector("#findings details button").click()');
+  assert.equal(await evaluate('document.querySelector("#findings details pre")'), null);
+  await evaluate('const summary = document.querySelector("#findings details summary"); summary.focus(); summary.click()');
+  await until(() => evaluate('document.querySelector("#findings details button") !== null'));
+  await evaluate('document.querySelector("#findings details button").click()');
   await until(() => evaluate('document.getElementById("evidence").open && document.getElementById("evidence").textContent.includes("sensor_contact_age")'));
   await evaluate('document.getElementById("evidence").close()');
   await evaluate('const mode = document.getElementById("source"); mode.value = "synthetic"; mode.dispatchEvent(new Event("change"));');

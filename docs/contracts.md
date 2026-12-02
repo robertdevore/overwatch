@@ -63,7 +63,7 @@ A desktop host starts a private dashboard session with a fresh key and an IPv4 l
 | GET | `/api/v1/module-retention` | List module storage overrides in the current workstation view. |
 | POST | `/api/v1/module-retention` | Set `id`, `raw_days`, `raw_rows`, `hourly_days`, and `daily_days` together. Send `null` to inherit the workstation limit. |
 | GET | `/api/v1/availability-history` | Use `source`, optional `module`, `since`, `until`, `sensor`, and `subject` for the [availability matrix](dashboard-layouts.md#availability-history). |
-| GET | `/api/v1/findings` | `source`, `module`, `sensor`, `subject`, `severity`, `confidence`, `after` ID, `since`, `until`, and `latest=1`. Disposition is projected at the cutoff. |
+| GET | `/api/v1/findings` | `source`, `module`, `sensor`, `subject`, `severity`, `confidence`, `after` ID, `since`, `until`, and `latest=1`. Disposition is projected at the cutoff. Use `summary=1` for counts in place of the evidence string. Use `id` to select a single match within the same filters. The response is always an array. |
 | GET | `/api/v1/timeline` | Most recent 250 intelligence and operational events in the requested `source`, `module`, and `since`–`until` range |
 | GET | `/api/v1/finding-reviews` | `source`, finding `id`, `until`, and `after` review sequence |
 | GET | `/api/v1/baseline` | Series fields `source`, `module`, `sensor`, `subject`, `metric`. Optional `at` selects the observation clock and `until` the policy and ingestion cutoff. Returns maturity, current and previous policies, and up to 64 versions. |

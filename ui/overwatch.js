@@ -1484,31 +1484,75 @@ function renderFindingAssessment(finding, evidence) {
   }
 }
 
-function renderFinding(finding) {
+let findingReviewRequest = 0;
+
+function renderFinding(finding, view) {
+  const requestedView = generation;
+  const params = new URLSearchParams(view);
+  params.set("id", String(finding.id));
+  async function loadFinding() {
+    const [detail] = await api("findings?" + params);
+    if (!detail || detail.digest !== finding.digest) throw new Error("Finding is no longer available in this view.");
+    return { detail, evidence: JSON.parse(detail.evidence) };
+  }
+
   const node = element("div", "", "row");
   const description = element("div");
-  const evidence = JSON.parse(finding.evidence);
-  const evidenceSummary = finding.method === "availability-v1" ? `${evidence.sample_count} availability sample${evidence.sample_count === 1 ? "" : "s"}` :
-    finding.method === "threshold-rule-v1" ? "Configured threshold" : `${evidence.sample_count} baseline readings · ${evidence.related_deviations.length} related deviations`;
   description.append(element("strong", finding.title),
-    element("p", `${names[finding.module]} · ${finding.severity} severity · ${finding.state} · ${finding.confidence} confidence`),
-    element("p", evidenceSummary));
-  if (byId("until").value && finding.later_review) {
+    element("p", `${names[finding.module]} · ${finding.severity} severity · ${finding.state} · ${finding.confidence} confidence`));
+  if (finding.method === "threshold-rule-v1") {
+    description.append(element("p", "Configured threshold"));
+  } else if (finding.method === "availability-v1" && Number.isInteger(finding.sample_count)) {
+    description.append(element("p", `${finding.sample_count} availability sample${finding.sample_count === 1 ? "" : "s"}`));
+  } else if (Number.isInteger(finding.sample_count) && Number.isInteger(finding.related_deviation_count)) {
+    description.append(element("p", `${finding.sample_count} baseline readings · ${finding.related_deviation_count} related deviations`));
+  }
+  if (view.has("until") && finding.later_review) {
     description.append(element("p", "Review activity after the playback cutoff"));
   }
   const actions = element("div", "", "inline");
   actions.append(button("Observation", () => viewEvidence(finding.digest)));
   const details = element("details");
-  details.append(element("summary", "Analysis"), element("pre", JSON.stringify(evidence, null, 2)));
-  if (finding.method === "availability-v1") {
-    const samples = element("div", "", "inline");
-    for (const [index, digest] of evidence.evidence_digests.entries()) {
-      samples.append(button(`Inspect sample ${index + 1}`, () => viewEvidence(digest)));
+  const status = element("p", "", "note");
+  status.setAttribute("role", "status");
+  details.append(element("summary", "Analysis"), status);
+  let analysisPending = false;
+  details.addEventListener("toggle", async () => {
+    if (!details.open || analysisPending || !status.isConnected || generation !== requestedView) return;
+    analysisPending = true;
+    status.textContent = "Loading analysis…";
+    try {
+      const { evidence } = await loadFinding();
+      if (!details.isConnected || generation !== requestedView) return;
+      status.replaceWith(element("pre", JSON.stringify(evidence, null, 2)));
+      if (finding.method === "availability-v1") {
+        const samples = element("div", "", "inline");
+        for (const [index, digest] of evidence.evidence_digests.entries()) {
+          samples.append(button(`Inspect sample ${index + 1}`, () => viewEvidence(digest)));
+        }
+        details.append(samples);
+      }
+    } catch (error) {
+      if (details.isConnected && generation === requestedView) status.textContent = error.message;
+    } finally {
+      analysisPending = false;
     }
-    details.append(samples);
-  }
+  });
   description.append(details);
-  actions.append(button("Review", () => openReview(finding, evidence)));
+  actions.append(button("Review", async event => {
+    if (generation !== requestedView) return;
+    const request = ++findingReviewRequest;
+    const action = event.currentTarget;
+    action.disabled = true;
+    try {
+      const { detail, evidence } = await loadFinding();
+      if (generation === requestedView && request === findingReviewRequest) await openReview(detail, evidence);
+    } catch (error) {
+      if (generation === requestedView && request === findingReviewRequest) showError(error.message);
+    } finally {
+      action.disabled = false;
+    }
+  }));
   node.append(description, actions);
   return node;
 }
@@ -2023,9 +2067,11 @@ async function refresh() {
     const source = params.get("source");
     const historical = params.has("until");
     refreshSensors(source === "sensor" && !historical);
+    const findingView = new URLSearchParams(params);
+    findingView.set("module", module);
     const [readings, findings, modules, assets, alerts, events, alertEvents] = await Promise.all([
       read("observations?" + params + "&module=" + module),
-      read("findings?" + params + "&module=" + module),
+      read("findings?" + findingView + "&summary=1"),
       read("modules"),
       params.get("source") === "local" ? read("assets?" + params) : [],
       params.has("until") ? [] : read("alerts?" + params),
@@ -2101,7 +2147,7 @@ async function refresh() {
       list(byId("modules"), modules, renderModule, "No modules");
     }
     if (!byId("findings").contains(document.activeElement) || initialView) {
-      list(byId("findings"), findings.toReversed(), renderFinding, "No findings in this view.");
+      list(byId("findings"), findings.toReversed(), finding => renderFinding(finding, findingView), "No findings in this view.");
     }
     if (!byId("assets").contains(document.activeElement) || initialView) {
       list(byId("assets"), assets, renderAsset, "No registered assets in this view.");
