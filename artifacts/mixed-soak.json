@@ -2321,5 +2321,169 @@
       "warning_codes": []
     },
     "status_at_retrieval": "running"
+  },
+  "retained_native_snapshot_refresh": {
+    "schema": "overwatch.retained-refresh/v1",
+    "retained_observations_by_source": {
+      "local": 4827,
+      "sensor": 411
+    },
+    "synthetic_observations_written": 59,
+    "retained_findings_per_refresh": 116,
+    "retained_observations_per_refresh": 250,
+    "verified_observations_after_test": 5297,
+    "refresh_rate_seconds": 1.0,
+    "routes": {
+      "full": {
+        "observations": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 29.9,
+            "p95_ms": 34.023,
+            "max_ms": 34.042
+          },
+          "failures": {}
+        },
+        "findings": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 43.959,
+            "p95_ms": 48.829,
+            "max_ms": 55.107
+          },
+          "failures": {}
+        },
+        "modules": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 14.702,
+            "p95_ms": 17.254,
+            "max_ms": 17.881
+          },
+          "failures": {}
+        },
+        "assets": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 17.427,
+            "p95_ms": 22.034,
+            "max_ms": 22.192
+          },
+          "failures": {}
+        },
+        "alerts": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 15.798,
+            "p95_ms": 19.319,
+            "max_ms": 19.557
+          },
+          "failures": {}
+        },
+        "timeline": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 29.132,
+            "p95_ms": 33.375,
+            "max_ms": 40.521
+          },
+          "failures": {}
+        },
+        "refresh": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 44.617,
+            "p95_ms": 49.421,
+            "max_ms": 56.098
+          },
+          "failures": {}
+        }
+      },
+      "summary": {
+        "observations": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 29.566,
+            "p95_ms": 33.712,
+            "max_ms": 35.038
+          },
+          "failures": {}
+        },
+        "findings": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 39.866,
+            "p95_ms": 44.092,
+            "max_ms": 44.848
+          },
+          "failures": {}
+        },
+        "modules": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 14.812,
+            "p95_ms": 18.489,
+            "max_ms": 21.522
+          },
+          "failures": {}
+        },
+        "assets": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 17.38,
+            "p95_ms": 21.166,
+            "max_ms": 21.736
+          },
+          "failures": {}
+        },
+        "alerts": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 15.796,
+            "p95_ms": 19.744,
+            "max_ms": 20.26
+          },
+          "failures": {}
+        },
+        "timeline": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 29.045,
+            "p95_ms": 33.505,
+            "max_ms": 33.778
+          },
+          "failures": {}
+        },
+        "refresh": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 40.589,
+            "p95_ms": 44.577,
+            "max_ms": 45.627
+          },
+          "failures": {}
+        }
+      }
+    },
+    "application_commit": "a3d66eb1023e16eb84300008c45055c1417f8007",
+    "harness_commit": "e7384fbe1fd2c1c4b35dd0103a820b3b47dca09f",
+    "source_snapshot_commit": "5a296e59a1be44d3b6db060d32c319baf203a11b",
+    "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "platform": "Intel macOS",
+    "workload": "Read-only snapshot of native workstation and sensor history, copied to private state with synthetic writes during measurement"
   }
 }
