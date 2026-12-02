@@ -133,34 +133,50 @@ def main():
                 run(env, APP, "router-poll", "invalid-ca", not_a_cert, credentials, ok=False)
                 assert len(calls) == requests_before
 
+                def interrupt_poll(router, held_mode, action):
+                    ready = root / f"{router}.ready"
+                    release = root / f"{router}.release"
+                    command = ["kujo", "run", "tests/fixtures/router_control.kujo", "--", action, router, ready, release]
+                    with subprocess.Popen(command, cwd=APP.parent, env=env, stdout=subprocess.PIPE,
+                                          stderr=subprocess.PIPE, text=True) as control:
+                        try:
+                            deadline = time.monotonic() + 20
+                            while not ready.exists() and control.poll() is None and time.monotonic() < deadline:
+                                time.sleep(0.025)
+                            assert ready.exists(), f"{action} controller did not become ready"
+
+                            mode[0] = held_mode
+                            request_in_flight.clear()
+                            allow_reply.clear()
+                            with subprocess.Popen([APP, "router-poll", router, cert, credentials], env=env,
+                                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as process:
+                                try:
+                                    assert request_in_flight.wait(timeout=20), f"{router} poll did not reach the TLS fixture"
+                                    release.touch()
+                                    out, err = control.communicate(timeout=4)
+                                    assert control.returncode == 0, (out, err)
+                                finally:
+                                    allow_reply.set()
+                                    try:
+                                        stdout, stderr = process.communicate(timeout=12)
+                                    except subprocess.TimeoutExpired:
+                                        process.kill()
+                                        process.communicate()
+                                        raise
+                                assert process.returncode != 0 and "router-poll-interrupted" in stdout, (stdout, stderr)
+                        finally:
+                            if control.poll() is None:
+                                control.kill()
+                                control.communicate()
+
                 run(env, APP, "router-add", "interrupt", "opnsense", "127.0.0.1", port, "192.168.43.0/24")
-                mode[0] = "hold"
-                process = subprocess.Popen([APP, "router-poll", "interrupt", cert, credentials], env=env,
-                                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-                try:
-                    assert request_in_flight.wait(timeout=3)
-                    run(env, "kujo", "run", "tests/fixtures/router_control.kujo", "--", "disable", "interrupt")
-                finally:
-                    allow_reply.set()
-                    stdout, stderr = process.communicate(timeout=8)
-                assert process.returncode != 0 and "router-poll-interrupted" in stdout, (stdout, stderr)
+                interrupt_poll("interrupt", "hold", "disable")
                 assert len(calls) == requests_before + 1
                 assert json.loads(run(env, APP, "router-history", "interrupt")) == []
 
                 run(env, APP, "router-add", "pause", "opnsense", "127.0.0.1", port, "192.168.43.0/24")
                 run(env, APP, "router-neighbor-policy", "pause", "scoped-neighbors")
-                mode[0] = "hold-arp"
-                request_in_flight.clear()
-                allow_reply.clear()
-                process = subprocess.Popen([APP, "router-poll", "pause", cert, credentials], env=env,
-                                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-                try:
-                    assert request_in_flight.wait(timeout=3)
-                    run(env, "kujo", "run", "tests/fixtures/router_control.kujo", "--", "policy", "pause")
-                finally:
-                    allow_reply.set()
-                    stdout, stderr = process.communicate(timeout=8)
-                assert process.returncode != 0 and "router-poll-interrupted" in stdout, (stdout, stderr)
+                interrupt_poll("pause", "hold-arp", "policy")
                 assert json.loads(run(env, APP, "router-history", "pause")) == []
                 with sqlite3.connect(root / "private/overwatch.sqlite") as database:
                     assert database.execute("SELECT COUNT(*) FROM observations WHERE source='router' AND sensor='pause'").fetchone() == (0,)

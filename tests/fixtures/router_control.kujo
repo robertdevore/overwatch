@@ -4,6 +4,13 @@ from src.store import connection, failed
 db := connection()
 assert(!failed(db),"open initialized router fixture state")
 command := args()
+assert(len(command)==4,"provide fixture action, router, ready path and release path")
+write_file(command[2],"ready")
+deadline := performance_now()+25000
+while !file_exists(command[3]) && performance_now()<deadline {
+    sleep(25)
+}
+assert(file_exists(command[3]),"wait for an in-flight router request")
 if command[0]=="disable" {
     assert(router_enabled(db,command[1],0)=="updated","disable fixture router")
 } else {
