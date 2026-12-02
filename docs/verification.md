@@ -88,6 +88,8 @@ The router fixture now starts its control process before the timed TLS request, 
 
 The next full Eval ran after ARM64 guest shutdown. It passed 12 of 13 checks with no suite timeouts and verified all eight artifacts. The Chromium flow timed out waiting for the synthetic Radio panel after leaving historical playback. The release gate remains open. [Full Eval receipt](../artifacts/verification.json)
 
+A focused Chromium regression held a historical observations request in flight, then selected Radio and returned to live playback. The previous dashboard did not show Radio within the check budget. The updated dashboard canceled that request and rendered the synthetic spectrum without a connection error. The regression is part of the browser-enabled workstation suite.
+
 | Area | Preview result | Outstanding production evidence |
 |---|---|---|
 | Core, storage and CLI | Local and synthetic suites pass | Extended retention, corruption, multi-day soak, resource and upgrade coverage |

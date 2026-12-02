@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Changing dashboard filters or leaving historical playback cancels obsolete reads so the current view can load immediately.
 - Export briefing review packs for offline PackWrite validation. Exports from saved runs include the matching evidence bundle digest.
 - Workstation diagnostics show the count, mean and maximum elapsed time for recent local module polls.
 - Radio waterfalls show UTC and frequency axes. Selecting a cell pauses playback and shows its exact timestamp, frequency and power.

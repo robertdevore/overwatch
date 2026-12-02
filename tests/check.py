@@ -1130,6 +1130,7 @@ def main():
                         database.execute("INSERT INTO audit(ts,action,subject) VALUES(?,'network-configuration-change:routes','network')", (int(time.time()),))
                     with recording(env):
                         wait_until(lambda: len(retained_frames(state)) == 2, timeout=25)
+                    print(run(env, "node", "tests/browser.mjs", base, str(key_file), "radio-refresh", timeout=30).strip())
                     print(run(env, "node", "tests/browser.mjs", base, str(key_file), timeout=60).strip())
             finally:
                 server.terminate()

@@ -140,6 +140,36 @@ dashboard: try {
     console.log("Chromium dashboard refreshed on an open event stream");
     break dashboard;
   }
+  if (dashboardMode === "radio-refresh") {
+    await evaluate(`{
+      const fetchOriginal = window.fetch;
+      window.fetch = (input, options) => {
+        const url = new URL(input, location.href);
+        if (url.pathname !== "/api/v1/observations" || !url.searchParams.has("until")) {
+          return fetchOriginal(input, options);
+        }
+        window.replayRequestHeld = true;
+        return new Promise((resolve, reject) => {
+          options.signal.addEventListener("abort", () => {
+            window.replayRequestCanceled = options.signal.reason.name === "AbortError";
+            reject(options.signal.reason);
+          }, { once: true });
+        });
+      };
+      const until = document.getElementById("until");
+      document.getElementById("source").value = "synthetic";
+      until.value = "2026-05-28T21:00";
+      until.dispatchEvent(new Event("change"));
+    }`);
+    await until(() => evaluate("window.replayRequestHeld"));
+    await evaluate('document.getElementById("module").value = "radio"; document.getElementById("return-live").click()');
+    await until(() => evaluate('window.replayRequestCanceled && !document.getElementById("radio-replay").hidden'));
+    assert.equal(await evaluate('document.getElementById("radio-title").textContent'), "Synthetic spectrum replay");
+    assert.equal(await evaluate('document.getElementById("error").hidden'), true);
+    assert.deepEqual(faults, []);
+    console.log("Chromium canceled a stale historical read and rendered the Radio view");
+    break dashboard;
+  }
   if (dashboardMode === "radio-timing") {
     const samples = [];
     for (let iteration = 0; iteration < 7; iteration++) {

@@ -6,7 +6,7 @@ byId("read-only-dashboard").hidden = dashboardWritable;
 const names = { wifi: "Wi-Fi", bluetooth: "Bluetooth", network: "Network", radio: "Radio" };
 let key = "";
 let rows = [];
-let requestActive = false;
+let activeRefresh;
 let refreshRequested = false;
 let generation = 0;
 let initialView = true;
@@ -33,9 +33,11 @@ function showError(message = "") {
   byId("error").hidden = !message;
 }
 
-async function api(path, data) {
+async function api(path, data, pendingRefresh) {
   const headers = { "X-Overwatch-Key": key };
-  const options = { headers, signal: AbortSignal.timeout(8000) };
+  const deadline = AbortSignal.timeout(8000);
+  const signal = pendingRefresh ? AbortSignal.any([pendingRefresh, deadline]) : deadline;
+  const options = { headers, signal };
   if (data) {
     if (!dashboardWritable) throw new Error("This dashboard is read-only.");
     options.method = "POST";
@@ -1916,7 +1918,7 @@ byId("dashboard-navigation").addEventListener("submit", event => {
   } else if (destination === "sensor-panel") {
     source.value = "sensor";
   }
-  if (before[0] !== source.value || before[1] !== module.value || requestActive) {
+  if (before[0] !== source.value || before[1] !== module.value || activeRefresh) {
     if (before[0] !== source.value || before[1] !== module.value) redraw();
     else refreshRequested = true;
   } else {
@@ -1935,24 +1937,26 @@ function followLiveEvents() {
 
 async function refresh() {
   if (!key) return;
-  if (requestActive) {
+  if (activeRefresh) {
     refreshRequested = true;
     return;
   }
-  requestActive = true;
+  const controller = new AbortController();
+  activeRefresh = controller;
+  const read = path => api(path, undefined, controller.signal);
   const requestGeneration = generation;
   try {
     const params = query();
     const module = byId("module").value;
     const [readings, findings, modules, assets, alerts, events, sensors, alertEvents] = await Promise.all([
-      api("observations?" + params + "&module=" + module),
-      api("findings?" + params + "&module=" + module),
-      api("modules"),
-      params.get("source") === "local" ? api("assets?" + params) : [],
-      params.has("until") ? [] : api("alerts?" + params),
-      api("timeline?" + params + "&module=" + module),
-      params.get("source") === "sensor" && !params.has("until") ? api("sensors") : [],
-      byId("alert-history").open ? api("alert-history?" + params) : [],
+      read("observations?" + params + "&module=" + module),
+      read("findings?" + params + "&module=" + module),
+      read("modules"),
+      params.get("source") === "local" ? read("assets?" + params) : [],
+      params.has("until") ? [] : read("alerts?" + params),
+      read("timeline?" + params + "&module=" + module),
+      params.get("source") === "sensor" && !params.has("until") ? read("sensors") : [],
+      byId("alert-history").open ? read("alert-history?" + params) : [],
     ]);
     if (generation !== requestGeneration) return;
     rows = readings;
@@ -1971,12 +1975,12 @@ async function refresh() {
     byId("sensor-panel").hidden = source !== "sensor" || historical;
     renderSensors(sensors);
     if (source === "synthetic" && module === "radio") {
-      const scenario = radioScenario || await api("radio/replay");
+      const scenario = radioScenario || await read("radio/replay");
       if (generation !== requestGeneration) return;
       radioScenario = scenario;
       radioReplay.show(scenario, Number(params.get("since") || 0), Number(params.get("until") || Infinity));
     } else if (source === "local" && module === "radio") {
-      const optionalRadio = path => api(path).catch(error => {
+      const optionalRadio = path => read(path).catch(error => {
         if (["receiver-capture-unavailable", "Request failed (404)"].includes(error.message)) return null;
         throw error;
       });
@@ -2073,7 +2077,8 @@ async function refresh() {
       byId("connection").textContent = "Connection unavailable";
     }
   } finally {
-    requestActive = false;
+    controller.abort();
+    activeRefresh = undefined;
     if (refreshRequested) {
       refreshRequested = false;
       refresh();
@@ -2081,9 +2086,14 @@ async function refresh() {
   }
 }
 
+function invalidateView() {
+  generation++;
+  activeRefresh?.abort();
+}
+
 byId("unlock").addEventListener("submit", event => {
   event.preventDefault();
-  generation++;
+  invalidateView();
   key = byId("key").value.trim();
   byId("key").value = "";
   initialView = true;
@@ -2103,7 +2113,7 @@ byId("lock").addEventListener("click", () => {
   byId("availability-matrix").open = false;
   byId("operational-diagnostics").open = false;
   eventFeed.stop();
-  generation++;
+  invalidateView();
   rows = [];
   wifiPanel.clear();
   byId("wifi-tools").open = false;
@@ -2162,7 +2172,7 @@ byId("lock").addEventListener("click", () => {
   byId("key").focus();
 });
 function redraw() {
-  generation++;
+  invalidateView();
   if (!currentWebhookView()) clearWebhookSettings();
   clearRetentionSettings();
   clearObservationPolicy();
