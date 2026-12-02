@@ -212,6 +212,9 @@
       "bounded per-module timing summaries"
     ],
     "resource_exit": 0,
-    "event_suite": "running at observation"
+    "event_suite": "passed authenticated persistent stream, reserved capacity and cursor resumption",
+    "event_exit": 0,
+    "event_fixture_commit": "e9f74f56d27943294a3722c0b341816cd47d1016",
+    "retained_marker_sha256": "1698bb06f72b010fccfb2ee192aeff78f9fc9339cb616c59efff43b032a2dc31"
   }
 }

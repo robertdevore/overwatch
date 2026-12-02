@@ -471,7 +471,7 @@ All 13 Intel macOS Eval checks passed, including Chromium. Intel desktop install
 
 The independent Debian ARM64 rerun verified package checksums, installed upgrade and rollback, authenticated replay and a persistent event, configuration validation, and GTK desktop menu registration and removal. The GTK smoke test stopped while initializing the synthetic demo after 90 seconds. The WebKitGTK event and shutdown checks are pending a warm retry using the installed dependencies. [Independent ARM64 receipt](../artifacts/linux-arm64-stream-package.json)
 
-The packaged ARM64 resource recheck verified the retained archive and passed two CPU and memory intervals and the per-module timing summaries with the bundled adapter. The authenticated event suite ran separately after the resource check. [Packaged resource receipt](../artifacts/linux-arm64-stream-package.json)
+The packaged ARM64 recheck verified the retained archive and passed two CPU and memory intervals and the per-module timing summaries with the bundled adapter. Its separate loopback event suite passed authentication, persistent delivery, reserved request capacity and cursor resumption. [Packaged resource and event receipt](../artifacts/linux-arm64-stream-package.json)
 
 The hosted macOS 15.8.2 ARM64 runner built and extracted the ad-hoc signed bundle, verified native app, adapter and runtime architectures, and passed installation, upgrade, network configuration and route reads, CLI evidence verification, WebKit and shutdown. Physical hardware permissions and Developer ID distribution remain open. [Apple Silicon qualification run](https://github.com/robertdevore/overwatch/actions/runs/46554424709)
 
