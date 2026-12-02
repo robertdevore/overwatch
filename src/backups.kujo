@@ -64,6 +64,10 @@ export func compact_database(db) {
     return {"schema":"overwatch.compaction/v1","generated_at":to_int(now()),"before_pages":before[0]["page_count"],"after_pages":after[0]["page_count"],"checkpoint_busy":checkpoint[0]["busy"]!=0}
 }
 
+func write_snapshot(db,path) {
+    return !failed(db_execute(db,"VACUUM INTO ?",[path]))
+}
+
 export func limited_snapshot(db,path,limit) {
     if type(limit)!="int" || limit<1048576 || limit>67108864 {
         return false
@@ -72,9 +76,23 @@ export func limited_snapshot(db,path,limit) {
     if failed(estimate) || estimate[0]["estimate"]>limit {
         return false
     }
-    if failed(db_execute(db,"VACUUM INTO ?",[path])) {
+    if !write_snapshot(db,path) {
         return false
     }
     size := file_size(path)
     return !failed(size) && size<=limit
+}
+
+export func workstation_storage_operation(db,argv) {
+    if argv[0]=="compact" {
+        return compact_database(db)
+    }
+    if argv[0]=="backup-limited" {
+        if !limited_snapshot(db,argv[1],to_int(argv[2])) {
+            return {"error":"Backup exceeds its size allowance or could not be written"}
+        }
+    } else if !write_snapshot(db,argv[1]) {
+        return {"error":"Backup failed. Use a new destination in a private directory"}
+    }
+    return {"status":"backup written"}
 }

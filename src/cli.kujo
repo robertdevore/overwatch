@@ -22,7 +22,7 @@ from src.sensors import enroll_sensor, rotate_sensor, revoke_sensor, list_sensor
 from src.reporting import report_catalog, generate_report
 from src.report_formats import report_format, render_report, inspect_report_bundle
 from src.routers import router_adapters, register_router, router_enabled, list_routers, router_history, poll_router, configure_router_neighbor_policy
-from src.backups import backup_receipt, verify_backup, compact_database, limited_snapshot
+from src.backups import backup_receipt, verify_backup, workstation_storage_operation
 from src.jobs import schedule_job, job_enabled, jobs, job_history, job_result, run_due_job
 from src.inventory import inventory
 from src.alerts import alert_list, alert_policies, configure_alerts, update_alert, configure_alert_priority, add_alert_window, cancel_alert_window, list_alert_windows, alert_history
@@ -828,23 +828,12 @@ if command == "init" {
         abort("Invalid rollup query")
     }
     output(archived_measurements(db,argv[1],span,since,until,""))
-} else if command == "compact" && len(argv)==1 {
-    result := compact_database(db)
+} else if (command=="compact" && len(argv)==1) || (command=="backup-limited" && len(argv)==3) || (command=="backup" && len(argv)==2) {
+    result := workstation_storage_operation(db,argv)
     if has_key(result,"error") {
         abort(result["error"])
     }
     output(result)
-} else if command == "backup-limited" && len(argv)==3 {
-    if !limited_snapshot(db,argv[1],to_int(argv[2])) {
-        abort("Backup exceeds its size allowance or could not be written")
-    }
-    output({"status":"backup written"})
-} else if command == "backup" && len(argv) == 2 {
-    result := db_execute(db, "VACUUM INTO ?", [argv[1]])
-    if failed(result) {
-        abort("Backup failed. Use a new destination in a private directory")
-    }
-    output({"status":"backup written"})
 } else {
     abort("Invalid command or arguments. Run overwatch help")
 }

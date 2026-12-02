@@ -188,5 +188,82 @@
     "candidate_entry_point": "src/workstation_status.kujo",
     "host": "Intel macOS 26.6.2",
     "conditions": "Five interleaved comparisons per command against matching synthetic state, with independent workstation qualification active."
+  },
+  "workstation_storage_startup": {
+    "samples_ms": {
+      "backup": {
+        "baseline": [
+          1135,
+          993,
+          2013,
+          3739,
+          4039
+        ],
+        "candidate": [
+          236,
+          224,
+          252,
+          361,
+          438
+        ]
+      },
+      "backup-limited": {
+        "baseline": [
+          964,
+          985,
+          3026,
+          4060,
+          2637
+        ],
+        "candidate": [
+          231,
+          236,
+          370,
+          552,
+          360
+        ]
+      },
+      "compact": {
+        "baseline": [
+          1183,
+          1047,
+          3757,
+          4140,
+          1032
+        ],
+        "candidate": [
+          250,
+          248,
+          416,
+          571,
+          248
+        ]
+      }
+    },
+    "median_ms": {
+      "backup": {
+        "baseline": 2013,
+        "candidate": 252
+      },
+      "backup-limited": {
+        "baseline": 2637,
+        "candidate": 360
+      },
+      "compact": {
+        "baseline": 1183,
+        "candidate": 250
+      }
+    },
+    "reference_commit": "8cdfe8cbd19b44e85a8dc4c4f2c02b7f7007e7e6",
+    "candidate_entry_point": "src/workstation_storage.kujo",
+    "runtime": "Kujo 1.10.0 on Intel macOS",
+    "conditions": "Five interleaved comparisons per command from a caller directory outside both checkouts with separate private synthetic state on the same host, with full workstation Eval active.",
+    "verified": [
+      "Snapshot schema, all 36 observation rows and digests, and SQLite integrity",
+      "Caller-relative backup path with spaces and bounded backup with an absolute path",
+      "Paired compaction output excluding generation time",
+      "Identical exit status and output on existing destination, invalid limit, invalid arguments, and damaged database",
+      "Existing snapshot remained byte-identical and fresh state was migrated"
+    ]
   }
 }

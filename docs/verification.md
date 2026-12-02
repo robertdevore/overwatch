@@ -68,6 +68,8 @@ The POSIX demo command now uses a smaller Kujo entry point with the same loader.
 
 The POSIX `status` and `doctor` commands now share a smaller Kujo entry point. Five interleaved calls per path measured a median of 299 ms for `status` and 224 ms for `doctor`, compared with 1,309 ms and 890 ms through the general CLI. Standard output, standard error and exit status matched across current, missing, newly initialized, future-schema and damaged database fixtures. `doctor` left the missing database absent. [Workstation health startup receipt](../artifacts/cli-capabilities-startup.json)
 
+The POSIX `backup`, `backup-limited`, and `compact` commands share a smaller Kujo entry point. Five interleaved runs per command measured median wall times of 252 ms, 360 ms, and 250 ms, compared with 2,013 ms, 2,637 ms, and 1,183 ms through the previous launcher. All snapshots passed SQLite integrity and matched the source schema and all 36 observations and their digests. The paths agreed on argument errors and refused an existing destination without modifying it. [Storage startup receipt](../artifacts/cli-capabilities-startup.json)
+
 ## Synthetic Radio dashboard timing
 
 On the Intel development Mac, Chromium measured 224.9 ms to show the first synthetic Radio chart. Six returns to Radio after the browser cached the fixture had a 63.0 ms median and an 89.3 ms maximum. Timing starts at the dashboard filter change and ends on the animation frame after the spectrum canvas becomes visible. It includes loopback data loading, dashboard rendering and animation frame scheduling. The first measurement switches from local measurements to Synthetic replay. Later measurements keep Synthetic replay selected and switch between All modules and Radio.

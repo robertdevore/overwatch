@@ -1,0 +1,13 @@
+from src.store import connection, migrate, failed
+from src.backups import workstation_storage_operation
+
+db := connection()
+if failed(db) || !migrate(db) {
+    print(to_json({"error":"Storage initialization failed"}))
+    exit(1)
+}
+result := workstation_storage_operation(db,args())
+print(to_json(result))
+if has_key(result,"error") {
+    exit(1)
+}
