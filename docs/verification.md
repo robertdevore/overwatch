@@ -402,6 +402,8 @@ The next Bluetooth retry keeps the original CoreBluetooth manager alive while an
 
 The revised trial recorded a Bluetooth initialization timeout by the 485.5-second checkpoint and a Bluetooth adapter timeout by the 543.9-second checkpoint. It missed the zero-warning gate. Resource samples around the warnings measured 84.54% and 96.28% host CPU. Those measurements do not establish why the adapter timed out. The same trial continued to collect stability evidence. [Revised trial warnings](../artifacts/mixed-soak.json)
 
+The next adapter allows five seconds for Bluetooth readiness before the existing four-second scan. The inherited poll limit is ten seconds, and explicitly configured limits still apply. The collector and sensor agent honor a stop request before starting another poll. Boundary and cooperative-stop fixtures passed. The Intel smoke ran for 90.147 seconds with zero warnings, recorded one successful startup retry, and restored 77 verified observations. Dashboard startup and all six request P95s exceeded their comparison targets. The previous trial was stopped after its 36-minute checkpoint and a fresh 48-hour trial started with the new budget. [Bluetooth budget verification](../artifacts/mixed-soak.json)
+
 ## Observation activity checkpoint
 
 Chromium rendered the rings with data, opened measurement evidence from the keyboard and inspected a linked registry asset. It also checked source isolation, playback, module selection, the five-minute window, the mobile layout and clearing data on lock. The full integration run took 35.31 seconds. A separate Chromium DevTools probe counted 53 canvas paints with motion enabled and 1 paint with reduced motion. The animated view stopped repainting after the pulse.

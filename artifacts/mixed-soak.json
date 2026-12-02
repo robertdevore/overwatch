@@ -1443,7 +1443,132 @@
           }
         ],
         "cause": "undetermined"
+      },
+      "terminal": {
+        "reason": "cancelled after failing the zero-warning gate",
+        "last_checkpoint_seconds": 2161.24,
+        "returncode": 1
       }
+    }
+  },
+  "native_bluetooth_budget": {
+    "date": "2026-12-02",
+    "source_commit": "5db09374e060915ead8678d028a45ec870cd7ac1",
+    "startup_timeout_ms": 5000,
+    "scan_duration_ms": 4000,
+    "inherited_poll_timeout_ms": 10000,
+    "verified_fixtures": [
+      "Native startup, late readiness, and permission boundaries",
+      "Explicit module override retained",
+      "Cooperative stop during Bluetooth prevents the next Network poll"
+    ],
+    "native_smoke": {
+      "duration_seconds": 90.147,
+      "dashboard_startup_ms": 5389.004,
+      "interval_seconds": 15,
+      "dashboard_request_interval_seconds": 5,
+      "request_latency": {
+        "modules": {
+          "requests": 18,
+          "median_ms": 20.701,
+          "p95_ms": 162.814,
+          "max_ms": 162.814
+        },
+        "diagnostics": {
+          "requests": 18,
+          "median_ms": 37.11,
+          "p95_ms": 335.42,
+          "max_ms": 335.42
+        },
+        "local_history": {
+          "requests": 18,
+          "median_ms": 44.756,
+          "p95_ms": 233.327,
+          "max_ms": 233.327
+        },
+        "local_findings": {
+          "requests": 18,
+          "median_ms": 35.783,
+          "p95_ms": 347.192,
+          "max_ms": 347.192
+        },
+        "sensor_history": {
+          "requests": 18,
+          "median_ms": 71.08,
+          "p95_ms": 421.735,
+          "max_ms": 421.735
+        },
+        "event_page": {
+          "requests": 18,
+          "median_ms": 42.621,
+          "p95_ms": 1472.792,
+          "max_ms": 1472.792
+        }
+      },
+      "observation_counts": [
+        {
+          "source": "local",
+          "module": "bluetooth",
+          "count": 7,
+          "span_seconds": 90
+        },
+        {
+          "source": "local",
+          "module": "network",
+          "count": 16,
+          "span_seconds": 79
+        },
+        {
+          "source": "local",
+          "module": "wifi",
+          "count": 48,
+          "span_seconds": 82
+        },
+        {
+          "source": "sensor",
+          "module": "network",
+          "count": 6,
+          "span_seconds": 80
+        }
+      ],
+      "module_health": {
+        "bluetooth": "ready",
+        "network": "ready",
+        "radio": "idle",
+        "wifi": "ready"
+      },
+      "workflows": {
+        "mixed-report": [
+          "completed"
+        ],
+        "mixed-verify": [
+          "completed"
+        ],
+        "mixed-backup": [
+          "completed"
+        ]
+      },
+      "hourly_archived_observations": 0,
+      "retained_bluetooth_startup_recoveries": 1,
+      "resource_samples": 2,
+      "collector_cpu_intervals": 1,
+      "collector_cpu_mean_percent_of_core": 1.5226333950774946,
+      "collector_cpu_peak_percent_of_core": 1.5226333950774946,
+      "collector_peak_resident_bytes": 29212672,
+      "initial_sqlite_bytes": 438272,
+      "final_sqlite_bytes": 507904,
+      "peak_observed_sqlite_bytes": 438272,
+      "peak_observed_wal_bytes": 1470872,
+      "verified_restored_observations": 77,
+      "warning_codes": [],
+      "shutdown_seconds": 4.923
+    },
+    "extended_trial": {
+      "source_commit": "5db09374e060915ead8678d028a45ec870cd7ac1",
+      "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+      "adapter_sha256": "34a42a560068370dfb98b60b0ca6a0293f51da76f846ef9be6fc6fa4264744f9",
+      "target_seconds": 172800,
+      "status_at_receipt": "running"
     }
   }
 }
