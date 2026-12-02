@@ -200,5 +200,18 @@
       "terminal": "53191e2416836593d4cb1c09c7e735cdba90061fe9b8cb623b9c4847eec15e10"
     },
     "followup": "A separately queued warm GTK retry retains the original package and assertions, with larger fixture time limits."
+  },
+  "packaged_resource_intervals": {
+    "date_utc": "2026-12-02",
+    "tested_application_commit": "f939bb9f4d49e9b0258f89bb5feeded169d53780",
+    "test_commit": "eab3349a1a5aa37448973126abfa1029d5dc6e6c",
+    "environment": "Debian ARM64 under QEMU with restricted networking",
+    "checks": [
+      "retained archive and bundled file checksums",
+      "two native CPU and memory intervals",
+      "bounded per-module timing summaries"
+    ],
+    "resource_exit": 0,
+    "event_suite": "running at observation"
   }
 }
