@@ -554,6 +554,10 @@ dashboard: try {
   await evaluate('document.getElementById("evidence").close()');
   await evaluate('Array.from(document.querySelectorAll("#findings .row")).find(row => row.textContent.includes("signal departed from its baseline")).querySelector("button:last-child").click()');
   await until(() => evaluate('document.getElementById("review").open'));
+  const assessment = await evaluate('document.getElementById("review-assessment").textContent');
+  assert.match(assessment, /assigns advisory severity/);
+  assert.match(assessment, /leaves the cause open/);
+  assert.match(assessment, /compare with an independent measurement/);
   await evaluate('document.querySelector("#finding-hypotheses summary").click()');
   await until(() => evaluate('document.getElementById("correlation-links").textContent.includes("weight") && !document.getElementById("new-hypothesis").hidden'));
   assert.match(await evaluate('document.getElementById("finding-correlation-chart").getAttribute("aria-label")'), /recorded 120s lookback/);

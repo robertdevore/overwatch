@@ -1380,6 +1380,37 @@ retentionForm.addEventListener("submit", async event => {
   }
 });
 
+const findingAssessments = {
+  "threshold-rule-v1": {
+    severity: "Set by the threshold rule's configured priority.",
+    confidence: "The measurement crossed a configured bound. The detector establishes a crossing and leaves the cause open.",
+  },
+  "availability-v1": {
+    severity: "Set by the availability rule's configured priority.",
+    confidence: "The recorded observations met the availability rule. Independent evidence is needed to establish the cause.",
+  },
+  "rolling-sample-deviation-v1": {
+    severity: "The baseline detector assigns advisory severity to a statistical deviation.",
+    confidence: "The measurement departed from the retained baseline. The detector leaves the cause open.",
+  },
+};
+
+function renderFindingAssessment(finding, evidence) {
+  const description = findingAssessments[finding.method];
+  const fields = [
+    ["Operational severity", finding.severity, description?.severity],
+    ["Analytical confidence", finding.confidence, finding.confidence === "limited" ? description?.confidence : undefined],
+  ];
+  if (evidence?.verify) fields.push(["Suggested next check", evidence.verify]);
+  const assessment = byId("review-assessment");
+  assessment.replaceChildren();
+  for (const [label, value, reason] of fields) {
+    const detail = element("dd", value);
+    if (reason) detail.append(element("p", reason));
+    assessment.append(element("dt", label), detail);
+  }
+}
+
 function renderFinding(finding) {
   const node = element("div", "", "row");
   const description = element("div");
@@ -1404,7 +1435,7 @@ function renderFinding(finding) {
     details.append(samples);
   }
   description.append(details);
-  actions.append(button("Review", () => openReview(finding)));
+  actions.append(button("Review", () => openReview(finding, evidence)));
   node.append(description, actions);
   return node;
 }
@@ -1560,13 +1591,14 @@ byId("hypothesis-form").addEventListener("submit", async event => {
   }
 });
 
-async function openReview(finding) {
+async function openReview(finding, evidence) {
   const params = query();
   params.set("id", String(finding.id));
   const context = { id: finding.id, params };
   activeReview = context;
   clearHypotheses();
   byId("review-title").textContent = finding.title;
+  renderFindingAssessment(finding, evidence);
   byId("review-status").textContent = `Disposition: ${finding.state}`;
   byId("review-entries").replaceChildren();
   byId("replay-output").hidden = true;
@@ -2117,6 +2149,7 @@ byId("lock").addEventListener("click", () => {
   activeReview = undefined;
   clearHypotheses();
   findingVisuals.clearBaseline();
+  byId("review-assessment").replaceChildren();
   byId("review-entries").replaceChildren();
   byId("replay-output").replaceChildren();
   byId("replay-status").replaceChildren();
