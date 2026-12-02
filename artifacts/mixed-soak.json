@@ -1749,5 +1749,198 @@
         }
       ]
     }
+  },
+  "native_archive_refresh": {
+    "snapshot": {
+      "by_source": {
+        "local": 1867,
+        "sensor": 158
+      },
+      "findings": 72,
+      "archive": []
+    },
+    "after_retention": {
+      "by_source": {
+        "local": 922,
+        "sensor": 78
+      },
+      "findings": 66,
+      "archive": [
+        [
+          "local",
+          3600,
+          24,
+          945
+        ],
+        [
+          "local",
+          86400,
+          12,
+          945
+        ],
+        [
+          "sensor",
+          3600,
+          2,
+          80
+        ],
+        [
+          "sensor",
+          86400,
+          1,
+          80
+        ]
+      ]
+    },
+    "final": {
+      "by_source": {
+        "local": 928,
+        "sensor": 78
+      },
+      "findings": 66,
+      "archive": [
+        [
+          "local",
+          3600,
+          24,
+          945
+        ],
+        [
+          "local",
+          86400,
+          12,
+          945
+        ],
+        [
+          "sensor",
+          3600,
+          2,
+          80
+        ],
+        [
+          "sensor",
+          86400,
+          1,
+          80
+        ]
+      ]
+    },
+    "expired_observations": 1025,
+    "new_local_network_rows_during_collection": 6,
+    "raw_observations_verified": 1006,
+    "refreshes": 40,
+    "refresh_interval_seconds": 1,
+    "request_successes": 280,
+    "returned_rows": {
+      "observations": [
+        250
+      ],
+      "findings": [
+        66
+      ],
+      "modules": [
+        4
+      ],
+      "assets": [
+        0
+      ],
+      "alerts": [
+        2
+      ],
+      "timeline": [
+        77
+      ],
+      "daily": [
+        12
+      ],
+      "hourly": [
+        24
+      ]
+    },
+    "latency": {
+      "observations": {
+        "requests": 40,
+        "median_ms": 30.455,
+        "p95_ms": 33.92,
+        "max_ms": 49.421
+      },
+      "findings": {
+        "requests": 40,
+        "median_ms": 30.924,
+        "p95_ms": 34.897,
+        "max_ms": 50.268
+      },
+      "modules": {
+        "requests": 40,
+        "median_ms": 15.768,
+        "p95_ms": 18.465,
+        "max_ms": 20.378
+      },
+      "assets": {
+        "requests": 40,
+        "median_ms": 17.932,
+        "p95_ms": 19.671,
+        "max_ms": 21.045
+      },
+      "alerts": {
+        "requests": 40,
+        "median_ms": 15.388,
+        "p95_ms": 17.815,
+        "max_ms": 18.387
+      },
+      "timeline": {
+        "requests": 40,
+        "median_ms": 27.89,
+        "p95_ms": 32.9,
+        "max_ms": 47.889
+      },
+      "hourly": {
+        "requests": 20,
+        "median_ms": 21.698,
+        "p95_ms": 25.036,
+        "max_ms": 25.242
+      },
+      "daily": {
+        "requests": 20,
+        "median_ms": 21.106,
+        "p95_ms": 22.433,
+        "max_ms": 22.609
+      },
+      "primary_refresh": {
+        "requests": 40,
+        "median_ms": 31.203,
+        "p95_ms": 34.897,
+        "max_ms": 50.268
+      },
+      "refresh_with_archive": {
+        "requests": 40,
+        "median_ms": 31.657,
+        "p95_ms": 35.324,
+        "max_ms": 50.818
+      }
+    },
+    "application_commit": "25e8a0021a6f2e3c0e8664c12f40fc73779a4a50",
+    "native_snapshot_source_commit": "5a296e59a1be44d3b6db060d32c319baf203a11b",
+    "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "platform": "x86_64 macOS 26.6.2",
+    "method": {
+      "snapshot": "SQLite online backup from read-only connection",
+      "retention": {
+        "raw_sequence_limit": 1000,
+        "raw_days": 1,
+        "hourly_days": 90,
+        "daily_days": 365
+      },
+      "collector": "native Network adapter only on the private copy",
+      "requests": "six live dashboard reads and one alternating archive read in parallel",
+      "timing": "authenticated loopback response and decoding; browser rendering excluded"
+    },
+    "restore": {
+      "raw_verified_after_restore": 1006,
+      "restored_rollup_rows": {
+        "hourly": 26,
+        "daily": 13
+      }
+    }
   }
 }
