@@ -111,6 +111,8 @@ The later Intel workstation Eval at `b202803` passed 13 of 14 checks and verifie
 
 The full Intel Eval at `72f7cab` passed all 14 checks in 521.012 seconds and verified all eight manifest artifacts. It included Chromium, persistent event delivery, the isolated demo, and portable evidence replay for the baseline, threshold, sensor contact and gateway fixtures. [Portable replay qualification](../artifacts/workstation-phased-eval.json)
 
+The Intel Eval at `9b51198` passed 6 of 14 checks. Eight reached their execution deadlines, including the full workstation case during Chromium report downloads. The native soak and periods of high host load overlapped this run. Eval marked it inconclusive and all eight artifact hashes verified. [Current Intel Eval receipt](../artifacts/workstation-phased-eval.json)
+
 | Area | Preview result | Outstanding production evidence |
 |---|---|---|
 | Core, storage and CLI | Local and synthetic suites pass | Extended retention, corruption, multi-day soak, resource and upgrade coverage |

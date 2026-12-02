@@ -428,7 +428,10 @@
       "sha256": "910403cb111ed5915b70089313f4a73ff81e9ba26417ef59a16881db76eb9325",
       "verified_count": 8
     },
-    "local_browser_flags": ["--disable-crash-reporter", "--disable-breakpad"]
+    "local_browser_flags": [
+      "--disable-crash-reporter",
+      "--disable-breakpad"
+    ]
   },
   "chromium_loopback_qualification": {
     "date": "2026-12-02",
@@ -481,8 +484,16 @@
         "application_commit": "1cf59feded2e01246d946eacf7e41f00656e4a6b",
         "exit_code": 0,
         "elapsed_seconds": 117.15,
-        "browser_flags": ["--disable-crash-reporter", "--disable-breakpad"],
-        "verified": ["Radio cancellation", "HTTP 503 retry", "PackWrite downloads", "full Chromium dashboard flow"],
+        "browser_flags": [
+          "--disable-crash-reporter",
+          "--disable-breakpad"
+        ],
+        "verified": [
+          "Radio cancellation",
+          "HTTP 503 retry",
+          "PackWrite downloads",
+          "full Chromium dashboard flow"
+        ],
         "full_eval": {
           "run_id": "eval-ac687577-b061-46e3-9ace-f894c35f447d",
           "passed": 12,
@@ -658,5 +669,144 @@
       "work_volume_free_bytes": 494997504,
       "warning_codes": []
     }
+  },
+  "current_intel_full_qualification": {
+    "run_id": "eval-34507902-5004-4eaa-9e56-b2bacc60a3f1",
+    "definition_sha256": "4d567eb6f4c2275d6550eef050c98a0270dbccc6378384e19702e52afe66471f",
+    "duration_ms": 1108249,
+    "gate": {
+      "mode": "standard",
+      "reason": "evaluation execution or evidence error",
+      "verdict": "inconclusive"
+    },
+    "passed": 6,
+    "failed": 0,
+    "total": 14,
+    "outcomes": {
+      "blocked": 0,
+      "cancelled": 0,
+      "evaluator_error": 0,
+      "failed": 0,
+      "inconclusive": 0,
+      "invalid_input": 0,
+      "not_executed": 0,
+      "passed": 6,
+      "skipped": 0,
+      "timed_out": 8
+    },
+    "test_results": [
+      {
+        "name": "end-to-end isolated workstation checks",
+        "passed": false,
+        "message": "Command execution failed: Command timed out after 420000ms and was terminated"
+      },
+      {
+        "name": "isolated labeled demonstration workspace",
+        "passed": true,
+        "message": "Command succeeded (exit 0)"
+      },
+      {
+        "name": "authenticated TLS receiver and sensor scope checks",
+        "passed": false,
+        "message": "Command execution failed: Command timed out after 60000ms and was terminated"
+      },
+      {
+        "name": "managed backup, compaction and tiered retention checks",
+        "passed": false,
+        "message": "Command execution failed: Command timed out after 120000ms and was terminated"
+      },
+      {
+        "name": "scoped read-only router TLS contract",
+        "passed": false,
+        "message": "Command execution failed: Command timed out after 120000ms and was terminated"
+      },
+      {
+        "name": "authorized and redacted Citadel exchange",
+        "passed": false,
+        "message": "Command execution failed: Command timed out after 60000ms and was terminated"
+      },
+      {
+        "name": "authenticated resumable local event feed",
+        "passed": true,
+        "message": "Command succeeded (exit 0)"
+      },
+      {
+        "name": "opt-in local AI evidence policy and cancellation",
+        "passed": false,
+        "message": "Command execution failed: Command timed out and was terminated"
+      },
+      {
+        "name": "bounded supervised collection recovery",
+        "passed": false,
+        "message": "Command execution failed: Command timed out after 60000ms and was terminated"
+      },
+      {
+        "name": "isolated native adapter budgets and interface selection",
+        "passed": false,
+        "message": "Command execution failed: Command timed out after 60000ms and was terminated"
+      },
+      {
+        "name": "bounded current local network configuration",
+        "passed": true,
+        "message": "Command succeeded (exit 0)"
+      },
+      {
+        "name": "authorized DNS resolver health and evidence isolation",
+        "passed": true,
+        "message": "Command succeeded (exit 0)"
+      },
+      {
+        "name": "authorized ICMP latency and packet-loss checks",
+        "passed": true,
+        "message": "Command succeeded (exit 0)"
+      },
+      {
+        "name": "named Kujo CLI entry point",
+        "passed": true,
+        "message": "Output contains expected text"
+      }
+    ],
+    "date": "2026-12-02",
+    "source_commit": "9b511987b366097b4590e38afbdc904bbbad2d1c",
+    "eval_commit": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "adapter_sha256": "922d98111c7017dba57bb89098fe545e4e05e8bebb12c71a1d119cf81c5a0048",
+    "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "exit_code": 2,
+    "manifest": {
+      "algorithm": "sha256",
+      "verified_count": 8,
+      "sha256": "f7c081c35ade179faed2e74e423cdd40bf4ba3851b4ef2b207f30bf1af3901fb"
+    },
+    "workstation_phases": [
+      {
+        "phase": "schema-and-policy-fixtures",
+        "elapsed_seconds": 0.0
+      },
+      {
+        "phase": "cli-and-workflow-fixtures",
+        "elapsed_seconds": 82.171
+      },
+      {
+        "phase": "authenticated-dashboard-api",
+        "elapsed_seconds": 358.928
+      },
+      {
+        "phase": "browser-fixtures",
+        "elapsed_seconds": 376.866
+      },
+      {
+        "phase": "browser-radio-refresh",
+        "elapsed_seconds": 400.637
+      },
+      {
+        "phase": "browser-radio-overload-retry",
+        "elapsed_seconds": 407.701
+      },
+      {
+        "phase": "browser-report-downloads",
+        "elapsed_seconds": 413.01
+      }
+    ],
+    "execution_context": "Isolated source and temporary state, Chromium enabled, native soak on the same host, periods of high host load."
   }
 }
