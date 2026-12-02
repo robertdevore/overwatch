@@ -15,6 +15,9 @@ import threading
 import time
 
 
+STARTUP_PHASE_SECONDS = 30
+
+
 def private_port():
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
@@ -48,7 +51,8 @@ def run(launcher, smoke, Gtk, GLib, WebKit):
                OVERWATCH_STATE=os.environ.get("OVERWATCH_STATE") or str(state))
     backend = subprocess.Popen([launcher, "start"], env=env, start_new_session=True)
     env.pop("OVERWATCH_DESKTOP_KEY")
-    deadline = time.monotonic() + 30
+    service_deadline = time.monotonic() + STARTUP_PHASE_SECONDS
+    view_deadline = None
     status = 1
     finished = False
     ready = False
@@ -99,8 +103,16 @@ def run(launcher, smoke, Gtk, GLib, WebKit):
         nonlocal checking
         if finished:
             return False
-        if backend.poll() is not None or (not ready and time.monotonic() >= deadline):
-            fail("The local workstation did not start or stopped unexpectedly. Check the private state directory.")
+        exit_status = backend.poll()
+        if exit_status is not None:
+            fail(f"The local workstation stopped with status {exit_status}. Check the private state directory.")
+            return False
+        now = time.monotonic()
+        if view_deadline is None and now >= service_deadline:
+            fail(f"The local workstation did not verify its service within {STARTUP_PHASE_SECONDS} seconds. Check the private state directory.")
+            return False
+        if view_deadline is not None and not ready and now >= view_deadline:
+            fail(f"The local service verified, but the embedded command center did not become ready within {STARTUP_PHASE_SECONDS} seconds.")
             return False
         if not ready and not checking and not key:
             checking = True
@@ -192,8 +204,11 @@ def run(launcher, smoke, Gtk, GLib, WebKit):
             download.cancel()
 
     def open_view():
-        if finished:
+        nonlocal view_deadline
+        now = time.monotonic()
+        if finished or now >= service_deadline:
             return False
+        view_deadline = now + STARTUP_PHASE_SECONDS
         context = WebKit.WebContext.new_ephemeral()
         context.get_website_data_manager().set_network_proxy_settings(WebKit.NetworkProxyMode.NO_PROXY, None)
         context.connect("download-started", check_download)
@@ -212,7 +227,7 @@ def run(launcher, smoke, Gtk, GLib, WebKit):
         return False
 
     def wait_for_service():
-        while time.monotonic() < deadline and backend.poll() is None:
+        while time.monotonic() < service_deadline and backend.poll() is None:
             if verify_service(port, key):
                 GLib.idle_add(open_view)
                 return
