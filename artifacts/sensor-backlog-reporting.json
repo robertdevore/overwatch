@@ -29,11 +29,29 @@
     "process_exit_code": 0
   },
   "verification": {
-    "intel_macos": ["native and protocol sensor integration", "full backlog and legacy receiver fixture", "Spec validation"],
+    "intel_macos": [
+      "native and protocol sensor integration",
+      "full backlog and legacy receiver fixture",
+      "Spec validation"
+    ],
     "hosted_runs": {
       "apple_silicon": 46615500886,
       "linux_x64_and_arm64": 46615500904,
       "windows_x64_native_sensor_regression": 46615500756
     }
+  },
+  "lost_ack_after_commit": {
+    "sender_continued": true,
+    "outbox_head_cleared": true,
+    "verified_observations": 1,
+    "duplicate_acknowledged": true,
+    "retry_wait_seconds": 4.061,
+    "application_commit": "fa6df57cc7cfa2f6765b45fd06a31a7521e89639",
+    "platform": "Intel macOS",
+    "method": "private loopback TLS relay dropped the first receiver reply after commit and relayed the duplicate response",
+    "same_sequence_and_payload": true,
+    "receiver_observations_unchanged_on_retry": true,
+    "default_fifo_and_legacy_receiver_suite": "passed",
+    "separate_hosts": "unverified"
   }
 }
