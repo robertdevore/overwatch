@@ -1568,7 +1568,29 @@
       "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
       "adapter_sha256": "34a42a560068370dfb98b60b0ca6a0293f51da76f846ef9be6fc6fa4264744f9",
       "target_seconds": 172800,
-      "status_at_receipt": "running"
+      "status_at_receipt": "running",
+      "host_reboot": {
+        "unix_seconds": 1796238988,
+        "final_result": "unavailable after RAM volumes were lost"
+      }
+    }
+  },
+  "native_endurance_persistent_receipts": {
+    "date": "2026-12-02",
+    "launcher_commit": "5a296e59a1be44d3b6db060d32c319baf203a11b",
+    "fixture": {
+      "separate_filesystems": true,
+      "single_launch": true,
+      "original_exit_code": 23,
+      "output_and_checkpoint_readable_without_original_work_path": true
+    },
+    "replacement_trial": {
+      "source_commit": "5a296e59a1be44d3b6db060d32c319baf203a11b",
+      "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+      "adapter_sha256": "34a42a560068370dfb98b60b0ca6a0293f51da76f846ef9be6fc6fa4264744f9",
+      "target_seconds": 172800,
+      "status_at_receipt": "running",
+      "receipt_storage": "persistent local filesystem"
     }
   }
 }
