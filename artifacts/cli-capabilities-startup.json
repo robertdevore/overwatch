@@ -428,5 +428,89 @@
     "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
     "method": "Five timed calls per build and command, alternating the order, private initialized databases with a deterministic native interface fixture. Wall time includes process startup.",
     "isolated_poll_fixture": "passed"
+  },
+  "workflow_scheduling_startup": {
+    "matching_cli_cases": 25,
+    "general_cli_matching_cases": 2,
+    "matching_job_rows": true,
+    "timing": {
+      "schedule_report": {
+        "baseline": {
+          "median_ms": 1979.407,
+          "samples_ms": [
+            1143.644,
+            1979.407,
+            3154.152,
+            3744.903,
+            1379.969
+          ]
+        },
+        "candidate": {
+          "median_ms": 317.669,
+          "samples_ms": [
+            298.229,
+            309.645,
+            344.574,
+            783.133,
+            317.669
+          ]
+        }
+      },
+      "schedule_baseline": {
+        "baseline": {
+          "median_ms": 1492.08,
+          "samples_ms": [
+            1835.478,
+            2039.79,
+            1194.752,
+            1223.62,
+            1492.08
+          ]
+        },
+        "candidate": {
+          "median_ms": 296.959,
+          "samples_ms": [
+            291.82,
+            296.959,
+            274.97,
+            298.585,
+            597.584
+          ]
+        }
+      },
+      "job_enable": {
+        "baseline": {
+          "median_ms": 2679.044,
+          "samples_ms": [
+            2679.044,
+            2050.404,
+            1239.887,
+            2700.789,
+            3279.618
+          ]
+        },
+        "candidate": {
+          "median_ms": 354.245,
+          "samples_ms": [
+            300.852,
+            485.359,
+            309.212,
+            366.351,
+            354.245
+          ]
+        }
+      }
+    },
+    "date": "2026-12-02",
+    "platform": "Intel macOS",
+    "baseline_source_commit": "6d6ac6a54427a611510ba8346c6eab05d2f83c38",
+    "candidate_source_commit": "9af18b2bcf060d5625eda17af4b00888a684dab3",
+    "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "method": "Five interleaved timed calls per command and build using separate private databases, switching build order each round. Job timestamps were excluded from the persisted row equality check.",
+    "passed_fixtures": [
+      "scheduled baseline evaluation",
+      "scheduled asset availability",
+      "isolated demonstration workspace"
+    ]
   }
 }
