@@ -826,7 +826,14 @@ dashboard: try {
   await evaluate('document.getElementById("evidence").close()');
   await verifySensorRefreshPreservesFocus();
   await evaluate('document.querySelector("#sensor-list [data-sensor-id=never-contacted] summary").click()');
-  await until(() => evaluate('document.querySelector("#sensor-list [data-sensor-id=never-contacted] [role=status]").textContent === "No retained observations for this sensor."'));
+  // The GET allows up to eight seconds, including a bounded overload retry.
+  await until(() => evaluate('document.querySelector("#sensor-list [data-sensor-id=never-contacted] [role=status]").textContent === "No retained observations for this sensor."'), 200).catch(async error => {
+    const state = await evaluate(`(() => {
+      const row = document.querySelector("#sensor-list [data-sensor-id=never-contacted]");
+      return { open: row?.open, status: row?.querySelector("[role=status]")?.textContent };
+    })()`);
+    throw new Error(`${error.message} for the never-contacted fixture ${JSON.stringify(state)}`);
+  });
   await until(() => evaluate('document.querySelector("#availability-table [data-state=contact-overdue]") !== null')).catch(async error => {
     const status = await evaluate('document.getElementById("availability-status").textContent');
     throw new Error(`${error.message} (${status})`);
