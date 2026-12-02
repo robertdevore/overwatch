@@ -71,5 +71,25 @@
     "pending_sequence_during_lost_ack": 1,
     "verified_receiver_observations_after_retry": 1,
     "windows_launcher_runtime": "unverified"
+  },
+  "cross_platform_vm_transport": {
+    "sender": "Debian 12 x86-64 QEMU guest",
+    "receiver": "Intel macOS packaged workstation",
+    "isolated_virtual_link": true,
+    "guest_native_adapter": "linux-host-v1",
+    "verified_observations": 1,
+    "buffered_sequence": 1,
+    "receiver_last_sequence": 1,
+    "pending_batches_after_delivery": 0,
+    "receiver_stopped": true,
+    "physical_hosts": "unverified",
+    "date_utc": "2026-12-02",
+    "linux_application_commit": "ea0d9d0c46cf5fd4c0bf08ce01fdfbae49de4047",
+    "linux_archive_sha256": "efb7ee6466ab1050fb81ff09a7b168170488986eb8405f82e7e6389b26fbe1f0",
+    "macos_application_commit": "923808a0bd868805fa213ea77643ccf43dfb9410",
+    "macos_archive_sha256": "15a340660667588a73325e5c36b4b8a2e496f729dc8856e5223ee8e3d9f0601c",
+    "guest_image_sha512": "2fc43c1c977c4e1d81aef0789b410e3d2b663aec32bc6b9340e102669b822311608aa93aa5fb9d98b585902134fb850a09e5aeaadfaf43be271d462b938c9397",
+    "transport": "Restricted QEMU virtual TCP forwarding to exactly one macOS loopback port, with end-to-end pinned TLS",
+    "harness_sha256": "0600bfeacdd3b1ee1ee74389f86fa1d7ddf8a4cff3e07632af952d1853dc6576"
   }
 }
