@@ -19,7 +19,7 @@ import tempfile
 from threading import Thread
 import time
 
-from check import APP, ROOT, expect, run
+from check import APP, ROOT, expect, run, UnexpectedHTTPStatus
 from sensors import CERTIFICATE_CONF
 
 MODULES = ("wifi", "bluetooth", "network")
@@ -114,9 +114,9 @@ def probe_dashboard(base, path, key, headers, planned, measurement_start):
             "request_ms": round((time.monotonic() - started) * 1000, 3),
             "tick_lag_ms": round(max(0, started - planned) * 1000, 3),
         }
-        detail = error.args[0] if error.args else None
-        if isinstance(detail, tuple) and len(detail) == 3 and detail[0] == path and isinstance(detail[1], int):
-            failure["http_status"] = detail[1]
+        if isinstance(error, UnexpectedHTTPStatus):
+            failure["http_status"] = error.status
+            failure["http_content_length"] = error.content_length
         print(json.dumps(failure), file=sys.stderr, flush=True)
         raise
     return response, (time.monotonic() - started) * 1000

@@ -43,6 +43,7 @@ def check_dashboard_failure():
     record = json.loads(captured.getvalue())
     assert record["schema"] == "overwatch.soak-dashboard-failure/v1"
     assert record["route"] == route and record["http_status"] == 408
+    assert record["http_content_length"] == 0
     assert record["request_ms"] >= 0 and record["tick_lag_ms"] >= 1000 and record["elapsed_seconds"] >= 2
 
 

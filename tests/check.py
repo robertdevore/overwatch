@@ -26,6 +26,14 @@ def run(env, *args, ok=True, timeout=30):
     return result.stdout
 
 
+class UnexpectedHTTPStatus(AssertionError):
+    def __init__(self, path, response, expected):
+        super().__init__((path, response.status, expected))
+        self.status = response.status
+        length = response.headers.get("Content-Length", "")
+        self.content_length = int(length) if length.isascii() and length.isdecimal() and len(length) <= 8 else None
+
+
 def expect(base, path, status, key=None, data=None, headers=None):
     values = dict(headers or {})
     if key:
@@ -38,7 +46,8 @@ def expect(base, path, status, key=None, data=None, headers=None):
     except urllib.error.HTTPError as error:
         response = error
     with response:
-        assert response.status == status, (path, response.status, status)
+        if response.status != status:
+            raise UnexpectedHTTPStatus(path, response, status)
         content = response.read()
         if response.headers.get_content_type() == "application/json":
             return json.loads(content)
