@@ -403,5 +403,29 @@
       "Packaged Bluetooth permission flow",
       "Developer ID and notarization"
     ]
+  },
+  "hidden_stream_shutdown": {
+    "date": "2026-12-02",
+    "platform": "Intel macOS 26.6.2",
+    "bundled_assets_source": "4c74330862b64df3c3c404739bb20b39bfe22bc6",
+    "host_source": "5eb53404c26e5b47fbb2fbd81a7c415f46327181",
+    "host_binary_sha256": "b7ba588e7249e0dac1e0956c0d2679886afe69d6d5957b925abe8a499724987d",
+    "method": "Rebuilt the host against a private extracted archive copy and verified its ad-hoc signature.",
+    "baseline": {
+      "timeout_seconds": 35,
+      "hidden_diagnostic_reported": true
+    },
+    "candidate_direct": {
+      "exit": 1,
+      "seconds": 13.96,
+      "visibility_diagnostic_preserved": true,
+      "collector_stopped": true
+    },
+    "regressions": {
+      "hidden_stream_fixture_seconds": 18.07,
+      "replay_and_launch_services_seconds": 16.83,
+      "all_passed": true
+    },
+    "visible_stream": "open"
   }
 }
