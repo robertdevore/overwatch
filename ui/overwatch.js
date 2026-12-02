@@ -10,6 +10,8 @@ let activeRefresh;
 let refreshRequested = false;
 let generation = 0;
 let initialView = true;
+let pendingModuleSettings = 0;
+let moduleSettingsRevision = 0;
 let radioScenario;
 let receiverScenario;
 let activeReview;
@@ -1050,17 +1052,22 @@ function renderModuleSetting(module, setting) {
   field.append(select);
   const save = button("Set " + setting.label.toLowerCase(), async () => {
     save.disabled = true;
+    pendingModuleSettings++;
+    moduleSettingsRevision++;
     const value = select.value || null;
     try {
       await api(setting.route, { id: module.id, [setting.parameter]: value });
       module[setting.field] = value;
-      refresh();
     } catch (error) {
       select.value = module[setting.field] ?? "";
       showError(error.message);
+      return;
     } finally {
+      pendingModuleSettings--;
+      moduleSettingsRevision++;
       save.disabled = false;
     }
+    refresh();
   });
   return [field, save];
 }
@@ -1945,6 +1952,7 @@ async function refresh() {
   activeRefresh = controller;
   const read = path => api(path, undefined, controller.signal);
   const requestGeneration = generation;
+  const moduleReadRevision = moduleSettingsRevision;
   try {
     const params = query();
     const module = byId("module").value;
@@ -2026,7 +2034,8 @@ async function refresh() {
     list(byId("alert-history-list"), alertEvents.filter(event => !module || module === event.module),
       renderAlertHistory, "No alert events in this view.");
     byId("freshness").textContent = readings.length ? time(Math.max(...readings.map(row => row.ts))) : "No observations";
-    if (!byId("modules").contains(document.activeElement) || initialView) {
+    if (pendingModuleSettings === 0 && moduleReadRevision === moduleSettingsRevision &&
+        (!byId("modules").contains(document.activeElement) || initialView)) {
       list(byId("modules"), modules, renderModule, "No modules");
     }
     if (!byId("findings").contains(document.activeElement) || initialView) {

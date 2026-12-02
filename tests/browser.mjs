@@ -159,6 +159,40 @@ dashboard: try {
     console.log("Chromium dashboard refreshed on an open event stream");
     break dashboard;
   }
+  if (dashboardMode === "module-setting-refresh") {
+    await evaluate(`(async () => {
+      const fetchOriginal = window.fetch;
+      const cached = await (await fetchOriginal("/api/v1/modules", { headers: { "X-Overwatch-Key": ${JSON.stringify(key)} } })).json();
+      window.fetch = (input, options) => {
+        const url = new URL(input, location.href);
+        if (url.pathname === "/api/v1/module-intelligence" && options?.method === "POST") {
+          return new Promise(resolve => {
+            window.releaseModuleSetting = () => {
+              window.fetch = fetchOriginal;
+              resolve(fetchOriginal(input, options));
+            };
+          });
+        }
+        if (!options?.method && ["/api/v1/modules", "/api/v1/observations", "/api/v1/findings", "/api/v1/assets", "/api/v1/alerts", "/api/v1/timeline"].includes(url.pathname)) {
+          return Promise.resolve(new Response(JSON.stringify(url.pathname === "/api/v1/modules" ? cached : [])));
+        }
+        return fetchOriginal(input, options);
+      };
+      const field = document.getElementById("intelligence-wifi");
+      window.moduleSettingButton = field.closest(".row").querySelector("label + button");
+      field.value = "deviation";
+      window.moduleSettingButton.click();
+      document.getElementById("observation-count").textContent = "Waiting for refresh";
+      document.getElementById("source").dispatchEvent(new Event("change"));
+    })()`);
+    await until(() => evaluate('document.getElementById("observation-count").textContent !== "Waiting for refresh"'));
+    assert.equal(await evaluate('document.getElementById("intelligence-wifi").closest(".row").querySelector("label + button") === window.moduleSettingButton && window.moduleSettingButton.disabled'), true);
+    await evaluate('window.releaseModuleSetting()');
+    await until(() => evaluate('document.getElementById("intelligence-wifi")?.value === "deviation" && !document.getElementById("intelligence-wifi").closest(".row").querySelector("label + button").disabled'));
+    assert.deepEqual(faults, []);
+    console.log("Chromium kept the module setting disabled until the save completed");
+    break dashboard;
+  }
   if (dashboardMode === "sensor-refresh") {
     await evaluate('const source = document.getElementById("source"); source.value = "sensor"; source.dispatchEvent(new Event("change"))');
     await until(() => evaluate('!!document.querySelector("#sensor-list [data-sensor-id=fixture-sensor] summary")'));
