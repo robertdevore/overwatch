@@ -13,7 +13,7 @@ import tempfile
 import time
 from urllib.request import Request, urlopen
 
-from event_feed import read_stream_page
+from event_feed import read_changed_stream_page, read_stream_page
 
 
 def verify(package, check_stream=False):
@@ -112,9 +112,11 @@ def verify(package, check_stream=False):
                         stream_path = json.load(response)["events"]["stream_path"]
                     assert stream_path == "/api/v1/events/stream"
                     with urlopen(Request(base + stream_path, headers=headers), timeout=7) as stream:
-                        assert stream.chunked and read_stream_page(stream)[0][0] == "checkpoint"
+                        assert stream.chunked
+                        initial = read_stream_page(stream)
+                        assert len(initial) == 1 and initial[0][0] == "checkpoint"
                         run(launch, "register", "installed-stream", "Installed stream fixture", "computer", "linux-test")
-                        change, checkpoint = read_stream_page(stream)
+                        change, checkpoint = read_changed_stream_page(stream, initial)
                         assert change[0] == "change" and change[2]["kind"] == "operational"
                         assert checkpoint[0] == "checkpoint" and checkpoint[2]["sequence"] >= change[2]["sequence"]
             finally:

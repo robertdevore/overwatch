@@ -45,6 +45,15 @@ def read_stream_page(response):
             fields[name] = value
 
 
+def read_changed_stream_page(response, checkpoint, timeout=10):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        page = read_stream_page(response)
+        if page != checkpoint:
+            return page
+    raise AssertionError("Persistent stream did not advance from its checkpoint")
+
+
 def check_persistent_feed(base, env, key, path):
     expect(base, path, 401)
     expect(base, path, 401, key, headers={"Origin": "https://example.invalid"})
@@ -67,7 +76,7 @@ def check_persistent_feed(base, env, key, path):
             heartbeat = read_stream_page(stream)
             assert heartbeat == initial, "idle stream did not retain its resume checkpoint"
             run(env, APP, "register", "stream-fixture", "Private stream fixture", "computer", "feed-lab")
-            page = read_stream_page(stream)
+            page = read_changed_stream_page(stream, heartbeat)
             assert len(page) == 2 and page[0][2]["kind"] == "operational"
             assert "Private stream fixture" not in json.dumps(page)
             last = page[-1][1]
