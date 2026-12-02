@@ -33,5 +33,35 @@
   "environment": "Intel macOS workstation, Kujo 1.10.0, interleaved samples while independent verification workloads ran",
   "reference_invocation": "Previous general Kujo CLI entry point invoked directly with its launcher permissions",
   "candidate_invocation": "./overwatch capabilities",
-  "packaged_cli": "Signed Intel application bundle, capabilities succeeded using its embedded Kujo runtime and did not create a database"
+  "packaged_cli": "Signed Intel application bundle, capabilities succeeded using its embedded Kujo runtime and did not create a database",
+  "network_probe_followup": {
+    "runs_per_path_per_command": 5,
+    "median_ms": {
+      "capabilities": {
+        "reference": 2150.562,
+        "candidate": 368.021
+      },
+      "network-configuration": {
+        "reference": 1873.894,
+        "candidate": 456.595
+      },
+      "network-routes": {
+        "reference": 1556.997,
+        "candidate": 765.409
+      },
+      "dns-configuration": {
+        "reference": 1260.098,
+        "candidate": 467.396
+      }
+    },
+    "json_and_exit_status_matched": true,
+    "database_created": false,
+    "reference_commit": "1814eeda59530072ff3046f54ab2568c85ab176a",
+    "checks": [
+      "CLI and JSON parity with the general entry",
+      "No SQLite database",
+      "Unavailable adapter preserved output and exit codes",
+      "Native and authenticated network configuration integration"
+    ]
+  }
 }

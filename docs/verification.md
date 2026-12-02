@@ -58,6 +58,8 @@ Both runs released their listener after shutdown and recorded no warnings. For t
 
 The POSIX launcher uses a small Kujo entry point for `capabilities`. On the Intel development workstation, seven interleaved calls per path measured a median of 281 ms through the launcher and 1,056 ms through the previous general CLI entry point. Independent verification workloads were active during the measurement. Both paths returned identical JSON. The new path rejected symlinked state and invalid arguments. A rebuilt signed Intel bundle also returned adapter capability data using its embedded runtime, without creating a database. [Capability startup receipt](../artifacts/cli-capabilities-startup.json)
 
+Network configuration, route inspection, and DNS configuration now share the small POSIX entry point. In a separate five-call comparison per path, median wall times were 457 ms for configuration, 765 ms for routes, and 467 ms for DNS, versus 1,874 ms, 1,557 ms, and 1,260 ms through the general CLI. Each paired invocation returned the same JSON and exit status. The no-adapter and authenticated network checks passed.
+
 ## Release gate
 
 | Area | Preview result | Outstanding production evidence |

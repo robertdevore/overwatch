@@ -1,3 +1,0 @@
-from src.platform_capabilities import read_platform_capabilities
-
-print(to_json(read_platform_capabilities()))

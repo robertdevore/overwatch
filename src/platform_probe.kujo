@@ -1,0 +1,24 @@
+from src.platform_capabilities import read_platform_capabilities
+from src.network_configuration import read_network_configuration, read_network_routes
+from src.dns_configuration import read_dns_configuration
+
+command := args()[0]
+if command=="capabilities" {
+    print(to_json(read_platform_capabilities()))
+    exit(0)
+}
+
+result := null
+if command=="network-configuration" {
+    result = read_network_configuration()
+} else if command=="network-routes" {
+    result = read_network_routes()
+} else if command=="dns-configuration" {
+    result = read_dns_configuration()
+} else {
+    exit(1)
+}
+print(to_json(result))
+if result["status"]!="ready" {
+    exit(1)
+}
