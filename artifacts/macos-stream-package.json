@@ -348,5 +348,31 @@
       "reason": "The locked console hid the WebKit page. The stream smoke timed out after 35 seconds and reported the visible window requirement."
     },
     "archive_storage": "Local RAM volume for qualification"
+  },
+  "bluetooth_retry_package": {
+    "date": "2026-12-02",
+    "application_commit": "83341c7d0e102ce4fa95e797a572a8b5bb7bce8c",
+    "platform": "Intel macOS 26.6.2 (25G83)",
+    "archive": {
+      "file": "Overwatch-macos-x86_64-stream-83341c7.zip",
+      "bytes": 24322981,
+      "sha256": "71811804189120e9019b7997b6f604647deaca17456451b2d4251ea834564ea2",
+      "signing": "local ad hoc"
+    },
+    "bundled_runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "bundled_adapter_sha256": "33b878aa6614345f9be9b4b1976870cff47d170ddad1be7d62130d47ae3a4a79",
+    "matched_files_and_modes": 109,
+    "desktop_seconds": 51.39,
+    "verified": [
+      "ZIP integrity and strict signature verification after extraction",
+      "Installed upgrade and rollback",
+      "Visible WebKit authenticated persistent event delivery, synthetic replay and finding evidence plots",
+      "Launch Services first launch and private service cleanup",
+      "Bundled CLI live event capacity and cursor resumption"
+    ],
+    "open": [
+      "Packaged Bluetooth hardware permission flow",
+      "Developer ID distribution and notarization"
+    ]
   }
 }
