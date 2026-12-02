@@ -1,0 +1,108 @@
+{
+  "schema": "overwatch.endurance-checkpoint/v1",
+  "application_commit": "d6d5a64f583467e52ad51555b79ef3da41a80596",
+  "supervisor_started_at_utc": "2026-12-02T03:11:19Z",
+  "planned_duration_seconds": 172800,
+  "input_sha256": {
+    "kujo_runtime": "276e678fe15eb58b6c7f9c08a352395988dfbc6bf839fd9d31269384f1265110",
+    "native_adapter": "c43258fd1ee03c7295f91ab79ec4ea022903b72188974a9322e322d64e3c7177",
+    "mixed_soak_harness": "4d0625f0535a2f37470de2b5fb9c9e7c2a144004a75ff3e1b96a524e8099b320"
+  },
+  "first_warning_checkpoint": {
+    "latest_observation_age_seconds": {
+      "local/bluetooth": 25.82,
+      "local/network": 5.82,
+      "local/wifi": 15.82,
+      "sensor/network": 13.82
+    },
+    "hourly_archived_observations": 0,
+    "retained_bluetooth_startup_recoveries": 3,
+    "workflow_completions": {
+      "mixed-report": 8,
+      "mixed-verify": 8,
+      "mixed-backup": 1
+    },
+    "elapsed_seconds": 2412.09,
+    "sqlite_bytes": 2449408,
+    "work_volume_free_bytes": 397557760,
+    "warning_codes": [
+      "OW-BLUETOOTH-INITIALIZATION-TIMEOUT"
+    ]
+  },
+  "one_hour_checkpoint": {
+    "latest_observation_age_seconds": {
+      "local/bluetooth": 14.02,
+      "local/network": 12.02,
+      "local/wifi": 9.02,
+      "sensor/network": 11.02
+    },
+    "hourly_archived_observations": 0,
+    "retained_bluetooth_startup_recoveries": 5,
+    "workflow_completions": {
+      "mixed-report": 12,
+      "mixed-verify": 12,
+      "mixed-backup": 1
+    },
+    "elapsed_seconds": 3601.25,
+    "sqlite_bytes": 3710976,
+    "work_volume_free_bytes": 396275712,
+    "warning_codes": [
+      "OW-ADAPTER-TIMEOUT",
+      "OW-BLUETOOTH-INITIALIZATION-TIMEOUT"
+    ]
+  },
+  "native_event_groups_captured_during_first_hour": [
+    {
+      "code": "OW-BLUETOOTH-STARTUP-RECOVERED",
+      "module": "bluetooth",
+      "first_at": 1796183130,
+      "last_at": 1796183130,
+      "occurrences": 1
+    },
+    {
+      "code": "OW-BLUETOOTH-STARTUP-RECOVERED",
+      "module": "bluetooth",
+      "first_at": 1796183160,
+      "last_at": 1796183160,
+      "occurrences": 1
+    },
+    {
+      "code": "OW-BLUETOOTH-STARTUP-RECOVERED",
+      "module": "bluetooth",
+      "first_at": 1796183316,
+      "last_at": 1796183316,
+      "occurrences": 1
+    },
+    {
+      "code": "OW-BLUETOOTH-INITIALIZATION-TIMEOUT",
+      "module": "bluetooth",
+      "first_at": 1796183490,
+      "last_at": 1796183490,
+      "occurrences": 1
+    },
+    {
+      "code": "OW-ADAPTER-TIMEOUT",
+      "module": "wifi",
+      "first_at": 1796183505,
+      "last_at": 1796183505,
+      "occurrences": 1
+    },
+    {
+      "code": "OW-BLUETOOTH-STARTUP-RECOVERED",
+      "module": "bluetooth",
+      "first_at": 1796183912,
+      "last_at": 1796183912,
+      "occurrences": 1
+    },
+    {
+      "code": "OW-BLUETOOTH-STARTUP-RECOVERED",
+      "module": "bluetooth",
+      "first_at": 1796184019,
+      "last_at": 1796184019,
+      "occurrences": 1
+    }
+  ],
+  "native_event_query_output_sha256": "14abc9b46120669beccb7e304f8291a5bb706d2109f3d5025db36a682f4bb157",
+  "run_status_at_checkpoint": "active",
+  "zero_warning_requirement_met": false
+}
