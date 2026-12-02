@@ -111,8 +111,18 @@
       "Desktop shutdown removed private session state and the supervised listener"
     ],
     "pending": [
-      "Visible WebKit persistent stream check for this build. The locked desktop prevented it from finishing.",
-      "Fresh installer and upgrade exercise for this same archive"
-    ]
+      "Visible WebKit persistent stream check for this build. The locked desktop prevented it from finishing."
+    ],
+    "installer_qualification": {
+      "application_commit": "2c26121aa1ea9a3cd3d8df52f996e80d0ac249af",
+      "archive_sha256": "07573916cecc7530ab866ce5b75c80400007eebaa79a4c590b0a7fcd5d32f271",
+      "archive_extraction_matched_signed_source": true,
+      "fresh_install": true,
+      "upgrade_from_prior_candidate": true,
+      "retained_previous_bundle_matches_prior": true,
+      "existing_dashboard_key_preserved": true,
+      "verified_observations_after_upgrade": 36,
+      "repeat_upgrade_rejected": true
+    }
   }
 }
