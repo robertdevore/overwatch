@@ -361,5 +361,48 @@
       "http_content_length": 0
     },
     "checkpoint_at_60_seconds_warning_codes": []
+  },
+  "dashboard_read_retry_requalification": {
+    "source_commit": "1c94ed47231d5b457bf982056396141e9c79c604",
+    "eval_commit": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "adapter_sha256": "c43258fd1ee03c7295f91ab79ec4ea022903b72188974a9322e322d64e3c7177",
+    "run_id": "eval-b6db9b19-fe56-4ffb-a6d7-e8fa9a35359d",
+    "definition_sha256": "23cda4f4e4262f7b9e27d2fa1e8329e6fd86787676528f3b308517d7834a6c23",
+    "gate": {
+      "mode": "standard",
+      "reason": "assertion failed",
+      "verdict": "fail"
+    },
+    "outcomes": {
+      "blocked": 0,
+      "cancelled": 0,
+      "evaluator_error": 0,
+      "failed": 1,
+      "inconclusive": 0,
+      "invalid_input": 0,
+      "not_executed": 0,
+      "passed": 12,
+      "skipped": 0,
+      "timed_out": 0
+    },
+    "failed_checkpoint": "Chromium initial unlock document readiness",
+    "verified_artifacts": 8,
+    "injected_radio_read": {
+      "baseline": "returned HTTP 408 after one attempt",
+      "candidate": "rendered after exactly two GETs sharing the original abort signal",
+      "ordinary_cancellation": "passed"
+    }
+  },
+  "mixed_power_preflight": {
+    "source_commit": "1c94ed47231d5b457bf982056396141e9c79c604",
+    "started_at_utc": "2026-12-02T13:18:59Z",
+    "target_seconds": 90,
+    "actual_seconds": 90.002,
+    "system_and_idle_sleep_assertions": true,
+    "dashboard_requests": 108,
+    "max_dashboard_ms": 10.463,
+    "warning_codes": [],
+    "restored_verified_observations": 76
   }
 }
