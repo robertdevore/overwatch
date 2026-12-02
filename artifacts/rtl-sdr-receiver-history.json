@@ -24,5 +24,67 @@
   "remaining_qualification": [
     "continuous operation with a physical RTL-SDR receiver",
     "tuning, gain, calibration and signal accuracy on authorized physical hardware"
-  ]
+  ],
+  "monitor_status": {
+    "application_commit": "0ff8ab9a427098d40d1b85a5849b851e390c89e6",
+    "platform": "Intel macOS",
+    "driver": "simulated",
+    "api_scope": "authenticated local current view",
+    "verified_states": [
+      "idle",
+      "recording",
+      "stopping",
+      "expired"
+    ],
+    "verified_fields": [
+      "retained_frames",
+      "latest_frame_at"
+    ],
+    "creates_history_on_empty_read": false,
+    "verification": {
+      "simulated_receiver_monitor": "passed",
+      "browser_status_without_spectrum": "passed",
+      "browser_retained_history_and_synthetic_isolation": "passed",
+      "integration_phases": [
+        {
+          "phase": "schema-and-policy-fixtures",
+          "elapsed_seconds": 0.0
+        },
+        {
+          "phase": "cli-and-workflow-fixtures",
+          "elapsed_seconds": 37.949
+        },
+        {
+          "phase": "authenticated-dashboard-api",
+          "elapsed_seconds": 84.014
+        },
+        {
+          "phase": "browser-fixtures",
+          "elapsed_seconds": 88.631
+        },
+        {
+          "phase": "browser-radio-refresh",
+          "elapsed_seconds": 102.987
+        },
+        {
+          "phase": "browser-radio-overload-retry",
+          "elapsed_seconds": 104.889
+        },
+        {
+          "phase": "browser-report-downloads",
+          "elapsed_seconds": 107.731
+        },
+        {
+          "phase": "browser-full-flow",
+          "elapsed_seconds": 110.458
+        },
+        {
+          "phase": "complete",
+          "elapsed_seconds": 127.883
+        }
+      ],
+      "local_preview_authenticated_idle_check": "passed"
+    },
+    "physical_receiver": "unverified"
+  }
 }
