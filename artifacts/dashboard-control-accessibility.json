@@ -121,5 +121,24 @@
     "full_workstation_flow_elapsed_seconds": 118.674,
     "qualification_log_sha256": "4ac2dd769826f913cb0414b9454bacc18d5bdbb69771ffc3a337f446e593edd5",
     "manual_screen_reader_check": "open"
+  },
+  "history_and_activity_plot_contrast": {
+    "application_commit": "f6c94a45b4c2bf9c8c157d1f8d84dadfac19bf7f",
+    "platform": "Intel macOS 26.6.2",
+    "chromium": "158.0.8127.38 headless",
+    "heatmap": {
+      "fixture": "101 synthetic readings in two populated cells: 100 in a dense cell and one in a sparse cell",
+      "verification": "Chromium canvas center pixels composited over the computed panel background",
+      "minimum_populated_to_empty_contrast_ratio": 3.442,
+      "threshold_ratio": 3
+    },
+    "activity": {
+      "verification": "Calculated relative luminance for the four palette colors at the oldest fade level over the activity background",
+      "least_contrasting_oldest_marker_before": 2.429,
+      "least_contrasting_oldest_marker_after": 3.785,
+      "outline_px_after": 2
+    },
+    "full_workstation_flow_elapsed_seconds": 117.708,
+    "qualification_log_sha256": "7220b04b12d4a1ec90c7655ce0a644ecf6a0581f759414e7c9c9952a01929e96"
   }
 }

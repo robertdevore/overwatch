@@ -765,6 +765,8 @@ Chromium on Intel macOS exposes Observation log as a named table with column hea
 
 Chromium verified that the Wi-Fi signal arc exposes its measured value plus a description of the source, quality, recorded time and clipped scale. The link observation table has a name and column headers, and adjacent evidence actions have distinct names. The authenticated workstation and browser run passed in 118.674 seconds. [Wi-Fi accessibility evidence](../artifacts/dashboard-control-accessibility.json)
 
+Chromium sampled the rendered centers of two populated heatmap cells and adjacent empty cells. The sparsest populated cell reached 3.442:1 against the empty-cell color in a fixture with one reading in one cell and 100 in the other. The oldest activity colors have a calculated minimum of 3.785:1 against the canvas background, and event diamonds use two-pixel outlines. [Plot contrast receipt](../artifacts/dashboard-control-accessibility.json) · [WCAG 2.2 non-text contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html)
+
 On Intel macOS, Chromium exercised the populated availability matrix at 390 and 320 CSS pixels and kept its wide table inside the scrolling container. At 320 pixels, the page stayed within the viewport when switching to synthetic activity replay.
 
 ## Linux per-user installer checkpoint
