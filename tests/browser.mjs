@@ -363,7 +363,7 @@ dashboard: try {
   await evaluate('document.querySelector("#operational-diagnostics summary").click()');
   await until(() => evaluate('document.getElementById("diagnostics-content").textContent.includes("Collector resident memory") && document.getElementById("diagnostics-events").textContent.includes("receiving updates")'));
   assert.match(await evaluate('document.getElementById("diagnostics-content").textContent'), /SQLite page headroom[\d,]+ pages including reusable pages/);
-  assert.match(await evaluate('document.getElementById("diagnostics-content").textContent'), /Network · 3 polls · mean 12\.5 ms · max 23\.4 ms/);
+  assert.match(await evaluate('document.getElementById("diagnostics-content").textContent'), /Network · 3 polls · mean 12\.5 ms · max 23\.4 ms · 2 adapter calls · mean 4\.5 ms · max 8\.2 ms/);
   await evaluate('document.querySelector("#diagnostic-history summary").click()');
   await until(() => evaluate('document.getElementById("diagnostic-log").textContent.includes("OW-COLLECTOR-RETRY")'));
   await evaluate('const level = document.getElementById("diagnostic-level"); level.value = "error"; level.dispatchEvent(new Event("change"))');

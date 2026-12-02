@@ -1,7 +1,7 @@
 from src.icmp_health import poll_icmp_health
 from src.dns_health import poll_dns_health
 from src.network_configuration_history import poll_configuration_history
-from src.adapter_poll import adapter_poll_options, run_selected_native_poll
+from src.adapter_poll import adapter_poll_options, run_timed_native_poll
 from src.store import connection, migrate, failed, retain
 from src.resource_collector import collect_resources, accumulate_poll_timings
 from src.operational_log import record_operational_event, emit_startup_error, emit_collection_storage_error
@@ -44,17 +44,23 @@ func poll(db,previous,continuous) {
         }
         started := performance_now()
         health := "adapter-unavailable"
+        adapter_call_ms := null
         interface := claim[0]["adapter_interface"]
         if id=="bluetooth" {
-            health = bluetooth_poll(db,adapter_poll_options(id,claim[0]))
+            result := bluetooth_poll(db,adapter_poll_options(id,claim[0]))
+            health = result["health"]
+            adapter_call_ms = result["adapter_call_ms"]
             if health!="ready" && failed(db_execute(db,"UPDATE availability_rules SET pending='[]' WHERE kind='bluetooth' AND ends_after IS NULL AND pending!='[]' AND EXISTS(SELECT 1 FROM modules WHERE id='bluetooth' AND enabled=1 AND last_attempt=?)",[claim[0]["last_attempt"]])) {
                 return {"ok":false,"history":history}
             }
         } else if id=="wifi" {
-            health = wifi_poll(db,adapter_poll_options(id,claim[0]),interface)
+            result := wifi_poll(db,adapter_poll_options(id,claim[0]),interface)
+            health = result["health"]
+            adapter_call_ms = result["adapter_call_ms"]
         } else if id=="network" {
-            result := run_selected_native_poll(id,adapter_poll_options(id,claim[0]),interface)
+            result := run_timed_native_poll(id,adapter_poll_options(id,claim[0]),interface)
             health = result["status"]
+            adapter_call_ms = result["adapter_call_ms"]
             if health=="ready" {
                 envelope := result["envelope"]
                 if contains(["ready","interface-selection-unavailable"],envelope["status"]) {
@@ -80,7 +86,7 @@ func poll(db,previous,continuous) {
             return {"ok":false,"history":history}
         }
         if continuous && len(updated)>0 && contains(["bluetooth","wifi","network"],id) {
-            timings = append(timings,{"module":id,"elapsed_ms":performance_now()-started})
+            timings = append(timings,{"module":id,"elapsed_ms":performance_now()-started,"adapter_call_ms":adapter_call_ms})
         }
         if len(updated)>0 && health!=row["health"] {
             code := "OW-ADAPTER-TRANSITION"

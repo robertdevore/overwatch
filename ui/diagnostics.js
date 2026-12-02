@@ -96,7 +96,9 @@ function createDiagnosticsPanel(api) {
       const timings = element("ul");
       for (const [module, timing] of pollTimings) {
         const count = `${timing.count} ${timing.count === 1 ? "poll" : "polls"}`;
-        timings.append(element("li", `${names[module]} · ${count} · mean ${timing.mean_ms.toFixed(1)} ms · max ${timing.max_ms.toFixed(1)} ms`));
+        const call = values.adapter_call_timing?.[module];
+        const adapter = call ? ` · ${call.count} adapter ${call.count === 1 ? "call" : "calls"} · mean ${call.mean_ms.toFixed(1)} ms · max ${call.max_ms.toFixed(1)} ms` : "";
+        timings.append(element("li", `${names[module]} · ${count} · mean ${timing.mean_ms.toFixed(1)} ms · max ${timing.max_ms.toFixed(1)} ms${adapter}`));
       }
       system.append(element("h4", "Module poll timings · latest sample"), timings);
     }

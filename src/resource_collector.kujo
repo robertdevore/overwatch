@@ -1,19 +1,32 @@
 from src.store import failed
 from src.diagnostics import summarize_resources
 
+func add_duration(previous,duration) {
+    if type(previous)=="null" {
+        return {"count":1,"total_ms":duration,"max_ms":duration}
+    }
+    return {"count":previous["count"]+1,"total_ms":previous["total_ms"]+duration,
+        "max_ms":max(previous["max_ms"],duration)}
+}
+
 export func accumulate_poll_timings(totals,timings) {
     for timing in timings {
         module := timing["module"]
-        duration := timing["elapsed_ms"]
-        if has_key(totals,module)==0 {
-            totals[module] = {"count":1,"total_ms":duration,"max_ms":duration}
-        } else {
-            prior := totals[module]
-            totals[module] = {"count":prior["count"]+1,"total_ms":prior["total_ms"]+duration,
-                "max_ms":max(prior["max_ms"],duration)}
+        item := {"whole_poll":null,"adapter_call":null}
+        if has_key(totals,module)==1 {
+            item = totals[module]
         }
+        item["whole_poll"] = add_duration(item["whole_poll"],timing["elapsed_ms"])
+        if has_key(timing,"adapter_call_ms")==1 && type(timing["adapter_call_ms"])!="null" {
+            item["adapter_call"] = add_duration(item["adapter_call"],timing["adapter_call_ms"])
+        }
+        totals[module] = item
     }
     return totals
+}
+
+func timing_metrics(item) {
+    return {"count":item["count"],"mean_ms":item["total_ms"]/item["count"],"max_ms":item["max_ms"]}
 }
 
 export func collect_resources(db,previous,poll_timings) {
@@ -40,11 +53,16 @@ export func collect_resources(db,previous,poll_timings) {
     stamp := to_int(now())
     metrics := summarize_resources(sample,previous)
     polls := {}
+    calls := {}
     for module in keys(poll_timings) {
         item := poll_timings[module]
-        polls[module] = {"count":item["count"],"mean_ms":item["total_ms"]/item["count"],"max_ms":item["max_ms"]}
+        polls[module] = timing_metrics(item["whole_poll"])
+        if type(item["adapter_call"])!="null" {
+            calls[module] = timing_metrics(item["adapter_call"])
+        }
     }
     metrics["module_poll_timing"] = polls
+    metrics["adapter_call_timing"] = calls
     if failed(db_begin_immediate(db)) {
         return {}
     }

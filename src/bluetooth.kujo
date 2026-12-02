@@ -1,4 +1,4 @@
-from src.adapter_poll import run_native_poll
+from src.adapter_poll import run_timed_native_poll
 from src.store import failed
 from src.operational_log import record_operational_event
 from src.observations import valid_record, ingest_poll, store_measurement
@@ -139,14 +139,18 @@ export func ingest_bluetooth_poll(db,rows,matches,allowed) {
 export func bluetooth_poll(db,options) {
     allowed := poll_allowlist(db)
     if failed(allowed) {
-        return "storage-error"
+        return {"health":"storage-error","adapter_call_ms":null}
     }
     mode := "bluetooth"
     if len(allowed)>0 {
         mode = "bluetooth-registered"
         options["stdin"] = to_json(allowed)
     }
-    result := run_native_poll(mode,options)
+    result := run_timed_native_poll(mode,options,null)
+    return {"health":finish_bluetooth_poll(db,result,allowed),"adapter_call_ms":result["adapter_call_ms"]}
+}
+
+func finish_bluetooth_poll(db,result,allowed) {
     if result["status"]!="ready" {
         return result["status"]
     }

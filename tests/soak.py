@@ -8,6 +8,7 @@ import sys
 import tempfile
 import time
 from check import APP, ROOT, expect, run
+from mixed_soak import ready
 
 DURATION_SECONDS = 68
 
@@ -30,7 +31,7 @@ def main():
         checks = 0
         with subprocess.Popen([APP, "start"], cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as process:
             try:
-                time.sleep(1)
+                ready(process, lambda: expect(base, "/api/v1/modules", 200, key))
                 while time.monotonic() - start < DURATION_SECONDS:
                     assert process.poll() is None, "supervisor exited"
                     expect(base, "/api/v1/modules", 200, key)
@@ -50,12 +51,16 @@ def main():
                 assert 0 <= metrics["host_cpu_percent"] <= 100 and metrics["collector_cpu_percent_of_core"] >= 0
                 assert metrics["collector_resident_bytes"] > 0 and metrics["volume_bytes"] > 0
                 timings = metrics["module_poll_timing"]
+                calls = metrics["adapter_call_timing"]
                 if idle:
-                    assert timings == {}
+                    assert timings == {} and calls == {}
                 else:
                     assert set(timings) == {"network"}
                     assert timings["network"]["count"] > 0
                     assert 0 < timings["network"]["mean_ms"] <= timings["network"]["max_ms"]
+                    assert set(calls) == {"network"}
+                    assert calls["network"]["count"] == timings["network"]["count"]
+                    assert 0 < calls["network"]["mean_ms"] <= calls["network"]["max_ms"] <= timings["network"]["max_ms"]
             finally:
                 process.terminate()
                 try:

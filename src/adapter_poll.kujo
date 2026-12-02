@@ -83,6 +83,13 @@ export func run_selected_native_poll(mode,options,interface) {
     return result
 }
 
+export func run_timed_native_poll(mode,options,interface) {
+    started := performance_now()
+    result := run_selected_native_poll(mode,options,interface)
+    result["adapter_call_ms"] = performance_now()-started
+    return result
+}
+
 func run_adapter(command,options) {
     result := null
     try {
