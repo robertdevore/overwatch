@@ -52,13 +52,25 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
 
 @implementation OverwatchApp
 
+- (void)stopSmokeRunLoop {
+    [NSApp stop:nil];
+    // A locked session may deliver no further window events.
+    NSEvent *wake = [NSEvent otherEventWithType:NSEventTypeApplicationDefined
+        location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:0
+        context:nil subtype:0 data1:0 data2:0];
+    [NSApp postEvent:wake atStart:YES];
+}
+
 - (void)fail:(NSString *)message {
     if (self.terminating || self.failed) return;
     self.failed = YES;
     if (self.smoke) {
         fprintf(stderr, "%s\n", message.UTF8String);
         self.exitStatus = 1;
-        [NSApp terminate:nil];
+        self.terminating = YES;
+        [self.session invalidateAndCancel];
+        if (self.backend.running) kill(self.backend.processIdentifier, SIGTERM);
+        else [self stopSmokeRunLoop];
         return;
     }
     self.status.stringValue = message;
@@ -141,7 +153,10 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
     self.backend.terminationHandler = ^(NSTask *task) {
         dispatch_async(dispatch_get_main_queue(), ^{
             OverwatchApp *app = weakApp;
-            if (app.terminating) [NSApp replyToApplicationShouldTerminate:YES];
+            if (app.terminating) {
+                if (app.smoke && app.failed) [app stopSmokeRunLoop];
+                else [NSApp replyToApplicationShouldTerminate:YES];
+            }
             else [app fail:@"The local service stopped. Quit Overwatch and launch it again."];
         });
     };
