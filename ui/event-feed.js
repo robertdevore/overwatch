@@ -87,6 +87,11 @@ function createEventFeed(onChange, onState = () => {}) {
     }
   }
 
+  function deferStream(current, delay) {
+    current.streaming = false;
+    current.streamRetryAt = Date.now() + Math.max(delay, 5000);
+  }
+
   async function request(current) {
     current.controller = new AbortController();
     let deadline;
@@ -113,11 +118,10 @@ function createEventFeed(onChange, onState = () => {}) {
         const seconds = Number(response.headers.get("Retry-After"));
         next = Math.max(1000, Math.min(5000, seconds * 1000 || 1000));
         if (current.streaming) {
-          current.streaming = false;
-          current.streamRetryAt = Date.now() + Math.max(next, 5000);
+          deferStream(current, next);
         }
       } else if (current.streaming && response.status === 503) {
-        current.streaming = false;
+        deferStream(current, next);
       } else {
         if (!response.ok || !response.headers.get("Content-Type")?.startsWith("text/event-stream")) {
           throw new Error("Event feed unavailable");
@@ -141,6 +145,7 @@ function createEventFeed(onChange, onState = () => {}) {
       if (session === current) onState("retrying");
       current.failures++;
       next = Math.min(15000, 1000 * 2 ** Math.min(current.failures, 4));
+      if (current.streaming) deferStream(current, next);
     } finally {
       clearTimeout(deadline);
       if (session === current && !document.hidden) timer = setTimeout(() => request(current), next);

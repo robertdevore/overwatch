@@ -5,8 +5,10 @@ import { runInNewContext } from "node:vm";
 const requests = [];
 const timers = new Map();
 const document = { hidden: false };
+let now = 10000;
 const context = {
   document, AbortController, ReadableStream, TextDecoder,
+  Date: { now: () => now },
   setTimeout(callback, delay) {
     const timer = Symbol();
     timers.set(timer, { callback, delay });
@@ -14,7 +16,7 @@ const context = {
   },
   clearTimeout(timer) { timers.delete(timer); },
   fetch(path, options) {
-    return new Promise(resolve => requests.push({ path, ...options, resolve }));
+    return new Promise((resolve, reject) => requests.push({ path, ...options, resolve, reject }));
   }
 };
 const source = readFileSync(new URL("../ui/event-feed.js", import.meta.url), "utf8");
@@ -32,16 +34,21 @@ function frame(type, sequence, extra = {}) {
   return `id: event-${sequence}\nevent: ${type}\ndata: ${JSON.stringify(data)}\n\n`;
 }
 
-async function page(response, nextDelay) {
-  assert.equal(requests.length, 1);
-  const request = requests.shift();
-  request.resolve(response);
+async function scheduleNext(nextDelay) {
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(timers.size, 1);
   const [id, timer] = timers.entries().next().value;
   assert.equal(timer.delay, nextDelay);
   timers.delete(id);
+  now += timer.delay;
   timer.callback();
+}
+
+async function page(response, nextDelay) {
+  assert.equal(requests.length, 1);
+  const request = requests.shift();
+  request.resolve(response);
+  await scheduleNext(nextDelay);
   return request;
 }
 
@@ -112,4 +119,40 @@ await page(new Response(null, { status: 429, headers: { "Retry-After": "1" } }),
 assert.equal(states.at(-1), "rate-limited");
 assert.equal(requests[0].path, "/api/v1/events?source=local");
 assert.equal(requests[0].headers["Last-Event-ID"], "event-7");
+feed.stop();
+
+// A transport failure resumes at the last complete cursor and uses paging
+// during the retry delay even when the server advertises streaming.
+requests.shift().reject(new DOMException("Feed stopped", "AbortError"));
+await new Promise(resolve => setImmediate(resolve));
+assert.equal(timers.size, 0);
+const advertised = body => new Response(body, {
+  headers: { "Content-Type": "text/event-stream", "X-Overwatch-Event-Stream": "/api/v1/events/stream" }
+});
+feed.follow("test", "local");
+await page(advertised(frame("checkpoint", 10)), 150);
+const failed = requests.shift();
+assert.equal(failed.path, "/api/v1/events/stream?source=local");
+const interrupted = new ReadableStream({ start(controller) { transport = controller; } });
+failed.resolve(new Response(interrupted, { headers: { "Content-Type": "text/event-stream" } }));
+const refreshesBeforeDrop = refreshes;
+transport.enqueue(encoder.encode(frame("change", 11)));
+await new Promise(resolve => setImmediate(resolve));
+assert.equal(refreshes, refreshesBeforeDrop);
+transport.error(new TypeError("connection dropped"));
+await scheduleNext(2000);
+assert.equal(states.at(-1), "retrying");
+assert.equal(requests[0].path, "/api/v1/events?source=local");
+assert.equal(requests[0].headers["Last-Event-ID"], "event-10");
+await page(advertised(frame("change", 11) + frame("checkpoint", 12)), 1000);
+assert.equal(deliveries.at(-1), "paged");
+assert.equal(requests[0].path, "/api/v1/events?source=local");
+assert.equal(requests[0].headers["Last-Event-ID"], "event-12");
+now += 5000;
+await page(advertised(frame("checkpoint", 12)), 150);
+assert.equal(requests[0].path, "/api/v1/events/stream?source=local");
+assert.equal(requests[0].headers["Last-Event-ID"], "event-12");
+await page(new Response(null, { status: 503 }), 1000);
+await page(advertised(frame("checkpoint", 12)), 3000);
+assert.equal(requests[0].path, "/api/v1/events?source=local");
 feed.stop();
