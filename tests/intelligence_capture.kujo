@@ -1,0 +1,56 @@
+# Replay a deliberately isolated, aggregate-only associated Wi-Fi capture.
+from src.analysis import deviation
+from src.baselines import baseline_default, baseline_samples
+from src.observations import verify_record
+from src.replay import replay_finding
+from src.storage_health import open_storage_for_check
+from src.store import failed
+
+argv := args()
+assert(len(argv)==1,"supply the absolute path to a private capture database")
+assert(starts_with(argv[0],"/"),"use an absolute database path")
+db := open_storage_for_check(argv[0])
+assert(type(db)!="null" && !failed(db) && !failed(db_begin(db)),"open a read-only capture snapshot")
+
+config := db_query(db,"SELECT identity_policy,intelligence FROM modules WHERE id='wifi'",[])
+assert(!failed(config) && len(config)==1 && config[0]["identity_policy"]=="aggregate-only" && config[0]["intelligence"]=="full",
+    "capture requires aggregate-only full Wi-Fi intelligence")
+other := db_query(db,"SELECT (SELECT COUNT(*) FROM observations WHERE source!='local' OR module!='wifi' OR sensor!='local' OR subject!='workstation') "+
+    "+ (SELECT COUNT(*) FROM threshold_rules) + (SELECT COUNT(*) FROM baseline_versions) AS total",[])
+assert(!failed(other) && other[0]["total"]==0,"capture must contain only associated Wi-Fi with the default baseline and no thresholds")
+
+samples := db_query(db,"SELECT * FROM observations WHERE metric='signal' ORDER BY seq LIMIT 65",[])
+assert(!failed(samples) && len(samples)>=6 && len(samples)<=64,"use a short capture with six to 64 signal observations")
+policy := baseline_default()
+result := {"source":"local","series":"aggregate-associated-wifi","good_samples":0,"insufficient_history":0,
+    "evaluated":0,"within_baseline":0,"detected_deviations":0,"reproduced_findings":0}
+previous := 0
+cutoff := to_int(now())
+for sample in samples {
+    assert(verify_record(sample) && sample["quality"]=="good" && sample["unit"]=="dBm","verify good retained RSSI evidence")
+    assert(sample["ts"]>previous && sample["ts"]<=cutoff,"capture needs increasing timestamps")
+    previous = sample["ts"]
+    result["good_samples"] = result["good_samples"]+1
+    prior := baseline_samples(db,sample,policy,sample["ts"],to_int(sample["ingested"]))
+    findings := db_query(db,"SELECT id,method FROM findings WHERE id=?",[sample["seq"]])
+    assert(!failed(prior) && !failed(findings) && len(findings)<=1,"read recorded detector inputs and result")
+    if len(prior)<policy["minimum"] {
+        assert(len(findings)==0,"the detector must wait for enough good readings")
+        result["insufficient_history"] = result["insufficient_history"]+1
+        continue
+    }
+    result["evaluated"] = result["evaluated"]+1
+    expected := deviation(sample,prior)
+    assert(expected["triggered"]==(len(findings)==1),"recomputed decision matches the recorded finding")
+    if len(findings)==0 {
+        result["within_baseline"] = result["within_baseline"]+1
+    } else {
+        result["detected_deviations"] = result["detected_deviations"]+1
+        replay := replay_finding(db,findings[0]["id"],"local",cutoff)
+        assert(findings[0]["method"]=="rolling-sample-deviation-v1" && replay["status"]=="reproduced" &&
+            replay["evidence_completeness"]=="complete" && replay["observation_digest"]==sample["digest"],"trace the recorded deviation")
+        result["reproduced_findings"] = result["reproduced_findings"]+1
+    }
+}
+assert(result["evaluated"]>0 && !failed(db_commit(db)),"finish the read-only evaluation")
+print(to_json(result))

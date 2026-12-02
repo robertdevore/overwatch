@@ -145,5 +145,33 @@
     "Two additional cases require no finding and are excluded from the rates.",
     "No field capture or model inference. Confidence category coverage is not statistical calibration.",
     "Timing is descriptive for this host under the observed concurrent workload."
-  ]
+  ],
+  "authorized_capture": {
+    "date_utc": "2026-12-02",
+    "application_commit": "7f63193dd957e78075e8cc8b0b38d32ca260b416",
+    "platform": "Intel macOS development workstation",
+    "scope": "One associated Wi-Fi link collected in isolated aggregate-only state. Other collectors stayed disabled.",
+    "runtime": "Kujo 1.10.0",
+    "capture": {
+      "observations": 64,
+      "usable_signal_samples": 8,
+      "interval_seconds": 121,
+      "verified": 64,
+      "identity_policy": "aggregate-only"
+    },
+    "evaluation": {
+      "detected_deviations": 0,
+      "evaluated": 3,
+      "good_samples": 8,
+      "insufficient_history": 5,
+      "reproduced_findings": 0,
+      "series": "aggregate-associated-wifi",
+      "source": "local",
+      "within_baseline": 3
+    },
+    "exact_repeat": true,
+    "input_database_unchanged": true,
+    "non_aggregate_capture_rejected": true,
+    "limitations": "A short unlabelled capture of one associated link. It verifies acquisition, evidence and consistency of recorded detector decisions. It provides no field false-positive rate, false-negative rate or confidence calibration."
+  }
 }

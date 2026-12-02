@@ -94,6 +94,14 @@ The labeled fixture uses eight synthetic Wi-Fi series. Three represent anomalies
 
 The fixture exercises one measurement family around engineered boundaries. It provides no estimate of field accuracy or statistical confidence calibration. It contains no authorized field captures or model inference. The local provider policy fixture runs separately with `python3 tests/local_ai.py`. See the [intelligence evaluation receipt](../artifacts/intelligence-evaluation.json).
 
+An additional read-only check evaluates a private capture of six to 64 good RSSI readings from one authorized workstation association. Collect into fresh state with Wi-Fi in aggregate-only mode, full intelligence, the default baseline, and all other collectors disabled. The check rejects captures with other series or configured rules. Supply the absolute path to the capture database from the repository root.
+
+```sh
+kujo run --untrusted --allow-clock --allow-env-read --allow-fs-read --allow-database tests/intelligence_capture.kujo -- /absolute/path/to/overwatch.sqlite
+```
+
+Eight live signal readings collected over 121 seconds gave five cases with insufficient history and three within the baseline. All 64 aggregate observations in the capture passed digest verification. Repeating the read-only check produced identical results. The short unlabelled capture tests acquisition and decision consistency. The receipt contains aggregate counts, and the raw readings stay in private state. [Authorized capture results](../artifacts/intelligence-evaluation.json)
+
 Schema 3 verification exercised legacy disposition migration, current and historical review transcripts, sequence-bounded history, same-source evidence links, detector reproduction, expired evidence, and detection of changed stored score inputs. The Chromium flow saved an analyst note, reproduced a finding, and confirmed that replay hides controls and reviews added after the cutoff. The native test again observed Wi-Fi, Bluetooth and host network metrics. No compatible RTL USB candidate was detected.
 
 The [historical intelligence receipt](../artifacts/historical-intelligence.json) records the repeated synthetic microbenchmark. This run observed 441.27 ingested rows/s and 5.499 ms averaged over 100 bounded history queries. The initial workstation and schema 3 benchmarks ran separately on the same host. These runs do not isolate the cause of their performance difference.
