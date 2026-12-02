@@ -173,5 +173,33 @@
     "input_database_unchanged": true,
     "non_aggregate_capture_rejected": true,
     "limitations": "A short unlabelled capture of one associated link. It verifies acquisition, evidence and consistency of recorded detector decisions. It provides no field false-positive rate, false-negative rate or confidence calibration."
+  },
+  "current_intel_requalification": {
+    "source_commit": "8916e948530fcdd4171dd79c89e7c9d5c9b9282f",
+    "eval_commit": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "run_id": "eval-5b1fa339-7f4d-4890-99ea-2f4e83c3d2cc",
+    "definition_sha256": "b19ab0373826c1ec24f4e1b44335f346b9acba68a5e9daae093276a4c17e9ba8",
+    "duration_ms": 25290,
+    "total": 5,
+    "passed": 5,
+    "failed": 0,
+    "manifest_sha256": "e7dae57c32012f821f8b2369212965fc0ce7ca2478038fc112c89c991e76f88c",
+    "verified_artifact_count": 8,
+    "fixture_counts": {
+      "false_negative": 0,
+      "false_positive": 0,
+      "required_abstentions": 2,
+      "true_negative": 3,
+      "true_positive": 3,
+      "unsafe_abstention_findings": 0
+    },
+    "benchmark": {
+      "average_query_ms": 6.089378460000007,
+      "history_queries": 100,
+      "ingestion_ms": 21325.504351,
+      "ingestion_rows_per_second": 187.5688346762327,
+      "rows": 4000
+    },
+    "environment": "Intel macOS development workstation with the separate native soak running"
   }
 }

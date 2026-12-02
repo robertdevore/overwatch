@@ -131,6 +131,8 @@ The labeled fixture uses eight synthetic Wi-Fi series. Three represent anomalies
 
 The fixture exercises one measurement family around engineered boundaries. It provides no estimate of field accuracy or statistical confidence calibration. It contains no authorized field captures or model inference. The local provider policy fixture runs separately with `python3 tests/local_ai.py`. See the [intelligence evaluation receipt](../artifacts/intelligence-evaluation.json).
 
+All five dedicated intelligence checks passed at `8916e94` on the Intel development Mac, and the manifest verified eight artifacts. The 4,000-reading synthetic workload measured 187.57 readings per second and a mean of 6.09 ms across 100 bounded history queries while the separate native soak was running. [Current intelligence evaluation receipt](../artifacts/intelligence-evaluation.json)
+
 An additional read-only check evaluates a private capture of six to 64 good RSSI readings from one authorized workstation association. Collect into fresh state with Wi-Fi in aggregate-only mode, full intelligence, the default baseline, and all other collectors disabled. The check rejects captures with other series or configured rules. Supply the absolute path to the capture database from the repository root.
 
 ```sh
@@ -347,6 +349,8 @@ A subsequent trial used the one-retry Bluetooth adapter. It recorded a successfu
 The next adapter gives the replacement CoreBluetooth manager up to 1.25 seconds to become ready inside the 2.5-second startup limit. The existing four-second observation and seven-second process limit still apply. The boundary fixture and Intel native probe passed. A 90-second mixed workload completed 108 dashboard requests without warnings and restored 77 verified observations. A new 48-hour run with those pinned hashes reported another Bluetooth initialization timeout by the two-minute checkpoint. Bluetooth recovered after 18 seconds, and all four observation series advanced. The trial failed the zero-warning gate and later exited after its 50-minute checkpoint without a final workload result. The cause of that exit remains undetermined. [Bluetooth retry grace receipt](../artifacts/bluetooth-retry-grace.json)
 
 The next unattended run reached a clean 39-minute checkpoint before its launch agent exited with status 1. The result log was empty and the exit file was missing while the Mac data volume returned `ENOSPC` on other writes. The workload failure remains undetermined. For the replacement trial, temporary state, checkpoint JSON, result output and the exit file all use the same dedicated RAM volume. Chromium still uses host storage for some startup operations even when its profile and temporary directory use RAM.
+
+The replacement run reached one hour with zero warnings, fresh observations from all four sources, twelve completed reports, twelve verification jobs and one backup. The native soak is still in progress. [One-hour checkpoint](../artifacts/workstation-phased-eval.json)
 
 ## Observation activity checkpoint
 
