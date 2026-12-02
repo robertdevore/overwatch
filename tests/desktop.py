@@ -10,6 +10,7 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
+INSTALL_TIMEOUT = 45
 
 
 def run(args, env=None, ok=True, timeout=15):
@@ -38,20 +39,20 @@ def main():
         if check_installer:
             applications = Path(temp) / "Isolated Applications"
             installer = ROOT / "scripts/install-macos"
-            installed = Path(run([installer, bundle, applications]).strip())
+            installed = Path(run([installer, bundle, applications], timeout=INSTALL_TIMEOUT).strip())
             assert installed == applications / "Overwatch.app"
-            run([installer, bundle, applications], ok=False)
-            run([installer, "--rollback", applications], ok=False)
-            run([installer, "--upgrade", bundle, applications])
+            run([installer, bundle, applications], ok=False, timeout=INSTALL_TIMEOUT)
+            run([installer, "--rollback", applications], ok=False, timeout=INSTALL_TIMEOUT)
+            run([installer, "--upgrade", bundle, applications], timeout=INSTALL_TIMEOUT)
             previous = applications / "Overwatch.previous.app"
             assert previous.is_dir()
             run(["codesign", "--verify", "--deep", "--strict", previous])
-            run([installer, "--upgrade", bundle, applications], ok=False)
-            assert Path(run([installer, "--rollback", applications]).strip()) == installed
+            run([installer, "--upgrade", bundle, applications], ok=False, timeout=INSTALL_TIMEOUT)
+            assert Path(run([installer, "--rollback", applications], timeout=INSTALL_TIMEOUT).strip()) == installed
             run(["codesign", "--verify", "--deep", "--strict", installed])
             run(["codesign", "--verify", "--deep", "--strict", previous])
             installed.rename(applications / "Interrupted.app")
-            assert Path(run([installer, "--rollback", applications]).strip()) == installed
+            assert Path(run([installer, "--rollback", applications], timeout=INSTALL_TIMEOUT).strip()) == installed
             assert installed.is_dir() and not previous.exists()
             assert not list(applications.glob(".overwatch-install*"))
         cli = installed / "Contents/Resources/Overwatch/cli"

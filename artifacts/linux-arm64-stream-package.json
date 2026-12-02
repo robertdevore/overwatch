@@ -231,5 +231,13 @@
     "host_exit": 0,
     "failure": "The installed GTK host reported that the local workstation did not start or stopped unexpectedly. The collector emitted start and stop records. The smoke did not establish embedded WebKit readiness or authenticated streaming.",
     "console_sha256": "da601f789ffc151184ec5a5e5e2de2f0cd0e31c9f02a175437ee270434f566aa"
+  },
+  "toolchain_boot_attempt": {
+    "application_commit": "e0e151d9f2bab9ff3777b4bf25330d94d3a679c6",
+    "result": "Guest startup stopped after cloud-init reported a read-only filesystem. No package build or GTK result was produced.",
+    "host_action": "Stopped the isolated guest after the startup failure.",
+    "console_sha256": "04a07c53e2e8cdb9e7dc21f46b8cbad89abba8f5188c78ecfeaf9e7059b4febd",
+    "followup": "The revised guest starts without the compiler disk and requests a read-only SCSI attachment after startup. The host verified the attachment in a paused QEMU fixture.",
+    "hotplug_seed_sha256": "dea6be17aae7fc4de9471a2c527f4d7e1654eeddef8c628e00d8f3e199f5dc39"
   }
 }

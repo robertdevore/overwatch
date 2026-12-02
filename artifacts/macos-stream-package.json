@@ -124,5 +124,16 @@
       "verified_observations_after_upgrade": 36,
       "repeat_upgrade_rejected": true
     }
+  },
+  "fresh_install_attempt_e0e151d": {
+    "application_commit": "e0e151d9f2bab9ff3777b4bf25330d94d3a679c6",
+    "archive_sha256": "31d9148d726bf110fa146cee9a52997ea84d223b193e1e579c59f6388b30e518",
+    "verified_extracted_entries": 110,
+    "signature_verification": "strict deep verification passed before and after archive extraction",
+    "timeout_seconds": 15,
+    "phase": "fresh isolated installation",
+    "workstation_test_exit": 1,
+    "webkit_streaming": "unverified for this archive",
+    "stderr_sha256": "f4133a74d792cd8b926150258894516c1bdc9925f95030a073cb3e0caa617621"
   }
 }
