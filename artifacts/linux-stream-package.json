@@ -19,7 +19,15 @@
     "build": "OPENSSL_NO_VENDOR=1 OPENSSL_STATIC=1 CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=8 cargo build --offline --locked --release --no-default-features --features runtime-network,runtime-db --bin kujo",
     "openssl": "Debian 3.0.17, shared libssl and libcrypto verified by ELF inspection",
     "highest_referenced_glibc_symbol_version": "2.34",
-    "dynamic_dependencies": ["libz.so.1", "libssl.so.3", "libcrypto.so.3", "libgcc_s.so.1", "libm.so.6", "libc.so.6", "ld-linux-x86-64.so.2"],
+    "dynamic_dependencies": [
+      "libz.so.1",
+      "libssl.so.3",
+      "libcrypto.so.3",
+      "libgcc_s.so.1",
+      "libm.so.6",
+      "libc.so.6",
+      "ld-linux-x86-64.so.2"
+    ],
     "sha256": "f89f02f7447f60793b3898a1fd043d5454b66e1415cdfdc60e0e5d96ddc62de2"
   },
   "checks": [
@@ -48,7 +56,11 @@
     "windows_prior_source_run": 46674252316,
     "status": "GitHub blocked these jobs before execution due to account payments or spending limits."
   },
-  "remaining": ["GTK and WebKitGTK desktop streaming", "Stream-enabled packages on Linux ARM64, Apple Silicon and Windows", "Verification on physical platforms and additional Linux distributions"],
+  "remaining": [
+    "GTK and WebKitGTK desktop streaming",
+    "Stream-enabled packages on Linux ARM64, Apple Silicon and Windows",
+    "Verification on physical platforms and additional Linux distributions"
+  ],
   "waterfall_and_request_limit": {
     "application_commit": "239a30c076a58d118ed727e93eaa04313186bae4",
     "archive": "Overwatch-linux-x64-stream-239a30c.tar.gz",
@@ -63,5 +75,48 @@
       "The extracted launcher passed dashboard request limit validation and invalid-input redaction. The authenticated event suite passed paged writes, concurrent stream admission, cursor resumption and commit delivery."
     ],
     "scope": "This entry records the headless checks. Desktop qualification for the same archive is in artifacts/linux-gtk-stream-package.json."
+  },
+  "debian_guest_current_x64": {
+    "date_utc": "2026-12-02",
+    "application_commit": "ea0d9d0c46cf5fd4c0bf08ce01fdfbae49de4047",
+    "platform": "Debian GNU/Linux 12 x86_64",
+    "environment": "Private QEMU x86-64 guest using Apple Hypervisor Framework acceleration",
+    "guest_image": {
+      "url": "https://cloud.debian.org/images/cloud/bookworm/latest/debian-12-genericcloud-amd64.qcow2",
+      "sha512": "2fc43c1c977c4e1d81aef0789b410e3d2b663aec32bc6b9340e102669b822311608aa93aa5fb9d98b585902134fb850a09e5aeaadfaf43be271d462b938c9397",
+      "checksum_verified": true
+    },
+    "archive": {
+      "file": "Overwatch-linux-x64-stream-ea0d9d0.tar.gz",
+      "bytes": 11479660,
+      "sha256": "efb7ee6466ab1050fb81ff09a7b168170488986eb8405f82e7e6389b26fbe1f0"
+    },
+    "bundled_runtime_sha256": "f89f02f7447f60793b3898a1fd043d5454b66e1415cdfdc60e0e5d96ddc62de2",
+    "qualification_log_sha256": "3ca228fc7972f7fbe6bc2e16e6b88e6ddf1dbe740448fdd73dd6d45a99e71c7a",
+    "checks": {
+      "extracted_manifest": "passed",
+      "per_user_install_upgrade_rollback": "passed",
+      "authenticated_replay": "passed",
+      "live_event_after_rollback": "passed",
+      "settings_validation_and_redaction": "passed",
+      "persistent_event_capacity_and_cursor": "passed",
+      "sender_outbox_lost_acknowledgement": {
+        "sender_continued": true,
+        "outbox_head_cleared": true,
+        "verified_observations": 1,
+        "duplicate_acknowledged": true,
+        "retry_wait_seconds": 4.101,
+        "outbox_status_verified": [
+          "uninitialized",
+          "unavailable",
+          "pending",
+          "drained"
+        ]
+      }
+    },
+    "unverified_for_this_archive": [
+      "Installed WebKitGTK streaming",
+      "Physical hardware and separate sensor hosts"
+    ]
   }
 }
