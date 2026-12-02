@@ -22,5 +22,19 @@
     "failed": 0,
     "verdict": "pass"
   },
-  "runledger": "2026-11-30-codex-overwatch-storage-maintenance-and-recovery-qualification-001"
+  "runledger": "2026-11-30-codex-overwatch-storage-maintenance-and-recovery-qualification-001",
+  "archived_restore_verification": {
+    "source_commit": "4a6512ee0dc1f30298c6cc4a3280e577086dfe83",
+    "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "platform": "Intel macOS",
+    "maintenance_check": "passed",
+    "soak_diagnostics": "passed",
+    "observations_archived": 7,
+    "raw_observations_at_restore": 0,
+    "restored_tiers": [
+      "hourly",
+      "daily"
+    ],
+    "modified_daily_value_sum_rejected": true
+  }
 }
