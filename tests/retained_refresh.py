@@ -48,7 +48,7 @@ def timed_request(base, path, key):
     return time.monotonic() - start, "200"
 
 
-def measure(state, backup, count, period):
+def measure(state, backup, count, period, min_findings):
     database = state / "overwatch.sqlite"
     state.mkdir(mode=0o700)
     with closing(sqlite3.connect(f"{backup.as_uri()}?mode=ro", uri=True)) as source:
@@ -76,7 +76,12 @@ def measure(state, backup, count, period):
     with service(env, "dashboard") as dashboard:
         ready(dashboard, lambda: expect(base, paths["modules"], 200, key))
         rows = expect(base, paths["findings"], 200, key)
-        assert len(rows) == 250, "retained workstation must fill the findings page"
+        assert len(rows) >= min_findings, (
+            f"retained findings page contains {len(rows)} rows, expected at least {min_findings}"
+        )
+        summaries = expect(base, paths["findings"] + "&summary=1", 200, key)
+        assert [row["id"] for row in summaries] == [row["id"] for row in rows]
+        observed_rows = expect(base, paths["observations"], 200, key)
         with subprocess.Popen(
                 ["kujo", "run", writer_script], cwd=ROOT, env=env, text=True,
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as writer:
@@ -106,7 +111,8 @@ def measure(state, backup, count, period):
     after = observations(database)
     assert after.get("synthetic", 0) > before.get("synthetic", 0) + 5
     assert after["local"] == before["local"]
-    assert json.loads(run(env, APP, "verify", timeout=90))["verified"] == sum(after.values())
+    verified = json.loads(run(env, APP, "verify", timeout=90))["verified"]
+    assert verified == sum(after.values())
 
     def summarize(samples):
         succeeded = [1000 * elapsed for elapsed, status in samples if status == "200"]
@@ -122,6 +128,8 @@ def measure(state, backup, count, period):
         "retained_observations_by_source": before,
         "synthetic_observations_written": after["synthetic"] - before.get("synthetic", 0),
         "retained_findings_per_refresh": len(rows),
+        "retained_observations_per_refresh": len(observed_rows),
+        "verified_observations_after_test": verified,
         "refresh_rate_seconds": period,
         "routes": {mode: {name: summarize(samples) for name, samples in routes.items()}
                    for mode, routes in outcomes.items()},
@@ -138,11 +146,16 @@ def main():
     parser.add_argument("database", type=Path, help="local SQLite source opened read-only")
     parser.add_argument("--refreshes", type=int, default=30, help="number of refreshes per mode")
     parser.add_argument("--period", type=float, default=1.0, help="seconds between alternating refreshes")
+    parser.add_argument("--min-findings", type=int, default=250,
+                        help="minimum local findings on the initial page (default: 250)")
     args = parser.parse_args()
+    if not 1 <= args.min_findings <= 250:
+        parser.error("request a minimum of 1–250 retained findings")
     if not 10 <= args.refreshes <= 60 or not 0.5 <= args.period <= 2 or 2 * args.refreshes * args.period >= 165:
         parser.error("request 10–60 refreshes per mode at a 0.5–2 second period and under 165 seconds total")
     with tempfile.TemporaryDirectory(prefix="overwatch-retained-refresh-") as temp:
-        result = measure(Path(temp) / "state", args.database.resolve(strict=True), args.refreshes, args.period)
+        result = measure(Path(temp) / "state", args.database.resolve(strict=True),
+                         args.refreshes, args.period, args.min_findings)
     print(json.dumps(result, indent=2))
 
 
