@@ -474,7 +474,7 @@
       "Developer ID and notarization"
     ]
   },
-  "current_intel_archive": {
+  "intel_archive_67a4755": {
     "date": "2026-12-02",
     "application_commit": "67a47552d5bac2f0c5c81ac30eed3abc20073d76",
     "platform": "x86_64 macOS 26.6.2",
@@ -500,6 +500,50 @@
     "open": [
       "Visible-window installed WebKit streaming",
       "Packaged hardware permissions and Bluetooth qualification",
+      "Developer ID signing and notarization"
+    ]
+  },
+  "current_intel_archive": {
+    "date": "2026-12-02",
+    "application_commit": "923808a0bd868805fa213ea77643ccf43dfb9410",
+    "platform": "x86_64 macOS 26.6.2",
+    "archive": {
+      "file": "Overwatch-macos-x86_64-stream-923808a.zip",
+      "bytes": 24330465,
+      "sha256": "15a340660667588a73325e5c36b4b8a2e496f729dc8856e5223ee8e3d9f0601c",
+      "signing": "local ad hoc",
+      "storage": "persistent local filesystem"
+    },
+    "matched_files_and_modes": 115,
+    "desktop_host_sha256": "b9c1daace89c5498e0c8238c1397db30db54e3ce516b459cea22bcb2d669ebc4",
+    "bundled_runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "bundled_adapter_sha256": "b0720aa7d3d1a2268effe340cc8c19482e08bd5c500f0be45ffbbda87985f479",
+    "verification": {
+      "strict_extracted_signature": "passed",
+      "desktop_install_upgrade_rollback_and_replay": "passed",
+      "launch_services_fresh_workstation": "passed",
+      "locked_webkit_shutdown": "passed",
+      "bundled_chromium_demo": "passed",
+      "bundled_authenticated_event_feed": "passed",
+      "bundled_sensor_outbox_and_lost_acknowledgement": "passed",
+      "bundled_native_sensor_launchagents": "passed",
+      "bundled_radio_monitor_and_network_context": "passed with simulated receiver",
+      "workstation_release_spec": "passed"
+    },
+    "qualification_log_sha256": {
+      "demo.log": "7702bb620088a2aefa351ef05035cde4d930571d316c93dc12fd98890b6e6d36",
+      "desktop.log": "f3d88d45435d6c772c27a74de4a450118e140535b2d120fad5d527dcab050cf8",
+      "event-feed.log": "277219dd3c320bedecb11b35baea7a3a593e8497f19e9fca4c176335f5ccfac5",
+      "radio-monitor.log": "2b8d04928cdad6a53dc6a055237d2ec6b2a346528da8bc58337a42bf0e6940fb",
+      "sensor-launchagents.log": "3ee93ea68022b929b11815db40de606de49db867f33ac8051a74450401f9bcda",
+      "sensor-outbox.log": "1a482b31f9af185535733d24eb319441bd92ba335e0e36ae772cc04a9ed066d3",
+      "spec.log": "58be44934eb39a298f315945a93981bfefe90f7130855efb16bcd03d2b6619fb",
+      "webkit-stream.log": "27e77fd1f5a3fd6761ec18aad5bd34fcba146de651bd5e4133e7b5b32ecd1d98"
+    },
+    "open": [
+      "Visible-window installed WebKit streaming on this archive",
+      "Physical hardware permission and Bluetooth qualification",
+      "Physical USB SDR calibration",
       "Developer ID signing and notarization"
     ]
   }
