@@ -92,6 +92,8 @@ A focused Chromium regression held a historical observations request in flight, 
 
 The next full Eval again passed 12 of 13 checks and verified all eight artifacts. The browser focus test referenced a dashboard variable removed by the cancellation fix. The revised test waits for the refreshed sensor label and verifies that its open details retain focus. This focused test passed. The full workstation case remains open. [Eval receipt](../artifacts/verification.json)
 
+The isolated rerun of the workstation case reached its 420-second deadline. Eval verified eight output artifacts. The suite now optionally writes phase names and elapsed times to a private file through `OVERWATCH_CHECK_PROGRESS_FILE`. That file identifies the last phase entered if a rerun reaches the deadline.
+
 | Area | Preview result | Outstanding production evidence |
 |---|---|---|
 | Core, storage and CLI | Local and synthetic suites pass | Extended retention, corruption, multi-day soak, resource and upgrade coverage |

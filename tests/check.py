@@ -159,7 +159,17 @@ def drop_event_schema(database):
     database.execute("DROP TABLE event_log")
 
 
+def record_progress(destination, phase, started_at):
+    if destination:
+        with open(destination, "a", encoding="utf-8") as progress:
+            print(json.dumps({"phase": phase, "elapsed_seconds": round(time.monotonic() - started_at, 3)}),
+                  file=progress)
+
+
 def main():
+    progress = os.environ.get("OVERWATCH_CHECK_PROGRESS_FILE")
+    started_at = time.monotonic()
+    record_progress(progress, "schema-and-policy-fixtures", started_at)
     with tempfile.TemporaryDirectory(prefix="overwatch-check-") as temp:
         root = Path(temp)
         state = root / "state"
@@ -448,6 +458,7 @@ def main():
         assert len(json.loads(run(correlation_env, APP, "dependencies"))) == 2
 
         run(env, APP, "init")
+        record_progress(progress, "cli-and-workflow-fixtures", started_at)
         key_tools = root / "dashboard-key-tools"
         key_tools.mkdir()
         for utility in ("kujo", "dirname", "mkdir", "uname", "stat", "mktemp", "ln", "rm"):
@@ -692,6 +703,7 @@ def main():
         assert inventory_run["name"] == "fixture-inventory" and inventory_run["status"] == "completed"
         run(env, APP, "job-enable", "fixture-inventory", "off")
 
+        record_progress(progress, "authenticated-dashboard-api", started_at)
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
@@ -1094,6 +1106,7 @@ def main():
                 assert (past["webhook_status"], past["webhook_attempts"]) == ("pending", 0)
                 assert all(row["webhook_status"] is None for row in expect(base, "/api/v1/alert-history?source=local", 200, key))
                 if os.environ.get("OVERWATCH_BROWSER"):
+                    record_progress(progress, "browser-fixtures", started_at)
                     from radio_monitor import recording, retained_frames
                     from recovery import wait_until
 
@@ -1140,12 +1153,16 @@ def main():
                         database.execute("INSERT INTO audit(ts,action,subject) VALUES(?,'network-configuration-change:routes','network')", (int(time.time()),))
                     with recording(env):
                         wait_until(lambda: len(retained_frames(state)) == 2, timeout=25)
+                    record_progress(progress, "browser-radio-refresh", started_at)
                     print(run(env, "node", "tests/browser.mjs", base, str(key_file), "radio-refresh", timeout=30).strip())
+                    record_progress(progress, "browser-report-downloads", started_at)
                     print(run(env, "node", "tests/browser.mjs", base, str(key_file), "packwrite", timeout=30).strip())
+                    record_progress(progress, "browser-full-flow", started_at)
                     print(run(env, "node", "tests/browser.mjs", base, str(key_file), timeout=60).strip())
             finally:
                 server.terminate()
                 server.wait(timeout=6)
+    record_progress(progress, "complete", started_at)
     print("Overwatch integration checks passed")
 
 

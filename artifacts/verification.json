@@ -237,5 +237,28 @@
     "verified_artifact_count": 8,
     "artifact_manifest_sha256": "295e60d2c49d64f64c335ea01612871a9e9d02d691de93872d6d3b6e7bd4f05c",
     "focused_followup": "Chromium waited for the refreshed sensor label and confirmed the same summary retained focus and stayed open."
+  },
+  "isolated_workstation_case_after_endurance": {
+    "run_id": "eval-1497028f-3098-409a-8036-1c3beaa28b04",
+    "app_commit": "2e29bd566a6b8d04893e0e1e50d7f9a9c779acb3",
+    "eval_commit": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "started_at_utc": "2026-12-02T04:22:09Z",
+    "filter": "end-to-end isolated workstation checks",
+    "verdict": "inconclusive",
+    "command_timeout_seconds": 420,
+    "outcomes": {
+      "blocked": 0,
+      "cancelled": 0,
+      "evaluator_error": 0,
+      "failed": 0,
+      "inconclusive": 0,
+      "invalid_input": 0,
+      "not_executed": 0,
+      "passed": 0,
+      "skipped": 12,
+      "timed_out": 1
+    },
+    "verified_artifact_count": 8,
+    "artifact_manifest_sha256": "645886440c51498464a86bde1c439f18d73d48c543f9a435662397f659d07459"
   }
 }
