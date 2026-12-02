@@ -16,6 +16,8 @@ const browser = spawn(process.env.OVERWATCH_BROWSER, [
   "--disable-component-update", "--user-data-dir=" + directory, "about:blank",
 ], { stdio: "ignore", env: { ...process.env, TMPDIR: temporaryRoot } });
 let connection;
+let browserError;
+browser.on("error", error => { browserError = error; });
 
 async function until(check, attempts = 100) {
   for (let attempt = 0; attempt < attempts; attempt++) {
@@ -38,6 +40,10 @@ function contrast(first, second) {
 dashboard: try {
   // Give Chromium time to open a fresh profile on a busy host.
   const port = await until(async () => {
+    if (browserError) throw browserError;
+    if (browser.exitCode !== null || browser.signalCode !== null) {
+      throw new Error(`Chromium exited before DevTools was ready (${browser.signalCode ?? browser.exitCode})`);
+    }
     try {
       return (await readFile(join(directory, "DevToolsActivePort"), "utf8")).split("\n")[0];
     } catch { return null; }
@@ -132,7 +138,7 @@ dashboard: try {
     assert.equal(liveStream.response.mimeType, "text/event-stream");
     const lastRefresh = eventRequests.filter(path => path === "/api/v1/modules").length;
     const bytesBeforeCommit = liveBytes;
-    execFileSync("./overwatch", ["register", "browser-stream-fixture", "Stream fixture", "computer", "feed-lab"], { stdio: "ignore" });
+    execFileSync("./overwatch", ["register", "browser-stream-fixture", "Stream fixture", "computer", "feed-lab"], { stdio: "ignore", timeout: 15000, killSignal: "SIGKILL" });
     await until(() => liveBytes > bytesBeforeCommit &&
       eventRequests.filter(path => path === "/api/v1/modules").length > lastRefresh);
     assert.equal(eventRequests.filter(path => path === "/api/v1/events/stream").length, 1);
@@ -323,7 +329,7 @@ dashboard: try {
   await call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
   await call("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
   await until(() => evaluate('!document.getElementById("evidence").open && document.getElementById("activity-rows").contains(document.activeElement)'));
-  execFileSync("./overwatch", ["register", "browser-feed", "Feed delivery fixture", "computer", "lab"], { stdio: "ignore" });
+  execFileSync("./overwatch", ["register", "browser-feed", "Feed delivery fixture", "computer", "lab"], { stdio: "ignore", timeout: 15000, killSignal: "SIGKILL" });
   await until(() => evaluate('document.getElementById("assets").textContent.includes("Feed delivery fixture")'));
   await evaluate('(() => { const field = document.getElementById("intelligence-wifi"); field.value = "deviation"; field.closest(".row").querySelector("label + button").click(); })()');
   await until(() => evaluate('document.getElementById("intelligence-wifi")?.value === "deviation" && !document.getElementById("intelligence-wifi").closest(".row").querySelector("label + button").disabled'));
@@ -847,9 +853,15 @@ dashboard: try {
   console.log("Chromium dashboard flow passed");
 } finally {
   connection?.close();
-  if (browser.pid && browser.exitCode === null) {
-    browser.kill();
-    await once(browser, "exit");
+  if (browser.pid && browser.exitCode === null && browser.signalCode === null) {
+    const exited = once(browser, "exit");
+    const forceExit = setTimeout(() => browser.kill("SIGKILL"), 3000);
+    try {
+      browser.kill();
+      await exited;
+    } finally {
+      clearTimeout(forceExit);
+    }
   }
   await rm(directory, { recursive: true, force: true, maxRetries: 8 });
 }
