@@ -107,6 +107,8 @@ The macOS Chromium test now places its singleton socket on the same volume as th
 
 The workstation Eval at `7f4e818` passed all 14 checks in 304.062 seconds and verified eight manifest artifacts. The added demonstration check verified private state and key isolation, synthetic measurements, playback and evidence, topology, sensor enrollment, alert resolution, completed workflows, and module controls. Chromium opened the labeled demo, rendered the waterfall and showed the fixture sensor awaiting first contact. [Demonstration qualification](../artifacts/workstation-phased-eval.json)
 
+The later Intel workstation Eval at `b202803` passed 13 of 14 checks and verified all eight manifest artifacts. The full Chromium flow timed out waiting for the empty observation status of an enrolled sensor that had never connected. The earlier Chromium download flow passed with the new observation-bearing bundle. The test now waits through the bounded request deadline and records the panel status when the wait fails. The focused retry at `b701030` passed the end-to-end case in 212.659 seconds and verified all eight artifacts from that retry. [Current source qualification](../artifacts/workstation-phased-eval.json)
+
 | Area | Preview result | Outstanding production evidence |
 |---|---|---|
 | Core, storage and CLI | Local and synthetic suites pass | Extended retention, corruption, multi-day soak, resource and upgrade coverage |
@@ -355,6 +357,8 @@ The next adapter gives the replacement CoreBluetooth manager up to 1.25 seconds 
 The next unattended run reached a clean 39-minute checkpoint before its launch agent exited with status 1. The result log was empty and the exit file was missing while the Mac data volume returned `ENOSPC` on other writes. The workload failure remains undetermined. For the replacement trial, temporary state, checkpoint JSON, result output and the exit file all use the same dedicated RAM volume. Chromium still uses host storage for some startup operations even when its profile and temporary directory use RAM.
 
 The replacement run reached one hour with zero warnings, fresh observations from all four sources, twelve completed reports, twelve verification jobs and one backup. The native soak is still in progress. [One-hour checkpoint](../artifacts/workstation-phased-eval.json)
+
+The same run reached two hours with zero warnings, fresh observations from all four sources, 24 reports, 24 verifications and two backups. [Two-hour checkpoint](../artifacts/workstation-phased-eval.json)
 
 ## Observation activity checkpoint
 

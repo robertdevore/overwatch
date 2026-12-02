@@ -545,5 +545,67 @@
       "work_volume_free_bytes": 515821568,
       "warning_codes": []
     }
+  },
+  "native_soak_two_hour_checkpoint": {
+    "source_commit": "1c94ed47231d5b457bf982056396141e9c79c604",
+    "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "adapter_sha256": "c43258fd1ee03c7295f91ab79ec4ea022903b72188974a9322e322d64e3c7177",
+    "target_seconds": 172800,
+    "started_at_utc": "2026-12-02T14:02:12Z",
+    "state_at_observation": "running",
+    "result_status": "checkpoint only",
+    "sample": {
+      "latest_observation_age_seconds": {
+        "local/bluetooth": 1.91,
+        "local/network": 7.91,
+        "local/wifi": 10.91,
+        "sensor/network": 7.91
+      },
+      "hourly_archived_observations": 0,
+      "retained_bluetooth_startup_recoveries": 0,
+      "workflow_completions": {
+        "mixed-report": 24,
+        "mixed-verify": 24,
+        "mixed-backup": 2
+      },
+      "elapsed_seconds": 7200.85,
+      "sqlite_bytes": 7340032,
+      "work_volume_free_bytes": 508567552,
+      "warning_codes": []
+    }
+  },
+  "current_source_qualification": {
+    "run_id": "eval-a7d6c78a-5015-48f4-b3fa-717b871edf3d",
+    "definition_sha256": "4d567eb6f4c2275d6550eef050c98a0270dbccc6378384e19702e52afe66471f",
+    "duration_ms": 490959,
+    "total": 14,
+    "passed": 13,
+    "failed": 1,
+    "source_commit": "b202803f546f7ed04b133fe30c2727bf14a2c7d2",
+    "eval_commit": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "gate": "fail",
+    "manifest": {
+      "algorithm": "sha256",
+      "verified_count": 8,
+      "sha256": "a5a48901f88ba2d6b721be777fed97410ab5f5608a89aff002330f8f31646c1f"
+    },
+    "scope": "Intel macOS with live event delivery required and Chromium enabled",
+    "failed_case": "end-to-end isolated workstation checks",
+    "failure": "The Chromium fixture timed out waiting for the never-contacted sensor to display the empty-observations message. The focused evidence bundle and PackWrite download flow passed earlier in the same case.",
+    "focused_retry": {
+      "run_id": "eval-dab2ed0c-fedd-48cd-a723-4c13c4b6a044",
+      "duration_ms": 212659,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 13,
+      "source_commit": "b7010309a3331209f72f70de55a90f7e0dbd0334",
+      "check": "end-to-end isolated workstation checks",
+      "gate": "pass",
+      "manifest": {
+        "algorithm": "sha256",
+        "verified_count": 8,
+        "sha256": "0d2e3c2a18e45bd434e8693f980a72fa0ea5a8dd8b45844d9f63baf86948a8e7"
+      }
+    }
   }
 }
