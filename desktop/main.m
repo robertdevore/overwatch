@@ -40,7 +40,6 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
 @property (nonatomic, copy) NSString *key;
 @property (nonatomic, copy) NSString *challenge;
 @property (nonatomic, copy) NSString *stateOverride;
-@property (nonatomic) NSTimeInterval deadline;
 @property (nonatomic) BOOL authenticated;
 @property (nonatomic) BOOL terminating;
 @property (nonatomic) BOOL failed;
@@ -74,7 +73,7 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
 
 - (void)requestProof {
     if (self.terminating || self.authenticated || self.failed) return;
-    if (!self.backend.running || NSProcessInfo.processInfo.systemUptime >= self.deadline) {
+    if (!self.backend.running) {
         [self fail:@"The local dashboard could not be started. Check private state and available disk space."];
         return;
     }
@@ -155,8 +154,23 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
     settings.URLCache = nil;
     settings.timeoutIntervalForRequest = 1;
     self.session = [NSURLSession sessionWithConfiguration:settings delegate:self delegateQueue:nil];
-    self.deadline = NSProcessInfo.processInfo.systemUptime + 12;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 12 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        [weakApp checkStartupDeadline];
+    });
     [self requestProof];
+}
+
+- (void)checkStartupDeadline {
+    if (self.terminating || self.failed) return;
+    if (!self.authenticated) {
+        [self fail:@"The local dashboard could not be started. Check private state and available disk space."];
+    } else if (self.smoke) {
+        if (self.streamSmoke && self.smokePageHidden) {
+            [self fail:@"The WebKit stream check requires a visible window in an unlocked desktop session."];
+        } else {
+            [self fail:self.streamSmoke ? @"The embedded command center did not receive the persistent event feed." : @"The embedded command center did not render the synthetic replay."];
+        }
+    }
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
@@ -220,15 +234,7 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
 }
 
 - (void)checkSmoke:(BOOL)selected {
-    if (self.terminating) return;
-    if (NSProcessInfo.processInfo.systemUptime >= self.deadline) {
-        if (self.streamSmoke && self.smokePageHidden) {
-            [self fail:@"The WebKit stream check requires a visible window in an unlocked desktop session."];
-        } else {
-            [self fail:self.streamSmoke ? @"The embedded command center did not receive the persistent event feed." : @"The embedded command center did not render the synthetic replay."];
-        }
-        return;
-    }
+    if (self.terminating || self.failed) return;
     NSString *script = selected
         ? @"(() => { if (document.querySelector('#workspace').hidden || document.querySelector('#observation-count').textContent !== '36') return false;"
          " const activity = document.querySelector('#activity-view'); if (!activity.open) activity.open = true;"
@@ -272,6 +278,7 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
         script = [NSString stringWithFormat:@"document.hidden ? 'hidden' : ((%@) && document.querySelector('#diagnostics-events').dataset.delivery === 'stream')", script];
     }
     [self.web evaluateJavaScript:script completionHandler:^(id value, NSError *error) {
+        if (self.terminating || self.failed) return;
         if (selected && self.streamSmoke && !error) self.smokePageHidden = [value isEqual:@"hidden"];
         BOOL success = !error && [value isEqual:@YES];
         if (success && (selected || self.emptySmoke)) {
