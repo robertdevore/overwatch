@@ -117,6 +117,23 @@
       "Guest package prerequisites",
       "Archive creation and export",
       "Installed headless and WebKitGTK checks"
-    ]
+    ],
+    "initial_qualification_attempt": {
+      "stage": "cloud-init input and evidence mount",
+      "failure": "The runtime cloud kernel reported unknown filesystem type '9p' for both shares.",
+      "guest_poweroff": "clean shutdown",
+      "tests_executed": false,
+      "app_archive_exported": false
+    },
+    "block_device_retry": {
+      "image": "Same checksum-verified Debian ARM64 base image with a fresh RAM-backed qcow2 overlay.",
+      "transfer": "Dedicated 96 MiB virtual FAT32 block device carrying the pinned source and checked runtime. The host detaches it before boot and mounts it read-only after shutdown.",
+      "input_verification": [
+        "Source tar byte comparison",
+        "Runtime SHA-256 verified on the block device",
+        "Shell syntax check for the qualifier"
+      ],
+      "qualification_status": "Guest restarted. Installed headless and WebKitGTK results remain pending."
+    }
   }
 }
