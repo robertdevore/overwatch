@@ -1,23 +1,24 @@
 /* Chromium DevTools smoke test. Requires Node 22+ and a Chromium executable. */
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { once } from "node:events";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
 const [base, keyFile, dashboardMode] = process.argv.slice(2);
-const directory = await mkdtemp(join(tmpdir(), "overwatch-browser-"));
+const temporaryRoot = await realpath(tmpdir());
+const directory = await mkdtemp(join(temporaryRoot, "ow-"));
 const browser = spawn(process.env.OVERWATCH_BROWSER, [
   "--headless", "--remote-debugging-port=0", "--disable-gpu",
   "--disable-background-networking", "--no-first-run", "--no-default-browser-check",
   "--disable-component-update", "--user-data-dir=" + directory, "about:blank",
-], { stdio: "ignore" });
+], { stdio: "ignore", env: { ...process.env, TMPDIR: temporaryRoot } });
 let connection;
 
-async function until(check) {
-  for (let attempt = 0; attempt < 100; attempt++) {
+async function until(check, attempts = 100) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
     const value = await check();
     if (value) return value;
     await delay(50);
@@ -35,14 +36,17 @@ function contrast(first, second) {
 }
 
 dashboard: try {
+  // Give Chromium time to open a fresh profile on a busy host.
   const port = await until(async () => {
     try {
       return (await readFile(join(directory, "DevToolsActivePort"), "utf8")).split("\n")[0];
     } catch { return null; }
-  });
-  const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-  connection = new WebSocket(targets.find(target => target.type === "page").webSocketDebuggerUrl);
-  await once(connection, "open");
+  }, 400);
+  const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(5000) })).json();
+  const page = targets.find(target => target.type === "page");
+  assert.ok(page?.webSocketDebuggerUrl, "Chromium did not expose a DevTools page target");
+  connection = new WebSocket(page.webSocketDebuggerUrl);
+  await once(connection, "open", { signal: AbortSignal.timeout(10000) });
   let cursor = 0;
   const pending = new Map();
   const faults = [];
@@ -70,10 +74,18 @@ dashboard: try {
   });
   async function call(method, params = {}) {
     const id = ++cursor;
-    const response = await new Promise(resolve => {
-      pending.set(id, resolve);
-      connection.send(JSON.stringify({ id, method, params }));
-    });
+    let deadline;
+    let response;
+    try {
+      response = await new Promise((resolve, reject) => {
+        deadline = setTimeout(() => reject(new Error(`DevTools request timed out: ${method}`)), 10000);
+        pending.set(id, resolve);
+        connection.send(JSON.stringify({ id, method, params }));
+      });
+    } finally {
+      clearTimeout(deadline);
+      pending.delete(id);
+    }
     if (response.error) throw new Error(response.error.message);
     return response.result;
   }
