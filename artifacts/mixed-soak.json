@@ -127,5 +127,55 @@
     "failed": 0,
     "verdict": "pass",
     "duration_seconds": 84.071
+  },
+  "six_process_active_sample": {
+    "source_commit": "1c94ed47231d5b457bf982056396141e9c79c604",
+    "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "adapter_sha256": "c43258fd1ee03c7295f91ab79ec4ea022903b72188974a9322e322d64e3c7177",
+    "duration_seconds": 300.026,
+    "rss_samples": 61,
+    "sample_interval_seconds": 5,
+    "first_soak_checkpoint_seconds": 11220.99,
+    "last_soak_checkpoint_seconds": 11521.23,
+    "workstation_processes_percent_of_one_core": 15.189,
+    "all_processes_percent_of_one_core": 16.012,
+    "peak_combined_rss_bytes": 224976896,
+    "processes": {
+      "workstation_supervisor": {
+        "cpu_percent_of_one_core": 0.117,
+        "peak_rss_bytes": 1486848
+      },
+      "collector": {
+        "cpu_percent_of_one_core": 2.65,
+        "peak_rss_bytes": 56135680
+      },
+      "dashboard": {
+        "cpu_percent_of_one_core": 12.422,
+        "peak_rss_bytes": 90251264
+      },
+      "tls_receiver": {
+        "cpu_percent_of_one_core": 0.24,
+        "peak_rss_bytes": 47181824
+      },
+      "sensor_supervisor": {
+        "cpu_percent_of_one_core": 0.103,
+        "peak_rss_bytes": 1400832
+      },
+      "sensor_agent": {
+        "cpu_percent_of_one_core": 0.48,
+        "peak_rss_bytes": 28520448
+      }
+    },
+    "completed_workflows": {
+      "mixed-report": 1,
+      "mixed-verify": 1,
+      "mixed-backup": 0
+    },
+    "warning_codes": [],
+    "date": "2026-12-02",
+    "platform": "Intel macOS 26.6.2 (25G83), MacBookPro16,1",
+    "scope": "Five-minute OS process-counter sample taken from the running 48-hour native mixed workload, using sampled resident memory and cumulative CPU",
+    "sampling_excludes": "Short-lived adapter subprocesses, platform frameworks, workload driver and rendering",
+    "rss_limit": "Summed process RSS can count shared pages more than once"
   }
 }
