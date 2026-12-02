@@ -228,5 +228,57 @@
       "airspy_candidates": 0,
       "live_sampling": false
     }
+  },
+  "report_network_context": {
+    "application_commit": "4b37a5dcce7a368974afcb397c34ac55370e04af",
+    "platform": "Intel macOS",
+    "method": "preceding-network-findings-v1",
+    "verified": [
+      "simulated receiver change linked an integrity-checked local Network finding and authorized asset ID",
+      "a nearer synthetic finding was excluded from the local report",
+      "dismissed finding excluded after the review cutoff and visible before it",
+      "a modified observation payload was rejected",
+      "synthetic report cited a finding thirty seconds before the anchor and excluded it with a fifteen-second policy",
+      "authenticated updated preview report"
+    ],
+    "integration_phases": [
+      {
+        "phase": "schema-and-policy-fixtures",
+        "elapsed_seconds": 0.0
+      },
+      {
+        "phase": "cli-and-workflow-fixtures",
+        "elapsed_seconds": 38.07
+      },
+      {
+        "phase": "authenticated-dashboard-api",
+        "elapsed_seconds": 87.132
+      },
+      {
+        "phase": "browser-fixtures",
+        "elapsed_seconds": 91.702
+      },
+      {
+        "phase": "browser-radio-refresh",
+        "elapsed_seconds": 106.023
+      },
+      {
+        "phase": "browser-radio-overload-retry",
+        "elapsed_seconds": 107.998
+      },
+      {
+        "phase": "browser-report-downloads",
+        "elapsed_seconds": 110.877
+      },
+      {
+        "phase": "browser-full-flow",
+        "elapsed_seconds": 113.645
+      },
+      {
+        "phase": "complete",
+        "elapsed_seconds": 130.844
+      }
+    ],
+    "physical_receiver_qualification": "open"
   }
 }
