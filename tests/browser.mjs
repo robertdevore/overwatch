@@ -302,6 +302,31 @@ dashboard: try {
     await until(() => liveBytes > bytesBeforeCommit &&
       eventRequests.filter(path => path === "/api/v1/modules").length > lastRefresh);
     assert.equal(eventRequests.filter(path => path === "/api/v1/events/stream").length, 1);
+
+    await evaluate(`(() => {
+      const state = window.feedSwitch = { viewsAtRequest: [] };
+      const fetchNow = window.fetch;
+      window.fetch = (...args) => {
+        const url = new URL(String(args[0]), location.href);
+        if (url.searchParams.get("source") !== "synthetic") return fetchNow(...args);
+        if (url.pathname === "/api/v1/observations" && !state.release) {
+          return new Promise(resolve => { state.release = () => resolve(fetchNow(...args)); });
+        }
+        if (url.pathname === "/api/v1/events") {
+          state.viewsAtRequest.push(document.getElementById("source-status").textContent);
+        }
+        return fetchNow(...args);
+      };
+      const source = document.getElementById("source");
+      source.value = "synthetic";
+      source.dispatchEvent(new Event("change"));
+    })()`);
+    await until(() => evaluate("typeof window.feedSwitch.release === 'function'"));
+    await delay(150);
+    assert.deepEqual(await evaluate("window.feedSwitch.viewsAtRequest"), []);
+    await evaluate("window.feedSwitch.release()");
+    await until(() => evaluate("window.feedSwitch.viewsAtRequest.length > 0"));
+    assert.equal(await evaluate("window.feedSwitch.viewsAtRequest[0]"), "Synthetic replay");
     assert.deepEqual(faults, []);
     console.log("Chromium dashboard refreshed on an open event stream");
     break dashboard;

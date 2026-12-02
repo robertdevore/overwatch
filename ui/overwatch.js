@@ -2050,10 +2050,10 @@ byId("dashboard-navigation").addEventListener("submit", event => {
 
 function followLiveEvents() {
   const context = query();
-  if (key && !document.hidden && !context.has("until")) {
-    eventFeed.follow(key, context.get("source"));
-  } else {
+  if (!key || document.hidden || context.has("until")) {
     eventFeed.stop();
+  } else if (!initialView) {
+    eventFeed.follow(key, context.get("source"));
   }
 }
 
@@ -2310,7 +2310,7 @@ function redraw() {
   historyChart.clear("Loading measurement history…");
   availabilityMatrix.clear();
   clearAsset();
-  followLiveEvents();
+  eventFeed.stopIfSourceChanged(byId("until").value ? undefined : byId("source").value);
   wifiPanel.clear();
   bluetoothPanel.clear();
   baselineRequest++;

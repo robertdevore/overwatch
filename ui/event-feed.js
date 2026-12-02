@@ -14,6 +14,10 @@ function createEventFeed(onChange, onState = () => {}) {
     onState("paused");
   }
 
+  function stopIfSourceChanged(source) {
+    if (session && session.source !== source) stop();
+  }
+
   function follow(key, source) {
     if (session?.source === source && session.key === key) return;
     stop();
@@ -152,5 +156,5 @@ function createEventFeed(onChange, onState = () => {}) {
     }
   }
 
-  return { follow, stop };
+  return { follow, stop, stopIfSourceChanged };
 }
