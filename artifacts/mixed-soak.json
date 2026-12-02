@@ -1942,5 +1942,193 @@
         "daily": 13
       }
     }
+  },
+  "native_browser_render": {
+    "application_commit": "6382adb7177f40dae059d981b10e35bd5a09ddc6",
+    "native_snapshot_source_commit": "5a296e59a1be44d3b6db060d32c319baf203a11b",
+    "platform": "Intel macOS",
+    "browser": "Chromium 158 headless",
+    "viewport": [
+      756,
+      413,
+      1
+    ],
+    "starting_history": {
+      "by_source": {
+        "local": 927,
+        "sensor": 79
+      },
+      "findings": 70,
+      "archive": [
+        [
+          "local",
+          3600,
+          24,
+          1138
+        ],
+        [
+          "local",
+          86400,
+          12,
+          1138
+        ],
+        [
+          "sensor",
+          3600,
+          2,
+          96
+        ],
+        [
+          "sensor",
+          86400,
+          1,
+          96
+        ]
+      ]
+    },
+    "sample_boundary": "interaction on a loaded page to matching populated DOM and a subsequent animation frame",
+    "configured_worker_8": {
+      "latency": {
+        "unlock": {
+          "requests": 12,
+          "median_ms": 116.05,
+          "p95_ms": 1091.2,
+          "max_ms": 1091.2
+        },
+        "daily": {
+          "requests": 12,
+          "median_ms": 113.95,
+          "p95_ms": 1087.5,
+          "max_ms": 1087.5
+        },
+        "hourly": {
+          "requests": 12,
+          "median_ms": 38.5,
+          "p95_ms": 112,
+          "max_ms": 112
+        }
+      },
+      "counts": {
+        "unlock": [
+          250,
+          70
+        ],
+        "daily": 12,
+        "hourly": 24
+      },
+      "new_local_network_rows": 4,
+      "response_statuses": [
+        {
+          "status": 200,
+          "count": 155
+        },
+        {
+          "status": 503,
+          "count": 18
+        }
+      ],
+      "retry_routes": [
+        {
+          "path": "/api/v1/alerts",
+          "count": 5
+        },
+        {
+          "path": "/api/v1/assets",
+          "count": 1
+        },
+        {
+          "path": "/api/v1/rollups",
+          "count": 5
+        },
+        {
+          "path": "/api/v1/timeline",
+          "count": 7
+        }
+      ]
+    },
+    "configured_worker_12": {
+      "latency": {
+        "unlock": {
+          "requests": 12,
+          "median_ms": 94.25,
+          "p95_ms": 106,
+          "max_ms": 106
+        },
+        "daily": {
+          "requests": 12,
+          "median_ms": 97.9,
+          "p95_ms": 120,
+          "max_ms": 120
+        },
+        "hourly": {
+          "requests": 12,
+          "median_ms": 33.0,
+          "p95_ms": 88.3,
+          "max_ms": 88.3
+        }
+      },
+      "counts": {
+        "unlock": [
+          250,
+          70
+        ],
+        "daily": 12,
+        "hourly": 24
+      },
+      "new_local_network_rows": 4,
+      "response_statuses": [
+        {
+          "status": 200,
+          "count": 151
+        }
+      ],
+      "retry_routes": []
+    },
+    "normal_launcher_default": {
+      "latency": {
+        "unlock": {
+          "requests": 12,
+          "median_ms": 124.75,
+          "p95_ms": 150.4,
+          "max_ms": 150.4
+        },
+        "daily": {
+          "requests": 12,
+          "median_ms": 145.45,
+          "p95_ms": 165.8,
+          "max_ms": 165.8
+        },
+        "hourly": {
+          "requests": 12,
+          "median_ms": 51.7,
+          "p95_ms": 65,
+          "max_ms": 65
+        }
+      },
+      "counts": {
+        "unlock": [
+          250,
+          70
+        ],
+        "daily": 12,
+        "hourly": 24
+      },
+      "new_local_network_rows": 4,
+      "response_statuses": [
+        {
+          "status": 200,
+          "count": 151
+        }
+      ],
+      "retry_routes": []
+    },
+    "verification": [
+      "POSIX workstation config preflight",
+      "required persistent event feed and reserved capacity fixture"
+    ],
+    "open": [
+      "Full 250-finding page",
+      "Windows launcher runtime verification"
+    ]
   }
 }
