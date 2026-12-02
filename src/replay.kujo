@@ -7,7 +7,7 @@ from src.baselines import baseline_for_evaluation, baseline_sample_matches
 
 func replay_threshold(db,target) {
     evidence := parse_json(target["evidence"])
-    if !verify_record(target) || type(evidence)!="dict" || has_key(evidence,"rule_id")==0 || target["quality"]!="good" {
+    if type(evidence)!="dict" || has_key(evidence,"rule_id")==0 || target["quality"]!="good" {
         return {"status":"evidence-mismatch"}
     }
     rows := db_query(db,"SELECT id,direction,trip,clear FROM threshold_rules WHERE id=? AND source=? AND module=? AND sensor=? AND subject=? AND metric=? AND unit=? AND starts_after<? AND (ends_after IS NULL OR ends_after>=?)",[evidence["rule_id"],target["source"],target["module"],target["sensor"],target["subject"],target["metric"],target["unit"],target["seq"],target["seq"]])
@@ -32,7 +32,7 @@ func replay_threshold(db,target) {
 
 func replay_availability(db,target,until) {
     evidence := parse_json(target["evidence"])
-    if !verify_record(target) || type(evidence)!="dict" || has_key(evidence,"rule_id")==0 || has_key(evidence,"kind")==0 || has_key(evidence,"required")==0 || has_key(evidence,"sample_count")==0 || has_key(evidence,"evidence_digests")==0 {
+    if type(evidence)!="dict" || has_key(evidence,"rule_id")==0 || has_key(evidence,"kind")==0 || has_key(evidence,"required")==0 || has_key(evidence,"sample_count")==0 || has_key(evidence,"evidence_digests")==0 {
         return {"status":"evidence-mismatch"}
     }
     kind := availability_kind(target)
@@ -105,17 +105,33 @@ func reproduce_finding(db,id,source,until,include_samples) {
         return {"status":"missing"}
     }
     target := rows[0]
+    if !contains(["availability-v1","threshold-rule-v1","rolling-sample-deviation-v1"],target["method"]) {
+        return {"status":"unsupported-method","evidence_completeness":"unverified"}
+    }
+    if !verify_record(target) {
+        return {"status":"evidence-mismatch","evidence_completeness":"inconsistent"}
+    }
+    result := reproduce_verified(db,target,until,include_samples)
+    completeness := {"reproduced":"complete","analysis-mismatch":"complete","baseline-unavailable":"incomplete",
+        "evidence-unavailable":"incomplete","evidence-mismatch":"inconsistent"}
+    result["evidence_completeness"] = "unverified"
+    if has_key(completeness,result["status"]) {
+        result["evidence_completeness"] = completeness[result["status"]]
+    }
+    result["measurement_quality"] = target["quality"]
+    return result
+}
+
+func reproduce_verified(db,target,until,include_samples) {
     if target["method"]=="availability-v1" {
         return replay_availability(db,target,until)
     }
     if target["method"]=="threshold-rule-v1" {
         return replay_threshold(db,target)
     }
-    if target["method"] != "rolling-sample-deviation-v1" {
-        return {"status":"unsupported-method"}
-    }
+    id := target["seq"]
     evidence := parse_json(target["evidence"])
-    if !verify_record(target) || type(evidence) != "dict" || has_key(evidence,"baseline_digests")==0 || type(evidence["baseline_digests"]) != "array" || len(evidence["baseline_digests"]) < 5 || len(evidence["baseline_digests"]) > 32 {
+    if type(evidence) != "dict" || has_key(evidence,"baseline_digests")==0 || type(evidence["baseline_digests"]) != "array" || len(evidence["baseline_digests"]) < 5 || len(evidence["baseline_digests"]) > 32 {
         return {"status":"evidence-mismatch"}
     }
     policy := baseline_for_evaluation(db,target,id)

@@ -566,6 +566,7 @@ dashboard: try {
   await until(() => evaluate('document.getElementById("hypothesis-list").textContent.includes("A separate workload change")'));
   await evaluate('document.getElementById("replay-finding").click()');
   await until(() => evaluate('document.getElementById("replay-output").textContent.includes("reproduced")'));
+  assert.match(await evaluate('document.getElementById("replay-status").textContent'), /Evidence completeness: complete · Measurement quality: good/);
   assert.match(await evaluate('document.getElementById("finding-baseline-chart").getAttribute("aria-label")'), /reproduced mean.*dBm.*Dashed bounds/);
   assert.ok(await evaluate('document.querySelectorAll("#finding-baseline-rows tr").length >= 6'));
   await until(() => evaluate('["finding-baseline-chart", "finding-correlation-chart"].every(id => { const chart = document.getElementById(id); return chart.width > 0 && chart.getContext("2d").getImageData(0, 0, chart.width, chart.height).data.some((value, i) => i % 4 === 3 && value > 0); })'));

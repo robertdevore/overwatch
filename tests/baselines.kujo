@@ -44,7 +44,8 @@ assert(replay_finding(db,target,"synthetic",to_int(now()))["status"] == "reprodu
 changed := parse_json(detected[0]["evidence"])
 changed["baseline_policy_id"] = hourly["current"]["id"]
 assert(!failed(db_execute(db,"UPDATE findings SET evidence=? WHERE id=?",[to_json(changed),target])),"substitute an earlier policy for the test")
-assert(replay_finding(db,target,"synthetic",to_int(now()))["status"] == "evidence-mismatch","the observation sequence binds the policy in force")
+wrong_policy := replay_finding(db,target,"synthetic",to_int(now()))
+assert(wrong_policy["status"]=="evidence-mismatch" && wrong_policy["evidence_completeness"]=="inconsistent","the observation sequence binds the policy in force")
 assert(!failed(db_execute(db,"UPDATE findings SET evidence=? WHERE id=?",[detected[0]["evidence"],target])),"restore the test finding evidence")
 comparison := baseline_comparison(db,series,hour+40,to_int(now()))
 assert(comparison["current"]["sample_count"] == 10 && comparison["previous"]["sample_count"] == 11,"frozen membership stays fixed and a finding is quarantined")

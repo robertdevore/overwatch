@@ -1571,6 +1571,7 @@ async function openReview(finding) {
   byId("review-entries").replaceChildren();
   byId("replay-output").hidden = true;
   byId("replay-output").replaceChildren();
+  byId("replay-status").replaceChildren();
   findingVisuals.clearBaseline();
   byId("add-review").hidden = params.has("until");
   byId("add-review").reset();
@@ -1616,19 +1617,30 @@ byId("replay-finding").addEventListener("click", async () => {
   const context = activeReview;
   if (!context) return;
   const target = byId("replay-output");
+  const status = byId("replay-status");
   try {
-    target.textContent = "Reproducing analysis…";
-    target.hidden = false;
+    status.textContent = "Reproducing analysis…";
+    target.hidden = true;
     findingVisuals.clearBaseline();
     const params = new URLSearchParams(context.params);
     params.set("samples", "1");
     const { samples, ...summary } = await api("finding-replay?" + params);
     if (activeReview === context) {
+      const outcome = {
+        reproduced: "Analysis reproduced",
+        "analysis-mismatch": "Recomputed analysis differs",
+        "baseline-unavailable": "Baseline measurements unavailable",
+        "evidence-unavailable": "Supporting evidence unavailable",
+        "evidence-mismatch": "Evidence failed verification",
+        "unsupported-method": "Replay method unsupported",
+      }[summary.status] ?? "Reproduction unavailable";
+      status.textContent = `${outcome} · Evidence completeness: ${summary.evidence_completeness ?? "unverified"} · Measurement quality: ${summary.measurement_quality ?? "unverified"}`;
       target.textContent = JSON.stringify(summary, null, 2);
+      target.hidden = false;
       findingVisuals.setBaseline(samples, summary.recomputed, params.has("until"));
     }
   } catch (error) {
-    if (activeReview === context) target.textContent = error.message;
+    if (activeReview === context) status.textContent = error.message;
   }
 });
 
@@ -2107,6 +2119,7 @@ byId("lock").addEventListener("click", () => {
   findingVisuals.clearBaseline();
   byId("review-entries").replaceChildren();
   byId("replay-output").replaceChildren();
+  byId("replay-status").replaceChildren();
   byId("evidence-body").replaceChildren();
   byId("evidence-asset").replaceChildren();
   byId("evidence-asset").hidden = true;

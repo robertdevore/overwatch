@@ -74,15 +74,17 @@ assert(len(review_entries(db,id,"synthetic",now(),0)) == 6,"preserve review hist
 assert(len(review_entries(db,id,"synthetic",1780001000,0)) == 0,"historical reviews exclude future actions")
 assert(findings(db,"synthetic",0,1780001000)[0]["state"] == "open","project earlier disposition")
 replay := replay_finding(db,id,"synthetic",now())
-assert(replay["status"] == "reproduced","reproduce v1 detector from retained inputs")
+assert(replay["status"] == "reproduced" && replay["evidence_completeness"]=="complete" && replay["measurement_quality"]=="good","reproduce v1 detector from retained inputs")
 primary := db_query(db,"SELECT evidence FROM findings WHERE id=?",[id])[0]["evidence"]
 damaged := parse_json(primary)
 damaged["threshold"] = 200
 assert(!failed(db_execute(db,"UPDATE findings SET evidence=? WHERE id=?",[to_json(damaged),id])),"alter test evidence")
-assert(replay_finding(db,id,"synthetic",now())["status"] == "analysis-mismatch","detect changed analysis result")
+mismatch := replay_finding(db,id,"synthetic",now())
+assert(mismatch["status"]=="analysis-mismatch" && mismatch["evidence_completeness"]=="complete","separate intact evidence from changed analysis")
 assert(!failed(db_execute(db,"UPDATE findings SET evidence=? WHERE id=?",[primary,id])),"restore test evidence")
 assert(!failed(db_execute(db,"DELETE FROM observations WHERE digest=?",[replay["baseline_digests"][0]])),"simulate expired baseline")
-assert(replay_finding(db,id,"synthetic",now())["status"] == "baseline-unavailable","distinguish expired evidence")
+expired := replay_finding(db,id,"synthetic",now())
+assert(expired["status"]=="baseline-unavailable" && expired["evidence_completeness"]=="incomplete" && expired["measurement_quality"]=="good","distinguish missing baseline from primary measurement quality")
 
 evidence := db_query(db, "SELECT * FROM observations ORDER BY seq LIMIT 1", [])[0]
 assert(verify_record(evidence), "correct serialized evidence and indexes")
