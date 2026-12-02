@@ -1705,6 +1705,49 @@
     "requests_per_refresh": 6,
     "request_successes": 360,
     "writes_during_sampling": false,
-    "scope": "dashboard-only, alternating order with six concurrent loopback requests; both private copies include the same numeric precision fixture"
+    "scope": "dashboard-only, alternating order with six concurrent loopback requests; both private copies include the same numeric precision fixture",
+    "integration": {
+      "command": "python3 tests/check.py",
+      "chromium": true,
+      "exit_status": 0,
+      "phases": [
+        {
+          "phase": "schema-and-policy-fixtures",
+          "elapsed_seconds": 0.0
+        },
+        {
+          "phase": "cli-and-workflow-fixtures",
+          "elapsed_seconds": 61.58
+        },
+        {
+          "phase": "authenticated-dashboard-api",
+          "elapsed_seconds": 109.782
+        },
+        {
+          "phase": "browser-fixtures",
+          "elapsed_seconds": 114.243
+        },
+        {
+          "phase": "browser-radio-refresh",
+          "elapsed_seconds": 128.825
+        },
+        {
+          "phase": "browser-radio-overload-retry",
+          "elapsed_seconds": 131.041
+        },
+        {
+          "phase": "browser-report-downloads",
+          "elapsed_seconds": 133.53
+        },
+        {
+          "phase": "browser-full-flow",
+          "elapsed_seconds": 137.479
+        },
+        {
+          "phase": "complete",
+          "elapsed_seconds": 157.505
+        }
+      ]
+    }
   }
 }
