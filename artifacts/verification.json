@@ -61,5 +61,31 @@
     "database_bytes": 2129920,
     "wall_seconds": 6.65,
     "maximum_rss_bytes": 17752064
+  },
+  "serialized_eval_qualification": {
+    "date": "2026-12-02",
+    "application_commit": "7dbb28b679f82de73cbc802ff414d726d2c8a743",
+    "verdict": "inconclusive",
+    "duration_ms": 638213,
+    "outcomes": {
+      "blocked": 0,
+      "cancelled": 0,
+      "evaluator_error": 0,
+      "failed": 1,
+      "inconclusive": 0,
+      "invalid_input": 0,
+      "not_executed": 0,
+      "passed": 7,
+      "skipped": 0,
+      "timed_out": 5
+    },
+    "verified_artifact_count": 8,
+    "failed_check": "Scoped read-only router TLS contract. The in-flight fixture expected interruption and received a poll failure.",
+    "targeted_followup": {
+      "commit": "7952038",
+      "scoped_router_integration": "passed",
+      "transport_failure_after_disable": "reported interruption",
+      "remaining": "Full Eval qualification after the timed-out checks."
+    }
   }
 }
