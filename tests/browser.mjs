@@ -14,6 +14,8 @@ const directory = await mkdtemp(join(temporaryRoot, "ow-"));
 const browser = spawn(process.env.OVERWATCH_BROWSER, [
   "--headless", "--remote-debugging-port=0", "--disable-gpu",
   "--disable-background-networking", "--no-first-run", "--no-default-browser-check",
+  // Chrome can still start external network jobs with background networking disabled.
+  "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1",
   "--disable-component-update", "--user-data-dir=" + directory, "about:blank",
 ], { stdio: "ignore", env: { ...process.env, TMPDIR: temporaryRoot } });
 let connection;
