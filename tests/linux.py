@@ -1,12 +1,13 @@
 """Qualify passive Linux collection and the headless release bundle."""
+import argparse
 import json
 import os
 from pathlib import Path
 import platform
+import shutil
 import socket
 import sqlite3
 import subprocess
-import sys
 import tempfile
 import time
 import urllib.error
@@ -149,26 +150,39 @@ def verify(root, launcher, native, env):
             app.wait(timeout=17)
 
 
+def verify_resource_intervals(runtime, app_root, test_source):
+    with tempfile.TemporaryDirectory(prefix="overwatch-linux-resource-deltas-") as directory:
+        state = Path(directory)
+        entry = state / test_source.name
+        shutil.copyfile(test_source, entry)
+        env = dict(os.environ, OVERWATCH_STATE=directory, KUJO_MODULE_PATH=str(app_root))
+        subprocess.run([runtime, "run", "--isolated-imports", "--untrusted", "--allow-clock", "--allow-env-read",
+                        "--allow-database", "--allow-fs-read", "--allow-process-exec", entry],
+                       cwd=app_root, env=env, check=True, timeout=90)
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("bundle", type=Path, nargs="?", help="extracted or installed Linux package")
+    parser.add_argument("--resources-only", action="store_true", help="check CPU and memory intervals without network checks")
+    args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
-    if len(sys.argv) == 2:
-        bundle = Path(sys.argv[1]).resolve()
+    if args.bundle:
+        bundle = args.bundle.resolve()
         launcher = bundle / "bin/overwatch"
-        native = bundle / "lib/overwatch/.build/workstation"
+        runtime = bundle / "bin/kujo"
+        app_root = bundle / "lib/overwatch"
         runtime_path = "/usr/bin:/bin:/usr/sbin:/sbin"
     else:
-        assert len(sys.argv) == 1
         launcher = root / "overwatch"
-        native = root / ".build/workstation"
+        runtime = "kujo"
+        app_root = root
         runtime_path = os.environ["PATH"]
-    if len(sys.argv) == 1:
-        with tempfile.TemporaryDirectory(prefix="overwatch-linux-resource-deltas-") as directory:
-            env = dict(os.environ, OVERWATCH_STATE=directory, KUJO_MODULE_PATH=str(root))
-            subprocess.run(["kujo", "run", "--untrusted", "--allow-clock", "--allow-env-read", "--allow-database",
-                            "--allow-fs-read", "--allow-process-exec", "tests/linux_resources.kujo"],
-                           cwd=root, env=env, check=True, timeout=15)
+    verify_resource_intervals(runtime, app_root, root / "tests/linux_resources.kujo")
+    if args.resources_only:
+        return
     with tempfile.TemporaryDirectory(prefix="overwatch-linux state-") as directory:
-        verify(root, launcher, native, dict(os.environ, OVERWATCH_STATE=directory, PATH=runtime_path))
+        verify(root, launcher, app_root / ".build/workstation", dict(os.environ, OVERWATCH_STATE=directory, PATH=runtime_path))
     print("Overwatch Linux passive network and headless dashboard checks passed")
 
 
