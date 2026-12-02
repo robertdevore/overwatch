@@ -1,4 +1,5 @@
 """Exercise a full sensor FIFO across a local pinned-TLS outage."""
+import argparse
 from contextlib import closing
 import hashlib
 import json
@@ -47,7 +48,72 @@ def verify_downgrade(outbox, port, cert, key, payload):
                 protocol.unwrap().close()
 
 
-def verify(root):
+def verify_native_outage(central, agent, options, port, cert, key, seconds):
+    receiver_db = Path(central["OVERWATCH_STATE"]) / "overwatch.sqlite"
+    outbox = Path(agent["OVERWATCH_STATE"]) / "sensor-outbox.sqlite"
+
+    def sequence():
+        with closing(sqlite3.connect(receiver_db)) as db:
+            return db.execute("SELECT last_sequence FROM sensors WHERE id='backlog-node'").fetchone()[0]
+
+    def queued():
+        with closing(sqlite3.connect(outbox)) as db:
+            return db.execute("SELECT seq,payload FROM outbox ORDER BY seq").fetchall()
+
+    receiver = ("sensor-listen", "127.0.0.1", str(port), cert, key)
+    run(central, APP, "availability", "sensor", "backlog-node", "60", "3")
+    tail = bytearray()
+    with service(agent, *options, tail=tail) as sender:
+        with service(central, *receiver) as listener:
+            ready(listener, lambda: signal_port(port))
+            wait_until(sequence, timeout=25)
+        start_sequence = sequence()
+        started = time.monotonic()
+        while time.monotonic() - started < seconds:
+            assert sender.poll() is None
+            assert sequence() == start_sequence, "receiver accepted a batch during the outage"
+            time.sleep(0.5)
+        outage_elapsed = time.monotonic() - started
+        pending = queued()
+        # Allow the two-second agent wake interval and a partial starting interval.
+        assert len(pending) >= min(32, seconds // 17 - 1), "native observations did not accumulate during the outage"
+        highest = pending[-1][0]
+        assert [seq for seq, _ in pending] == list(range(start_sequence + 1, highest + 1))
+        pending_observations = [row for _, payload in pending for row in json.loads(payload)["observations"]]
+        assert len(pending_observations) >= len(pending), "expected native observations in the queued batches"
+        sensor, = json.loads(run(central, APP, "sensors"))
+        assert sensor["status"] == "offline"
+        run(central, APP, "collect", "once")
+        incident, = json.loads(run(central, APP, "alerts", "sensor"))
+        assert incident["state"] == "open"
+
+        recovered_at = time.monotonic()
+        with service(central, *receiver) as listener:
+            ready(listener, lambda: signal_port(port))
+            wait_until(lambda: sequence() >= highest and not queued(), timeout=160)
+            assert sender.poll() is None
+            drain_seconds = time.monotonic() - recovered_at
+            sensor, = json.loads(run(central, APP, "sensors"))
+            assert sensor["status"] == "online" and sensor["queue_depth"] == 0
+            recovered, = json.loads(run(central, APP, "alerts", "sensor"))
+            assert recovered["id"] == incident["id"] and recovered["state"] == "resolved"
+            with closing(sqlite3.connect(receiver_db)) as db:
+                for row in pending_observations:
+                    copies = db.execute(
+                        "SELECT count(*) FROM observations WHERE source='sensor' AND sensor='backlog-node' "
+                        "AND module=? AND metric=? AND ts=? AND value=?",
+                        (row["module"], row["metric"], row["ts"], row["value"]),
+                    ).fetchone()[0]
+                    assert copies == 1, "queued native observation was lost or duplicated"
+            verified = json.loads(run(central, APP, "verify"))["verified"]
+            assert verified >= len(pending_observations)
+    assert b'"status":"offline"' in tail
+    print(json.dumps({"outage_seconds": round(outage_elapsed, 2), "drain_seconds": round(drain_seconds, 2),
+                      "queued_native_batches": len(pending), "queued_observations": len(pending_observations),
+                      "verified_observations": verified, "same_sender": True, "alert_resolved": True}))
+
+
+def verify(root, outage_seconds=None):
     central = dict(os.environ, OVERWATCH_STATE=str(root / "receiver"))
     agent = dict(os.environ, OVERWATCH_STATE=str(root / "sender"), OVERWATCH_LOG_LEVEL="info")
     cert, key, config, credential = (root / name for name in ("ca.pem", "key.pem", "openssl.cnf", "token"))
@@ -61,6 +127,9 @@ def verify(root):
     run(central, APP, "sensor-enroll", "backlog-node", "Backlog fixture", "loopback-test", "network", credential)
     port = free_port()
     options = ("sensor-agent", "backlog-node", "localhost", str(port), cert, fingerprint, credential, "network", "15")
+    if outage_seconds:
+        verify_native_outage(central, agent, options, port, cert, key, outage_seconds)
+        return
     assert json.loads(run(agent, APP, *options, "once", ok=False))["status"] == "offline"
 
     outbox = Path(agent["OVERWATCH_STATE"]) / "sensor-outbox.sqlite"
@@ -124,6 +193,13 @@ def verify(root):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--native-outage-seconds", type=int,
+                        help="interrupt a connected receiver long enough for the native sensor to go offline")
+    args = parser.parse_args()
+    if args.native_outage_seconds is not None and args.native_outage_seconds <= 180:
+        parser.error("the native outage must exceed the 180-second contact freshness window")
     with tempfile.TemporaryDirectory(prefix="overwatch-sensor-backlog-") as directory:
-        verify(Path(directory))
-    print("Sensor FIFO recovery, negotiated queue depth, and legacy receiver fallback passed")
+        verify(Path(directory), args.native_outage_seconds)
+    if args.native_outage_seconds is None:
+        print("Sensor FIFO recovery, negotiated queue depth, and legacy receiver fallback passed")
