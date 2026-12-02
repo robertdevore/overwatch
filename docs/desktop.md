@@ -82,6 +82,8 @@ Add `--launch-services` to open the app bundle through macOS Launch Services for
 
 The Intel archive built from `72f7cab` passed extraction, install, upgrade, rollback, WebKit replay, Launch Services and the packaged Chromium demonstration. Its bundled CLI reproduced a threshold finding from the demonstration bundle, rejected an inconsistent report, and passed authenticated persistent event delivery. The embedded WebKit stream check still needs a visible window. [Portable replay package receipt](../artifacts/macos-stream-package.json)
 
+The Intel archive built from `4bd55a9` passed the same installer and Launch Services checks. Its embedded WebKit replay loaded a finding on demand and rendered the baseline and correlation plots. The extracted CLI passed the Chromium demonstration and the persistent event API suite. The visible-window WebKit stream trial timed out while the macOS session was locked. [Findings dashboard package receipt](../artifacts/macos-stream-package.json)
+
 To qualify streaming on the hosted Apple Silicon runner, choose **Run workflow** in **Apple Silicon desktop qualification** and enable **stream**. That mode builds the pinned Kujo source with the locked dependencies and requires persistent event delivery in the API and in the installed WebKit app. A successful run produces `Overwatch-macos-arm64-stream.zip`.
 
 After the native window unlocks, focus starts at the command center’s destination selector. The skip link moves focus to the observation filters. These focus targets work in the macOS WebKit and Windows WebView2 previews. [Desktop focus verification](verification.md#native-desktop-focus-checkpoint)

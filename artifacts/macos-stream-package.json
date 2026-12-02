@@ -319,5 +319,34 @@
     ],
     "webkit_stream_retest": "The embedded stream check did not receive a visible window. The extracted bundle passed the replay and Launch Services check.",
     "archive_storage": "Local RAM volume for qualification"
+  },
+  "findings_dashboard_package": {
+    "date": "2026-12-02",
+    "application_commit": "4bd55a92406da146587d9c3ea9db146f0736096c",
+    "platform": "Intel macOS 26.6.2 (25G83)",
+    "archive": {
+      "file": "Overwatch-macos-x86_64-stream-4bd55a9.zip",
+      "bytes": 24322113,
+      "sha256": "661ebc7ae63591cffd7595762bdddc49dffa0cb7c7382fd12b0e4f2bcda8e55a",
+      "signing": "local ad hoc"
+    },
+    "bundled_runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "bundled_adapter_sha256": "6af735dd249421045c27d3efed786845b05ab888c814781881dad2aa80aad768",
+    "archive_checks": {
+      "files_and_permissions_matched": 109,
+      "packaged_preview_findings": 6,
+      "exact_finding_evidence_retrieved": true
+    },
+    "verified": [
+      "ZIP integrity, file contents and permissions after extraction, and deep strict signature verification",
+      "Extracted bundle installation, upgrade, rollback, fresh-state Launch Services, and embedded WebKit replay with on-demand finding review and baseline and correlation plots",
+      "Extracted CLI Chromium demonstration",
+      "Extracted CLI authenticated persistent events, request capacity and cursor resumption"
+    ],
+    "webkit_stream_retest": {
+      "status": "blocked",
+      "reason": "The locked console hid the WebKit page. The stream smoke timed out after 35 seconds and reported the visible window requirement."
+    },
+    "archive_storage": "Local RAM volume for qualification"
   }
 }
