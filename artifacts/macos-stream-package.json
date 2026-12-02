@@ -374,5 +374,34 @@
       "Packaged Bluetooth hardware permission flow",
       "Developer ID distribution and notarization"
     ]
+  },
+  "post_reboot_current_package": {
+    "date": "2026-12-02",
+    "application_commit": "4c74330862b64df3c3c404739bb20b39bfe22bc6",
+    "qualified_eval": "eval-33e72e14-4b7b-4f49-ad90-2cd50a773852",
+    "platform": "Intel macOS 26.6.2",
+    "archive": {
+      "file": "Overwatch-macos-x86_64-stream-4c74330.zip",
+      "bytes": 24325883,
+      "sha256": "cea6ce9a489bb857553e9c3afeb701f7693be5e93c872b79de02afe050172eae",
+      "signing": "local ad hoc",
+      "storage": "persistent local filesystem"
+    },
+    "bundled_runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "bundled_adapter_sha256": "b0720aa7d3d1a2268effe340cc8c19482e08bd5c500f0be45ffbbda87985f479",
+    "matched_files_and_modes": 114,
+    "desktop_replay_seconds": 22.16,
+    "verified": [
+      "ZIP integrity and strict signature verification after extraction",
+      "Install, upgrade, rollback, Launch Services and embedded WebKit replay",
+      "Bundled CLI Chromium demonstration",
+      "Bundled CLI live event capacity and cursor resumption",
+      "Exact comparison of source and packaged module and workflow entry points"
+    ],
+    "open": [
+      "Visible WebKit exact-package stream: three host attempts reported a hidden window",
+      "Packaged Bluetooth permission flow",
+      "Developer ID and notarization"
+    ]
   }
 }
