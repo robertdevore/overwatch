@@ -177,5 +177,100 @@
     "scope": "Five-minute OS process-counter sample taken from the running 48-hour native mixed workload, using sampled resident memory and cumulative CPU",
     "sampling_excludes": "Short-lived adapter subprocesses, platform frameworks, workload driver and rendering",
     "rss_limit": "Summed process RSS can count shared pages more than once"
+  },
+  "retained_history_route_comparison": {
+    "date": "2026-12-02",
+    "baseline_app_commit": "72f7cabb4ed9596a2658715e679665dec251220d",
+    "candidate_source_commit": "a63cf2db2aa672477a520fea842c962f45df12bc",
+    "native_soak_source_commit": "1c94ed47231d5b457bf982056396141e9c79c604",
+    "platform": "Intel macOS 26.6.2 (25G83)",
+    "method": "Dashboard-only loopback requests to private SQLite copies of the same retained history, with two 60-request trials per route and profile in forward and reverse order. The reduced copy kept the latest 250 observations per source. CPU was measured at the TCP listener process. Both copies returned identical latest 250 IDs and digests for each source.",
+    "snapshot_rows_by_source": {
+      "retained": {
+        "local": 8283,
+        "sensor": 707
+      },
+      "recent": {
+        "local": 250,
+        "sensor": 250
+      }
+    },
+    "mean_server_cpu_ms_per_request": {
+      "retained_baseline": {
+        "diagnostics": 33.333,
+        "local_findings": 244.75
+      },
+      "recent_baseline": {
+        "diagnostics": 17.167,
+        "local_findings": 43.584
+      },
+      "retained_candidate": {
+        "diagnostics": 16.25,
+        "local_findings": 248.334
+      }
+    },
+    "http_p95_ms": {
+      "retained_baseline": {
+        "diagnostics": [
+          54.389,
+          39.96
+        ],
+        "local_findings": [
+          285.93,
+          291.377
+        ]
+      },
+      "recent_baseline": {
+        "diagnostics": [
+          19.044,
+          29.927
+        ],
+        "local_findings": [
+          49.774,
+          52.106
+        ]
+      },
+      "retained_candidate": {
+        "diagnostics": [
+          18.765,
+          22.094
+        ],
+        "local_findings": [
+          309.941,
+          267.094
+        ]
+      }
+    },
+    "local_findings_response_evidence": {
+      "retained": {
+        "rows": 250,
+        "evidence_characters": 1463637
+      },
+      "recent": {
+        "rows": 41,
+        "evidence_characters": 240144
+      }
+    },
+    "sql_comparison": {
+      "method": "500 executions per query with a fixed timestamp on a separate earlier retained copy. Exact SQL output equality checked.",
+      "snapshot_rows_by_source": {
+        "local": 8103,
+        "sensor": 692
+      },
+      "baseline": {
+        "plan": [
+          "SEARCH observations USING INDEX observation_source_sequence (source=?)",
+          "USE TEMP B-TREE FOR GROUP BY"
+        ],
+        "mean_sql_cpu_ms": 8.4811
+      },
+      "candidate": {
+        "plan": [
+          "SEARCH observations USING INDEX retention_clock (ingested>? AND ingested<?)",
+          "USE TEMP B-TREE FOR GROUP BY"
+        ],
+        "mean_sql_cpu_ms": 0.3007
+      }
+    }
   }
 }
