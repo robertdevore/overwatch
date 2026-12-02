@@ -93,5 +93,26 @@
       "The installed Intel WebKit smoke passed with live streaming required and a configured request limit of nine. Installation, upgrade, synthetic replay, fresh state and private service cleanup passed.",
       "The extracted CLI passed configuration validation, invalid-value redaction, authenticated writes after paged event reads, stream admission, commit delivery and cursor resumption."
     ]
+  },
+  "native_key_candidate": {
+    "application_commit": "2c26121aa1ea9a3cd3d8df52f996e80d0ac249af",
+    "archive": {
+      "name": "Overwatch-macos-x86_64-2c26121.zip",
+      "bytes": 24302299,
+      "sha256": "07573916cecc7530ab866ce5b75c80400007eebaa79a4c590b0a7fcd5d32f271",
+      "zip_integrity_verified": true,
+      "storage": "Local RAM-backed staging"
+    },
+    "bundle_signature": "Ad hoc signature passed deep, strict verification",
+    "verified": [
+      "Packaged CLI generated a dashboard key through Kujo and served authenticated HTTP",
+      "Packaged CLI streamed authenticated checkpoints, enforced capacity and resumed by cursor",
+      "Embedded WebKit rendered the authenticated synthetic replay and empty workstation",
+      "Desktop shutdown removed private session state and the supervised listener"
+    ],
+    "pending": [
+      "Visible WebKit persistent stream check for this build. The locked desktop prevented it from finishing.",
+      "Fresh installer and upgrade exercise for this same archive"
+    ]
   }
 }
