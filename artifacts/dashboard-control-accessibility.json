@@ -105,5 +105,21 @@
       ]
     },
     "manual_screen_reader": "open"
+  },
+  "wifi_signal_semantics": {
+    "application_commit": "508f5a352c3381eb7d6992d830f7b94c00cc83cb",
+    "platform": "Intel macOS 26.6.2",
+    "chromium": "158.0.8127.38 headless",
+    "fixture": "python3 tests/check.py with OVERWATCH_BROWSER",
+    "scope": "Authenticated synthetic Wi-Fi observations inspected through Chromium's accessibility tree",
+    "verified": [
+      "Named signal gauge with the measured dBm value",
+      "Accessible description identifies source, quality, recorded time, signal arc meaning and clipped bounds",
+      "Named link observations table and explicit column headers",
+      "Distinct evidence action names for adjacent observations"
+    ],
+    "full_workstation_flow_elapsed_seconds": 118.674,
+    "qualification_log_sha256": "4ac2dd769826f913cb0414b9454bacc18d5bdbb69771ffc3a337f446e593edd5",
+    "manual_screen_reader_check": "open"
   }
 }
