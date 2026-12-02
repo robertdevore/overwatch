@@ -23,7 +23,7 @@ from src.workstation_health import module_list
 from src.service import configure_module, configure_module_intelligence, register_asset, observation_page, serialized_finding_page, history_filter, rollup_span, archived_measurements, configure_module_identity_policy
 from src.reviews import add_review, review_entries
 from src.replay import replay_finding, replay_finding_with_samples
-from src.timeline import timeline
+from src.timeline import serialized_timeline
 from src.sensors import list_sensors
 from src.reporting import report_catalog, generate_report, generate_evidence_report
 from src.report_formats import report_format, render_report, report_bundle_too_large
@@ -138,6 +138,15 @@ func deliver(rows) {
         return respond(503, {"error":"Storage unavailable"})
     }
     return respond(200, rows)
+}
+
+func deliver_json_page(rows) {
+    if failed(rows) || len(rows)!=1 {
+        return respond(503,{"error":"Storage unavailable"})
+    }
+    headers := safety_headers()
+    headers["Content-Type"] = "application/json"
+    return set_headers(http_response(200,rows[0]["payload"]),headers)
 }
 
 func static_file(req, path, content_type) {
@@ -857,13 +866,7 @@ server := server.route("GET", "/api/v1/findings", func(req) {
     if len(filter)==0 || failed(id) || (has_key(req["query"],"id") && id<1) || !contains(["0","1"],summary) {
         return respond(400, {"error":"Invalid findings query"})
     }
-    rows := serialized_finding_page(db,source_for(req),filter,id,summary=="1")
-    if failed(rows) || len(rows)!=1 {
-        return respond(503,{"error":"Storage unavailable"})
-    }
-    headers := safety_headers()
-    headers["Content-Type"] = "application/json"
-    return set_headers(http_response(200,rows[0]["payload"]),headers)
+    return deliver_json_page(serialized_finding_page(db,source_for(req),filter,id,summary=="1"))
 })
 server := server.route("GET", "/api/v1/timeline", func(req) {
     if !authorized(req) {
@@ -873,7 +876,7 @@ server := server.route("GET", "/api/v1/timeline", func(req) {
     if len(filter) == 0 {
         return respond(400, {"error":"Invalid timeline query"})
     }
-    return deliver(timeline(db,source_for(req),filter["module"],filter["since"],filter["until"]))
+    return deliver_json_page(serialized_timeline(db,source_for(req),filter["module"],filter["since"],filter["until"]))
 })
 server := server.route("GET", "/api/v1/finding-reviews", func(req) {
     if !authorized(req) {
