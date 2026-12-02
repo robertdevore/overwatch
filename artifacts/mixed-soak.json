@@ -398,5 +398,169 @@
     "browser_integration_seconds": 235.398,
     "browser_integration_status": "passed",
     "method": "One SQLite backup and one Kujo dashboard. Authenticated requests with fixed cutoff, 60 per batch, full-summary-detail and reverse order. P95 includes transfer and JSON decoding. Run did not supervise a separate collector, sensor, or workflow."
+  },
+  "retained_concurrent_refresh": {
+    "schema": "overwatch.retained-refresh/v1",
+    "retained_observations_by_source": {
+      "local": 9455,
+      "sensor": 809
+    },
+    "synthetic_observations_written": 59,
+    "retained_findings_per_refresh": 250,
+    "refresh_rate_seconds": 1.0,
+    "routes": {
+      "full": {
+        "observations": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 87.904,
+            "p95_ms": 104.794,
+            "max_ms": 158.073
+          },
+          "failures": {}
+        },
+        "findings": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 163.377,
+            "p95_ms": 180.306,
+            "max_ms": 190.801
+          },
+          "failures": {}
+        },
+        "modules": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 23.575,
+            "p95_ms": 29.043,
+            "max_ms": 31.328
+          },
+          "failures": {}
+        },
+        "assets": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 25.553,
+            "p95_ms": 31.733,
+            "max_ms": 35.214
+          },
+          "failures": {}
+        },
+        "alerts": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 23.165,
+            "p95_ms": 30.598,
+            "max_ms": 31.882
+          },
+          "failures": {}
+        },
+        "timeline": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 83.057,
+            "p95_ms": 149.617,
+            "max_ms": 153.119
+          },
+          "failures": {}
+        },
+        "refresh": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 164.155,
+            "p95_ms": 180.943,
+            "max_ms": 192.122
+          },
+          "failures": {}
+        }
+      },
+      "summary": {
+        "observations": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 93.881,
+            "p95_ms": 143.826,
+            "max_ms": 187.906
+          },
+          "failures": {}
+        },
+        "findings": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 132.04,
+            "p95_ms": 162.325,
+            "max_ms": 163.801
+          },
+          "failures": {}
+        },
+        "modules": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 22.585,
+            "p95_ms": 32.137,
+            "max_ms": 53.068
+          },
+          "failures": {}
+        },
+        "assets": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 25.729,
+            "p95_ms": 39.727,
+            "max_ms": 51.111
+          },
+          "failures": {}
+        },
+        "alerts": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 23.784,
+            "p95_ms": 34.654,
+            "max_ms": 41.919
+          },
+          "failures": {}
+        },
+        "timeline": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 80.794,
+            "p95_ms": 114.75,
+            "max_ms": 127.013
+          },
+          "failures": {}
+        },
+        "refresh": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 134.669,
+            "p95_ms": 163.1,
+            "max_ms": 188.358
+          },
+          "failures": {}
+        }
+      }
+    },
+    "date": "2026-12-02",
+    "platform": "Intel macOS 26.6.2 (25G83)",
+    "source_commit": "be7a4095facd75b8ed6cce4d86a4d3706cd909be",
+    "harness_source_commit": "6faa51dde2f3053b6948c80f38290802c2d741c3",
+    "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "native_snapshot_source_commit": "1c94ed47231d5b457bf982056396141e9c79c604",
+    "observations_verified": 10323,
+    "method": "One read-only snapshot copied to isolated SQLite state, 30 alternating refresh cycles per format, six concurrent authenticated requests per cycle, real Kujo ingest of synthetic observations once per second, aggregate per-route and whole-refresh percentiles."
   }
 }
