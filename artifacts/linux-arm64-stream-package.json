@@ -291,7 +291,7 @@
       }
     ]
   },
-  "current_debian_arm64": {
+  "debian_arm64_33c643c": {
     "date_utc": "2026-12-02",
     "application_commit": "33c643c9e72f4e01d18e8b2c78c6f4d9a9849586",
     "platform": "Debian GNU/Linux 12 ARM64",
@@ -325,6 +325,65 @@
     "unverified_for_this_archive": [
       "Installed upgrade and rollback",
       "Physical ARM64 hardware",
+      "Separate physical sensor hosts",
+      "Installed WebKitGTK readiness within the original 30-second view deadline"
+    ],
+    "installed_desktop_failure": {
+      "cold_and_warm": "service proof succeeded; embedded view exceeded its 30-second deadline",
+      "diagnostic_with_120_second_phase_deadlines": "persistent WebKitGTK delivery passed in 59.075 seconds including shutdown",
+      "qualification_sha256": {
+        "gtk.log": "d17321edacf8a90019c0bc50cb78a7198887e02c2e89d7ae1cba121edf676c9f",
+        "gtk-warm.log": "f05e4b6cd298a142ea679c805108cc864d869358d32688302198403d6352b848",
+        "gtk-diagnostic.log": "d3919c3e6fdd645eeb742f7422cdc41af1898eae804907bb4ff81efe90a51096"
+      }
+    }
+  },
+  "current_debian_arm64": {
+    "date_utc": "2026-12-02",
+    "application_commit": "d5b76e4b1690f5624f5f5a2efc7ad38c8a0e9643",
+    "platform": "Debian GNU/Linux 12 ARM64",
+    "environment": "Private Debian ARM64 full-system QEMU guest with a RAM-backed overlay",
+    "guest_image": {
+      "url": "https://cloud.debian.org/images/cloud/bookworm/latest/debian-12-genericcloud-arm64.qcow2",
+      "sha512": "6cc556b7227ef0b5f4025aef39789030d252ea919ff33e9187d6e3bb085f051a3c8fcef929bf80b8f8f8fdfe885d7c998d95326ab033e08d33e3213107c7be47",
+      "checksum_verified": true
+    },
+    "archive": {
+      "file": "Overwatch-linux-arm64-stream-d5b76e4.tar.gz",
+      "bytes": 10803346,
+      "sha256": "e4ee3752c98bcb785dc3f28aeed158f20b8f6afd592016882343fa281c8cf358"
+    },
+    "bundled_runtime_sha256": "4b0b10d094415248c1529e18be9396ab1b943e21f0c42f35b924dbef140091d3",
+    "webkitgtk_packages": {
+      "gir1.2-gtk-3.0:arm64": "3.24.38-2~deb12u3",
+      "gir1.2-webkit2-4.1:arm64": "2.50.6-1~deb12u2",
+      "xvfb": "2:21.1.7-3+deb12u13"
+    },
+    "service_startup_deadline_seconds": 30,
+    "embedded_view_deadline_seconds": 60,
+    "desktop_smoke_wall_time_seconds": 66.513,
+    "checks": {
+      "native_elf64_adapter": "passed",
+      "extracted_manifest": "passed",
+      "private_per_user_install": "passed",
+      "native_adapter_ready": "passed",
+      "empty_sender_outbox_status": "passed",
+      "synthetic_replay_verified_observations": 36,
+      "authenticated_persistent_live_change": "passed",
+      "installed_desktop_upgrade_and_rollback": "passed",
+      "installed_webkitgtk_authentication_focus_and_replay": "passed",
+      "installed_webkitgtk_persistent_stream": "passed",
+      "private_listener_key_and_collector_cleanup": "passed",
+      "desktop_menu_registration_and_removal": "passed"
+    },
+    "qualification_sha256": {
+      "build.log": "fd85e2a41626a84ba685f73f569c7c8be6c04a8d019864b4d3bcbc32afb678aa",
+      "gtk.log": "8ba8f9dbaa781864797360c25927d2d58ab5797a55aeffab896fe481a346d93b",
+      "headless.log": "b444430f3de0503f262ab33ed95514ee4148391d25da169510b8a9a06c4f4b33",
+      "check-headless.py": "8d5bbbc732666efcdc26c2e000c55e2d0558d1d7a12bb583df949222118635c5"
+    },
+    "unverified_for_this_archive": [
+      "Physical ARM64 hardware and desktop permissions",
       "Separate physical sensor hosts"
     ]
   }
