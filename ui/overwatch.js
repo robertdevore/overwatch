@@ -7,6 +7,7 @@ const names = { wifi: "Wi-Fi", bluetooth: "Bluetooth", network: "Network", radio
 let key = "";
 let rows = [];
 let activeRefresh;
+let activeSensorRefresh;
 let refreshRequested = false;
 let generation = 0;
 let initialView = true;
@@ -194,6 +195,39 @@ function renderSensors(sensors) {
   }
   for (const row of existing.values()) row.remove();
   container.querySelector(":scope > .note")?.remove();
+}
+
+async function refreshSensors(visible) {
+  const panel = byId("sensor-panel");
+  const list = byId("sensor-list");
+  const status = byId("sensor-list-status");
+  panel.hidden = !visible;
+  if (!visible) {
+    if (list.firstChild) list.replaceChildren();
+    status.hidden = true;
+    status.textContent = "";
+    return;
+  }
+  if (activeSensorRefresh) return;
+  const controller = new AbortController();
+  activeSensorRefresh = controller;
+  if (!list.firstChild) {
+    status.textContent = "Loading enrolled sensors…";
+    status.hidden = false;
+  }
+  try {
+    const sensors = await api("sensors", undefined, controller.signal);
+    if (controller.signal.aborted) return;
+    renderSensors(sensors);
+    status.hidden = true;
+    status.textContent = "";
+  } catch {
+    if (controller.signal.aborted) return;
+    status.textContent = list.firstChild ? "Unable to refresh enrolled sensors." : "Enrolled sensors unavailable.";
+    status.hidden = false;
+  } finally {
+    if (activeSensorRefresh === controller) activeSensorRefresh = undefined;
+  }
 }
 
 function sensorDetails(id) {
@@ -1960,14 +1994,16 @@ async function refresh() {
   try {
     const params = query();
     const module = byId("module").value;
-    const [readings, findings, modules, assets, alerts, events, sensors, alertEvents] = await Promise.all([
+    const source = params.get("source");
+    const historical = params.has("until");
+    refreshSensors(source === "sensor" && !historical);
+    const [readings, findings, modules, assets, alerts, events, alertEvents] = await Promise.all([
       read("observations?" + params + "&module=" + module),
       read("findings?" + params + "&module=" + module),
       read("modules"),
       params.get("source") === "local" ? read("assets?" + params) : [],
       params.has("until") ? [] : read("alerts?" + params),
       read("timeline?" + params + "&module=" + module),
-      params.get("source") === "sensor" && !params.has("until") ? read("sensors") : [],
       byId("alert-history").open ? read("alert-history?" + params) : [],
     ]);
     if (generation !== requestGeneration) return;
@@ -1977,15 +2013,11 @@ async function refresh() {
     bluetoothHealth = modules.find(module => module.id === "bluetooth");
     bluetoothPanel.load(params, bluetoothHealth, readings);
     wifiPanel.load(rows, params);
-    const historical = params.has("until");
     for (const id of ["alert-summary","alert-panel","module-panel"]) byId(id).hidden = historical;
     webhookPanel.hidden = !currentWebhookView();
-    const source = params.get("source");
     retentionPanel.hidden = observationPanel.hidden = historical || source !== "local";
     byId("asset-panel").hidden = source !== "local";
     byId("asset-register").hidden = historical;
-    byId("sensor-panel").hidden = source !== "sensor" || historical;
-    renderSensors(sensors);
     if (source === "synthetic" && module === "radio") {
       const scenario = radioScenario || await read("radio/replay");
       if (generation !== requestGeneration) return;
@@ -2102,6 +2134,8 @@ async function refresh() {
 function invalidateView() {
   generation++;
   activeRefresh?.abort();
+  activeSensorRefresh?.abort();
+  activeSensorRefresh = undefined;
 }
 
 byId("unlock").addEventListener("submit", event => {
@@ -2127,6 +2161,7 @@ byId("lock").addEventListener("click", () => {
   byId("operational-diagnostics").open = false;
   eventFeed.stop();
   invalidateView();
+  refreshSensors(false);
   rows = [];
   wifiPanel.clear();
   byId("wifi-tools").open = false;
@@ -2179,7 +2214,7 @@ byId("lock").addEventListener("click", () => {
   byId("evidence-body").replaceChildren();
   byId("evidence-asset").replaceChildren();
   byId("evidence-asset").hidden = true;
-  for (const id of ["assets", "observations", "findings", "series", "modules", "alerts", "timeline", "sensor-list"]) byId(id).replaceChildren();
+  for (const id of ["assets", "observations", "findings", "series", "modules", "alerts", "timeline"]) byId(id).replaceChildren();
   historyChart.clear();
   showError();
   byId("key").focus();

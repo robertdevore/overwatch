@@ -217,6 +217,28 @@ dashboard: try {
     console.log("Chromium kept the module setting disabled until the save completed");
     break dashboard;
   }
+  if (dashboardMode === "sensor-list-isolation") {
+    await evaluate(`{
+      const fetchOriginal = window.fetch;
+      window.fetch = (input, options) => {
+        const url = new URL(input, location.href);
+        if (url.pathname === "/api/v1/findings" && url.searchParams.get("source") === "sensor") {
+          return Promise.resolve(new Response(JSON.stringify({ error: "Fixture findings unavailable" }), { status: 503 }));
+        }
+        return fetchOriginal(input, options);
+      };
+      const source = document.getElementById("source");
+      source.value = "sensor";
+      source.dispatchEvent(new Event("change"));
+    }`);
+    await until(() => evaluate('document.getElementById("error").textContent === "Fixture findings unavailable"'));
+    await until(() => evaluate('!document.getElementById("sensor-panel").hidden && document.getElementById("sensor-list").textContent.includes("Fixture sensor")'));
+    await evaluate('const source = document.getElementById("source"); source.value = "local"; source.dispatchEvent(new Event("change"));');
+    await until(() => evaluate('document.getElementById("sensor-panel").hidden && !document.getElementById("sensor-list").textContent.includes("Fixture sensor")'));
+    assert.deepEqual(faults, []);
+    console.log("Chromium kept the enrolled sensor list available during a failed history request");
+    break dashboard;
+  }
   if (dashboardMode === "sensor-refresh") {
     await evaluate('const source = document.getElementById("source"); source.value = "sensor"; source.dispatchEvent(new Event("change"))');
     await until(() => evaluate('!!document.querySelector("#sensor-list [data-sensor-id=fixture-sensor] summary")'));
