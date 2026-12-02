@@ -4,7 +4,10 @@
   "runtime_commit": "dae46676d72b9c4e5e3e6568ba25b1d6e350f9c2",
   "runtime_binary_sha256": "4005ed11509e4cebab4aa4f2d51ebce50fd1a62067ec78c10f3f877428f10275",
   "qualification_host": "Intel macOS",
-  "source_runtime_features": ["runtime-network", "runtime-db"],
+  "source_runtime_features": [
+    "runtime-network",
+    "runtime-db"
+  ],
   "transport": {
     "path": "/api/v1/events/stream",
     "schema": "overwatch.events/v1",
@@ -49,5 +52,127 @@
       "The dashboard refreshed its module data using the original open response",
       "No browser faults were reported"
     ]
+  },
+  "pinned_runtime_retest": {
+    "date_utc": "2026-12-02",
+    "application_commit": "2d69282977891046c2c000c309894f859548af11",
+    "runtime_commit": "d10dcac0a6d54dbef78c562fd548fe9d13ed639d",
+    "runtime_binary_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "qualification_host": "Intel macOS",
+    "strict_event_feed": "passed",
+    "verified": [
+      "authenticated event feed",
+      "reserved capacity for an ordinary request",
+      "disconnect and cursor resumption"
+    ],
+    "local_preview_diagnostic": {
+      "initial_sequential_minimal_loopback_gets": {
+        "preview_runtime": {
+          "running": true,
+          "checks": [
+            {
+              "code": "000",
+              "elapsed_s": 10.3,
+              "curl_exit": 28
+            },
+            {
+              "code": "000",
+              "elapsed_s": 9.02,
+              "curl_exit": 28
+            },
+            {
+              "code": "200",
+              "elapsed_s": 5.69,
+              "curl_exit": 0
+            }
+          ]
+        },
+        "installed_runtime": {
+          "running": true,
+          "checks": [
+            {
+              "code": "200",
+              "elapsed_s": 3.52,
+              "curl_exit": 0
+            },
+            {
+              "code": "200",
+              "elapsed_s": 0.59,
+              "curl_exit": 0
+            },
+            {
+              "code": "200",
+              "elapsed_s": 1.39,
+              "curl_exit": 0
+            }
+          ]
+        },
+        "preview": {
+          "code": "000",
+          "elapsed_s": 8.35,
+          "curl_exit": 28
+        }
+      },
+      "interleaved_minimal_loopback_gets": [
+        {
+          "label": "stream",
+          "code": "200",
+          "elapsed_s": 0.17,
+          "curl_exit": 0
+        },
+        {
+          "label": "stable",
+          "code": "200",
+          "elapsed_s": 0.08,
+          "curl_exit": 0
+        },
+        {
+          "label": "stable",
+          "code": "200",
+          "elapsed_s": 0.07,
+          "curl_exit": 0
+        },
+        {
+          "label": "stream",
+          "code": "200",
+          "elapsed_s": 0.07,
+          "curl_exit": 0
+        },
+        {
+          "label": "stream",
+          "code": "200",
+          "elapsed_s": 0.19,
+          "curl_exit": 0
+        },
+        {
+          "label": "stable",
+          "code": "200",
+          "elapsed_s": 0.06,
+          "curl_exit": 0
+        },
+        {
+          "label": "stable",
+          "code": "200",
+          "elapsed_s": 0.07,
+          "curl_exit": 0
+        },
+        {
+          "label": "stream",
+          "code": "200",
+          "elapsed_s": 0.07,
+          "curl_exit": 0
+        },
+        {
+          "label": "preview",
+          "code": "200",
+          "elapsed_s": 0.11,
+          "curl_exit": 0
+        }
+      ],
+      "installed_runtime_fallback_event_feed": "passed",
+      "installed_runtime_advertised_persistent_stream": false,
+      "preview_runtime_changed": false,
+      "interpretation": "Both runtimes passed all four interleaved requests. The earlier comparative timeouts were not stable across runs."
+    }
   }
 }
