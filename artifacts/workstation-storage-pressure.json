@@ -31,6 +31,26 @@
     "sqlite_integrity_check": "ok",
     "process_exit_code": 0
   },
+  "intel_macos_sustained_pressure": {
+    "date": "2026-12-02",
+    "source_commit": "92347ca135935151e3565f67c6c7ee1e76e9d13c",
+    "fixture_commit": "8f797fb9467894e121065cbded84ed7159efa7eb",
+    "platform": "Intel macOS 26.6.2 (25G83)",
+    "state_volume": "Dedicated 16 MiB HFS+ RAM disk",
+    "requested_pressure_seconds": 300,
+    "pressure_seconds": 300.32,
+    "authenticated_probe_pairs": 558,
+    "free_bytes_at_enospc": 0,
+    "resumed_same_workstation": true,
+    "first_local_sequence": 37,
+    "recovered_local_sequence": 38,
+    "verified_observations": 38,
+    "completed_workflows": 1,
+    "sqlite_integrity_check": "ok",
+    "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "adapter_sha256": "c43258fd1ee03c7295f91ab79ec4ea022903b72188974a9322e322d64e3c7177",
+    "process_exit_code": 0
+  },
   "runtime_probe": {
     "commit_at_capacity": "database or disk is full",
     "rollback_after_space_returned": "cannot rollback - no transaction is active",
