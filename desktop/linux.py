@@ -42,6 +42,14 @@ def verify_service(port, key):
         connection.close()
 
 
+def wait_for_verified_service(port, key, deadline, backend):
+    while time.monotonic() < deadline and backend.poll() is None:
+        if verify_service(port, key):
+            return time.monotonic() < deadline and backend.poll() is None
+        time.sleep(0.15)
+    return False
+
+
 def run(launcher, smoke, Gtk, GLib, WebKit):
     port = private_port()
     origin = f"http://127.0.0.1:{port}/"
@@ -188,7 +196,7 @@ def run(launcher, smoke, Gtk, GLib, WebKit):
         checking = True
 
         def confirm():
-            if verify_service(port, key):
+            if wait_for_verified_service(port, key, view_deadline, backend):
                 GLib.idle_add(inject, view)
             else:
                 GLib.idle_add(fail, "Could not verify the loaded dashboard.")
@@ -227,11 +235,8 @@ def run(launcher, smoke, Gtk, GLib, WebKit):
         return False
 
     def wait_for_service():
-        while time.monotonic() < service_deadline and backend.poll() is None:
-            if verify_service(port, key):
-                GLib.idle_add(open_view)
-                return
-            time.sleep(0.15)
+        if wait_for_verified_service(port, key, service_deadline, backend):
+            GLib.idle_add(open_view)
 
     def close():
         window.destroy()
