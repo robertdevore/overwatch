@@ -22,7 +22,7 @@ Use `local` for retained workstation data and `synthetic` for fixtures. CLI and 
 | Registered Equipment Availability Report | 7 days | Authorized equipment registry and explicit availability gaps |
 | Radio Activity Assessment | 1 day | RF measurement summaries for the selected source |
 | Infrastructure Change Report | 7 days | Retained workstation configuration and equipment registration events |
-| Sensor Health Report | 1 day | Retained workstation adapter outcome transitions |
+| Sensor Health Report | 1 day | Local adapter outcomes or the enrolled sensor roster, enrollment history and evidence-linked contact transitions |
 | Significant Event Report | 7 days | Timeline excerpt and evidence-linked findings |
 | Baseline Comparison Report | 7 days | Current and preceding window summaries plus active and previous policies for up to twelve retained series |
 | Evidence Review | 7 days | Findings, verified reproduction inputs, observation digests and timeline excerpt |
@@ -30,7 +30,9 @@ Use `local` for retained workstation data and `synthetic` for fixtures. CLI and 
 
 Measurements are grouped by module, metric and unit. Each preceding window has the same duration where the requested dates permit it. Comparisons group the retained readings for each metric, so results may combine different subjects. A channel is categorical and has no mean. Finding reports reproduce a bounded subset of analytical conclusions, include relevant evidence digests and omit findings dismissed or marked false positive at the cutoff.
 
-Reports use deterministic data and templates. Synthetic reports omit workstation-only service state and asset records. A registry entry does not establish equipment availability. Receiver-backed radio measurements and remote sensor data remain unqualified. Empty sections are valid coverage gaps. Report generators do not use an AI provider.
+Reports use deterministic data and templates. Synthetic reports omit workstation-only service state and asset records. A registry entry does not establish equipment availability. Receiver-backed radio measurements and physical multi-host sensor deployments still need qualification. Empty sections are valid coverage gaps. Report generators do not use an AI provider.
+
+For the **Enrolled sensors** source, the Sensor Health Report shows the roster as of the selected cutoff and up to 20 retained enrollment, revocation, credential-rotation and receiver contact events in the interval. Contact events link to their original observation digests. If a later contact superseded the receiver snapshot, the report marks the earlier status unknown and leaves the earlier counters and last-contact fields blank.
 
 JSON preserves the full typed report. CSV is a section/record/field/value export and escapes spreadsheet formulas in text. Markdown and standalone HTML are rendered locally. Print the HTML from a browser to create a PDF. The evidence bundle contains the exact report JSON and its SHA-256 digest. Verifying a bundle checks the bytes and envelope schema. It supplies neither a signature nor copies of the underlying observations. A report can contain private infrastructure labels and evidence references. Review it before sharing.
 

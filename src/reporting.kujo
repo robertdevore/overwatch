@@ -6,7 +6,7 @@ from src.store import failed
 from src.service import finding_page, history_filter
 from src.timeline import timeline
 from src.replay import replay_finding
-from src.sensors import list_sensors
+from src.sensors import sensor_report_roster
 from src.baselines import baseline_report
 
 export func report_catalog() {
@@ -106,6 +106,16 @@ func finding_summary(db, spec, source, since, until) {
     return {"records":output,"reproduced":checked}
 }
 
+func sensor_health_events(db, since, until) {
+    sql := "SELECT ts,kind,event_id,module,subject,detail,digest FROM (" +
+        "SELECT ts,'operational' AS kind,id AS event_id,'' AS module,subject,action AS detail,NULL AS digest FROM audit " +
+        "WHERE ts>=? AND ts<? AND action IN ('sensor-enrolled','sensor-credential-rotated','sensor-revoked') UNION ALL " +
+        "SELECT MAX(ts,CAST(ingested AS INTEGER)),'observation',seq,module,subject,CASE WHEN value=0 THEN 'contact-restored' ELSE 'contact-overdue' END,digest " +
+        "FROM observations WHERE source='sensor' AND module='network' AND metric='sensor_contact_age' AND sensor=subject " +
+        "AND MAX(ts,ingested)>=? AND ts<? AND ingested<?) ORDER BY ts DESC,kind,event_id DESC LIMIT 20"
+    return db_query(db,sql,[since,until,since,until,until])
+}
+
 func report_snapshot(db, spec, source, since, until) {
     mode := spec["collection"]
     width := until-since
@@ -133,8 +143,9 @@ func report_snapshot(db, spec, source, since, until) {
         events = db_query(db,"SELECT ts,'operational' AS kind,subject,action AS detail FROM audit WHERE ts>=? AND ts<? AND (action LIKE 'module-health:%' OR (? AND (action LIKE 'module:%' OR action LIKE 'alert-policy:%' OR action='asset-authorized'))) ORDER BY ts DESC,id DESC LIMIT 20",[since,until,mode=="infrastructure"])
     }
     if source == "sensor" && mode == "health" {
-        engineering = list_sensors(db)
-        limitations = append(limitations,"Remote sensor registry status is current at generation time.")
+        engineering = sensor_report_roster(db,until-1)
+        events = sensor_health_events(db,since,until)
+        limitations = append(limitations,"Remote sensor status is evaluated at the period cutoff. When a later contact has overwritten the receiver snapshot, the earlier status and counters are unavailable. Retained contact transitions are listed with observation digests.")
     }
     if source == "sensor" {
         limitations = append(limitations,"Remote records come from explicitly enrolled sensors with per-sensor module scopes.")
@@ -193,9 +204,6 @@ func report_snapshot(db, spec, source, since, until) {
             break
         }
         if mode == "infrastructure" && event["kind"] != "operational" {
-            continue
-        }
-        if mode == "health" && (event["kind"] != "operational" || !starts_with(event["detail"],"module-health:")) {
             continue
         }
         event_rows = append(event_rows,event)

@@ -131,7 +131,8 @@ def main():
                 assert json.loads(run(central, APP, "observations", "network")) == []
                 assert len(json.loads(run(central, APP, "sensor-readings", "network"))) == 1
                 report = json.loads(run(central, APP, "brief", "sensor-health", "sensor", str(stamp-10), str(int(time.time())+1)))
-                assert report["operational_records"][0]["id"] == "lab-one"
+                sensor_report = next(row for row in report["operational_records"] if row["id"] == "lab-one")
+                assert sensor_report["status"] == "online" and sensor_report["queue_depth"] == 1 and "proof" not in sensor_report
                 with sqlite3.connect(Path(central["OVERWATCH_STATE"]) / "overwatch.sqlite") as database:
                     database.execute("UPDATE sensors SET last_seen=? WHERE id='lab-one'", (stamp-120,))
                 run(central, APP, "collect", "once")
@@ -181,6 +182,24 @@ def main():
                 assert {event["detail"] for event in events if event["subject"] == "lab-one"} >= {
                     "sensor-enrolled", "sensor-credential-rotated", "sensor-revoked",
                 }
+                run(central, APP, "sensor-enroll", "later-node", "Later sensor", "north-lab", "network", credential)
+                report_since = min(event["ts"] for event in events if event["detail"] == "sensor-enrolled")
+                current = json.loads(run(central, APP, "brief", "sensor-health", "sensor",
+                                         str(report_since), str(int(time.time())+1)))
+                assert {row["detail"] for row in current["events"] if row["subject"] == "lab-one"} >= {
+                    "sensor-enrolled", "sensor-credential-rotated", "sensor-revoked", "contact-overdue", "contact-restored",
+                }
+                contacts = {row["digest"] for row in current["events"] if row["kind"] == "observation"}
+                assert contacts == {row["digest"] for row in retained if row["metric"] == "sensor_contact_age"}
+                current_status = {row["id"]: row["status"] for row in current["operational_records"]}
+                assert current_status["lab-one"] == "revoked" and current_status["later-node"] == "enrolled"
+                historical = json.loads(run(central, APP, "brief", "sensor-health", "sensor",
+                                            str(report_since), str(sensor["last_seen"]+1)))
+                past_sensor = next(row for row in historical["operational_records"] if row["id"] == "lab-one")
+                assert past_sensor["status"] == "unknown" and past_sensor["revoked_at"] is None
+                assert all(past_sensor[field] is None for field in ("last_seen", "last_sequence", "queue_depth", "good_rows"))
+                assert not any(row["id"] == "later-node" for row in historical["operational_records"])
+                assert all(row["ts"] <= sensor["last_seen"] and row["detail"] != "sensor-revoked" for row in historical["events"])
                 if os.environ.get("OVERWATCH_SENSOR_NATIVE") == "1":
                     wrong_pin = agent_args.copy()
                     wrong_pin[6] = "0" * 64

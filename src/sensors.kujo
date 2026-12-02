@@ -2,6 +2,8 @@ from src.store import failed
 from src.availability_probe import recover_sensor_contact
 from src.observations import valid_identifier, valid_record, store_measurement
 
+const sensor_stale_seconds = 180
+
 export func valid_modules(modules) {
     if type(modules)!="array" || len(modules)<1 || len(modules)>3 {
         return false
@@ -65,7 +67,7 @@ export func revoke_sensor(db,id) {
 }
 
 export func list_sensors(db) {
-    rows := db_query(db,"SELECT id,label,scope,modules,enrolled_at,revoked_at,last_seen,last_sequence,clock_offset,adapter,software,capabilities,queue_depth,good_rows,limited_rows,CASE WHEN revoked_at IS NOT NULL THEN 'revoked' WHEN last_seen IS NULL THEN 'enrolled' WHEN last_seen<? THEN 'offline' ELSE 'online' END AS status FROM sensors ORDER BY id",[to_int(now())-180])
+    rows := db_query(db,"SELECT id,label,scope,modules,enrolled_at,revoked_at,last_seen,last_sequence,clock_offset,adapter,software,capabilities,queue_depth,good_rows,limited_rows,CASE WHEN revoked_at IS NOT NULL THEN 'revoked' WHEN last_seen IS NULL THEN 'enrolled' WHEN last_seen<? THEN 'offline' ELSE 'online' END AS status FROM sensors ORDER BY id",[to_int(now())-sensor_stale_seconds])
     if failed(rows) {
         return rows
     }
@@ -78,6 +80,39 @@ export func list_sensors(db) {
         output = append(output,row)
     }
     return output
+}
+
+export func sensor_report_roster(db, cutoff) {
+    rows := list_sensors(db)
+    if failed(rows) {
+        return rows
+    }
+    roster := []
+    for row in rows {
+        if row["enrolled_at"] > cutoff {
+            continue
+        }
+        if type(row["revoked_at"]) != "null" && row["revoked_at"] > cutoff {
+            row["revoked_at"] = null
+        }
+        if type(row["last_seen"]) != "null" && row["last_seen"] > cutoff {
+            for field in ["last_seen","last_sequence","clock_offset","adapter","software","capabilities","queue_depth","good_rows","limited_rows"] {
+                row[field] = null
+            }
+            row["status"] = "unknown"
+        } else if type(row["last_seen"]) == "null" {
+            row["status"] = "enrolled"
+        } else if row["last_seen"] < cutoff-sensor_stale_seconds {
+            row["status"] = "offline"
+        } else {
+            row["status"] = "online"
+        }
+        if type(row["revoked_at"]) != "null" {
+            row["status"] = "revoked"
+        }
+        roster = append(roster,row)
+    }
+    return roster
 }
 
 export func sensor_diagnostics(db) {
