@@ -103,13 +103,15 @@ An Intel integration run reached the return from historical playback to Radio an
 
 One of three Chromium startup probes timed out before the first loopback connection completed. The browser also attempted external connections despite its background-networking setting. With external DNS resolution disabled for the browser test profile, all eight startup probes loaded the dashboard and attempted only loopback connections. The next full run reached a reload whose document returned HTTP 200 while eight script requests returned HTTP 503. The dashboard now serves its scripts through one same-origin request. A direct HTTP check verified source inclusion, content type, security headers and JavaScript syntax. On Intel macOS, the complete integration test at `1cf59fe` passed in 117.15 seconds, including Radio, PackWrite, layout restoration, mobile reflow and locking. The local run disabled Chromium crash reporting to accommodate limited disk space. [Phased workstation evidence](../artifacts/workstation-phased-eval.json)
 
+The macOS Chromium test now places its singleton socket on the same volume as the test profile. With only `TMPDIR` set, Chromium failed to create the socket directory on a nearly full host. Two probes using `MAC_CHROMIUM_TMPDIR` opened DevTools with the socket on the dedicated RAM volume. The full workstation Eval at `808ec76` passed all 13 checks in 302.25 seconds, including Chromium in 117.053 seconds. The separate manifest check verified all eight artifacts. [Chromium's macOS temporary directory implementation](https://chromium.googlesource.com/chromium/src/+/689912289c/base/files/file_util_mac.mm) · [Phased workstation evidence](../artifacts/workstation-phased-eval.json)
+
 | Area | Preview result | Outstanding production evidence |
 |---|---|---|
 | Core, storage and CLI | Local and synthetic suites pass | Extended retention, corruption, multi-day soak, resource and upgrade coverage |
 | Wireless collection | Associated link metrics and Bluetooth callback count measured | Environmental scans, AP history keyed by authorized identity, live per-device availability and RF receiver |
 | Network | Live interface health, scoped cache, read-only router snapshots and topology inspection | Live managed router qualification, stronger reachability and device availability |
 | Intelligence | Approved baselines, dependency-aware evidence, grouped alerts and competing hypotheses | Real-world detector and dependency correlation calibration |
-| Command center | Standalone Chromium integration and installed Intel WebKit pass | Repeat the full Eval gate, assistive-technology review and additional distribution targets |
+| Command center | Chromium passed in the full Intel workstation Eval, and installed Intel WebKit passed authenticated streaming | Assistive-technology review and additional distribution targets |
 | Advanced modules | Authenticated sensor intake, scheduled workflows, local AI and Citadel exchange | Multi-host qualification, external provider policy and broader workflow coverage |
 
 The current code is suitable for private workstation evaluation. The release candidate criteria in the original implementation directive remain open.

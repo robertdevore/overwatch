@@ -405,6 +405,31 @@
     "warning_codes": [],
     "restored_verified_observations": 76
   },
+  "macos_browser_socket_requalification": {
+    "date": "2026-12-02",
+    "source_commit": "808ec76053e82272af03974d90c3242f3bfe5c4f",
+    "eval_commit": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "adapter_sha256": "6af735dd249421045c27d3efed786845b05ab888c814781881dad2aa80aad768",
+    "startup_comparison": {
+      "tmpdir_only": "Chromium exited with status 21 and could not create its singleton socket directory",
+      "mac_chromium_tmpdir": "Two probes opened DevTools with the singleton socket on the test RAM volume"
+    },
+    "run_id": "eval-463f8f4c-2bd9-4d1d-b70c-60fba4120039",
+    "definition_sha256": "23cda4f4e4262f7b9e27d2fa1e8329e6fd86787676528f3b308517d7834a6c23",
+    "duration_ms": 302250,
+    "chromium_integration_seconds": 117.053,
+    "total": 13,
+    "passed": 13,
+    "failed": 0,
+    "gate": "pass",
+    "manifest": {
+      "algorithm": "sha256",
+      "sha256": "910403cb111ed5915b70089313f4a73ff81e9ba26417ef59a16881db76eb9325",
+      "verified_count": 8
+    },
+    "local_browser_flags": ["--disable-crash-reporter", "--disable-breakpad"]
+  },
   "chromium_loopback_qualification": {
     "date": "2026-12-02",
     "browser": "Chromium 158.0.8127.38 on Intel macOS",
