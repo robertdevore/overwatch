@@ -47,7 +47,7 @@ def main():
                 held_path = {"hold": "/api/routes/gateway/status", "hold-arp": "/api/diagnostics/interface/get_arp"}
                 if self.path == held_path.get(mode[0]):
                     request_in_flight.set()
-                    if not allow_reply.wait(timeout=3):
+                    if not allow_reply.wait(timeout=5) or mode[0] == "hold":
                         self.send_error(503)
                         return
                 if mode[0] == "redirect":
@@ -139,7 +139,7 @@ def main():
                                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
                 try:
                     assert request_in_flight.wait(timeout=3)
-                    run(env, APP, "router-enable", "interrupt", "off")
+                    run(env, "kujo", "run", "tests/fixtures/router_control.kujo", "--", "disable", "interrupt")
                 finally:
                     allow_reply.set()
                     stdout, stderr = process.communicate(timeout=8)
@@ -156,7 +156,7 @@ def main():
                                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
                 try:
                     assert request_in_flight.wait(timeout=3)
-                    run(env, APP, "router-neighbor-policy", "pause", "gateway-only")
+                    run(env, "kujo", "run", "tests/fixtures/router_control.kujo", "--", "policy", "pause")
                 finally:
                     allow_reply.set()
                     stdout, stderr = process.communicate(timeout=8)

@@ -1,0 +1,11 @@
+from src.routers import configure_router_neighbor_policy, router_enabled
+from src.store import connection, failed
+
+db := connection()
+assert(!failed(db),"open initialized router fixture state")
+command := args()
+if command[0]=="disable" {
+    assert(router_enabled(db,command[1],0)=="updated","disable fixture router")
+} else {
+    assert(configure_router_neighbor_policy(db,command[1],"gateway-only")=="updated","change fixture router policy")
+}

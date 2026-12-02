@@ -252,7 +252,13 @@ export func poll_router(db,id,ca,credentials) {
         }
     }
     if type(neighbors)!="array" {
-        db_execute(db,"UPDATE router_profiles SET status='poll-failed' WHERE id=? AND enabled=1 AND last_attempt=? AND revision=?",[id,stamp,profile["revision"]])
+        marked := db_query(db,"UPDATE router_profiles SET status='poll-failed' WHERE id=? AND enabled=1 AND last_attempt=? AND revision=? RETURNING id",[id,stamp,profile["revision"]])
+        if failed(marked) {
+            return {"error":"storage-error"}
+        }
+        if len(marked)!=1 {
+            return {"error":"router-poll-interrupted"}
+        }
         return {"error":"router-poll-failed"}
     }
     return persist_poll(db,profile,stamp,neighbors,gateways)
