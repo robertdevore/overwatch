@@ -348,5 +348,85 @@
     "invalid_duplicate_overflow_and_conversion_errors_matched": true,
     "comparison": "Three interleaved pairs through the general entry point and optimized POSIX launcher, with the same source and signed Intel runtime.",
     "includes": "A rejected 59-minute backup interval with a migrated database. Registration parity covers five local jobs and one synthetic report."
+  },
+  "module_settings_startup": {
+    "matching_cases": 20,
+    "general_cli_matching_cases": 2,
+    "matching_module_rows": true,
+    "timing": {
+      "module": {
+        "baseline": {
+          "samples_ms": [
+            1984.249,
+            1758.766,
+            3289.895,
+            2643.469,
+            2549.293
+          ],
+          "median_ms": 2549.293
+        },
+        "candidate": {
+          "samples_ms": [
+            632.42,
+            626.677,
+            611.757,
+            584.596,
+            548.302
+          ],
+          "median_ms": 611.757
+        }
+      },
+      "module-observations": {
+        "baseline": {
+          "samples_ms": [
+            2567.826,
+            1343.54,
+            2229.435,
+            2183.89,
+            2393.828
+          ],
+          "median_ms": 2229.435
+        },
+        "candidate": {
+          "samples_ms": [
+            670.796,
+            1034.04,
+            809.952,
+            821.824,
+            511.548
+          ],
+          "median_ms": 809.952
+        }
+      },
+      "module-retention": {
+        "baseline": {
+          "samples_ms": [
+            4137.714,
+            2806.401,
+            2718.7,
+            2625.789,
+            2361.496
+          ],
+          "median_ms": 2718.7
+        },
+        "candidate": {
+          "samples_ms": [
+            729.659,
+            575.128,
+            893.177,
+            1217.407,
+            793.378
+          ],
+          "median_ms": 793.378
+        }
+      }
+    },
+    "date": "2026-12-02",
+    "platform": "Intel macOS",
+    "baseline_source_commit": "7fd4d993da0bcc9e051b1c9a8938cde8cc6d58f7",
+    "candidate_source_commit": "704b8584717f26ec10ad39f6c6cc05d0fc34b7c9",
+    "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "method": "Five timed calls per build and command, alternating the order, private initialized databases with a deterministic native interface fixture. Wall time includes process startup.",
+    "isolated_poll_fixture": "passed"
   }
 }
