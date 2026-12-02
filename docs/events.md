@@ -25,3 +25,5 @@ If the stream fails or becomes unavailable, the dashboard resumes paging from it
 A Chromium probe of the visible synthetic view on Intel macOS recorded seven event-page requests. The observed intervals increased from 1.029 seconds to 5.014 seconds. The deterministic client test also covers backlog, error and stop behavior. [Dashboard event pacing receipt](../artifacts/dashboard-event-pacing.json)
 
 The source-built runtime passed local stream qualification on Intel macOS. The API test checks commit delivery and cursor resumption on a running service. The Chromium test checks that a committed change refreshes dashboard data on the existing response. Platform release packages require their own qualification. [Live event qualification receipt](../artifacts/live-local-events.json)
+
+A December 2 recheck on the Intel Mac repeated the authenticated Chromium mutation flow with the signed stream-capable runtime. The dashboard received the change and refreshed on the original open connection. This check used a private loopback service launched from source.

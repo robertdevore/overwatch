@@ -33,5 +33,21 @@
     "linux_x64_and_arm64": 46672068800,
     "windows_x64": 46672068697,
     "status": "GitHub blocked every job before execution due to account payments or spending limits."
+  },
+  "chromium_requalification": {
+    "date_utc": "2026-12-02",
+    "application_commit": "f24dfe07ea57762b7a7595625e133dcdba7f42fb",
+    "runtime_commit": "d10dcac0a6d54dbef78c562fd548fe9d13ed639d",
+    "runtime_binary_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "qualification_host": "Intel macOS 26.6.2",
+    "chromium": "158.0.8127.38",
+    "harness_sha256": "2c86bc52088b8a3ea4289f0f9e0bf360e5d5fc194bfe9adf29b95cd3e378bba5",
+    "entry_point": "tests/browser.mjs events",
+    "verdict": "pass",
+    "checks": [
+      "Authenticated event response delivered bytes before and after an authorized fixture mutation",
+      "The dashboard refreshed its module data using the original open response",
+      "No browser faults were reported"
+    ]
   }
 }
