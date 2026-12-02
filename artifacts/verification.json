@@ -192,5 +192,15 @@
       "An individual Citadel registration command exceeded the fixture's 30-second subprocess timeout."
     ],
     "followup": "Separate the full suite from ARM64 emulation before interpreting timeout and fixture results."
+  },
+  "router_interruption_fixture_followup": {
+    "date_utc": "2026-12-02",
+    "run_id": "eval-077b1f2c-f5c0-4082-86d1-64f7765dc916",
+    "verdict": "pass",
+    "checked": 1,
+    "duration_ms": 56994,
+    "verified_artifact_count": 8,
+    "fixture": "Prewarmed Kujo controls with a ready handshake, explicit isolated import root and TLS request signal.",
+    "suite_timeout_seconds": 120
   }
 }

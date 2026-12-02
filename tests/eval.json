@@ -29,7 +29,7 @@
     },
     {
       "name": "scoped read-only router TLS contract",
-      "timeout_seconds": 60,
+      "timeout_seconds": 120,
       "check": "command_succeeds",
       "params": {
         "command": "python3 tests/routers.py"

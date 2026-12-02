@@ -136,14 +136,20 @@ def main():
                 def interrupt_poll(router, held_mode, action):
                     ready = root / f"{router}.ready"
                     release = root / f"{router}.release"
-                    command = ["kujo", "run", "tests/fixtures/router_control.kujo", "--", action, router, ready, release]
-                    with subprocess.Popen(command, cwd=APP.parent, env=env, stdout=subprocess.PIPE,
+                    command = ["kujo", "run", "--isolated-imports", "tests/fixtures/router_control.kujo",
+                               "--", action, router, ready, release]
+                    control_env = dict(env, KUJO_MODULE_PATH=str(APP.parent))
+                    with subprocess.Popen(command, cwd=APP.parent, env=control_env, stdout=subprocess.PIPE,
                                           stderr=subprocess.PIPE, text=True) as control:
                         try:
                             deadline = time.monotonic() + 20
                             while not ready.exists() and control.poll() is None and time.monotonic() < deadline:
                                 time.sleep(0.025)
-                            assert ready.exists(), f"{action} controller did not become ready"
+                            if not ready.exists():
+                                if control.poll() is None:
+                                    control.kill()
+                                out, err = control.communicate()
+                                raise AssertionError(f"{action} controller did not become ready", out, err)
 
                             mode[0] = held_mode
                             request_in_flight.clear()

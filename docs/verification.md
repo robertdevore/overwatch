@@ -68,6 +68,8 @@ Five workstation checks that timed out in the December 2 serialized Eval all pas
 
 A full rerun with the new limits passed seven checks, timed out on four, and failed two fixtures while the host was also running the ARM64 GTK guest. The router fixture's three-second wait elapsed before it saw a request, and a Citadel fixture registration exceeded its 30-second command limit. All eight Eval artifacts verified after export. Full qualification remains inconclusive. [Rerun receipt](../artifacts/verification.json)
 
+The router fixture now starts its control process before the timed TLS request, with an explicit module root under isolated Eval. A focused rerun passed in 57 seconds and verified all eight artifacts. The case has a 120-second suite deadline. [Router fixture follow-up](../artifacts/verification.json)
+
 | Area | Preview result | Outstanding production evidence |
 |---|---|---|
 | Core, storage and CLI | Local and synthetic suites pass | Extended retention, corruption, multi-day soak, resource and upgrade coverage |
@@ -464,6 +466,8 @@ The Ubuntu 24.04.5 x86-64 runner built the native adapter and verified local int
 All 13 Intel macOS Eval checks passed, including Chromium. Intel desktop installation and WebKit passed in 34.11 seconds, and the local preview returned the macOS capability registry over authenticated HTTP. See the [Linux network and macOS regression receipt](../artifacts/linux-network.json).
 
 ## ARM64 platform qualification checkpoint
+
+The independent Debian ARM64 rerun verified package checksums, installed upgrade and rollback, authenticated replay and a persistent event, configuration validation, and GTK desktop menu registration and removal. The GTK smoke test stopped while initializing the synthetic demo after 90 seconds. The WebKitGTK event and shutdown checks are pending a warm retry using the installed dependencies. [Independent ARM64 receipt](../artifacts/linux-arm64-stream-package.json)
 
 The hosted macOS 15.8.2 ARM64 runner built and extracted the ad-hoc signed bundle, verified native app, adapter and runtime architectures, and passed installation, upgrade, network configuration and route reads, CLI evidence verification, WebKit and shutdown. Physical hardware permissions and Developer ID distribution remain open. [Apple Silicon qualification run](https://github.com/robertdevore/overwatch/actions/runs/46554424709)
 
