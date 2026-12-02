@@ -404,5 +404,54 @@
     "max_dashboard_ms": 10.463,
     "warning_codes": [],
     "restored_verified_observations": 76
+  },
+  "chromium_loopback_qualification": {
+    "date": "2026-12-02",
+    "browser": "Chromium 158.0.8127.38 on Intel macOS",
+    "capture_scope": "Public dashboard startup only, before browser authentication",
+    "baseline_commit": "53b371aad77c0e7c3fc46495e25aa3a834a2eef5",
+    "loopback_resolver_commit": "e36ad442cb35f7d73e25e6a5a65921df5abef32d",
+    "baseline": {
+      "passed": 2,
+      "total": 3,
+      "non_loopback_tcp_attempts_by_run": [
+        20,
+        37,
+        42
+      ],
+      "failed_run_loopback_socket_attempts": 2,
+      "failed_run_loopback_socket_attempts_ended": 0
+    },
+    "isolated": {
+      "passed": 8,
+      "total": 8,
+      "non_loopback_tcp_attempts_total": 0,
+      "loopback_routes_seen_per_run": 14,
+      "completed_loopback_socket_attempts_per_run": 6
+    },
+    "baseline_failed_phase": "Main document loopback TCP connect did not complete before Page.navigate timed out",
+    "loopback_full_run": {
+      "focused_radio_cancellation": "pass",
+      "focused_radio_overload": "pass",
+      "focused_packwrite": "pass",
+      "full_flow": "failed unlocking after reload with no dashboard API requests"
+    },
+    "reload_diagnostics_commit": "389d88baaeae4d2655e559528dd9e4635d8d1e55",
+    "reload_fixtures": {
+      "ordinary_saved_layout": "pass",
+      "injected_overwatch_script_503": "reported as a failed startup asset while document readyState was complete"
+    },
+    "reload_full_run": {
+      "focused_radio_cancellation_overload_and_packwrite": "pass",
+      "full_flow": "HTTP 200 document did not initialize because eight script requests received HTTP 503 during reload"
+    },
+    "bundled_dashboard": {
+      "application_commit": "d742db8",
+      "component_scripts": 12,
+      "served_javascript_bytes": 217669,
+      "http_response_and_javascript_syntax": "pass",
+      "installed_intel_webkit_stream": "pass",
+      "chromium_recheck": "Host disk exhaustion prevented Chromium startup"
+    }
   }
 }

@@ -101,6 +101,8 @@ The isolated rerun of the workstation case reached its 420-second deadline. Eval
 
 An Intel integration run reached the return from historical playback to Radio and reported HTTP 503 while parallel dashboard reads were active. A focused Chromium fixture reproduced the missing Radio panel by returning one HTTP 503 with `Retry-After: 1` from the replay GET. The updated dashboard waited one second, retried once within its original request deadline, and rendered the replay. The focused HTTP 408 retry also passed. The overload retry requires a `Retry-After` hint and applies only to reads.
 
+One of three Chromium startup probes timed out before the first loopback connection completed. The browser also attempted external connections despite its background-networking setting. With external DNS resolution disabled for the browser test profile, all eight startup probes loaded the dashboard and attempted only loopback connections. The next full run reached a reload whose document returned HTTP 200 while eight script requests returned HTTP 503. The dashboard now serves its scripts through one same-origin request. A direct HTTP check verified that the response contains all twelve source files, preserves the script content type and security headers, and passes JavaScript syntax validation. Full Chromium verification remains open. [Phased workstation evidence](../artifacts/workstation-phased-eval.json)
+
 | Area | Preview result | Outstanding production evidence |
 |---|---|---|
 | Core, storage and CLI | Local and synthetic suites pass | Extended retention, corruption, multi-day soak, resource and upgrade coverage |
