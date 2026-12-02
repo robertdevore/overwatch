@@ -103,6 +103,8 @@ To qualify a stream-enabled bundle on the hosted x64 and ARM64 runners, choose *
 
 Extract the archive for your architecture and run the included installer with your regular user account. It uses GNU coreutils and prints the installed command path. The default application directory is `$XDG_DATA_HOME/overwatch` or `$HOME/.local/share/overwatch`. Pass a destination as an optional argument to choose another directory.
 
+Run the installed `overwatch demo-workspace` command with OpenSSL on PATH to start the [isolated browser demonstration](../README.md#isolated-demonstration).
+
 ```sh
 ./overwatch-linux/install.sh
 app="${XDG_DATA_HOME:-$HOME/.local/share}/overwatch/bin/overwatch"

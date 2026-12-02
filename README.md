@@ -27,10 +27,10 @@ All collectors start disabled. To enable authorized workstation Wi-Fi, run `./ov
 On macOS or Linux with Kujo 1.10.0 and OpenSSL on PATH, run this from the checkout.
 
 ```sh
-./scripts/demo-workstation
+./overwatch demo-workspace
 ```
 
-Open the [demonstration dashboard](http://127.0.0.1:8765/) and unlock it with the new key file printed by the launcher. Pass a different loopback port if 8765 is in use. The launcher creates a private state directory, starts the dashboard with **Synthetic replay** selected, and runs without collectors or specialized hardware. Ctrl+C stops the dashboard. The launcher prints the separate state path so you can identify the demo data after the run.
+Open the [demonstration dashboard](http://127.0.0.1:8765/) and unlock it with the new key file printed by the launcher. Pass a different loopback port if 8765 is in use. The launcher creates a private state directory, starts the dashboard with **Synthetic replay** selected, and runs without collectors or specialized hardware. Ctrl+C stops the dashboard. The launcher prints the separate state path so you can identify the demo data after the run. The [macOS](docs/desktop.md) and [Linux](docs/operations.md#linux-headless-preview) bundles also include this command.
 
 - Select **Wi-Fi**, **Bluetooth**, or **Network** from the module filter to inspect replayed measurements. The fixture includes a gateway latency spike and a Wi-Fi signal drop. Open a finding's **Review** panel and expand **Correlated findings and hypotheses** to inspect available related evidence. Set **Playback through** to a time from the observation log to compare the earlier view.
 - Choose **Radio** from **Go to** to open the spectrum and waterfall. Use the frame controls to step through the recorded synthetic changes.

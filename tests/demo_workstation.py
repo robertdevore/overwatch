@@ -1,4 +1,5 @@
 """Qualify the demonstration launcher against an isolated dashboard."""
+import argparse
 import json
 import os
 from pathlib import Path
@@ -10,7 +11,7 @@ import time
 from check import ROOT, expect
 
 
-def main():
+def qualify(launcher):
     with tempfile.TemporaryDirectory(prefix="ow-demo-") as temporary:
         root = Path(temporary)
         existing = root / "existing"
@@ -25,7 +26,7 @@ def main():
         log = root / "launcher.log"
         with log.open("w") as output:
             app = subprocess.Popen(
-                [ROOT / "scripts/demo-workstation", str(port)],
+                [launcher, "demo-workspace", str(port)],
                 cwd=ROOT, env=env, stdout=output, stderr=output,
             )
             try:
@@ -101,4 +102,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("launcher", nargs="?", type=Path, default=ROOT / "overwatch")
+    qualify(parser.parse_args().launcher.resolve())

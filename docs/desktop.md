@@ -35,6 +35,8 @@ cli="$HOME/Applications/Overwatch.app/Contents/Resources/Overwatch/cli"
 "$cli" demo
 ```
 
+Run `"$cli" demo-workspace` to start the [isolated browser demonstration](../README.md#isolated-demonstration) with the bundled runtime. It uses OpenSSL to create the fixture sensor credential.
+
 Choose **Synthetic replay** in the window after loading the fixture. For a headless workstation, keep the app closed and use the bundled CLI with `auth-init` once to provide a browser key, then `start`. For a separate sensor agent or receiver, use the same bundled CLI and the explicit sensor state and certificate arguments. See [sensor setup](sensors.md).
 
 Use the bundled [`sensor-service` helper](sensors.md#install-macos-sensor-and-receiver-launchagents) to manage an enrolled sensor or TLS receiver in your logged-in macOS session.

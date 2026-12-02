@@ -53,7 +53,7 @@ cp overwatch LICENSE "$assets/"
 cp src/*.kujo "$assets/src/"
 cp ui/*.html ui/*.css ui/*.js "$assets/ui/"
 cp fixtures/scenario.json fixtures/spectrum.json "$assets/fixtures/"
-cp scripts/managed-backup "$assets/scripts/"
+cp scripts/managed-backup scripts/demo-workstation "$assets/scripts/"
 cp .build/workstation "$assets/.build/"
 cp desktop/linux.py "$assets/desktop-linux.py"
 cat >"$bundle/bin/overwatch" <<'LAUNCHER'
