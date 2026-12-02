@@ -279,7 +279,7 @@ supervise() {
         if [ -n "$collector_pid" ]; then
             # An EXIT trap must still reap children if the state volume cannot create the stop file.
             if ( : > "$OVERWATCH_STOP_FILE" ) 2>/dev/null; then
-                reap_child "$collector_pid" 10
+                reap_child "$collector_pid" 12
             else
                 reap_child "$collector_pid" 0
             fi

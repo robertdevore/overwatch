@@ -56,6 +56,12 @@ esac
         assert modules["bluetooth"]["health"] == "adapter-output-limit"
         assert modules["network"]["health"] == "ready"
         assert modules["network"]["poll_timeout_ms"] is None
+        assert modules["network"]["adapter_poll_limits"]["default_timeout_ms"] == 7000
+        bluetooth_limits = modules["bluetooth"]["adapter_poll_limits"]
+        assert (bluetooth_limits["default_timeout_ms"], bluetooth_limits["max_timeout_ms"]) == (10000, 7000)
+        run("module-poll-limits", "bluetooth", "7000", "256")
+        bluetooth = next(row for row in json.loads(run("status"))["modules"] if row["id"] == "bluetooth")
+        assert bluetooth["poll_timeout_ms"] == 7000
         samples = json.loads(run("observations"))
         assert len(samples) == 1 and samples[0]["module"] == "network"
         events = json.loads(run("diagnostic-events", "warn"))["events"]
@@ -134,6 +140,39 @@ printf '%s\n' '{"version":1,"platform":"macos","architecture":"x86_64","status":
             finally:
                 dashboard.terminate()
                 dashboard.wait(timeout=10)
+
+        native.write_text("""#!/bin/sh
+case "$1" in
+    bluetooth)
+        : > .build/bluetooth-started
+        until test -e .build/bluetooth-release; do /bin/sleep 0.05; done
+        printf '%s\\n' '{"status":"ready","rows":[],"matches":[]}'
+        ;;
+    network) : > .build/network-started ;;
+    *) exit 1 ;;
+esac
+""")
+        run("module", "network", "enable", "15")
+        run("module-poll-limits", "bluetooth", "inherit", "256")
+        with sqlite3.connect(root / "state/overwatch.sqlite") as db:
+            db.execute("UPDATE modules SET last_attempt=NULL")
+        with subprocess.Popen([project / "overwatch", "collect"], cwd=project, env=env,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as collector:
+            try:
+                ready(collector, lambda: (native.parent / "bluetooth-started").stat())
+                collector.terminate()
+                control, = (root / "state").glob(".collector.*")
+                ready(collector, lambda: (control / "stop").stat())
+                (native.parent / "bluetooth-release").touch()
+                assert collector.wait(timeout=15) == 0
+            finally:
+                (native.parent / "bluetooth-release").touch()
+                if collector.poll() is None:
+                    collector.terminate()
+                    collector.wait(timeout=15)
+        assert not (native.parent / "network-started").exists()
+        assert any(row["code"] == "OW-COLLECTOR-STOPPED"
+                   for row in json.loads(run("diagnostic-events", "info"))["events"])
 
     print("Overwatch isolated adapter poll limits and interface selection passed")
 

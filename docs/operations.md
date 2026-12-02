@@ -11,7 +11,7 @@ Use Kujo 1.10.0, a POSIX shell, SQLite CLI for restore, and Apple Command Line T
 | `OVERWATCH_RETENTION_DAYS` | `30` | Age since ingestion, 1–365 days. The collector applies it on start and about hourly. |
 | `OVERWATCH_LOG_LEVEL` | `info` | Workstation diagnostic severity floor. Use `debug`, `info`, `warn` or `error`. |
 
-Use separate state directories for real operations and demos when practical. Replay measurements also carry a distinct source in a shared database. A module starts collecting on its next due cycle once enabled. Once disabled, no new runs are initiated and in-flight adapter results are rejected at ingest. A running adapter has a seven-second time limit. Module failure and missing observations appear as separate health states.
+Use separate state directories for real operations and demos when practical. Replay measurements also carry a distinct source in a shared database. A module starts collecting on its next due cycle once enabled. Once disabled, no new runs are initiated and in-flight adapter results are rejected at ingest. The inherited time limit is ten seconds for Bluetooth and seven seconds for Wi-Fi and Network. Module failure and missing observations appear as separate health states.
 
 Overwatch groups repeated findings by series and correlates alerts around shared upstream infrastructure. The default five-minute cooldown begins at resolution. For thresholds, hysteresis, suppression, escalation and the decision history, see [alert lifecycle](alerts.md).
 

@@ -3,7 +3,7 @@ from src.observations import valid_identifier, valid_record
 from src.sensors import valid_modules, valid_token
 from src.sensor_wire import read_frame, send_frame
 from src.platform_capabilities import read_platform_capabilities
-from src.adapter_poll import run_native_poll
+from src.adapter_poll import adapter_poll_limits, run_native_poll
 
 func abort(message) {
     print(message)
@@ -79,7 +79,10 @@ func enqueue(db,rows) {
     return true
 }
 
-func collect(db) {
+func collect(db,stop_file) {
+    if stop_file!="" && file_exists(stop_file) {
+        return
+    }
     used := db_query(db,"SELECT count(*) AS count FROM outbox",[])
     if failed(used) || used[0]["count"]>32-len(modules) {
         return
@@ -90,7 +93,10 @@ func collect(db) {
     }
     stored := false
     for module in modules {
-        run := run_native_poll(module,{"timeout_ms":7000,"max_output_bytes":4096,"inherit_env":false})
+        if stop_file!="" && file_exists(stop_file) {
+            break
+        }
+        run := run_native_poll(module,{"timeout_ms":adapter_poll_limits(module)["default_timeout_ms"],"max_output_bytes":4096,"inherit_env":false})
         if run["status"]!="ready" {
             continue
         }
@@ -185,7 +191,7 @@ func transmit(db,report_pending) {
 }
 
 if len(argv)==9 {
-    collect(db)
+    collect(db,"")
     status := transmit(db,false)["status"]
     print(to_json({"status":status}))
     if !contains(["delivered","idle"],status) {
@@ -199,7 +205,10 @@ delay := 2
 last_status := ""
 report_pending := false
 while stop_file=="" || !file_exists(stop_file) {
-    collect(db)
+    collect(db,stop_file)
+    if stop_file!="" && file_exists(stop_file) {
+        break
+    }
     delivery := transmit(db,report_pending)
     status := delivery["status"]
     if has_key(delivery,"report_pending")==1 { report_pending = delivery["report_pending"] }
@@ -227,6 +236,6 @@ while stop_file=="" || !file_exists(stop_file) {
     retry_at := to_int(now())+delay
     while now()<retry_at && (stop_file=="" || !file_exists(stop_file)) {
         sleep(2000)
-        collect(db)
+        collect(db,stop_file)
     }
 }

@@ -1143,17 +1143,17 @@ function renderAdapterLimits(module) {
   form.id = "adapter-limits-" + module.id;
   details.open = Boolean(byId(form.id)?.closest("details")?.open);
   const fields = [
-    ["Time limit (ms)", "timeout_ms", limits.min_timeout_ms, limits.max_timeout_ms, module.poll_timeout_ms],
-    ["Output limit (bytes)", "output_bytes", limits.min_output_bytes, limits.max_output_bytes, module.poll_output_bytes],
+    ["Time limit (ms)", "timeout_ms", limits.min_timeout_ms, limits.max_timeout_ms, limits.default_timeout_ms ?? limits.max_timeout_ms, module.poll_timeout_ms],
+    ["Output limit (bytes)", "output_bytes", limits.min_output_bytes, limits.max_output_bytes, limits.max_output_bytes, module.poll_output_bytes],
   ];
-  for (const [title, name, min, max, value] of fields) {
+  for (const [title, name, min, max, defaultValue, value] of fields) {
     const label = element("label", title);
     const input = element("input");
     input.type = "number";
     input.name = name;
     input.min = min;
     input.max = max;
-    input.placeholder = String(max);
+    input.placeholder = String(defaultValue);
     input.value = value ?? "";
     label.append(input);
     form.append(label);

@@ -74,7 +74,7 @@ When a monitor's measurement type is excluded, its status is **paused-by-policy*
 
 ## Native adapter poll limits
 
-Local Wi-Fi, Bluetooth and network modules support independent subprocess deadlines and captured output limits. In **Collection modules**, expand **Adapter poll limits** for the module. Blank fields use the built-in limits. The CLI accepts milliseconds and bytes.
+Local Wi-Fi, Bluetooth and network modules support independent subprocess deadlines and captured output limits. In **Collection modules**, expand **Adapter poll limits** for the module. Blank fields use the built-in limits. Bluetooth inherits 10,000 ms. Explicit time limits remain 250–7,000 ms. The CLI accepts milliseconds and bytes.
 
 ```sh
 ./overwatch module-poll-limits wifi 2500 2048

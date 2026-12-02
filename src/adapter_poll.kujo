@@ -6,7 +6,11 @@ export func adapter_poll_limits(module) {
     if has_key(output_limits,module)==0 {
         return null
     }
-    return {"min_timeout_ms":250,"max_timeout_ms":7000,"min_output_bytes":256,"max_output_bytes":output_limits[module]}
+    default_timeout := 7000
+    if module=="bluetooth" {
+        default_timeout = 10000
+    }
+    return {"min_timeout_ms":250,"max_timeout_ms":7000,"default_timeout_ms":default_timeout,"min_output_bytes":256,"max_output_bytes":output_limits[module]}
 }
 
 export func adapter_poll_options(module,settings) {
@@ -14,7 +18,7 @@ export func adapter_poll_options(module,settings) {
     timeout := settings["poll_timeout_ms"]
     output := settings["poll_output_bytes"]
     if type(timeout)=="null" {
-        timeout = limits["max_timeout_ms"]
+        timeout = limits["default_timeout_ms"]
     }
     if type(output)=="null" {
         output = limits["max_output_bytes"]

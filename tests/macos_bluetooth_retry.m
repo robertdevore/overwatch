@@ -52,9 +52,9 @@ int main(void) {
         counter.manager = (CBCentralManager *)original;
         assert(bluetoothWindowRetryStartup(&counter->window,21.25));
         original.state = CBManagerStatePoweredOn;
-        [counter checkReadinessAt:22.5];
+        [counter checkReadinessAt:25.0];
         assert(original.scans == 0);
-        assert([bluetoothWindowStatus(counter->window,22.5) isEqualToString:@"bluetooth-initialization-timeout"]);
+        assert([bluetoothWindowStatus(counter->window,25.0) isEqualToString:@"bluetooth-initialization-timeout"]);
 
         counter->window = bluetoothWindow(30.0);
         StartupManagerFixture *alternate = [StartupManagerFixture new];

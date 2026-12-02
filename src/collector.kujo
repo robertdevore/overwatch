@@ -20,7 +20,7 @@ if failed(db) || !migrate(db) {
 }
 
 
-func poll(db,previous,continuous) {
+func poll(db,previous,continuous,stop_file) {
     history := previous
     timings := []
     if len(history)>0 {
@@ -34,6 +34,9 @@ func poll(db,previous,continuous) {
         return {"ok":false,"history":history}
     }
     for row in rows {
+        if stop_file!="" && file_exists(stop_file) {
+            return {"ok":true,"history":history,"timings":timings}
+        }
         id := row["id"]
         claim := db_query(db, "UPDATE modules SET last_attempt=? WHERE id=? AND enabled=1 AND (last_attempt IS NULL OR last_attempt+interval_s<=?) RETURNING id,last_attempt,poll_timeout_ms,poll_output_bytes,adapter_interface,configuration_history,configuration_epoch", [now(), id, now()])
         if failed(claim) {
@@ -118,7 +121,7 @@ func release_storage(db) {
 }
 
 if len(args()) > 0 && args()[0] == "once" {
-    if !poll(db,{},false)["ok"] {
+    if !poll(db,{},false,"")["ok"] {
         exit(1)
     }
     exit(0)
@@ -147,7 +150,10 @@ while stop_file == "" || !file_exists(stop_file) {
                 throw "Workstation storage is unavailable"
             }
         }
-        cycle := poll(db,configuration_history,true)
+        cycle := poll(db,configuration_history,true,stop_file)
+        if stop_file!="" && file_exists(stop_file) {
+            break
+        }
         configuration_history = cycle["history"]
         recycle_storage = !cycle["ok"]
         if cycle["ok"] {
@@ -201,6 +207,9 @@ while stop_file == "" || !file_exists(stop_file) {
         db = null
         previous_resources = {}
         configuration_history = {}
+    }
+    if stop_file!="" && file_exists(stop_file) {
+        break
     }
     sleep(2000)
 }
