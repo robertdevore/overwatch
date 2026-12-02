@@ -89,7 +89,8 @@ export func storage_diagnostics(db) {
 }
 
 func observation_diagnostics(db,source,module,stamp) {
-    sql := "SELECT module,count(*) AS accepted_last_five_minutes,sum(CASE WHEN ingested>? THEN 1 ELSE 0 END) AS accepted_last_minute,max(ingested) AS latest_ingested,avg(CASE WHEN ingested>=ts THEN ingested-ts END) AS mean_nonnegative_ingestion_lag_seconds,sum(CASE WHEN ts>ingested THEN 1 ELSE 0 END) AS future_timestamps FROM observations WHERE ingested>? AND ingested<=? AND source=? AND (?='' OR module=?) GROUP BY module ORDER BY module"
+    # Bound the scan to the recent ingestion window even when one source has a long history.
+    sql := "SELECT module,count(*) AS accepted_last_five_minutes,sum(CASE WHEN ingested>? THEN 1 ELSE 0 END) AS accepted_last_minute,max(ingested) AS latest_ingested,avg(CASE WHEN ingested>=ts THEN ingested-ts END) AS mean_nonnegative_ingestion_lag_seconds,sum(CASE WHEN ts>ingested THEN 1 ELSE 0 END) AS future_timestamps FROM observations INDEXED BY retention_clock WHERE ingested>? AND ingested<=? AND source=? AND (?='' OR module=?) GROUP BY module ORDER BY module"
     return db_query(db,sql,[stamp-60,stamp-300,stamp,source,module,module])
 }
 
