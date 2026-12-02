@@ -473,5 +473,34 @@
       "Packaged Bluetooth device and permission qualification",
       "Developer ID and notarization"
     ]
+  },
+  "current_intel_archive": {
+    "date": "2026-12-02",
+    "application_commit": "67a47552d5bac2f0c5c81ac30eed3abc20073d76",
+    "platform": "x86_64 macOS 26.6.2",
+    "archive": {
+      "file": "Overwatch-macos-x86_64-stream-67a4755.zip",
+      "bytes": 24326817,
+      "sha256": "07258f30f8830e4dff79a01429fefc28b5f87b5c34925dff1f61c426806750e4",
+      "signing": "local ad hoc",
+      "storage": "persistent local filesystem"
+    },
+    "desktop_host_sha256": "092747f6f615ccbca4ce474470806493593dc4e1b84ece89a9cffcb6ee323f8a",
+    "bundled_runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "bundled_adapter_sha256": "b0720aa7d3d1a2268effe340cc8c19482e08bd5c500f0be45ffbbda87985f479",
+    "matched_files_and_modes": 114,
+    "verification": {
+      "strict_extracted_signature": "passed",
+      "desktop_install_upgrade_rollback_and_replay": "passed",
+      "launch_services_fresh_workstation": "passed",
+      "locked_webkit_shutdown": "passed",
+      "bundled_chromium_demo": "passed",
+      "bundled_authenticated_event_feed": "passed"
+    },
+    "open": [
+      "Visible-window installed WebKit streaming",
+      "Packaged hardware permissions and Bluetooth qualification",
+      "Developer ID signing and notarization"
+    ]
   }
 }
