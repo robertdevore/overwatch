@@ -293,6 +293,22 @@ dashboard: try {
     console.log("Chromium restored a saved layout after reload and unlock");
     break dashboard;
   }
+  if (dashboardMode === "empty-radio-monitor") {
+    await evaluate(`(() => {
+      const source = document.getElementById("source");
+      const module = document.getElementById("module");
+      source.value = "local";
+      module.value = "radio";
+      module.dispatchEvent(new Event("change"));
+    })()`);
+    await until(() => evaluate('!document.getElementById("radio-monitor-status").hidden'));
+    assert.equal(await evaluate('document.getElementById("radio-monitor-status").textContent'), "Monitor idle · 0 retained frames");
+    assert.equal(await evaluate('document.getElementById("radio-plot").hidden && document.getElementById("radio-export").hidden'), true);
+    assert.equal((await accessibleNode("#radio-monitor-status")).role.value, "status");
+    assert.deepEqual(faults, []);
+    console.log("Chromium exposed idle radio status without a spectrum capture");
+    break dashboard;
+  }
   if (dashboardMode === "events") {
     await until(() => liveStream?.response.status === 200 && liveBytes > 0);
     assert.equal(liveStream.response.mimeType, "text/event-stream");
@@ -1168,6 +1184,8 @@ dashboard: try {
   await evaluate('URL.createObjectURL = originalCreate; HTMLAnchorElement.prototype.click = originalAnchor');
   await evaluate('(() => { for (const id of ["since", "until"]) document.getElementById(id).value = ""; const source = document.getElementById("source"); source.value = "local"; source.dispatchEvent(new Event("change")); })()');
   await until(() => evaluate('!document.getElementById("radio-replay").hidden && document.getElementById("radio-title").textContent === "RTL-SDR receiver history"'));
+  assert.match(await evaluate('document.getElementById("radio-monitor-status").textContent'), /^Monitor idle · 2 retained frames · Latest frame /);
+  assert.equal((await accessibleNode("#radio-monitor-status")).role.value, "status");
   assert.match(await evaluate('document.getElementById("spectrum").getAttribute("aria-label")'), /RTL-SDR receiver spectrum.*Peak -80 relative dB/);
   assert.match(await evaluate('document.getElementById("radio-legend").textContent'), /Uncalibrated receiver power/);
   assert.equal(await evaluate('!document.getElementById("waterfall").hidden && !document.getElementById("radio-play").hidden'), true);
@@ -1183,6 +1201,7 @@ dashboard: try {
   assert.equal(await evaluate('document.querySelector("#radio-bin-table tbody tr:nth-child(2) td").textContent'), "-80");
   await evaluate('(() => { const source = document.getElementById("source"); source.value = "synthetic"; source.dispatchEvent(new Event("change")); })()');
   await until(() => evaluate('document.getElementById("radio-title").textContent === "Synthetic spectrum replay" && !document.getElementById("waterfall").hidden'));
+  assert.equal(await evaluate('document.getElementById("radio-monitor-status").hidden'), true);
   await saveCompactLayout();
   await evaluate('document.getElementById("dashboard-destination").value = "radio-replay"; document.getElementById("dashboard-navigation").requestSubmit()');
   await until(() => evaluate('!document.getElementById("radio-replay").hidden && !document.getElementById("radio-replay").classList.contains("layout-hidden")'));

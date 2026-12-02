@@ -154,7 +154,8 @@
       </section>
     <section class="panel alerts-panel" id="radio-replay" hidden>
       <header><h2 id="radio-title">Synthetic spectrum replay</h2><button class="secondary" id="radio-play" type="button" data-replay-only>Play</button><button class="secondary" id="radio-export" type="button">Export PNG</button></header>
-      <div class="plot">
+      <p id="radio-monitor-status" class="note" role="status" hidden></p>
+      <div class="plot" id="radio-plot">
         <div class="inline radio-controls">
           <label data-replay-only>Frame <input id="radio-frame" type="range" min="1" value="1" aria-describedby="radio-summary"></label>
           <label>Band <select id="radio-band"><option value="all">Full band</option><option value="low">Lower half</option><option value="high">Upper half</option><option value="custom">Custom range</option></select></label>

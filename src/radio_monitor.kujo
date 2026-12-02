@@ -1,6 +1,6 @@
 from src.store import failed
 from src.radio_receiver import capture_radio, decode_radio_capture, same_radio_grid
-from src.radio_history import radio_history_open, claim_radio_recording, radio_recording_open, release_radio_recording, retain_radio_frame, stop_radio_recording, clear_radio_history
+from src.radio_history import radio_history_open, claim_radio_recording, radio_recording_open, release_radio_recording, retain_radio_frame, stop_radio_recording, clear_radio_history, radio_monitor_status
 
 func finish(status) {
     print(to_json({"status":status}))
@@ -12,6 +12,12 @@ argv := args()
 if len(argv)==1 {
     if argv[0]=="stop" { finish(stop_radio_recording()) }
     if argv[0]=="clear" { finish(clear_radio_history()) }
+    if argv[0]=="status" {
+        result := radio_monitor_status()
+        print(to_json(result))
+        if has_key(result,"error") { exit(1) }
+        exit(0)
+    }
 }
 if len(argv)!=8 || !regex_match(argv[6],"^[0-9]{2,3}$") || !regex_match(argv[7],"^[0-9]{1,2}$") {
     finish("invalid-radio-recording")

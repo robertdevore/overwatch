@@ -87,6 +87,22 @@ export func stop_radio_recording() {
     return "stopping"
 }
 
+export func radio_monitor_status() {
+    db := radio_history_open(false)
+    schema := "overwatch.radio-monitor-status/v1"
+    if db==null {
+        return {"schema":schema,"status":"idle","retained_frames":0,"latest_frame_at":null}
+    }
+    if failed(db) { return {"error":"receiver-history-unavailable"} }
+    rows := db_query(db,"SELECT CASE WHEN r.id IS NULL THEN 'idle' WHEN r.expires<=? THEN 'expired' WHEN r.stopping=1 THEN 'stopping' ELSE 'recording' END AS status,"+
+        "(SELECT count(*) FROM radio_frames) AS retained_frames,(SELECT max(captured_at) FROM radio_frames) AS latest_frame_at "+
+        "FROM (SELECT 1) LEFT JOIN radio_recording r ON r.id=1",[to_int(now())])
+    if failed(rows) { return {"error":"receiver-history-unavailable"} }
+    row := rows[0]
+    row["schema"] = schema
+    return row
+}
+
 export func clear_radio_history() {
     db := radio_history_open(false)
     if db==null {

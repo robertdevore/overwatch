@@ -3,6 +3,8 @@
 const radioReplay = (() => {
   const get = id => document.getElementById(id);
   const panel = get("radio-replay");
+  const plot = get("radio-plot");
+  const monitor = get("radio-monitor-status");
   const slider = get("radio-frame");
   const preset = get("radio-band");
   const play = get("radio-play");
@@ -448,7 +450,6 @@ const radioReplay = (() => {
         const sourceChanged = data?.source !== scenario.source;
         data = scenario;
         const receiver = receiverMode();
-        get("radio-title").textContent = receiver ? (data.recorded ? "RTL-SDR receiver history" : "RTL-SDR receiver capture") : "Synthetic spectrum replay";
         for (const control of replayOnly) control.hidden = !hasTimeline();
         thresholdInput.setAttribute("aria-label", `Occupancy threshold in ${powerUnit()}`);
         if (sourceChanged) {
@@ -481,8 +482,23 @@ const radioReplay = (() => {
         slider.value = retainedIndex < 0 ? frames.length : retainedIndex + 1;
         play.disabled = frames.length < 2;
       }
+      get("radio-title").textContent = receiverMode() ? (data.recorded ? "RTL-SDR receiver history" : "RTL-SDR receiver capture") : "Synthetic spectrum replay";
       panel.hidden = false;
+      plot.hidden = false;
+      get("radio-export").hidden = false;
+      play.hidden = !hasTimeline();
       draw();
+    },
+    monitorStatus(message) {
+      if (monitor.textContent !== message) monitor.textContent = message;
+      monitor.hidden = !message;
+      if (message && panel.hidden) {
+        get("radio-title").textContent = "RTL-SDR receiver";
+        plot.hidden = true;
+        get("radio-export").hidden = true;
+        play.hidden = true;
+        panel.hidden = false;
+      }
     },
     hide(clear = false) {
       panel.hidden = true;
@@ -495,6 +511,8 @@ const radioReplay = (() => {
         data = undefined;
         frames = [];
         summary.textContent = legend.textContent = feedback.textContent = "";
+        monitor.textContent = "";
+        monitor.hidden = true;
         for (const canvas of canvases) {
           canvas.width = 0;
           canvas.removeAttribute("aria-label");

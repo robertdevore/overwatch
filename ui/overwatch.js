@@ -2097,6 +2097,7 @@ async function refresh() {
     retentionPanel.hidden = observationPanel.hidden = historical || source !== "local";
     byId("asset-panel").hidden = source !== "local";
     byId("asset-register").hidden = historical;
+    let receiverStatus = "";
     if (source === "synthetic" && module === "radio") {
       const scenario = radioScenario || await read("radio/replay");
       if (generation !== requestGeneration) return;
@@ -2107,11 +2108,25 @@ async function refresh() {
         if (["receiver-capture-unavailable", "Request failed (404)"].includes(error.message)) return null;
         throw error;
       });
-      const [history, shot] = await Promise.all([
+      const current = !historical && !params.has("since");
+      const [history, shot, monitor] = await Promise.all([
         optionalRadio("radio/history?" + params),
-        historical || params.has("since") ? null : optionalRadio("radio/capture"),
+        current ? optionalRadio("radio/capture") : null,
+        current ? read("radio/status").catch(error => {
+          if (["receiver-history-unavailable", "Request failed (404)"].includes(error.message)) return null;
+          throw error;
+        }) : null,
       ]);
       if (generation !== requestGeneration) return;
+      if (current) {
+        const labels = { idle: "Monitor idle", recording: "Recording spectrum", stopping: "Monitor stopping",
+          expired: "Monitor lease expired" };
+        receiverStatus = monitor ? `${labels[monitor.status]} · ${monitor.retained_frames} retained frames` :
+          "Monitor status unavailable";
+        if (monitor?.latest_frame_at !== null && monitor?.latest_frame_at !== undefined) {
+          receiverStatus += ` · Latest frame ${time(monitor.latest_frame_at)}`;
+        }
+      }
       const snapshots = history?.captures ?? [];
       const latest = snapshots.at(-1);
       const single = shot && (!latest || JSON.parse(shot.capture_json).captured_at > JSON.parse(latest.capture_json).captured_at);
@@ -2131,6 +2146,7 @@ async function refresh() {
     } else {
       radioReplay.hide();
     }
+    radioReplay.monitorStatus(receiverStatus);
     const moveFocus = byId("workspace").hidden &&
       (document.activeElement === document.body || byId("unlock").contains(document.activeElement));
     byId("workspace").hidden = false;

@@ -42,6 +42,8 @@ Run the monitor in a terminal to retain recent spectrum frames. Use the same dev
 
 In **Local measurements → Radio**, the latest frame and waterfall update with the dashboard. Use the time range and frame slider to inspect earlier retained frames. The history uses one frequency grid and its power remains uncalibrated. A newer explicit snapshot takes precedence in the current view. Time-filtered playback uses the retained frames.
 
+The current Radio view shows the monitor state, the retained frame count and the latest retained frame time, including when no spectrum is available. Run `./overwatch radio-monitor-status` for the same information as JSON. An expired monitor lease means the previous process stopped renewing its recording lease. The monitor state describes the local recording process.
+
 Run `./overwatch radio-monitor-stop` from another terminal to request a clean stop. Use `./overwatch radio-monitor-clear` after the monitor stops to remove its frames. Only one monitor can write to the private history database. A new session replaces the existing history when it saves its first successful frame. A failed acquisition leaves prior data available. The monitor retains averaged power bins exclusively.
 
 The subprocess, parsing, storage, display and source boundaries were checked with a simulated driver. Physical receiver operating range, gain and bandwidth behavior, calibration, and signal accuracy still require qualification. See the [receiver history verification receipt](../artifacts/rtl-sdr-receiver-history.json).

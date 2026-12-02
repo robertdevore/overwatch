@@ -57,6 +57,7 @@ def verify(root):
     key = (state / "dashboard-key").read_text().strip()
     base = f"http://127.0.0.1:{port}"
     path = "/api/v1/radio/history"
+    monitor_path = "/api/v1/radio/status"
     with subprocess.Popen([APP, "dashboard"], cwd=ROOT, env=env,
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as server:
         try:
@@ -65,14 +66,25 @@ def verify(root):
             expect(base, path + "?source=synthetic", 400, key)
             expect(base, path + "?since=10&until=9", 400, key)
             assert expect(base, path, 200, key)["captures"] == []
+            empty = {"schema": "overwatch.radio-monitor-status/v1", "status": "idle",
+                     "retained_frames": 0, "latest_frame_at": None}
+            expect(base, monitor_path, 401)
+            expect(base, monitor_path + "?source=synthetic", 400, key)
+            expect(base, monitor_path + "?until=100", 400, key)
+            assert expect(base, monitor_path, 200, key) == empty
+            assert json.loads(run(env, APP, "radio-monitor-status")) == empty
+            assert not (state / "radio-history.sqlite").exists()
             with recording(env) as worker:
                 first, = wait_until(lambda: retained_frames(state))
                 assert worker.poll() is None
+                assert expect(base, monitor_path, 200, key) == dict(
+                    empty, status="recording", retained_frames=1, latest_frame_at=first)
                 assert json.loads(run(env, APP, *arguments(), ok=False))["status"] == "receiver-recording-active"
                 assert json.loads(run(env, APP, "radio-monitor-clear", ok=False))["status"] == "receiver-recording-active"
                 recent = wait_until(lambda: first not in retained_frames(state) and retained_frames(state), timeout=35)
                 assert len(recent) == 2 and recent[1] - recent[0] >= 10
             history = expect(base, path, 200, key)
+            assert expect(base, monitor_path, 200, key) == dict(empty, retained_frames=2, latest_frame_at=recent[-1])
             values = [json.loads(row["capture_json"]) for row in history["captures"]]
             assert [row["captured_at"] for row in values] == recent
             assert all(row["source"] == "local" and row["calibrated"] is False for row in values)
@@ -96,6 +108,12 @@ def verify(root):
             assert json.loads(run(env, APP, "radio-monitor-clear"))["status"] == "cleared"
             assert expect(base, path, 200, key)["captures"] == []
             assert expect(base, briefing + f"&until={recent[1]+1}", 200, key)["operational_records"] == []
+            with sqlite3.connect(state / "radio-history.sqlite") as database:
+                database.execute("INSERT INTO radio_recording (id,token,expires,stopping) VALUES (1,'fixture',1,0)")
+            assert expect(base, monitor_path, 200, key) == dict(empty, status="expired")
+            with sqlite3.connect(state / "radio-history.sqlite") as database:
+                database.execute("UPDATE radio_recording SET expires=strftime('%s','now')+60,stopping=1 WHERE id=1")
+            assert expect(base, monitor_path, 200, key) == dict(empty, status="stopping")
         finally:
             server.terminate()
             server.wait(timeout=10)
