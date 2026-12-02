@@ -99,13 +99,15 @@ The next full Eval again passed 12 of 13 checks and verified all eight artifacts
 
 The isolated rerun of the workstation case reached its 420-second deadline. Eval verified eight output artifacts. The suite now optionally writes phase names and elapsed times to a private file through `OVERWATCH_CHECK_PROGRESS_FILE`. That file identifies the last phase entered if a rerun reaches the deadline.
 
+An Intel integration run reached the return from historical playback to Radio and reported HTTP 503 while parallel dashboard reads were active. A focused Chromium fixture reproduced the missing Radio panel by returning one HTTP 503 with `Retry-After: 1` from the replay GET. The updated dashboard waited one second, retried once within its original request deadline, and rendered the replay. The focused HTTP 408 retry also passed. The overload retry requires a `Retry-After` hint and applies only to reads.
+
 | Area | Preview result | Outstanding production evidence |
 |---|---|---|
 | Core, storage and CLI | Local and synthetic suites pass | Extended retention, corruption, multi-day soak, resource and upgrade coverage |
 | Wireless collection | Associated link metrics and Bluetooth callback count measured | Environmental scans, AP history keyed by authorized identity, live per-device availability and RF receiver |
 | Network | Live interface health, scoped cache, read-only router snapshots and topology inspection | Live managed router qualification, stronger reachability and device availability |
 | Intelligence | Approved baselines, dependency-aware evidence, grouped alerts and competing hypotheses | Real-world detector and dependency correlation calibration |
-| Command center | Chrome functional flow passes | Full accessibility, application bundle and additional distribution targets |
+| Command center | Focused Chromium regressions and installed Intel WebKit pass | Full Chromium flow on current source, assistive-technology review and additional distribution targets |
 | Advanced modules | Authenticated sensor intake, scheduled workflows, local AI and Citadel exchange | Multi-host qualification, external provider policy and broader workflow coverage |
 
 The current code is suitable for private workstation evaluation. The release candidate criteria in the original implementation directive remain open.
@@ -339,6 +341,8 @@ The replacement trial reported a Bluetooth initialization timeout and recovered 
 A subsequent trial used the one-retry Bluetooth adapter. It recorded a successful startup retry before two initialization timeouts appeared around 85 minutes. Bluetooth returned to ready after 52 and 34 seconds, and all four observation series advanced at the next measured checkpoint. The trial failed the zero-warning gate. A verified snapshot preserves the failure evidence. [Bluetooth retry recurrence receipt](../artifacts/mixed-soak-bluetooth-retry-recurrence.json)
 
 The next adapter gives the replacement CoreBluetooth manager up to 1.25 seconds to become ready inside the 2.5-second startup limit. The existing four-second observation and seven-second process limit still apply. The boundary fixture and Intel native probe passed. A 90-second mixed workload completed 108 dashboard requests without warnings and restored 77 verified observations. A new 48-hour run with those pinned hashes reported another Bluetooth initialization timeout by the two-minute checkpoint. Bluetooth recovered after 18 seconds, and all four observation series advanced. The trial failed the zero-warning gate and later exited after its 50-minute checkpoint without a final workload result. The cause of that exit remains undetermined. [Bluetooth retry grace receipt](../artifacts/bluetooth-retry-grace.json)
+
+The next unattended run reached a clean 39-minute checkpoint before its launch agent exited with status 1. The result log was empty and the exit file was missing while the Mac data volume returned `ENOSPC` on other writes. The workload failure remains undetermined. For the replacement trial, temporary state, checkpoint JSON, result output and the exit file all use the same dedicated RAM volume. Chromium still uses host storage for some startup operations even when its profile and temporary directory use RAM.
 
 ## Observation activity checkpoint
 
