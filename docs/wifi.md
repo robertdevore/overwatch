@@ -32,6 +32,8 @@ The binding is an exact, explicitly registered address. The native adapter check
 
 In **Wi-Fi link diagnostics**, select an authorized access point to inspect its signal history, reported network name, channel and security changes, and the original measurements. Select a second access point to compare the same period and band. A shared reported name keeps both identities separate. Network names and interfaces for unauthorized associations are omitted. The asset listing, regular Wi-Fi summaries and Citadel exports omit bound addresses and private access point metadata.
 
+The signal chart labels the actual period covered by the plotted good readings. Click a point or use **Recorded reading** with the keyboard to highlight that measurement. **Inspect selected reading** opens the underlying signal record.
+
 A gap in the history means the workstation recorded no eligible association during that interval. It can also reflect a missing identifier, stopped collection or a connection elsewhere. Access point availability away from this workstation and airtime utilization require separate measurements.
 
 ## Quality score and channel advice

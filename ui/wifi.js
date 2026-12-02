@@ -114,38 +114,79 @@ function wifiObservations(samples) {
 function wifiSignalHistory(samples) {
   const section = element("section");
   section.append(element("h3", "Access point signal history"));
+  const figure = element("figure", "", "wifi-signal-figure");
   const chart = element("canvas");
   chart.width = 840;
   chart.height = 176;
   chart.className = "wifi-signal-history";
   chart.setAttribute("role", "img");
-  chart.setAttribute("aria-label", `Signal history with ${samples.length} plotted readings. Exact values are in Link observations.`);
+  chart.setAttribute("aria-label", `Signal history with ${samples.length} plotted readings. Use Recorded reading to inspect a point.`);
   const context = chart.getContext("2d");
   const left = 65;
   const right = 815;
   const bottom = 150;
   const signalY = value => bottom - ((value + 127) / 127) * 130;
-  const elapsed = Math.max(1, samples.at(-1).ts - samples[0].ts);
-  context.font = "13px monospace";
-  context.lineWidth = 1;
-  for (const signal of [-120, -90, -60, -30, 0]) {
-    const y = signalY(signal);
-    context.fillStyle = "#b4c0ba";
-    context.fillText(`${signal} dBm`, 0, y);
-    context.strokeStyle = "#33423d";
-    context.beginPath();
-    context.moveTo(left, y);
-    context.lineTo(right, y);
-    context.stroke();
+  const first = samples[0].ts;
+  const last = samples.at(-1).ts;
+  const xAt = sample => first === last ? (left + right) / 2 :
+    left + ((sample.ts - first) / (last - first)) * (right - left);
+  const selection = element("select");
+  const label = element("label", "Recorded reading ");
+  label.append(selection);
+  for (const [index, sample] of samples.entries()) {
+    const option = element("option", `${time(sample.ts)} · ${sample.signal} dBm`);
+    option.value = String(index);
+    selection.append(option);
   }
-  context.fillStyle = "#84d5a6";
-  for (const sample of samples) {
-    const x = left + ((sample.ts - samples[0].ts) / elapsed) * (right - left);
-    context.beginPath();
-    context.arc(x, signalY(sample.signal), 3, 0, Math.PI * 2);
-    context.fill();
+  selection.selectedIndex = samples.length - 1;
+  const inspect = button("Inspect selected reading", () =>
+    viewEvidence(samples[selection.selectedIndex].signal_digest, true));
+
+  function draw() {
+    context.clearRect(0, 0, chart.width, chart.height);
+    context.font = "13px monospace";
+    context.lineWidth = 1;
+    for (const signal of [-120, -90, -60, -30, 0]) {
+      const y = signalY(signal);
+      context.fillStyle = "#b4c0ba";
+      context.fillText(`${signal} dBm`, 0, y);
+      context.strokeStyle = "#33423d";
+      context.beginPath();
+      context.moveTo(left, y);
+      context.lineTo(right, y);
+      context.stroke();
+    }
+    for (const [index, sample] of samples.entries()) {
+      context.beginPath();
+      const selected = index === selection.selectedIndex;
+      context.fillStyle = selected ? "#fff" : "#84d5a6";
+      context.arc(xAt(sample), signalY(sample.signal), selected ? 5 : 3, 0, Math.PI * 2);
+      context.fill();
+    }
   }
-  section.append(chart);
+  selection.addEventListener("change", draw);
+  chart.addEventListener("click", event => {
+    const bounds = chart.getBoundingClientRect();
+    const x = (event.clientX - bounds.left) * chart.width / bounds.width;
+    const y = (event.clientY - bounds.top) * chart.height / bounds.height;
+    let closest = 12;
+    let selected = selection.selectedIndex;
+    for (const [index, sample] of samples.entries()) {
+      const distance = Math.hypot(xAt(sample) - x, signalY(sample.signal) - y);
+      if (distance < closest) {
+        closest = distance;
+        selected = index;
+      }
+    }
+    selection.selectedIndex = selected;
+    draw();
+  });
+  const period = first === last ? time(first) : `${time(first)} to ${time(last)}`;
+  figure.append(chart, element("figcaption", `${period} · Local associated Wi-Fi · ${samples.length} good signal readings in dBm`));
+  const controls = element("div", "", "wifi-signal-controls");
+  controls.append(label, inspect);
+  section.append(figure, controls);
+  draw();
   return section;
 }
 

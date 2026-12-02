@@ -758,6 +758,30 @@ dashboard: try {
   await until(() => evaluate('Array.from(document.getElementById("wifi-link").options).some(option => option.value === "asset:wifi-east")'));
   await evaluate('const link = document.getElementById("wifi-link"); link.value = "asset:wifi-east"; link.dispatchEvent(new Event("change"))');
   await until(() => evaluate('document.querySelector("#wifi-diagnostics canvas")?.getAttribute("aria-label")?.includes("6 plotted readings")'));
+  assert.match(await evaluate('document.querySelector(".wifi-signal-figure figcaption").textContent'), / to .*Local associated Wi-Fi · 6 good signal readings in dBm/);
+  const recordedReading = await accessibleNode(".wifi-signal-controls select");
+  assert.equal(recordedReading.role.value, "combobox");
+  assert.equal(recordedReading.name.value, "Recorded reading");
+  await evaluate(`(() => {
+    const chart = document.querySelector(".wifi-signal-history");
+    const bounds = chart.getBoundingClientRect();
+    chart.dispatchEvent(new MouseEvent("click", {
+      clientX: bounds.left + 65 * bounds.width / chart.width,
+      clientY: bounds.top + (150 - (77 / 127) * 130) * bounds.height / chart.height,
+    }));
+  })()`);
+  assert.equal(await evaluate('document.querySelector(".wifi-signal-controls select").selectedIndex'), 0);
+  await evaluate('document.querySelector(".wifi-signal-controls select").focus()');
+  await call("Input.dispatchKeyEvent", { type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
+  await call("Input.dispatchKeyEvent", { type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
+  assert.equal(await evaluate('document.activeElement.textContent'), "Inspect selected reading");
+  await call("Input.dispatchKeyEvent", { type: "keyDown", key: " ", code: "Space", windowsVirtualKeyCode: 32 });
+  await call("Input.dispatchKeyEvent", { type: "keyUp", key: " ", code: "Space", windowsVirtualKeyCode: 32 });
+  await until(() => evaluate('document.getElementById("evidence").open'));
+  const wifiEvidence = await evaluate('JSON.parse(document.getElementById("evidence-body").textContent)');
+  assert.match(JSON.stringify(wifiEvidence), /"metric":"signal"/);
+  assert.match(JSON.stringify(wifiEvidence), /"value":-50[,}]/);
+  await evaluate('document.getElementById("evidence").close()');
   assert.match(await evaluate('document.getElementById("wifi-diagnostics").textContent'), /Validate channel 36/);
   assert.match(await evaluate('document.getElementById("wifi-diagnostics").textContent'), /6 of 6 readings included signal and noise/);
   const primaryChannels = await evaluate('Array.from(document.querySelectorAll("#wifi-diagnostics .wifi-overlap-rows li > span:first-child"), label => label.textContent)');

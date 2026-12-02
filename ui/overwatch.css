@@ -148,6 +148,9 @@ button.topology-node { display: block; width: 100%; text-align: left; background
 }
 
 .wifi-signal-history { width: 100%; height: auto; display: block }
+.wifi-signal-figure { margin: 0 }
+.wifi-signal-controls { display: flex; gap: .6rem; align-items: end; flex-wrap: wrap }
+.wifi-signal-controls label { margin: 0 }
 
 .workspace-navigation { display: flex; gap: .6rem; align-items: end; flex-wrap: wrap; margin-bottom: 1rem }
 .workspace-navigation label { margin: 0 }
