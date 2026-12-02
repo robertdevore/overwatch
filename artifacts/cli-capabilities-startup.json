@@ -63,5 +63,40 @@
       "Unavailable adapter preserved output and exit codes",
       "Native and authenticated network configuration integration"
     ]
+  },
+  "workstation_initialization": {
+    "medians_ms": {
+      "general_cli": 1079.627,
+      "launcher": 470.415
+    },
+    "cold_samples": {
+      "general_cli": [
+        1103.235,
+        1057.566,
+        1029.336,
+        1093.671,
+        1079.627
+      ],
+      "launcher": [
+        467.918,
+        486.397,
+        470.415,
+        480.968,
+        458.039
+      ]
+    },
+    "legacy_concurrent_upgrade": true,
+    "preserved_observations": 36,
+    "future_schema_rejected": true,
+    "output_parity": true,
+    "reference_commit": "dbaeda0084ed360d21f8a5b69a429128162daa3d",
+    "actual_schema_upgrade": {
+      "baseline": "2559f71",
+      "schema_from": 40,
+      "schema_to": 41,
+      "verified_observations": 36,
+      "parallel_initializers": 2
+    },
+    "environment": "Intel macOS, five interleaved cold calls per path with independent verification work running"
   }
 }

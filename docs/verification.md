@@ -60,6 +60,8 @@ The POSIX launcher uses a small Kujo entry point for `capabilities`. On the Inte
 
 Network configuration, route inspection, and DNS configuration now share the small POSIX entry point. In a separate five-call comparison per path, median wall times were 457 ms for configuration, 765 ms for routes, and 467 ms for DNS, versus 1,874 ms, 1,557 ms, and 1,260 ms through the general CLI. Each paired invocation returned the same JSON and exit status. The no-adapter and authenticated network checks passed.
 
+The POSIX `init` command uses the existing Kujo storage initializer through a smaller entry point. Five interleaved cold starts per path measured 470 ms median through the launcher and 1,080 ms through the general CLI. Two simultaneous launches upgraded an actual schema 40 fixture to schema 41 and preserved all 36 observation digests. The command refused a newer schema. [Initialization measurements](../artifacts/cli-capabilities-startup.json)
+
 ## Release gate
 
 | Area | Preview result | Outstanding production evidence |

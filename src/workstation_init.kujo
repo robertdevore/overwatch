@@ -1,0 +1,8 @@
+from src.store import connection, migrate, failed
+
+db := connection()
+if failed(db) || !migrate(db) {
+    print(to_json({"error":"Storage initialization failed"}))
+    exit(1)
+}
+print(to_json({"status":"ready","schema":db_query(db,"PRAGMA user_version",[])[0]["user_version"]}))
