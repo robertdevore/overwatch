@@ -104,5 +104,90 @@
   "manifest": {
     "algorithm": "sha256",
     "verified_count": 8
+  },
+  "maintenance_focused_retest": {
+    "application_commit": "2803166484a2dd7445e783f51651d93952f0f786",
+    "eval_commit": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "started_at_utc": "2026-12-02T07:56:44Z",
+    "run_id": "eval-b4abd2d2-e672-4599-a299-d2295232c45f",
+    "gate": {
+      "mode": "standard",
+      "reason": "assertion failed",
+      "verdict": "fail"
+    },
+    "case_outcome": "failed",
+    "case_duration_ms": 61661,
+    "failure": {
+      "command": "./overwatch demo",
+      "subprocess_timeout_seconds": 30,
+      "phase": "fixture setup before scheduling"
+    },
+    "manifest": {
+      "algorithm": "sha256",
+      "verified_count": 8
+    },
+    "host_observation": {
+      "swap_free_mib": 0,
+      "data_volume_free_mib": 114
+    }
+  },
+  "local_preview_runtime_comparison": {
+    "existing": "signed stream-capable Kujo 1.10.0 (d10dcac)",
+    "trial": "installed Kujo 1.10.0 with isolated synthetic state and ephemeral loopback port",
+    "results": {
+      "authorization_setup": {
+        "exit": 0,
+        "seconds": 4.46
+      },
+      "demo_setup": {
+        "exit": 0,
+        "seconds": 29.01
+      },
+      "dashboard_listening": true,
+      "paired_root": [
+        {
+          "existing": {
+            "status": 0,
+            "error_type": "URLError",
+            "seconds": 9.6
+          },
+          "trial": {
+            "status": 0,
+            "error_type": "URLError",
+            "seconds": 9.59
+          }
+        },
+        {
+          "existing": {
+            "status": 408,
+            "seconds": 9.95
+          },
+          "trial": {
+            "status": 408,
+            "seconds": 8.25
+          }
+        },
+        {
+          "existing": {
+            "status": 0,
+            "error_type": "TimeoutError",
+            "seconds": 12.36
+          },
+          "trial": {
+            "status": 408,
+            "seconds": 4.0
+          }
+        }
+      ],
+      "trial_capabilities": {
+        "status": 408,
+        "seconds": 4.43
+      },
+      "trial_modules": {
+        "status": 408,
+        "seconds": 6.89
+      }
+    },
+    "result": "Both listeners missed every paired HTTP 200 response. The isolated trial did not provide a reliable replacement."
   }
 }
