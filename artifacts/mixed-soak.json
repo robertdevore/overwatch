@@ -1154,6 +1154,11 @@
         "recovered_unix_seconds": 1796235309,
         "zero_warning_gate": "failed",
         "cause": "undetermined"
+      },
+      "terminal": {
+        "reason": "cancelled after failing the zero-warning gate",
+        "last_verified_checkpoint_seconds": 780.59,
+        "returncode": 1
       }
     }
   },
@@ -1263,5 +1268,124 @@
       "authenticated persistent event feed and cursor resumption",
       "storage health and read-only inspection"
     ]
+  },
+  "native_bluetooth_alternate": {
+    "date": "2026-12-02",
+    "source_commit": "05643a6774ba4eeda53e80b0181f60eb3efa3312",
+    "fixture_tests": [
+      "Original manager can become ready after retry starts",
+      "Alternate manager can become ready first",
+      "Only selected manager scans",
+      "Expired startup cannot scan",
+      "Authorization failure prevents scanning"
+    ],
+    "native_smoke": {
+      "duration_seconds": 90.148,
+      "dashboard_startup_ms": 1495.406,
+      "interval_seconds": 15,
+      "dashboard_request_interval_seconds": 5,
+      "request_latency": {
+        "modules": {
+          "requests": 18,
+          "median_ms": 6.867,
+          "p95_ms": 23.571,
+          "max_ms": 23.571
+        },
+        "diagnostics": {
+          "requests": 18,
+          "median_ms": 9.344,
+          "p95_ms": 12.454,
+          "max_ms": 12.454
+        },
+        "local_history": {
+          "requests": 18,
+          "median_ms": 10.695,
+          "p95_ms": 34.147,
+          "max_ms": 34.147
+        },
+        "local_findings": {
+          "requests": 18,
+          "median_ms": 14.988,
+          "p95_ms": 27.231,
+          "max_ms": 27.231
+        },
+        "sensor_history": {
+          "requests": 18,
+          "median_ms": 8.536,
+          "p95_ms": 25.956,
+          "max_ms": 25.956
+        },
+        "event_page": {
+          "requests": 18,
+          "median_ms": 9.388,
+          "p95_ms": 29.474,
+          "max_ms": 29.474
+        }
+      },
+      "observation_counts": [
+        {
+          "source": "local",
+          "module": "bluetooth",
+          "count": 7,
+          "span_seconds": 91
+        },
+        {
+          "source": "local",
+          "module": "network",
+          "count": 16,
+          "span_seconds": 78
+        },
+        {
+          "source": "local",
+          "module": "wifi",
+          "count": 48,
+          "span_seconds": 77
+        },
+        {
+          "source": "sensor",
+          "module": "network",
+          "count": 6,
+          "span_seconds": 76
+        }
+      ],
+      "module_health": {
+        "bluetooth": "ready",
+        "network": "ready",
+        "radio": "idle",
+        "wifi": "ready"
+      },
+      "workflows": {
+        "mixed-report": [
+          "completed"
+        ],
+        "mixed-verify": [
+          "completed"
+        ],
+        "mixed-backup": [
+          "completed"
+        ]
+      },
+      "hourly_archived_observations": 0,
+      "retained_bluetooth_startup_recoveries": 0,
+      "resource_samples": 2,
+      "collector_cpu_intervals": 1,
+      "collector_cpu_mean_percent_of_core": 0.7393109843525356,
+      "collector_cpu_peak_percent_of_core": 0.7393109843525356,
+      "collector_peak_resident_bytes": 29323264,
+      "initial_sqlite_bytes": 438272,
+      "final_sqlite_bytes": 507904,
+      "peak_observed_sqlite_bytes": 438272,
+      "peak_observed_wal_bytes": 1524432,
+      "verified_restored_observations": 77,
+      "warning_codes": [],
+      "shutdown_seconds": 7.623
+    },
+    "extended_trial": {
+      "source_commit": "05643a6774ba4eeda53e80b0181f60eb3efa3312",
+      "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+      "adapter_sha256": "a36e86b7754dd7868e31ff1b96ed6f38a3c438bcf1099d1e357971de0b28f69d",
+      "target_seconds": 172800,
+      "status_at_receipt": "running"
+    }
   }
 }
