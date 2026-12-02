@@ -1,0 +1,25 @@
+from src.identifiers import valid_identifier_value
+from src.store import failed
+
+export func local_schedule_kind(kind) {
+    return contains(["verify","backup","compact","retain","sensor-diagnostics"],kind)
+}
+
+export func schedule_local_job(db,name,kind,minutes) {
+    if !valid_identifier_value(name) || !local_schedule_kind(kind) || type(minutes)!="int" || minutes<5 || minutes>43200 ||
+        (contains(["backup","compact","retain"],kind) && minutes<60) {
+        return "invalid"
+    }
+    return insert_job_registration(db,name,kind,"","local",minutes,null)
+}
+
+export func insert_job_registration(db,name,kind,report,source,minutes,scan_scope) {
+    result := db_query(db,"INSERT INTO jobs(name,kind,report_kind,source,every_min,enabled,next_due,scan_scope) SELECT ?,?,?,?,?,1,?,? WHERE (SELECT count(*) FROM jobs)<24 ON CONFLICT DO NOTHING RETURNING name",[name,kind,report,source,minutes,to_int(now()),scan_scope])
+    if failed(result) {
+        return "storage-error"
+    }
+    if len(result)==0 {
+        return "duplicate-or-capacity"
+    }
+    return "updated"
+}

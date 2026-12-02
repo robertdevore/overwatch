@@ -1,3 +1,4 @@
+from src.job_registration import local_schedule_kind
 from src.platform_capabilities import read_platform_capabilities
 from src.dns_configuration import read_dns_configuration
 from src.icmp_health import configure_icmp_health, icmp_health_settings
@@ -680,7 +681,7 @@ if command == "init" {
     mutation(schedule_job(db,argv[1],argv[2],argv[3],"local",to_int(argv[4])),"updated")
 } else if command == "schedule" && len(argv)==5 && contains(["baseline-evaluation","asset-availability","notification-digest"],argv[2]) {
     mutation(schedule_job(db,argv[1],argv[2],"",argv[3],to_int(argv[4])),"updated")
-} else if command == "schedule" && len(argv)==4 && contains(["verify","backup","compact","retain","sensor-diagnostics"],argv[2]) {
+} else if command == "schedule" && len(argv)==4 && local_schedule_kind(argv[2]) {
     mutation(schedule_job(db,argv[1],argv[2],"","local",to_int(argv[3])),"updated")
 } else if command == "job-enable" && len(argv)==3 && contains(["on","off"],argv[2]) {
     enabled := 0

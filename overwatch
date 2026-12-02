@@ -548,6 +548,13 @@ case "${1:-}" in
         case "$2" in /*) ;; *) set -- "$1" "$caller/$2" ;; esac
         ;;
 esac
+if [ "${1:-}:$#" = schedule:4 ]; then
+    case "$3" in
+        verify|backup|compact|retain|sensor-diagnostics)
+            exec kujo run --untrusted --allow-clock --allow-env-read --allow-database --allow-fs-read src/workstation_schedule.kujo -- "$@"
+            ;;
+    esac
+fi
 case "${1:-}:$#" in
     backup-receipt:3|backup-check-files:3)
         exec kujo run --untrusted --allow-clock --allow-fs-read src/workstation_backup_receipt.kujo -- "$@"

@@ -326,5 +326,27 @@
       ],
       "full_eval_gate": "not run as part of this standalone verification"
     }
+  },
+  "workstation_local_schedule_startup": {
+    "schedule_invalid_backup_interval_wall_ms": {
+      "general": [
+        24745,
+        25787,
+        14031
+      ],
+      "launcher": [
+        8961,
+        11132,
+        999
+      ]
+    },
+    "medians_ms": {
+      "general": 24745,
+      "launcher": 8961
+    },
+    "registration_rows_matched": 6,
+    "invalid_duplicate_overflow_and_conversion_errors_matched": true,
+    "comparison": "Three interleaved pairs through the general entry point and optimized POSIX launcher, with the same source and signed Intel runtime.",
+    "includes": "A rejected 59-minute backup interval with a migrated database. Registration parity covers five local jobs and one synthetic report."
   }
 }

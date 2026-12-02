@@ -1,0 +1,11 @@
+export func valid_identifier_value(value) {
+    if type(value) != "string" || len(value) < 1 || len(value) > 64 {
+        return false
+    }
+    for char in split(value, "") {
+        if char != "" && (contains("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.", char) == 0) {
+            return false
+        }
+    }
+    return true
+}

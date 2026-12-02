@@ -1,3 +1,4 @@
+from src.identifiers import valid_identifier_value
 from src.module_interfaces import valid_interface_name
 from src.store import failed
 from src.network_throughput import valid_traffic_counters, advance_traffic_cursor
@@ -7,15 +8,7 @@ from src.workstation_settings import read_numeric_setting
 from src.module_retention import module_retention_bounds
 
 export func valid_identifier(value) {
-    if type(value) != "string" || len(value) < 1 || len(value) > 64 {
-        return false
-    }
-    for char in split(value, "") {
-        if char != "" && (contains("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.", char) == 0) {
-            return false
-        }
-    }
-    return true
+    return valid_identifier_value(value)
 }
 
 export func valid_record(row, source) {

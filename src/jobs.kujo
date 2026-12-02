@@ -1,3 +1,4 @@
+from src.job_registration import insert_job_registration, local_schedule_kind, schedule_local_job
 from src.store import failed, retain_with_receipt
 from src.workstation_settings import read_numeric_setting
 from src.observations import valid_identifier, verify_record
@@ -42,11 +43,14 @@ func schedule_notification(db,name,source,minutes) {
 }
 
 export func schedule_job(db,name,kind,input,source,minutes) {
+    if input=="" && source=="local" && local_schedule_kind(kind) {
+        return schedule_local_job(db,name,kind,minutes)
+    }
     if !valid_identifier(name) || has_key(result_schemas,kind)==0 || !contains(["local","synthetic","sensor","router"],source) || type(minutes)!="int" || minutes<5 || minutes>43200 {
         return "invalid"
     }
     if (kind=="report" && (source=="router" || len(report_definition(input))==0)) || (!contains(["report","inventory-scan"],kind) && input!="") ||
-        (kind=="asset-availability" && source=="synthetic") || (!contains(["report","baseline-evaluation","asset-availability","notification-digest"],kind) && source!="local") || (contains(["backup","compact","retain"],kind) && minutes<60) {
+        (kind=="asset-availability" && source=="synthetic") || (!contains(["report","baseline-evaluation","asset-availability","notification-digest"],kind) && source!="local") {
         return "invalid"
     }
     if kind=="notification-digest" {
@@ -64,14 +68,7 @@ export func schedule_job(db,name,kind,input,source,minutes) {
             return "inventory-platform-unavailable"
         }
     }
-    result := db_query(db,"INSERT INTO jobs(name,kind,report_kind,source,every_min,enabled,next_due,scan_scope) SELECT ?,?,?,?,?,1,?,? WHERE (SELECT count(*) FROM jobs)<24 ON CONFLICT DO NOTHING RETURNING name",[name,kind,report,source,minutes,to_int(now()),scan_scope])
-    if failed(result) {
-        return "storage-error"
-    }
-    if len(result)==0 {
-        return "duplicate-or-capacity"
-    }
-    return "updated"
+    return insert_job_registration(db,name,kind,report,source,minutes,scan_scope)
 }
 
 export func job_enabled(db,name,enabled) {
