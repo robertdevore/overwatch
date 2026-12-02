@@ -87,6 +87,71 @@ export func router_snapshot_at(db,id,requested,until) {
     return snapshot_record(rows[0])
 }
 
+func snapshot_gateway_states(payload,digest,router,stamp) {
+    if sha256(payload)!=digest {
+        return null
+    }
+    snapshot := parse_json(payload)
+    if type(snapshot)!="dict" || snapshot["version"]!=1 || snapshot["router"]!=router ||
+        snapshot["ts"]!=stamp || type(snapshot["gateways"])!="array" || len(snapshot["gateways"])>32 {
+        return null
+    }
+    states := {}
+    for gateway in snapshot["gateways"] {
+        if type(gateway)!="dict" || !valid_identifier(gateway["name"]) || has_key(states,gateway["name"]) ||
+            !contains(["online","unmonitored","unknown","down","force_down","delay","loss","delay+loss"],gateway["state"]) {
+            return null
+        }
+        states[gateway["name"]] = gateway["state"]
+    }
+    return states
+}
+
+export func router_gateway_changes(db,since,until) {
+    sql := "WITH sequence AS (SELECT id,router,ts,LAG(id) OVER (PARTITION BY router ORDER BY ts,id) AS prior " +
+        "FROM router_snapshots WHERE ts<?), candidates AS (SELECT * FROM sequence WHERE ts>=? AND prior IS NOT NULL " +
+        "ORDER BY ts DESC,id DESC LIMIT 20) " +
+        "SELECT c.router,c.ts,b.ts AS prior_ts,a.payload,a.digest,b.payload AS prior_payload,b.digest AS prior_digest " +
+        "FROM candidates c JOIN router_snapshots a ON a.id=c.id JOIN router_snapshots b ON b.id=c.prior ORDER BY c.ts DESC,c.id DESC"
+    rows := db_query(db,sql,[until,since])
+    if failed(rows) {
+        return rows
+    }
+    output := []
+    for row in rows {
+        before := snapshot_gateway_states(row["prior_payload"],row["prior_digest"],row["router"],row["prior_ts"])
+        after := snapshot_gateway_states(row["payload"],row["digest"],row["router"],row["ts"])
+        summary := {"router":row["router"],"since_observed":row["prior_ts"],"observed_at":row["ts"],
+            "before_digest":row["prior_digest"],"after_digest":row["digest"]}
+        if type(before)=="null" || type(after)=="null" {
+            summary["status"] = "snapshot-unavailable"
+            output = append(output,summary)
+            continue
+        }
+        changes := []
+        for name in keys(before) {
+            next_state := null
+            if has_key(after,name) {
+                next_state = after[name]
+            }
+            if next_state!=before[name] {
+                changes = append(changes,{"gateway":name,"before":before[name],"after":next_state})
+            }
+        }
+        for name in keys(after) {
+            if has_key(before,name)==0 {
+                changes = append(changes,{"gateway":name,"before":null,"after":after[name]})
+            }
+        }
+        if len(changes)>0 {
+            summary["status"] = "changed"
+            summary["gateways"] = changes
+            output = append(output,summary)
+        }
+    }
+    return output
+}
+
 func api_get(profile,path,ca,key,secret) {
     url := "https://"+profile["host"]+":"+to_string(profile["port"])+path
     try {

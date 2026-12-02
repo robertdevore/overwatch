@@ -213,6 +213,18 @@ def main():
                 poll_gateway("normal")
                 alerts = json.loads(run(env, APP, "alerts", "router"))
                 assert next(row for row in alerts if row["id"] == incident["id"])["state"] == "resolved"
+                latest, before, *_ = json.loads(run(env, APP, "router-history", "monitored"))
+                infrastructure = json.loads(run(env, APP, "brief", "infrastructure", "router",
+                                                str(matrix_start-120), str(latest["ts"]+1)))
+                recovery = infrastructure["operational_records"][0]
+                assert recovery["status"] == "changed" and recovery["router"] == "monitored"
+                assert recovery["before_digest"] == before["sha256"] and recovery["after_digest"] == latest["sha256"]
+                assert recovery["gateways"] == [{"gateway": "WAN", "before": "down", "after": "online"}]
+                assert any(row["detail"] == "router-registered" for row in infrastructure["events"])
+                assert "203.0.113.10" not in json.dumps(infrastructure) and "192.168.43.2" not in json.dumps(infrastructure)
+                earlier = json.loads(run(env, APP, "brief", "infrastructure", "router",
+                                         str(matrix_start), str(latest["ts"])))
+                assert all(row["after_digest"] != latest["sha256"] for row in earlier["operational_records"])
 
                 run(env, APP, "auth-init")
                 dashboard_key = (root / "private/dashboard-key").read_text().strip()
@@ -258,6 +270,10 @@ def main():
                 with sqlite3.connect(root / "private/overwatch.sqlite") as database:
                     database.execute("UPDATE router_snapshots SET payload='{}'")
                 assert not json.loads(run(env, APP, "router-history", "floor"))[0]["verified"]
+                damaged = json.loads(run(env, APP, "brief", "infrastructure", "router",
+                                         str(matrix_start), str(int(time.time())+1)))
+                assert damaged["operational_records"] and all(
+                    row["status"] == "snapshot-unavailable" and "gateways" not in row for row in damaged["operational_records"])
                 assert "snapshot-integrity" in run(env, APP, "topology", "router", "floor", ok=False)
                 run(env, APP, "verify", ok=False)
             finally:

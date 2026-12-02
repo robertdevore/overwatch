@@ -8,6 +8,7 @@ from src.timeline import timeline
 from src.replay import replay_finding
 from src.sensors import sensor_report_roster
 from src.baselines import baseline_report
+from src.routers import router_gateway_changes
 
 export func report_catalog() {
     return [
@@ -116,6 +117,16 @@ func sensor_health_events(db, since, until) {
     return db_query(db,sql,[since,until,since,until,until])
 }
 
+func local_infrastructure_events(db,since,until) {
+    sql := "SELECT ts,kind,subject,detail,related_asset FROM (" +
+        "SELECT ts,'operational' AS kind,id,subject,action AS detail,NULL AS related_asset FROM audit WHERE ts>=? AND ts<? " +
+        "AND (action IN ('asset-authorized','asset-revised','module-interface','network-configuration-history:0','network-configuration-history:1') " +
+        "OR action LIKE 'module:%' OR action LIKE 'network-configuration-change:%' OR action LIKE 'dns-health-%' OR action LIKE 'icmp-health-%') " +
+        "UNION ALL SELECT recorded_at,'dependency',id,dependent,CASE active WHEN 1 THEN 'dependency-added' ELSE 'dependency-removed' END,upstream " +
+        "FROM asset_dependency_events WHERE recorded_at>=? AND recorded_at<?) ORDER BY ts DESC,kind,id DESC LIMIT 20"
+    return db_query(db,sql,[since,until,since,until])
+}
+
 func report_snapshot(db, spec, source, since, until) {
     mode := spec["collection"]
     width := until-since
@@ -139,8 +150,17 @@ func report_snapshot(db, spec, source, since, until) {
     if mode == "events" {
         events = timeline(db,source,"",since,until-1)
     }
-    if source == "local" && contains(["infrastructure","health"],mode) {
-        events = db_query(db,"SELECT ts,'operational' AS kind,subject,action AS detail FROM audit WHERE ts>=? AND ts<? AND (action LIKE 'module-health:%' OR (? AND (action LIKE 'module:%' OR action LIKE 'alert-policy:%' OR action='asset-authorized'))) ORDER BY ts DESC,id DESC LIMIT 20",[since,until,mode=="infrastructure"])
+    if source == "local" && mode == "health" {
+        events = db_query(db,"SELECT ts,'operational' AS kind,subject,action AS detail FROM audit WHERE ts>=? AND ts<? AND action LIKE 'module-health:%' ORDER BY ts DESC,id DESC LIMIT 20",[since,until])
+    }
+    if source == "local" && mode == "infrastructure" {
+        events = local_infrastructure_events(db,since,until)
+        limitations = append(limitations,"Configuration changes show recorded categories, without addresses or settings. Dependency events reflect registry edits.")
+    }
+    if source == "router" && mode == "infrastructure" {
+        events = db_query(db,"SELECT ts,'operational' AS kind,subject,action AS detail FROM audit WHERE ts>=? AND ts<? AND action IN ('router-registered','router-enabled:0','router-enabled:1','router-neighbor-policy') ORDER BY ts DESC,id DESC LIMIT 20",[since,until])
+        engineering = router_gateway_changes(db,since,until)
+        limitations = append(limitations,"Gateway changes compare at most 20 recent retained snapshot pairs. A gateway missing from a snapshot is reported as absent from that snapshot. Changes are bounded by the two observation times.")
     }
     if source == "sensor" && mode == "health" {
         engineering = sensor_report_roster(db,until-1)
@@ -200,9 +220,6 @@ func report_snapshot(db, spec, source, since, until) {
     for event in events {
         if len(event_rows) == 20 {
             break
-        }
-        if mode == "infrastructure" && event["kind"] != "operational" {
-            continue
         }
         event_rows = append(event_rows,event)
     }
