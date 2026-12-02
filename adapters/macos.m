@@ -39,10 +39,12 @@ static void appendWifi(NSMutableArray *rows, NSString *metric, NSString *unit, N
     BluetoothWindow window;
 }
 @property CBCentralManager *manager;
+@property CBCentralManager *startupAlternate;
 @property NSUInteger count;
 @property NSDictionary<NSUUID *, NSString *> *allowed;
 @property NSMutableDictionary<NSString *, NSDictionary *> *matched;
-- (void)replaceManager;
+- (CBCentralManager *)newStartupManager;
+- (void)checkReadinessAt:(NSTimeInterval)now;
 @end
 
 static NSTimeInterval bluetoothUptime(void) {
@@ -50,17 +52,34 @@ static NSTimeInterval bluetoothUptime(void) {
 }
 
 @implementation BluetoothCounter
-- (void)replaceManager {
-    self.manager.delegate = nil;
-    self.manager = nil;
-    self.manager = [[CBCentralManager alloc] initWithDelegate:self queue:nil
+- (CBCentralManager *)newStartupManager {
+    return [[CBCentralManager alloc] initWithDelegate:self queue:nil
         options:@{CBCentralManagerOptionShowPowerAlertKey: @NO}];
-    [self centralManagerDidUpdateState:self.manager];
+}
+- (void)checkReadinessAt:(NSTimeInterval)now {
+    CBCentralManager *selected = self.manager;
+    CBManagerState state = selected.state;
+    if (!window.observing && self.startupAlternate &&
+        state != CBManagerStateUnauthorized && state != CBManagerStateUnsupported) {
+        CBManagerState alternateState = self.startupAlternate.state;
+        if (alternateState == CBManagerStateUnauthorized || alternateState == CBManagerStateUnsupported) {
+            state = alternateState;
+        } else if (state != CBManagerStatePoweredOn && alternateState == CBManagerStatePoweredOn) {
+            selected = self.startupAlternate;
+            state = alternateState;
+        } else if (state == CBManagerStateUnknown) {
+            state = alternateState;
+        }
+    }
+    if (!bluetoothWindowUpdate(&window, state, now)) return;
+    CBCentralManager *unused = selected == self.manager ? self.startupAlternate : self.manager;
+    unused.delegate = nil;
+    self.manager = selected;
+    self.startupAlternate = nil;
+    [selected scanForPeripheralsWithServices:nil options:nil];
 }
 - (void)centralManagerDidUpdateState:(CBCentralManager *)manager {
-    if (manager == self.manager && bluetoothWindowUpdate(&window, manager.state, bluetoothUptime())) {
-        [manager scanForPeripheralsWithServices:nil options:nil];
-    }
+    if (manager == self.manager || manager == self.startupAlternate) [self checkReadinessAt:bluetoothUptime()];
 }
 - (void)centralManager:(CBCentralManager *)manager didDiscoverPeripheral:(CBPeripheral *)peripheral
     advertisementData:(NSDictionary *)advertisementData RSSI:(NSNumber *)RSSI {
@@ -496,12 +515,15 @@ static NSDictionary *bluetooth(NSDictionary<NSUUID *, NSString *> *allowed) {
     counter.allowed = allowed;
     counter.matched = [NSMutableDictionary dictionary];
     counter->window = bluetoothWindow(bluetoothUptime());
-    [counter replaceManager];
+    counter.manager = [counter newStartupManager];
     while (true) {
         // The readiness property can already be resolved when a callback is delayed.
         if (!counter->window.observing) {
-            [counter centralManagerDidUpdateState:counter.manager];
-            if (bluetoothWindowRetryStartup(&counter->window, bluetoothUptime())) [counter replaceManager];
+            [counter checkReadinessAt:bluetoothUptime()];
+            if (bluetoothWindowRetryStartup(&counter->window, bluetoothUptime())) {
+                counter.startupAlternate = [counter newStartupManager];
+                [counter checkReadinessAt:bluetoothUptime()];
+            }
         }
         if (counter->window.interrupted || counter->window.state == CBManagerStateUnsupported ||
             counter->window.state == CBManagerStateUnauthorized) break;

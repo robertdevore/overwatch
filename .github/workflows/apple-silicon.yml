@@ -31,6 +31,7 @@ on:
       - 'tests/scheduled_baseline.py'
       - 'tests/scheduled_asset_availability.py'
       - 'tests/macos_bluetooth_window.m'
+      - 'tests/macos_bluetooth_retry.m'
       - 'tests/poll_limits.py'
       - 'tests/mixed_soak.py'
       - 'tests/soak_diagnostics.py'
@@ -100,6 +101,8 @@ jobs:
         run: |
           clang -Wall -Wextra -Werror -fobjc-arc -framework Foundation -framework CoreBluetooth tests/macos_bluetooth_window.m -o "$RUNNER_TEMP/bluetooth-window"
           "$RUNNER_TEMP/bluetooth-window"
+          clang -Wall -Wextra -Werror -Wno-unused-parameter -fobjc-arc -framework Foundation -framework CoreBluetooth -framework CoreWLAN -framework IOKit -framework SystemConfiguration tests/macos_bluetooth_retry.m -o "$RUNNER_TEMP/bluetooth-retry"
+          "$RUNNER_TEMP/bluetooth-retry"
           python3 tests/poll_limits.py
       - name: Qualify backup and restore
         run: |
