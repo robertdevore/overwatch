@@ -90,6 +90,8 @@ func poll(db,previous,continuous) {
                 code = "OW-ADAPTER-TIMEOUT"
             } else if health=="adapter-output-limit" {
                 code = "OW-ADAPTER-OUTPUT-LIMIT"
+            } else if health=="bluetooth-initialization-timeout" {
+                code = "OW-BLUETOOTH-INITIALIZATION-TIMEOUT"
             } else if contains(["ready","awaiting-collector"],row["health"]) {
                 code = "OW-ADAPTER-DEGRADED"
             }

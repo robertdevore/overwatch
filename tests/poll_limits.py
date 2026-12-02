@@ -84,6 +84,7 @@ esac
             ("bluetooth-permission-required", [], "bluetooth-permission-required"),
             ("bluetooth-powered-off", [], "bluetooth-powered-off"),
             ("bluetooth-unavailable-or-permission-required", [], "bluetooth-unavailable-or-permission-required"),
+            ("bluetooth-initialization-timeout", [], "bluetooth-initialization-timeout"),
             ("bluetooth-initialization-timeout", ["partial"], "invalid-adapter-reading"),
         ):
             payload = json.dumps({"status": reported, "rows": rows, "matches": []})
@@ -93,6 +94,9 @@ esac
             run("collect", "once")
             bluetooth = next(row for row in json.loads(run("status"))["modules"] if row["id"] == "bluetooth")
             assert bluetooth["health"] == expected
+        events = json.loads(run("diagnostic-events", "warn"))["events"]
+        readiness = [row for row in events if row["code"] == "OW-BLUETOOTH-INITIALIZATION-TIMEOUT"]
+        assert len(readiness) == 1 and readiness[0]["module"] == "bluetooth" and readiness[0]["occurrences"] == 1
         assert all(row["module"] != "bluetooth" for row in json.loads(run("observations")))
         ready_row = {"module": "bluetooth", "subject": "workstation", "metric": "advertisements",
                      "unit": "count", "value": 0, "ts": int(time.time()), "quality": "good"}
