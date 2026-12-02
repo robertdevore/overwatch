@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { once } from "node:events";
+import { get } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -26,6 +27,22 @@ async function until(check, attempts = 100) {
     await delay(50);
   }
   throw new Error("Browser condition did not become true");
+}
+
+function probeStartupAsset(dashboard, asset) {
+  return new Promise(resolve => {
+    const started = performance.now();
+    const report = result => resolve({ path: asset.path, elapsedMs: Math.round(performance.now() - started), ...result });
+    const url = new URL(dashboard);
+    url.pathname = asset.path;
+    url.search = "";
+    // Compare the stalled Chromium request with a new HTTP connection.
+    const request = get(url, { agent: false, signal: AbortSignal.timeout(2000) }, response => {
+      report({ status: response.statusCode });
+      response.destroy();
+    });
+    request.on("error", error => report({ error: error.code ?? error.name }));
+  });
 }
 
 function contrast(first, second) {
@@ -178,9 +195,13 @@ dashboard: try {
       return readiness.unlock && readiness.windowState === "complete";
     });
   } catch (error) {
+    trackingStartup = false;
+    const assets = [...startupAssets.values()].filter(asset => !asset.finished || asset.status >= 400);
+    const waiting = assets.find(asset => !asset.status && !asset.error);
+    const directProbe = waiting && dashboard.protocol === "http:" ? await probeStartupAsset(dashboard, waiting) : undefined;
     throw new Error(`Dashboard navigation failed: ${JSON.stringify({
       status: navigation.status, networkError: navigation.error, readiness,
-      assets: [...startupAssets.values()].filter(asset => !asset.finished || asset.status >= 400),
+      assets, directProbe,
     })}`, { cause: error });
   } finally {
     trackingStartup = false;
@@ -895,7 +916,21 @@ dashboard: try {
   assert.equal(await evaluate('document.getElementById("new-hypothesis").hidden'), true);
   assert.equal(await evaluate('document.getElementById("hypothesis-list").textContent.includes("test-context")'), false);
   await evaluate('document.getElementById("review").close(); document.getElementById("module").value = "radio"; document.getElementById("return-live").click()');
-  await until(() => evaluate('!document.getElementById("radio-replay").hidden'));
+  try {
+    await until(() => evaluate('!document.getElementById("radio-replay").hidden'));
+  } catch (error) {
+    const view = await evaluate(`({
+      source: document.getElementById("source").value,
+      module: document.getElementById("module").value,
+      historical: !!document.getElementById("until").value,
+      status: document.getElementById("connection").textContent,
+      error: document.getElementById("error").textContent,
+      requests: performance.getEntriesByType("resource").slice(-12).map(entry => ({
+        path: new URL(entry.name).pathname, status: entry.responseStatus, durationMs: Math.round(entry.duration),
+      })),
+    })`);
+    throw new Error(`Chromium did not return to live Radio: ${JSON.stringify(view)}`, { cause: error });
+  }
   assert.match(await evaluate('document.getElementById("spectrum").getAttribute("aria-label")'), /Synthetic spectrum/);
   const frame = await accessibleNode("#radio-frame");
   assert.equal(frame.role.value, "slider");
