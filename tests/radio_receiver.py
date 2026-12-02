@@ -43,6 +43,11 @@ def verify(root):
                 "samples": 8, "bins": [-90, -80, -92, -88],
             }
             assert expect(base, route, 200, key) == output
+            stamp = payload["captured_at"]
+            report_route = f"/api/v1/reports?kind=radio&source=local&since={stamp}&until={stamp+1}"
+            single, = expect(base, report_route, 200, key)["operational_records"]
+            assert single["id"] == "receiver-snapshot" and single["frame_count"] == 1
+            assert single["peak_power"] == -80 and single["peak_evidence_digest"] == output["sha256"]
             assert stat.S_IMODE(target.stat().st_mode) == 0o600
             expect(base, route + "?source=synthetic", 400, key)
             expect(base, route + "?until=1", 400, key)
@@ -68,6 +73,9 @@ def verify(root):
             target.write_text(json.dumps(dict(output, capture_json=encoded,
                                                sha256=hashlib.sha256(encoded.encode()).hexdigest())))
             expect(base, route, 503, key)
+            assert expect(base, report_route, 200, key)["operational_records"] == [
+                {"id": "receiver-snapshot", "status": "invalid-receiver-capture"},
+            ]
             assert json.loads(run(env, APP, "radio-capture-clear")) == {"status": "cleared"}
             expect(base, route, 404, key)
         finally:

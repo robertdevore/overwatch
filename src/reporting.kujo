@@ -9,6 +9,7 @@ from src.replay import replay_finding
 from src.sensors import sensor_report_roster
 from src.baselines import baseline_report
 from src.routers import router_gateway_changes
+from src.radio_report import radio_report_records
 
 export func report_catalog() {
     return [
@@ -136,6 +137,7 @@ func report_snapshot(db, spec, source, since, until) {
     archived := []
     events := []
     engineering := []
+    spectrum_frames := 0
     limitations := ["Results cover retained records in the selected source and interval.", "Reproduction confirms detector arithmetic against retained inputs. Physical accuracy requires independent validation."]
     limitations = append(limitations,"Findings are bounded to eight reproduced or pending records. Timeline excerpts include up to 20 events.")
     questions := []
@@ -205,8 +207,18 @@ func report_snapshot(db, spec, source, since, until) {
     if source == "synthetic" && contains(["equipment","health","diagnostics","infrastructure"],mode) {
         limitations = append(limitations,"Workstation registry, diagnostics and configuration are excluded from synthetic reports.")
     }
-    if spec["module"] == "radio" && source == "local" {
-        limitations = append(limitations,"Receiver-backed RF sampling is currently unqualified.")
+    if spec["id"] == "radio" && contains(["local","synthetic"],source) {
+        engineering = radio_report_records(source,since,until)
+        for row in engineering {
+            if has_key(row,"frame_count") {
+                spectrum_frames = spectrum_frames+row["frame_count"]
+            }
+        }
+        if source=="local" {
+            limitations = append(limitations,"Receiver readings use uncalibrated relative dB. Recording history and the latest standalone snapshot are reported separately. Physical receiver qualification remains open.")
+        } else {
+            limitations = append(limitations,"Synthetic spectrum peaks use dBFS and cite the fixture digest.")
+        }
     }
     baseline_rows := []
     if spec["id"] == "baseline" {
@@ -241,14 +253,18 @@ func report_snapshot(db, spec, source, since, until) {
     if len(archived)>0 {
         limitations = append(limitations,"Archived measurements cover expired raw records only. The report includes whole retained daily buckets and does not mix them with raw totals.")
     }
-    if observed == 0 && len(archived)==0 && len(summaries["records"]) == 0 && len(event_rows) == 0 {
+    if observed == 0 && len(archived)==0 && len(summaries["records"]) == 0 && len(event_rows) == 0 && spectrum_frames==0 {
         questions = append(questions,"Was in-scope collection active and retained throughout the selected interval?")
     }
     recommendations := ["Check collection coverage before drawing conclusions from absent or sparse records."]
     if len(summaries["records"]) > summaries["reproduced"] {
         recommendations = append(recommendations,"Inspect unavailable or contradictory finding evidence before relying on the summary.")
     }
-    report := {"schema":"overwatch.report/v1","source":source,"kind":spec["id"],"title":spec["title"],"period":{"since":since,"until_exclusive":until,"previous_since":prior_since},"generated_at":to_int(now()),"generator":"deterministic","summary":to_string(observed)+" measurements in raw detail, "+to_string(archived_samples)+" archived measurements, "+to_string(len(event_rows))+" timeline events, "+to_string(len(engineering))+" operational records and "+to_string(summaries["reproduced"])+" reproduced findings shown.","measurements":current_data,"previous_measurements":previous_data,"archived_measurements":archived,"comparisons":comparisons(current_data,previous_data),"findings":summaries["records"],"events":event_rows,"operational_records":engineering,"collection_limits":limitations,"unresolved_questions":questions,"recommendations":recommendations}
+    summary := to_string(observed)+" measurements in raw detail, "+to_string(archived_samples)+" archived measurements, "+to_string(len(event_rows))+" timeline events, "+to_string(len(engineering))+" operational records and "+to_string(summaries["reproduced"])+" reproduced findings shown."
+    if spectrum_frames>0 {
+        summary = summary+" The spectrum frame count is "+to_string(spectrum_frames)+"."
+    }
+    report := {"schema":"overwatch.report/v1","source":source,"kind":spec["id"],"title":spec["title"],"period":{"since":since,"until_exclusive":until,"previous_since":prior_since},"generated_at":to_int(now()),"generator":"deterministic","summary":summary,"measurements":current_data,"previous_measurements":previous_data,"archived_measurements":archived,"comparisons":comparisons(current_data,previous_data),"findings":summaries["records"],"events":event_rows,"operational_records":engineering,"collection_limits":limitations,"unresolved_questions":questions,"recommendations":recommendations}
     if spec["id"] == "baseline" {
         report["baseline_policies"] = baseline_rows
     }

@@ -533,6 +533,12 @@ def main():
         html = run(env, APP, "brief", "equipment", "local", recent, end, "html")
         assert "&lt;img src=x&gt;" in html and "<img" not in html
         assert "# Radio Activity Assessment" in run(env, APP, "brief", "radio", "synthetic", "1780000000", "1780000700", "markdown")
+        radio = json.loads(run(env, APP, "brief", "radio", "synthetic", "1780000000", "1780000001"))
+        spectrum, = radio["operational_records"]
+        replay_file = (ROOT / "fixtures/spectrum.json").read_bytes()
+        assert spectrum["id"] == "synthetic-spectrum" and spectrum["unit"] == "dBFS"
+        assert spectrum["frame_count"] == 1 and spectrum["peak_power"] == max(json.loads(replay_file)["frames"][0]["bins"])
+        assert spectrum["peak_evidence_digest"] == hashlib.sha256(replay_file).hexdigest()
         bundle_file = root / "report.json"
         bundle_file.write_text(run(env, APP, "brief", "evidence", "synthetic", "1780000000", "1780000700", "bundle"))
         assert json.loads(run(env, APP, "brief-verify", bundle_file))["verified"]

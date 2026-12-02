@@ -20,7 +20,7 @@ Use `local` for retained workstation data and `synthetic` for fixtures. CLI and 
 | Monthly Network Health Assessment | 30 days | Network measurements |
 | Wireless Environment Assessment | 1 day | Wi-Fi and Bluetooth measurements |
 | Registered Equipment Availability Report | 7 days | Registry authorization and retained or expired evidence links within the reporting period |
-| Radio Activity Assessment | 1 day | RF measurement summaries for the selected source |
+| Radio Activity Assessment | 1 day | Retained spectrum coverage and the strongest observed bin, with its time, frequency, unit and evidence digest |
 | Infrastructure Change Report | 7 days | Local configuration and registry changes, or router profile events and gateway changes between retained snapshots |
 | Sensor Health Report | 1 day | Local adapter outcomes or the enrolled sensor roster, enrollment history and evidence-linked contact transitions |
 | Significant Event Report | 7 days | Timeline excerpt and evidence-linked findings |
@@ -37,6 +37,8 @@ For the **Enrolled sensors** source, the Sensor Health Report shows the roster a
 The Registered Equipment Availability Report uses the registry visible at the selected cutoff. For sensor and router sources, it includes assets associated with that source and only evidence from their associated senders. A row shows the latest retained linked measurement in the interval, or an expired reference when the raw sample is unavailable. An unverified asset may still have been present. A single linked sample only supports the recorded time.
 
 The Infrastructure Change Report lists recorded configuration categories and registry dependency edits for the local source. The router source compares up to 20 recent retained snapshot pairs and identifies gateway entries that appeared, disappeared, or changed reported state. Both snapshots must pass digest verification. The report records their digests and observation times and omits addresses and neighbor details.
+
+The Radio Activity Assessment reports rolling receiver history and the latest standalone capture in separate rows for the local source. Both use uncalibrated relative dB. Synthetic reports show fixture spectrum coverage in dBFS. The strongest bin does not identify an emitter or establish continuous activity. Unreadable or invalid captures appear as coverage gaps.
 
 JSON preserves the full typed report. CSV is a section/record/field/value export and escapes spreadsheet formulas in text. Markdown and standalone HTML are rendered locally. Print the HTML from a browser to create a PDF. The evidence bundle contains the exact report JSON and its SHA-256 digest. Verifying a bundle checks the bytes and envelope schema. It supplies neither a signature nor copies of the underlying observations. A report can contain private infrastructure labels and evidence references. Review it before sharing.
 

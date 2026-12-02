@@ -1,0 +1,72 @@
+from src.radio_history import recent_radio_history
+from src.radio_receiver import latest_radio_capture
+from src.radio_replay import load_radio_replay
+
+func spectrum_summary(id,frames,start_hz,step_hz,unit) {
+    peak := {"power":frames[0]["bins"][0],"ts":frames[0]["ts"],"frequency_hz":start_hz,"digest":frames[0]["digest"]}
+    for frame in frames {
+        bins := frame["bins"]
+        for index in range(0,len(bins)) {
+            if bins[index]>peak["power"] {
+                peak = {"power":bins[index],"ts":frame["ts"],"frequency_hz":start_hz+index*step_hz,"digest":frame["digest"]}
+            }
+        }
+    }
+    width := len(frames[0]["bins"])
+    return {"id":id,"status":"retained","frame_count":len(frames),"first_ts":frames[0]["ts"],"last_ts":frames[len(frames)-1]["ts"],
+        "first_bin_hz":start_hz,"last_bin_hz":start_hz+(width-1)*step_hz,"bin_width_hz":step_hz,"bins_per_frame":width,
+        "unit":unit,"peak_power":peak["power"],"peak_frequency_hz":peak["frequency_hz"],"peak_ts":peak["ts"],"peak_evidence_digest":peak["digest"]}
+}
+
+func receiver_summary(id,captures) {
+    frames := []
+    first := parse_json(captures[0]["capture_json"])
+    for capture in captures {
+        data := parse_json(capture["capture_json"])
+        frames = append(frames,{"ts":data["captured_at"],"bins":data["frame"]["bins"],"digest":capture["sha256"]})
+    }
+    summary := spectrum_summary(id,frames,first["frame"]["start_hz"],first["frame"]["step_hz"],first["unit"])
+    summary["receiver"] = first["receiver"]
+    summary["calibrated"] = first["calibrated"]
+    return summary
+}
+
+export func radio_report_records(source,since,until) {
+    output := []
+    if source=="synthetic" {
+        replay := load_radio_replay()
+        if has_key(replay,"error") {
+            return [{"id":"synthetic-spectrum","status":replay["error"]}]
+        }
+        frames := []
+        for frame in replay["frames"] {
+            if frame["ts"]>=since && frame["ts"]<until {
+                frame["digest"] = replay["fixture_sha256"]
+                frames = append(frames,frame)
+            }
+        }
+        if len(frames)>0 {
+            output = append(output,spectrum_summary("synthetic-spectrum",frames,replay["start_mhz"]*1000000,replay["step_mhz"]*1000000,replay["unit"]))
+        }
+    }
+    if source=="local" {
+        history := recent_radio_history(since,until-1)
+        if has_key(history,"error") {
+            output = append(output,{"id":"receiver-history","status":history["error"]})
+        } else if len(history["captures"])>0 {
+            output = append(output,receiver_summary("receiver-history",history["captures"]))
+        }
+        capture := latest_radio_capture()
+        if capture!=null {
+            if has_key(capture,"error") {
+                output = append(output,{"id":"receiver-snapshot","status":capture["error"]})
+            } else {
+                stamp := parse_json(capture["capture_json"])["captured_at"]
+                if stamp>=since && stamp<until {
+                    output = append(output,receiver_summary("receiver-snapshot",[capture]))
+                }
+            }
+        }
+    }
+    return output
+}

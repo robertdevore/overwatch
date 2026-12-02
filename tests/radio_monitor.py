@@ -79,6 +79,15 @@ def verify(root):
             past = expect(base, path + f"?until={recent[0]}", 200, key)
             assert past["captures"] == history["captures"][:1]
             assert expect(base, path + f"?since={recent[1]}", 200, key)["captures"] == history["captures"][1:]
+            briefing = f"/api/v1/reports?kind=radio&source=local&since={recent[0]}"
+            summary, = expect(base, briefing + f"&until={recent[1]+1}", 200, key)["operational_records"]
+            assert summary["id"] == "receiver-history" and summary["frame_count"] == 2
+            assert (summary["first_ts"], summary["last_ts"]) == tuple(recent)
+            assert summary["peak_power"] == -80 and summary["peak_frequency_hz"] == 100025000
+            assert summary["unit"] == "relative-dB" and summary["calibrated"] is False
+            assert summary["peak_evidence_digest"] == history["captures"][0]["sha256"]
+            partial, = expect(base, briefing + f"&until={recent[1]}", 200, key)["operational_records"]
+            assert partial["frame_count"] == 1 and partial["last_ts"] == recent[0]
             broken = root / "rtl_power"
             broken.write_text("#!/bin/sh\nexit 2\n")
             broken.chmod(0o700)
@@ -86,6 +95,7 @@ def verify(root):
             assert expect(base, path, 200, key) == history
             assert json.loads(run(env, APP, "radio-monitor-clear"))["status"] == "cleared"
             assert expect(base, path, 200, key)["captures"] == []
+            assert expect(base, briefing + f"&until={recent[1]+1}", 200, key)["operational_records"] == []
         finally:
             server.terminate()
             server.wait(timeout=10)
