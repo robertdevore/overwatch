@@ -171,6 +171,10 @@ dashboard: try {
     await until(async () => {
       if (navigation.error || navigation.status >= 400) throw new Error("Dashboard document request failed");
       readiness = await evaluate('({ windowState: document.readyState, unlock: !!document.getElementById("unlock") })');
+      if (readiness.windowState === "complete" &&
+          [...startupAssets.values()].some(asset => asset.error || asset.status >= 400)) {
+        throw new Error("Dashboard script or stylesheet request failed");
+      }
       return readiness.unlock && readiness.windowState === "complete";
     });
   } catch (error) {
@@ -183,12 +187,21 @@ dashboard: try {
   }
   await checkBoundary("#key", "body");
   const key = (await readFile(keyFile, "utf8")).trim();
+  async function waitForUnlockState(check, action) {
+    try {
+      // The dashboard may still be inside its eight-second API request deadline.
+      await until(() => evaluate(check), 200);
+    } catch (error) {
+      const state = await evaluate('({ locked: document.getElementById("workspace").hidden, error: document.getElementById("error").textContent })');
+      throw new Error(`Dashboard ${action} failed: ${JSON.stringify({ ...state, scriptFaults: faults })}`, { cause: error });
+    }
+  }
   await evaluate('document.getElementById("key").focus(); document.getElementById("key").value = "0".repeat(64); document.getElementById("unlock").requestSubmit()');
-  await until(() => evaluate('!document.getElementById("error").hidden'));
+  await waitForUnlockState('!document.getElementById("error").hidden && document.getElementById("error").textContent === "Authorization required"', "invalid key rejection");
   assert.equal(await evaluate('document.activeElement.id'), "key");
   assert.equal(await evaluate('document.getElementById("workspace").hidden'), true);
   await evaluate(`document.getElementById("key").value = ${JSON.stringify(key)}; document.getElementById("unlock").requestSubmit()`);
-  await until(() => evaluate('!document.getElementById("workspace").hidden'));
+  await waitForUnlockState('!document.getElementById("workspace").hidden', "unlock");
   if (dashboardMode === "events") {
     await until(() => liveStream?.response.status === 200 && liveBytes > 0);
     assert.equal(liveStream.response.mimeType, "text/event-stream");
