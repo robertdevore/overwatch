@@ -53,5 +53,23 @@
     "receiver_observations_unchanged_on_retry": true,
     "default_fifo_and_legacy_receiver_suite": "passed",
     "separate_hosts": "unverified"
+  },
+  "local_outbox_status": {
+    "application_commit": "e793c3dd3c37e006327c60d5618c78e4a7202c52",
+    "platform": "Intel macOS",
+    "fixture": "python3 tests/sensor_backlog.py --lost-ack",
+    "schema": "overwatch.sensor-outbox-status/v1",
+    "verified_states": [
+      "uninitialized",
+      "unavailable",
+      "pending",
+      "drained"
+    ],
+    "symlink_rejected": true,
+    "corrupt_database_preserved": true,
+    "workstation_database_created": false,
+    "pending_sequence_during_lost_ack": 1,
+    "verified_receiver_observations_after_retry": 1,
+    "windows_launcher_runtime": "unverified"
   }
 }
