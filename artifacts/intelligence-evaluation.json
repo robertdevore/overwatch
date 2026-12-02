@@ -224,5 +224,66 @@
       "rows": 4000
     },
     "environment": "Intel macOS development workstation with the separate native soak running"
+  },
+  "current_release_67a4755": {
+    "run_id": "eval-367a2595-5364-442b-8b0a-46cf3f50f226",
+    "total": 5,
+    "passed": 5,
+    "failed": 0,
+    "duration_ms": 39473,
+    "definition_sha256": "b19ab0373826c1ec24f4e1b44335f346b9acba68a5e9daae093276a4c17e9ba8",
+    "gate": {
+      "mode": "standard",
+      "reason": "assessment completed",
+      "verdict": "pass"
+    },
+    "outcomes": {
+      "blocked": 0,
+      "cancelled": 0,
+      "evaluator_error": 0,
+      "failed": 0,
+      "inconclusive": 0,
+      "invalid_input": 0,
+      "not_executed": 0,
+      "passed": 5,
+      "skipped": 0,
+      "timed_out": 0
+    },
+    "test_results": [
+      {
+        "name": "Labeled classification, abstention and replay parity",
+        "passed": true,
+        "outcome": "passed"
+      },
+      {
+        "name": "Evidence lineage, alert deduplication and analytical review",
+        "passed": true,
+        "outcome": "passed"
+      },
+      {
+        "name": "Baseline policy stability and expired evidence",
+        "passed": true,
+        "outcome": "passed"
+      },
+      {
+        "name": "Dependency correlation, competing hypotheses and contradictory evidence",
+        "passed": true,
+        "outcome": "passed"
+      },
+      {
+        "name": "Bounded intelligence workload and history-query measurements",
+        "passed": true,
+        "outcome": "passed"
+      }
+    ],
+    "source_commit": "67a47552d5bac2f0c5c81ac30eed3abc20073d76",
+    "eval_commit": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "manifest": {
+      "sha256": "0ffcb2951f55511828515126771c44661f5e3573af643e77cf316e02f7da241a",
+      "algorithm": "sha256",
+      "verified_count": 8,
+      "persistent_copy_verified": true
+    }
   }
 }

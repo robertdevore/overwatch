@@ -119,6 +119,8 @@ The Intel Eval at `9b51198` passed 6 of 14 checks. Eight reached their execution
 
 The post-reboot Intel Eval at `4c74330` passed all 14 checks in 328.482 seconds, with zero execution timeouts. The Chromium-enabled end-to-end case completed in 122.118 seconds. The isolated demonstration and persistent event delivery passed, and all eight manifest hashes verified. The native endurance trial continued independently. [Post-reboot Intel Eval receipt](../artifacts/workstation-phased-eval.json)
 
+The Intel Eval at `67a4755` passed all 14 workstation checks in 398.883 seconds, including Chromium and required persistent event delivery. The separate intelligence suite passed all five checks in 39.473 seconds. Both eight-artifact manifests verified again after copying the evidence to persistent storage. The release Spec also passed validation. [Workstation Eval receipt](../artifacts/workstation-phased-eval.json) · [Intelligence Eval receipt](../artifacts/intelligence-evaluation.json)
+
 | Area | Preview result | Outstanding production evidence |
 |---|---|---|
 | Core, storage and CLI | Local and synthetic suites pass | Extended retention, corruption, multi-day soak, resource and upgrade coverage |
