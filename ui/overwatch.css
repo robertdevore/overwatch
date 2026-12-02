@@ -114,6 +114,13 @@ button.topology-node { display: block; width: 100%; text-align: left; background
 .wifi-bars { display: grid; gap: .3rem; padding: 0; list-style: none }
 .wifi-bars li { display: grid; grid-template-columns: minmax(115px, 200px) minmax(60px, 260px) max-content; gap: .5rem; align-items: center }
 .wifi-bars meter { width: 100% }
+.wifi-overlap { margin: .75rem 0; max-width: 54rem; --frequency-label-width: 9.5rem }
+.wifi-overlap figcaption { font-weight: 600 }
+.wifi-overlap-rows { list-style: none; margin: .35rem 0 0; padding: 0 }
+.wifi-overlap-rows li { display: grid; grid-template-columns: var(--frequency-label-width) minmax(0, 1fr); align-items: center; min-height: 1.75rem }
+.wifi-overlap-track { position: relative; height: .7rem; border-bottom: 1px solid var(--line) }
+.wifi-overlap-interval { position: absolute; height: 100%; background: var(--accent) }
+.wifi-overlap-axis { display: flex; justify-content: space-between; margin-left: var(--frequency-label-width); gap: .5rem }
 #wifi-diagnostics li button { margin: .25rem }
 
 .bluetooth-panel > summary { cursor: pointer; padding: .8rem 1rem; font-weight: 650 }

@@ -133,6 +133,8 @@ Chromium drew the connectors, activated a gateway from the keyboard, opened its 
 
 ## Associated Wi-Fi diagnostics checkpoint
 
+A focused Chromium run loaded the authenticated Wi-Fi panel and displayed the two expected primary centers in authorized access-point replay. A separate 340-pixel fixture exercised overlapping, touching and separated intervals, separate band axes, and omission when frequency metadata was unavailable.
+
 The Intel macOS workstation provided all eight bounded adapter metrics on a 5 GHz association. The local collector persisted the poll at one timestamp, and the read API derived same-poll SNR. Fixtures checked invalid-batch rollback, legacy readings without band metadata, frequency mapping, configuration change evidence, historical comparison and source isolation. The sensor and summary exchange contracts still accept their original data.
 
 Chromium exercised the diagnostic panel, filter and accessible signal indicator using legacy replay. The integration suite took 16.73 seconds and the live adapter suite took 6.38 seconds. See the [Wi-Fi qualification receipt](../artifacts/wifi-diagnostics.json). Live 2.4 and 6 GHz measurements, access point attribution and airtime measurements remain unqualified.

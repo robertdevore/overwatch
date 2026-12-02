@@ -375,6 +375,8 @@ dashboard: try {
   await until(() => evaluate('document.querySelector("#wifi-diagnostics canvas")?.getAttribute("aria-label")?.includes("6 plotted readings")'));
   assert.match(await evaluate('document.getElementById("wifi-diagnostics").textContent'), /Validate channel 36/);
   assert.match(await evaluate('document.getElementById("wifi-diagnostics").textContent'), /6 of 6 readings included signal and noise/);
+  const primaryChannels = await evaluate('Array.from(document.querySelectorAll("#wifi-diagnostics .wifi-overlap-rows li > span:first-child"), label => label.textContent)');
+  assert.deepEqual(primaryChannels, ["Ch 36 · 5180 MHz", "Ch 40 · 5200 MHz"]);
   await evaluate('const peer = document.getElementById("wifi-compare"); peer.value = "wifi-west"; peer.dispatchEvent(new Event("change"))');
   await until(() => evaluate('document.getElementById("wifi-diagnostics").textContent.includes("Both authorized access points reported the same network name")')).catch(async error => {
     const state = await evaluate('({ status: document.getElementById("wifi-status").textContent, comparison: document.getElementById("wifi-compare").value, diagnostics: document.getElementById("wifi-diagnostics").textContent.slice(0, 280) })');
@@ -463,6 +465,7 @@ dashboard: try {
   await until(() => evaluate('document.getElementById("wifi-status").textContent.includes("9 associated-link observations")'));
   assert.match(await evaluate('document.querySelector("#wifi-diagnostics .wifi-radial").getAttribute("aria-label")'), /observed signal/);
   assert.match(await evaluate('document.getElementById("wifi-diagnostics").textContent'), /Channel metadata is unavailable/);
+  assert.equal(await evaluate('document.querySelectorAll("#wifi-diagnostics .wifi-overlap").length'), 0);
   await evaluate('const band = document.getElementById("wifi-band"); band.value = "5"; band.dispatchEvent(new Event("change"))');
   await until(() => evaluate('document.getElementById("wifi-status").textContent.includes("0 associated-link observations")'));
   await evaluate('document.querySelector("#wifi-tools summary").click()');

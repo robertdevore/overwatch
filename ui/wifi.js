@@ -17,6 +17,42 @@ function wifiValue(field, value) {
   return String(value);
 }
 
+function wifiChannelOverlap(values) {
+  const bands = new Map();
+  for (const bucket of values) {
+    if (!Number.isFinite(bucket.frequency_mhz) || bucket.band == null) continue;
+    if (!bands.has(bucket.band)) bands.set(bucket.band, []);
+    bands.get(bucket.band).push(bucket);
+  }
+  if (!bands.size) return null;
+  const section = element("section");
+  section.append(element("h4", "Primary channel overlap"));
+  for (const [band, buckets] of bands) {
+    const low = Math.min(...buckets.map(bucket => bucket.frequency_mhz)) - 10;
+    const high = Math.max(...buckets.map(bucket => bucket.frequency_mhz)) + 10;
+    const chart = element("figure", "", "wifi-overlap");
+    chart.append(element("figcaption", wifiBand(band)));
+    const rows = element("ul", "", "wifi-overlap-rows");
+    for (const { channel, frequency_mhz: center } of buckets) {
+      const row = element("li");
+      row.append(element("span", `Ch ${channel} · ${center} MHz`));
+      const track = element("span", "", "wifi-overlap-track");
+      track.setAttribute("aria-hidden", "true");
+      const interval = element("span", "", "wifi-overlap-interval");
+      interval.style.left = `${100 * (center - 10 - low) / (high - low)}%`;
+      interval.style.width = `${100 * 20 / (high - low)}%`;
+      track.append(interval);
+      row.append(track);
+      rows.append(row);
+    }
+    const axis = element("div", "", "wifi-overlap-axis");
+    axis.append(element("span", `${low} MHz`), element("span", `${high} MHz`));
+    chart.append(rows, axis);
+    section.append(chart);
+  }
+  return section;
+}
+
 function wifiDistribution(buckets) {
   const section = element("section");
   section.append(element("h3", "Observed channel distribution"));
@@ -42,8 +78,10 @@ function wifiDistribution(buckets) {
     .filter(second => second.band === first.band && first.frequency_mhz != null &&
       second.frequency_mhz != null && Math.abs(first.frequency_mhz - second.frequency_mhz) < 20)
     .map(second => `${wifiBand(first.band)} channels ${first.channel} and ${second.channel}`));
+  const overlap = wifiChannelOverlap(values);
+  if (overlap) section.append(overlap);
   if (pairs.length) section.append(element("p", `20 MHz primary channel overlap · ${pairs.slice(0, 12).join(", ")}`));
-  section.append(element("p", "Counts describe retained observations. Overlap uses primary center spacing and does not measure airtime or interference."));
+  section.append(element("p", "Counts describe retained observations. Each interval spans 20 MHz around the reported primary center. Airtime and interference are unmeasured."));
   return section;
 }
 
