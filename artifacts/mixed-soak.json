@@ -1592,5 +1592,119 @@
       "status_at_receipt": "running",
       "receipt_storage": "persistent local filesystem"
     }
+  },
+  "retained_observation_response": {
+    "observations": {
+      "local": 899,
+      "sensor": 76
+    },
+    "response_variants_matched": 15,
+    "precision_fixture_matched": true,
+    "headers_matched": [
+      "content-type",
+      "cache-control",
+      "x-content-type-options",
+      "referrer-policy",
+      "content-security-policy"
+    ],
+    "routes": {
+      "baseline": {
+        "observations": {
+          "requests": 30,
+          "median_ms": 38.264,
+          "p95_ms": 43.981,
+          "max_ms": 45.322
+        },
+        "findings": {
+          "requests": 30,
+          "median_ms": 27.266,
+          "p95_ms": 32.603,
+          "max_ms": 45.458
+        },
+        "modules": {
+          "requests": 30,
+          "median_ms": 15.063,
+          "p95_ms": 18.154,
+          "max_ms": 18.571
+        },
+        "assets": {
+          "requests": 30,
+          "median_ms": 17.788,
+          "p95_ms": 22.619,
+          "max_ms": 23.342
+        },
+        "alerts": {
+          "requests": 30,
+          "median_ms": 16.167,
+          "p95_ms": 20.091,
+          "max_ms": 22.131
+        },
+        "timeline": {
+          "requests": 30,
+          "median_ms": 25.336,
+          "p95_ms": 29.717,
+          "max_ms": 42.14
+        },
+        "refresh": {
+          "requests": 30,
+          "median_ms": 39.756,
+          "p95_ms": 46.686,
+          "max_ms": 46.894
+        }
+      },
+      "candidate": {
+        "observations": {
+          "requests": 30,
+          "median_ms": 31.146,
+          "p95_ms": 37.62,
+          "max_ms": 39.128
+        },
+        "findings": {
+          "requests": 30,
+          "median_ms": 27.552,
+          "p95_ms": 35.772,
+          "max_ms": 46.769
+        },
+        "modules": {
+          "requests": 30,
+          "median_ms": 15.136,
+          "p95_ms": 20.72,
+          "max_ms": 21.768
+        },
+        "assets": {
+          "requests": 30,
+          "median_ms": 18.06,
+          "p95_ms": 21.259,
+          "max_ms": 23.24
+        },
+        "alerts": {
+          "requests": 30,
+          "median_ms": 16.032,
+          "p95_ms": 21.67,
+          "max_ms": 22.773
+        },
+        "timeline": {
+          "requests": 30,
+          "median_ms": 28.598,
+          "p95_ms": 36.766,
+          "max_ms": 44.095
+        },
+        "refresh": {
+          "requests": 30,
+          "median_ms": 32.718,
+          "p95_ms": 40.449,
+          "max_ms": 47.908
+        }
+      }
+    },
+    "baseline_commit": "a6de74a8d8517b74c3c1e8d8c06684efa2742987",
+    "candidate_commit": "8e4862feced4c66bcf77d96d4130c5604c0ea802",
+    "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "snapshot_source_commit": "5a296e59a1be44d3b6db060d32c319baf203a11b",
+    "refreshes_per_revision": 30,
+    "requests_per_refresh": 6,
+    "request_successes": 360,
+    "writes_during_sampling": false,
+    "scope": "dashboard-only, alternating order with six concurrent loopback requests; both private copies include the same numeric precision fixture"
   }
 }
