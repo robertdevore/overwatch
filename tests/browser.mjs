@@ -140,6 +140,49 @@ dashboard: try {
     console.log("Chromium dashboard refreshed on an open event stream");
     break dashboard;
   }
+  if (dashboardMode === "radio-timing") {
+    const samples = [];
+    for (let iteration = 0; iteration < 7; iteration++) {
+      await evaluate(`{
+        const source = document.getElementById("source");
+        const module = document.getElementById("module");
+        const panel = document.getElementById("radio-replay");
+        const spectrum = document.getElementById("spectrum");
+        window.radioTimingMs = null;
+        source.value = "synthetic";
+        module.value = "radio";
+        const started = performance.now();
+        module.dispatchEvent(new Event("change"));
+        function afterRender() {
+          if (!panel.hidden && spectrum.width > 0) {
+            requestAnimationFrame(() => { window.radioTimingMs = performance.now() - started; });
+          } else {
+            requestAnimationFrame(afterRender);
+          }
+        }
+        requestAnimationFrame(afterRender);
+      }`);
+      await until(() => evaluate('window.radioTimingMs !== null'));
+      samples.push(await evaluate('Math.round(window.radioTimingMs * 1000) / 1000'));
+      await evaluate(`{
+        const module = document.getElementById("module");
+        module.value = "";
+        module.dispatchEvent(new Event("change"));
+      }`);
+      await until(() => evaluate('document.getElementById("radio-replay").hidden'));
+    }
+    assert.deepEqual(faults, []);
+    const warm = samples.slice(1).sort((a, b) => a - b);
+    console.log(JSON.stringify({
+      schema: "overwatch.radio-dashboard-timing/v1",
+      chromium: (await call("Browser.getVersion")).product,
+      cold_ms: samples[0],
+      warm_ms: samples.slice(1),
+      warm_median_ms: (warm[2] + warm[3]) / 2,
+      warm_max_ms: warm.at(-1),
+    }));
+    break dashboard;
+  }
   assert.equal(await evaluate('document.getElementById("source-status").textContent'), "Local measurements");
   assert.equal(await evaluate('document.activeElement.id'), "dashboard-destination");
   await call("Input.dispatchKeyEvent", { type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9, modifiers: 8 });

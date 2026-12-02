@@ -66,6 +66,18 @@ The demo loader validates its fixture before writing the replay in one SQLite tr
 
 The POSIX demo command now uses a smaller Kujo entry point with the same loader. A separate five-call comparison measured 859 ms median through the new path and 1,295 ms through the general CLI. The two paths produced identical findings, alerts and observation digests, and rejected the same malformed fixture. The launcher rejected writable-by-others and symlinked state before opening a database. [Demo command measurements](../artifacts/cli-capabilities-startup.json)
 
+## Synthetic Radio dashboard timing
+
+On the Intel development Mac, Chromium measured 224.9 ms to show the first synthetic Radio chart. Six returns to Radio after the browser cached the fixture had a 63.0 ms median and an 89.3 ms maximum. Timing starts at the dashboard filter change and ends on the animation frame after the spectrum canvas becomes visible. It includes loopback data loading, dashboard rendering and animation frame scheduling. The first measurement switches from local measurements to Synthetic replay. Later measurements keep Synthetic replay selected and switch between All modules and Radio.
+
+For this fixture on the development Mac, compare future runs against 500 ms for the first entry and a 200 ms median for warm entries. One headless browser run establishes no production latency distribution. Independent ARM64 emulation and endurance checks were active during this measurement. [Timing receipt](../artifacts/radio-dashboard-timing.json)
+
+To reproduce, use a separate private loopback dashboard with the synthetic demo loaded. Set `OVERWATCH_BROWSER` to a Chromium executable, and provide the demo URL and path to its dashboard key.
+
+```sh
+node tests/browser.mjs http://127.0.0.1:8765/ "$OVERWATCH_STATE/dashboard-key" radio-timing
+```
+
 ## Release gate
 
 Five workstation checks that timed out in the December 2 serialized Eval all passed when timed individually on the Intel Mac. They took 27 seconds for local network configuration, 29 for sensor TLS and scope, 31 for Citadel exchange, 65 for storage maintenance, and 207 for the end-to-end workstation check. The suite now gives those checks 60, 60, 60, 120, and 420 seconds respectively. See the [timing receipt](../artifacts/verification.json).
