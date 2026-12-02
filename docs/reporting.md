@@ -19,7 +19,7 @@ Use `local` for retained workstation data and `synthetic` for fixtures. CLI and 
 | Weekly Intelligence Summary | 7 days | Measurement patterns and findings |
 | Monthly Network Health Assessment | 30 days | Network measurements |
 | Wireless Environment Assessment | 1 day | Wi-Fi and Bluetooth measurements |
-| Registered Equipment Availability Report | 7 days | Authorized equipment registry and explicit availability gaps |
+| Registered Equipment Availability Report | 7 days | Registry authorization and retained or expired evidence links within the reporting period |
 | Radio Activity Assessment | 1 day | RF measurement summaries for the selected source |
 | Infrastructure Change Report | 7 days | Retained workstation configuration and equipment registration events |
 | Sensor Health Report | 1 day | Local adapter outcomes or the enrolled sensor roster, enrollment history and evidence-linked contact transitions |
@@ -33,6 +33,8 @@ Measurements are grouped by module, metric and unit. Each preceding window has t
 Reports use deterministic data and templates. Synthetic reports omit workstation-only service state and asset records. A registry entry does not establish equipment availability. Receiver-backed radio measurements and physical multi-host sensor deployments still need qualification. Empty sections are valid coverage gaps. Report generators do not use an AI provider.
 
 For the **Enrolled sensors** source, the Sensor Health Report shows the roster as of the selected cutoff and up to 20 retained enrollment, revocation, credential-rotation and receiver contact events in the interval. Contact events link to their original observation digests. If a later contact superseded the receiver snapshot, the report marks the earlier status unknown and leaves the earlier counters and last-contact fields blank.
+
+The Registered Equipment Availability Report uses the registry visible at the selected cutoff. For sensor and router sources, it includes assets associated with that source and only evidence from their associated senders. A row shows the latest retained linked measurement in the interval, or an expired reference when the raw sample is unavailable. An unverified asset may still have been present. A single linked sample only supports the recorded time.
 
 JSON preserves the full typed report. CSV is a section/record/field/value export and escapes spreadsheet formulas in text. Markdown and standalone HTML are rendered locally. Print the HTML from a browser to create a PDF. The evidence bundle contains the exact report JSON and its SHA-256 digest. Verifying a bundle checks the bytes and envelope schema. It supplies neither a signature nor copies of the underlying observations. A report can contain private infrastructure labels and evidence references. Review it before sharing.
 

@@ -229,6 +229,31 @@ export func asset_list(db,scope,until,limit) {
     return db_query(db,sql,[until,until,until,until+1,scope,scope,limit])
 }
 
+export func equipment_report_rows(db,source,since,cutoff) {
+    sql := "WITH bounds(source,first,cutoff) AS (VALUES (?,?,?)), roster AS (" +
+        "SELECT a.id,a.scope,a.created,r.label,r.category,r.authorization,r.identity_confidence,r.id AS revision,r.profile " +
+        "FROM assets a CROSS JOIN bounds b JOIN asset_revisions r ON r.id=(SELECT id FROM asset_revisions " +
+        "WHERE asset=a.id AND recorded_at<=b.cutoff ORDER BY recorded_at DESC,id DESC LIMIT 1) " +
+        "WHERE a.created<b.cutoff+1 AND (b.source='local' OR " +
+        "(b.source='sensor' AND json_array_length(r.profile,'$.sensors')>0) OR " +
+        "(b.source='router' AND json_array_length(r.profile,'$.routers')>0)) ORDER BY a.scope,a.id LIMIT 51), " +
+        "ranked AS (SELECT e.asset,e.observed_at,e.digest,e.module,o.metric,o.value,o.unit,o.quality,o.digest IS NOT NULL AS retained," +
+        "ROW_NUMBER() OVER (PARTITION BY e.asset ORDER BY (o.digest IS NOT NULL) DESC,e.observed_at DESC,e.id DESC) AS rank " +
+        "FROM roster r JOIN asset_evidence e ON e.asset=r.id CROSS JOIN bounds b " +
+        "LEFT JOIN observations o ON o.digest=e.digest " +
+        "WHERE r.authorization IN ('owned','authorized') AND e.source=b.source " +
+        "AND (b.source='local' OR EXISTS(SELECT 1 FROM json_each(r.profile,CASE b.source WHEN 'sensor' THEN '$.sensors' ELSE '$.routers' END) WHERE value=e.sensor)) " +
+        "AND e.observed_at BETWEEN b.first AND b.cutoff AND e.linked_at<=b.cutoff " +
+        "AND (e.unlinked_at IS NULL OR e.unlinked_at>b.cutoff)) " +
+        "SELECT r.id,r.scope,r.created,r.label,r.category,r.authorization,r.identity_confidence,r.revision," +
+        "e.observed_at AS last_verified_observation,e.digest AS evidence_digest,e.module AS evidence_module," +
+        "e.metric AS evidence_metric,e.value AS evidence_value,e.unit AS evidence_unit,e.quality AS evidence_quality," +
+        "CASE WHEN r.authorization='revoked' THEN 'authorization-revoked' WHEN e.digest IS NULL THEN 'unverified' " +
+        "WHEN e.retained=0 THEN 'evidence-expired' ELSE 'evidence-linked' END AS availability " +
+        "FROM roster r LEFT JOIN ranked e ON e.asset=r.id AND e.rank=1 ORDER BY r.scope,r.id"
+    return db_query(db,sql,[source,since,cutoff])
+}
+
 export func linked_asset_context(db,digest,source,until) {
     sql := "SELECT a.id,r.label,COALESCE(json_extract(r.profile,'$.operational_importance'),'unspecified') AS importance "+
         "FROM asset_evidence e JOIN assets a ON a.id=e.asset JOIN asset_revisions r ON r.id="+

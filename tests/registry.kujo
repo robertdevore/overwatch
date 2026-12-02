@@ -1,11 +1,22 @@
 from src.store import connection, failed, migrate
 from src.service import register_asset, configure_module
-from src.observations import ingest
+from src.observations import ingest, store_measurement
 from src.sensors import enroll_sensor
 from src.registry import asset_detail, asset_list, revise_asset, change_asset_evidence, linked_asset_context
 from src.correlation import configure_dependency, dependencies
 from src.topology import registry_topology
 from src.timeline import timeline
+from src.reporting import generate_report
+from src.routers import register_router
+
+func equipment_row(report,id) {
+    for row in report["operational_records"] {
+        if row["id"]==id {
+            return row
+        }
+    }
+    return {}
+}
 
 db := connection()
 assert(!failed(db) && migrate(db),"initialize asset registry")
@@ -49,6 +60,30 @@ assert(!failed(db_execute(db,"UPDATE asset_evidence SET linked_at=? WHERE asset=
 past := asset_detail(db,"lab-host",clock-15)
 assert(past["label"]=="Original host" && len(past["history"])==1 && len(past["observation_links"])==0,"historical view excludes later edits and links")
 assert(linked_asset_context(db,digest,"local",clock-6)==[] && len(linked_asset_context(db,digest,"local",clock-5))==1,"respect the evidence link cutoff")
+local_report := generate_report(db,"equipment","local",clock-90,clock-4)
+local_evidence := equipment_row(local_report,"lab-host")
+assert(local_evidence["evidence_digest"]==digest && local_evidence["availability"]=="evidence-linked","cite retained evidence from the report period")
+assert(has_key(local_evidence,"profile")==0,"exclude private registry profile from reports")
+assert(equipment_row(generate_report(db,"equipment","local",clock-29,clock-4),"lab-host")["availability"]=="unverified","exclude linked readings before the report window")
+assert(equipment_row(generate_report(db,"equipment","local",clock-90,clock-5),"lab-host")["availability"]=="unverified","exclude links created after the report cutoff")
+sensor_row := {"module":"network","subject":"probe","metric":"interfaces_up","unit":"count","value":4,"quality":"good","ts":clock-25}
+assert(store_measurement(db,sensor_row,"sensor","probe")=="stored","store a reading from the associated sensor")
+sensor_digest := db_query(db,"SELECT digest FROM observations WHERE source='sensor'",[])[0]["digest"]
+assert(change_asset_evidence(db,"lab-host","link",sensor_digest,"Associated sensor reading")=="updated","link authorized sensor evidence")
+sensor_report := generate_report(db,"equipment","sensor",clock-90,to_int(now())+1)
+assert(len(sensor_report["operational_records"])==1 && equipment_row(sensor_report,"lab-host")["evidence_digest"]==sensor_digest,"limit sensor reports to associated assets and evidence")
+assert(register_router(db,"lab-router","opnsense","127.0.0.1",8443,"192.168.100.0/24")=="updated","register a router fixture")
+gateway := asset_detail(db,"gateway",to_int(now()))
+assert(revise_asset(db,"gateway",{"revision":gateway["revision"],"reason":"Associate router fixture","profile":{"routers":["lab-router"]}})=="updated","associate the registered gateway")
+gateway_row := {"module":"network","subject":"wan","metric":"gateway_health","unit":"state","value":2,"quality":"good","ts":clock-15}
+assert(store_measurement(db,gateway_row,"router","lab-router")=="stored","record a gateway observation")
+gateway_digest := db_query(db,"SELECT digest FROM observations WHERE source='router'",[])[0]["digest"]
+assert(change_asset_evidence(db,"gateway","link",gateway_digest,"Associated gateway reading")=="updated","link authorized router evidence")
+router_report := generate_report(db,"equipment","router",clock-90,to_int(now())+1)
+gateway_evidence := equipment_row(router_report,"gateway")
+assert(len(router_report["operational_records"])==1 && gateway_evidence["evidence_digest"]==gateway_digest,"limit router reports to associated assets and evidence")
+assert(gateway_evidence["evidence_metric"]=="gateway_health" && gateway_evidence["evidence_value"]==2 && gateway_evidence["evidence_unit"]=="state" && gateway_evidence["evidence_quality"]=="good","preserve the associated measurement and its quality")
+assert(len(generate_report(db,"equipment","synthetic",clock-90,clock-4)["operational_records"])==0,"keep the private roster out of fixture reports")
 assert(change_asset_evidence(db,"lab-host","unlink",digest,"Correct original attribution")=="updated","record link correction")
 assert(change_asset_evidence(db,"lab-host","link",digest,"Reconfirm owner attribution")=="updated","explicit relink changes only current state")
 assert(revise_asset(db,"lab-host",{"revision":asset["revision"],"reason":"Owner withdrew authorization","authorization":"revoked"})=="updated","revoke registry authorization")
@@ -60,6 +95,9 @@ assert(len(dependencies(db))==0 && configure_dependency(db,"lab-host","gateway",
 assert(change_asset_evidence(db,"lab-host","link",digest,"Stale authorization")=="missing","refuse evidence on revoked registry entry")
 assert(!failed(db_execute(db,"DELETE FROM observations WHERE digest=?",[digest])),"expire raw sample")
 expired := asset_detail(db,"lab-host",to_int(now()))
-assert(expired["observation_links"][0]["retained"]==0 && len(expired["observation_links"])==2,"retain link audit without raw observation")
+assert(len(expired["observation_links"])==3 && expired["observation_links"][1]["retained"]==0,"retain link audit without raw observation")
+expired_report := equipment_row(generate_report(db,"equipment","local",clock-90,clock-4),"lab-host")
+assert(expired_report["availability"]=="evidence-expired" && expired_report["evidence_digest"]==digest && type(expired_report["evidence_value"])=="null","distinguish retained link references from raw evidence")
+assert(equipment_row(generate_report(db,"equipment","local",clock-90,to_int(now())+1),"lab-host")["availability"]=="authorization-revoked","do not present observations as active for a revoked asset")
 assert(contains(to_json(timeline(db,"local","",0,to_int(now()))),"asset-revised"),"registry changes appear in local timeline")
 print("Overwatch registry checks passed")

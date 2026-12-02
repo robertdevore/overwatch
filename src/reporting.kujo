@@ -1,6 +1,6 @@
 from src.operational_log import operational_events
 from src.diagnostics import storage_diagnostics, resource_diagnostics
-from src.registry import asset_list
+from src.registry import equipment_report_rows
 from src.metric_fields import numeric_metric_sql, categorical_metric
 from src.store import failed
 from src.service import finding_page, history_filter
@@ -150,20 +150,18 @@ func report_snapshot(db, spec, source, since, until) {
     if source == "sensor" {
         limitations = append(limitations,"Remote records come from explicitly enrolled sensors with per-sensor module scopes.")
     }
-    if mode == "equipment" && source == "local" {
-        assets := asset_list(db,"",until-1,50)
+    if mode == "equipment" && source != "synthetic" {
+        assets := equipment_report_rows(db,source,since,until-1)
         if failed(assets) {
             return {"error":"report-operational-records-failed"}
         }
-        for asset in assets {
-            asset["availability"] = "unverified"
-            if type(asset["last_verified_observation"])!="null" {
-                asset["availability"] = "evidence-linked"
-            }
-            engineering = append(engineering,asset)
+        engineering = assets
+        if len(assets)>50 {
+            engineering = slice(assets,0,50)
+            limitations = append(limitations,"The report displays the first 50 in-scope registry entries.")
         }
-        questions = append(questions,"Which registered assets have independently confirmed availability during the period?")
-        limitations = append(limitations,"Registry entries record authorization. Device availability requires an authorized measurement linked to the asset.")
+        questions = append(questions,"Which registered assets need new measurements or an independent availability check?")
+        limitations = append(limitations,"An active observation link supports identity at the recorded time. A single linked reading does not establish continuous availability. Expired evidence retains its reference, and unverified entries do not establish absence.")
     }
     if mode == "diagnostics" && source == "local" {
         engineering = db_query(db,"SELECT id,enabled,interval_s,last_attempt,health FROM modules ORDER BY id",[])
