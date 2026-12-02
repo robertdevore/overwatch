@@ -539,6 +539,15 @@ def main():
         assert spectrum["id"] == "synthetic-spectrum" and spectrum["unit"] == "dBFS"
         assert spectrum["frame_count"] == 1 and spectrum["peak_power"] == max(json.loads(replay_file)["frames"][0]["bins"])
         assert spectrum["peak_evidence_digest"] == hashlib.sha256(replay_file).hexdigest()
+        assert spectrum["noise_floor_change"] is None and spectrum["bins_became_active"] is None
+        assert spectrum["bins_became_inactive"] is None and spectrum["sustained_active_bins"] is None
+        series, = json.loads(run(env, APP, "brief", "radio", "synthetic", "1780000000", "1780000700"))["operational_records"]
+        assert series["frame_count"] == 18 and series["activity_threshold"] == -80.5
+        assert (series["first_noise_floor"], series["last_noise_floor"]) == (-86.5, -85.9)
+        assert abs(series["noise_floor_change"] - 0.6) < 1e-9
+        assert (series["first_active_bins"], series["last_active_bins"], series["sustained_active_bins"]) == (6, 16, 12)
+        assert (series["bins_became_active"], series["bins_became_inactive"]) == (11, 1)
+        assert series["first_evidence_digest"] == series["last_evidence_digest"] == spectrum["peak_evidence_digest"]
         bundle_file = root / "report.json"
         bundle_file.write_text(run(env, APP, "brief", "evidence", "synthetic", "1780000000", "1780000700", "bundle"))
         assert json.loads(run(env, APP, "brief-verify", bundle_file))["verified"]

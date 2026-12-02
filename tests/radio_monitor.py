@@ -103,8 +103,15 @@ def verify(root):
             assert summary["peak_power"] == -80 and summary["peak_frequency_hz"] == 100025000
             assert summary["unit"] == "relative-dB" and summary["calibrated"] is False
             assert summary["peak_evidence_digest"] == history["captures"][0]["sha256"]
+            assert summary["first_evidence_digest"] == history["captures"][0]["sha256"]
+            assert summary["last_evidence_digest"] == history["captures"][1]["sha256"]
+            assert summary["activity_threshold"] == -86 and summary["noise_floor_change"] == 0
+            assert summary["first_active_bins"] == summary["last_active_bins"] == 1
+            assert summary["bins_became_active"] == summary["bins_became_inactive"] == 0
+            assert summary["sustained_active_bins"] is None
             partial, = expect(base, briefing + f"&until={recent[1]}", 200, key)["operational_records"]
             assert partial["frame_count"] == 1 and partial["last_ts"] == recent[0]
+            assert partial["noise_floor_change"] is None and partial["bins_became_active"] is None
             broken = root / "rtl_power"
             broken.write_text("#!/bin/sh\nprintf 'private driver output\\n' >&2\nexit 2\n")
             broken.chmod(0o700)

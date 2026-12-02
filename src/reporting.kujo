@@ -193,7 +193,7 @@ func report_snapshot(db, spec, source, since, until) {
         limitations = append(limitations,"Workstation registry, diagnostics and configuration are excluded from synthetic reports.")
     }
     if spec["id"] == "radio" && contains(["local","synthetic"],source) {
-        engineering = radio_report_records(source,since,until)
+        engineering = radio_report_records(db,source,since,until)
         for row in engineering {
             if has_key(row,"frame_count") {
                 spectrum_frames = spectrum_frames+row["frame_count"]

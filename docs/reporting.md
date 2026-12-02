@@ -20,7 +20,7 @@ Use `local` for retained workstation data and `synthetic` for fixtures. CLI and 
 | Monthly Network Health Assessment | 30 days | Network measurements |
 | Wireless Environment Assessment | 1 day | Wi-Fi and Bluetooth measurements |
 | Registered Equipment Availability Report | 7 days | Registry authorization and retained or expired evidence links within the reporting period |
-| Radio Activity Assessment | 1 day | Retained spectrum coverage and the strongest observed bin, with its time, frequency, unit and evidence digest |
+| Radio Activity Assessment | 1 day | Retained spectrum coverage, strongest observed bin, noise-floor change and per-bin activity |
 | Infrastructure Change Report | 7 days | Local configuration and registry changes, or router profile events and gateway changes between retained snapshots |
 | Sensor Health Report | 1 day | Local adapter outcomes or the enrolled sensor roster, enrollment history and evidence-linked contact transitions |
 | Significant Event Report | 7 days | Timeline excerpt and evidence-linked findings |
@@ -39,6 +39,8 @@ The Registered Equipment Availability Report uses the registry visible at the se
 The Infrastructure Change Report lists recorded configuration categories and registry dependency edits for the local source. The router source compares up to 20 recent retained snapshot pairs and identifies gateway entries that appeared, disappeared, or changed reported state. Both snapshots must pass digest verification. The report records their digests and observation times and omits addresses and neighbor details.
 
 The Radio Activity Assessment reports rolling receiver history and the latest standalone capture in separate rows for the local source. Both use uncalibrated relative dB. Synthetic reports show fixture spectrum coverage in dBFS. The strongest bin does not identify an emitter or establish continuous activity. Unreadable or invalid captures appear as coverage gaps.
+
+Each row estimates the first and last noise floors from the lower quartile of their bins. It counts active bins against a fixed threshold six decibels above the first frame's estimate. Multi-frame rows include the noise-floor change and the counts of bins that crossed the threshold between the first and last frames. With at least three frames, a bin counts as sustained activity when it meets the threshold in at least three quarters of retained frames. The first and last digests identify the frames used for comparison. These counts describe sampled power in the selected window.
 
 JSON preserves the full typed report. CSV is a section/record/field/value export and escapes spreadsheet formulas in text. Markdown and standalone HTML are rendered locally. Print the HTML from a browser to create a PDF. The evidence bundle contains the exact report JSON and its SHA-256 digest. Verifying a bundle checks the bytes and envelope schema. It supplies neither a signature nor copies of the underlying observations. A report can contain private infrastructure labels and evidence references. Review it before sharing.
 

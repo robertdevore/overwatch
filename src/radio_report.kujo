@@ -1,37 +1,71 @@
 from src.radio_history import recent_radio_history
 from src.radio_receiver import latest_radio_capture
 from src.radio_replay import load_radio_replay
+from src.store import failed
 
-func spectrum_summary(id,frames,start_hz,step_hz,unit) {
-    peak := {"power":frames[0]["bins"][0],"ts":frames[0]["ts"],"frequency_hz":start_hz,"digest":frames[0]["digest"]}
-    for frame in frames {
-        bins := frame["bins"]
-        for index in range(0,len(bins)) {
-            if bins[index]>peak["power"] {
-                peak = {"power":bins[index],"ts":frame["ts"],"frequency_hz":start_hz+index*step_hz,"digest":frame["digest"]}
-            }
-        }
-    }
-    width := len(frames[0]["bins"])
-    return {"id":id,"status":"retained","frame_count":len(frames),"first_ts":frames[0]["ts"],"last_ts":frames[len(frames)-1]["ts"],
-        "first_bin_hz":start_hz,"last_bin_hz":start_hz+(width-1)*step_hz,"bin_width_hz":step_hz,"bins_per_frame":width,
-        "unit":unit,"peak_power":peak["power"],"peak_frequency_hz":peak["frequency_hz"],"peak_ts":peak["ts"],"peak_evidence_digest":peak["digest"]}
+func noise_floor(bins) {
+    ordered := sort(bins)
+    return ordered[to_int(ceil(len(bins)/4.0))-1]
 }
 
-func receiver_summary(id,captures) {
+func spectrum_summary(db,id,frames,start_hz,step_hz,unit) {
+    first := frames[0]
+    last := frames[len(frames)-1]
+    width := len(first["bins"])
+    first_floor := noise_floor(first["bins"])
+    last_floor := noise_floor(last["bins"])
+    threshold := first_floor+6
+    power_series := []
+    for frame in frames {
+        power_series = append(power_series,frame["bins"])
+    }
+    # Aggregate bounded measurements in SQLite without allocating Kujo records for every bin.
+    sql := "WITH samples AS MATERIALIZED ("+
+        "SELECT frame.key AS frame_index,bin.key AS bin_index,bin.value AS power FROM json_each(?) frame JOIN json_each(frame.value) bin),"+
+        "bins AS (SELECT max(frame_index=0 AND power>=?) AS first_on,"+
+        "max(frame_index=? AND power>=?) AS last_on,sum(power>=?) AS active_frames FROM samples GROUP BY bin_index),"+
+        "activity AS (SELECT count(CASE WHEN first_on THEN 1 END) AS first_active,"+
+        "count(CASE WHEN last_on THEN 1 END) AS last_active,count(CASE WHEN last_on AND NOT first_on THEN 1 END) AS became_active,"+
+        "count(CASE WHEN first_on AND NOT last_on THEN 1 END) AS became_inactive,"+
+        "count(CASE WHEN active_frames*4>=3*? THEN 1 END) AS sustained FROM bins),"+
+        "peak AS (SELECT frame_index,bin_index,power FROM samples ORDER BY power DESC,frame_index,bin_index LIMIT 1) "+
+        "SELECT activity.*,peak.* FROM activity CROSS JOIN peak"
+    activity := db_query(db,sql,[to_json(power_series),threshold,len(frames)-1,threshold,threshold,len(frames)])
+    if failed(activity) { return {"id":id,"status":"spectrum-analysis-unavailable"} }
+    counts := activity[0]
+    peak_frame := frames[counts["frame_index"]]
+    summary := {"id":id,"status":"retained","frame_count":len(frames),"first_ts":first["ts"],"last_ts":last["ts"],
+        "first_bin_hz":start_hz,"last_bin_hz":start_hz+(width-1)*step_hz,"bin_width_hz":step_hz,"bins_per_frame":width,
+        "unit":unit,"peak_power":counts["power"],"peak_frequency_hz":start_hz+counts["bin_index"]*step_hz,
+        "peak_ts":peak_frame["ts"],"peak_evidence_digest":peak_frame["digest"],
+        "activity_method":"first-frame-low-quartile-plus-6-v1","activity_threshold":threshold,
+        "first_noise_floor":first_floor,"last_noise_floor":last_floor,
+        "first_active_bins":counts["first_active"],"last_active_bins":counts["last_active"],
+        "first_evidence_digest":first["digest"],"last_evidence_digest":last["digest"],
+        "noise_floor_change":null,"bins_became_active":null,"bins_became_inactive":null,"sustained_active_bins":null}
+    if len(frames)>1 {
+        summary["noise_floor_change"] = last_floor-first_floor
+        summary["bins_became_active"] = counts["became_active"]
+        summary["bins_became_inactive"] = counts["became_inactive"]
+    }
+    if len(frames)>=3 { summary["sustained_active_bins"] = counts["sustained"] }
+    return summary
+}
+
+func receiver_summary(db,id,captures) {
     frames := []
     first := parse_json(captures[0]["capture_json"])
     for capture in captures {
         data := parse_json(capture["capture_json"])
         frames = append(frames,{"ts":data["captured_at"],"bins":data["frame"]["bins"],"digest":capture["sha256"]})
     }
-    summary := spectrum_summary(id,frames,first["frame"]["start_hz"],first["frame"]["step_hz"],first["unit"])
+    summary := spectrum_summary(db,id,frames,first["frame"]["start_hz"],first["frame"]["step_hz"],first["unit"])
     summary["receiver"] = first["receiver"]
     summary["calibrated"] = first["calibrated"]
     return summary
 }
 
-export func radio_report_records(source,since,until) {
+export func radio_report_records(db,source,since,until) {
     output := []
     if source=="synthetic" {
         replay := load_radio_replay()
@@ -46,7 +80,7 @@ export func radio_report_records(source,since,until) {
             }
         }
         if len(frames)>0 {
-            output = append(output,spectrum_summary("synthetic-spectrum",frames,replay["start_mhz"]*1000000,replay["step_mhz"]*1000000,replay["unit"]))
+            output = append(output,spectrum_summary(db,"synthetic-spectrum",frames,replay["start_mhz"]*1000000,replay["step_mhz"]*1000000,replay["unit"]))
         }
     }
     if source=="local" {
@@ -54,7 +88,7 @@ export func radio_report_records(source,since,until) {
         if has_key(history,"error") {
             output = append(output,{"id":"receiver-history","status":history["error"]})
         } else if len(history["captures"])>0 {
-            output = append(output,receiver_summary("receiver-history",history["captures"]))
+            output = append(output,receiver_summary(db,"receiver-history",history["captures"]))
         }
         capture := latest_radio_capture()
         if capture!=null {
@@ -63,7 +97,7 @@ export func radio_report_records(source,since,until) {
             } else {
                 stamp := parse_json(capture["capture_json"])["captured_at"]
                 if stamp>=since && stamp<until {
-                    output = append(output,receiver_summary("receiver-snapshot",[capture]))
+                    output = append(output,receiver_summary(db,"receiver-snapshot",[capture]))
                 }
             }
         }
