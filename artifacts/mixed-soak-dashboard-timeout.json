@@ -85,5 +85,39 @@
       "verified_restored_observations": 76,
       "warning_codes": []
     }
+  },
+  "endurance_recurrence": {
+    "source_commit": "f6009ab727bc3225998f1364b0aa541169d9a82a",
+    "started_at_utc": "2026-12-02T02:20:11.231659+00:00",
+    "target_seconds": 172800,
+    "last_complete_checkpoint": {
+      "latest_observation_age_seconds": {
+        "local/bluetooth": 13.83,
+        "local/network": 11.83,
+        "local/wifi": 11.83,
+        "sensor/network": 5.83
+      },
+      "hourly_archived_observations": 0,
+      "retained_bluetooth_startup_recoveries": 0,
+      "workflow_completions": {
+        "mixed-report": 6,
+        "mixed-verify": 6,
+        "mixed-backup": 1
+      },
+      "elapsed_seconds": 1620.48,
+      "sqlite_bytes": 1753088,
+      "work_volume_free_bytes": 514457600,
+      "warning_codes": []
+    },
+    "terminal": {
+      "exit_code": 1,
+      "route": "/api/v1/diagnostics",
+      "status": 408
+    },
+    "evidence_sha256": {
+      "checkpoints.jsonl": "f6b43c670283de09b6efb1d0afb5f39740200ec599df49827fb27e433df7fa11",
+      "errors.log": "502d571794e603df5993cf989395aaca863978227cff615358008a5ff0cf81f4"
+    },
+    "next_qualification": "Use the current instrumented harness after the workstation Eval so the next failure records HTTP status and request timing."
   }
 }
