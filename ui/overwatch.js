@@ -1511,11 +1511,16 @@ function renderFinding(finding, view) {
     description.append(element("p", "Review activity after the playback cutoff"));
   }
   const actions = element("div", "", "inline");
-  actions.append(button("Observation", () => viewEvidence(finding.digest)));
+  const findingContext = `${finding.title}, ${finding.subject}, ${time(finding.ts)}`;
+  const observation = button("Observation", () => viewEvidence(finding.digest));
+  observation.setAttribute("aria-label", `Observation for ${findingContext}`);
+  actions.append(observation);
   const details = element("details");
   const status = element("p", "", "note");
+  const summary = element("summary", "Analysis");
+  summary.setAttribute("aria-label", `Analysis for ${findingContext}`);
   status.setAttribute("role", "status");
-  details.append(element("summary", "Analysis"), status);
+  details.append(summary, status);
   let analysisPending = false;
   details.addEventListener("toggle", async () => {
     if (!details.open || analysisPending || !status.isConnected || generation !== requestedView) return;
@@ -1539,7 +1544,7 @@ function renderFinding(finding, view) {
     }
   });
   description.append(details);
-  actions.append(button("Review", async event => {
+  const review = button("Review", async event => {
     if (generation !== requestedView) return;
     const request = ++findingReviewRequest;
     const action = event.currentTarget;
@@ -1552,7 +1557,9 @@ function renderFinding(finding, view) {
     } finally {
       action.disabled = false;
     }
-  }));
+  });
+  review.setAttribute("aria-label", `Review ${findingContext}`);
+  actions.append(review);
   node.append(description, actions);
   return node;
 }
@@ -2165,9 +2172,12 @@ async function refresh() {
     if (!observed.contains(document.activeElement) || initialView) {
       observed.replaceChildren(...readings.toReversed().slice(0, 250).map(row => {
         const tr = element("tr");
-        tr.append(...[time(row.ts), names[row.module], row.subject, row.metric, `${row.value} ${row.unit}`, row.quality].map(text => element("td", text)));
+        const recordedAt = time(row.ts);
+        tr.append(...[recordedAt, names[row.module], row.subject, row.metric, `${row.value} ${row.unit}`, row.quality].map(text => element("td", text)));
         const cell = element("td");
-        cell.append(button("Inspect", () => viewEvidence(row.digest)));
+        const action = button("Inspect", () => viewEvidence(row.digest));
+        action.setAttribute("aria-label", `Inspect ${row.metric} for ${row.subject}, ${recordedAt}`);
+        cell.append(action);
         tr.append(cell);
         return tr;
       }));

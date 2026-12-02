@@ -322,8 +322,8 @@
     </section>
     <details class="panel alerts-panel" id="alert-history"><summary>Alert history</summary><div id="alert-history-list"></div></details>
     <section class="panel" id="observation-panel">
-      <header><h2>Observation log</h2></header>
-      <div class="scroll"><table><thead><tr><th>Time</th><th>Module</th><th>Subject</th><th>Metric</th><th>Value</th><th>Quality</th><th>Evidence</th></tr></thead><tbody id="observations"></tbody></table></div>
+      <header><h2 id="observation-heading">Observation log</h2></header>
+      <div class="scroll"><table aria-labelledby="observation-heading"><thead><tr><th scope="col">Time</th><th scope="col">Module</th><th scope="col">Subject</th><th scope="col">Metric</th><th scope="col">Value</th><th scope="col">Quality</th><th scope="col">Evidence</th></tr></thead><tbody id="observations"></tbody></table></div>
     </section>
     </div>
   </div>

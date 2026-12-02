@@ -975,6 +975,19 @@ dashboard: try {
   await delay(100);
   assert.match(await evaluate('document.getElementById("report-status").textContent'), /fixture-brief/);
   await evaluate('document.querySelector("#report-tools summary").click()');
+  const observationTable = await accessibleNode("#observation-panel table");
+  assert.equal(observationTable.role.value, "table");
+  assert.equal(observationTable.name.value, "Observation log");
+  assert.equal((await accessibleNode("#observation-panel th:last-child")).role.value, "columnheader");
+  const inspect = await accessibleNode("#observations button");
+  assert.equal(inspect.role.value, "button");
+  assert.equal(inspect.name.value, await evaluate(`(() => {
+    const cells = document.querySelector("#observations tr").cells;
+    return \`Inspect \${cells[3].textContent} for \${cells[2].textContent}, \${cells[0].textContent}\`;
+  })()`));
+  assert.match((await accessibleNode("#findings .row summary")).name.value, /^Analysis for .+, .+, /);
+  assert.match((await accessibleNode("#findings .row > .inline > button:first-child")).name.value, /^Observation for .+, .+, /);
+  assert.match((await accessibleNode("#findings .row > .inline > button:last-child")).name.value, /^Review .+, .+, /);
   await evaluate('document.querySelector("#observations button").click()');
   await until(() => evaluate('document.getElementById("evidence").open'));
   assert.equal(await evaluate('JSON.parse(document.getElementById("evidence-body").textContent).verified'), true);
