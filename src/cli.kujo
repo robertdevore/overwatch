@@ -168,6 +168,23 @@ if command=="citadel-verify" && len(argv)==3 {
     exit(0)
 }
 
+if command=="brief-verify" && len(argv)==2 {
+    size := file_size(argv[1])
+    if failed(size) || size<1 || size>131072 {
+        abort("Invalid report bundle file")
+    }
+    contents := read_file(argv[1])
+    if failed(contents) {
+        abort("Report bundle could not be read")
+    }
+    checked := inspect_report_bundle(contents)
+    if has_key(checked,"error") {
+        abort(checked["error"])
+    }
+    output(checked)
+    exit(0)
+}
+
 if command=="network-configuration" && len(argv)==1 {
     result := read_network_configuration()
     output(result)
@@ -679,16 +696,6 @@ if command == "init" {
         abort("report-bundle-too-large")
     }
     print(rendered)
-} else if command == "brief-verify" && len(argv)==2 {
-    contents := read_file(argv[1])
-    if failed(contents) {
-        abort("Report bundle could not be read")
-    }
-    checked := inspect_report_bundle(contents)
-    if has_key(checked,"error") {
-        abort(checked["error"])
-    }
-    output(checked)
 } else if command == "jobs" && len(argv)==1 {
     output(jobs(db))
 } else if command == "schedule" && len(argv)==6 && argv[2]=="report" {

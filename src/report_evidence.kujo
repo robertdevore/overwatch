@@ -1,5 +1,6 @@
 from src.store import failed
 from src.observations import verify_record
+from src.analysis import deviation
 
 const evidence_limit = 48
 const evidence_schema = "overwatch.report-observations/v1"
@@ -105,4 +106,76 @@ export func verify_report_observations(report) {
         seen = append(seen,item["digest"])
     }
     return true
+}
+
+func reproduce_baseline(finding,records) {
+    for field in ["evidence_digest","baseline_digests","deviation","threshold"] {
+        if has_key(finding,field)==0 {
+            return "inputs-unavailable"
+        }
+    }
+    digests := finding["baseline_digests"]
+    digest := finding["evidence_digest"]
+    if type(digest)!="string" || type(digests)!="array" || len(digests)<5 || len(digests)>32 {
+        return "analysis-mismatch"
+    }
+    if has_key(records,digest)==0 {
+        return "inputs-unavailable"
+    }
+    target := records[digest]
+    if target["quality"]!="good" {
+        return "analysis-mismatch"
+    }
+    seen := []
+    baseline := []
+    for ref in digests {
+        if type(ref)!="string" || contains(seen,ref) {
+            return "analysis-mismatch"
+        }
+        if has_key(records,ref)==0 {
+            return "inputs-unavailable"
+        }
+        seen = append(seen,ref)
+        sample := records[ref]
+        if sample["quality"]!="good" || sample["ts"]>=target["ts"] {
+            return "analysis-mismatch"
+        }
+        for key in ["source","module","sensor","subject","metric","unit"] {
+            if sample[key]!=target[key] {
+                return "analysis-mismatch"
+            }
+        }
+        baseline = append(baseline,sample)
+    }
+    score := deviation(target,baseline)
+    fields := {"deviation":"delta","threshold":"threshold","baseline_mean":"mean",
+        "baseline_standard_deviation":"sd","baseline_sample_count":"sample_count"}
+    for key in keys(fields) {
+        if has_key(finding,key) && finding[key]!=score[fields[key]] {
+            return "analysis-mismatch"
+        }
+    }
+    if score["triggered"] {
+        return "reproduced"
+    }
+    return "analysis-mismatch"
+}
+
+export func replay_report_baselines(report) {
+    records := {}
+    for item in report["observation_evidence"]["records"] {
+        records[item["digest"]] = parse_json(item["payload_json"])
+    }
+    output := []
+    for finding in report["findings"] {
+        if type(finding)=="dict" && has_key(finding,"id") && has_key(finding,"method") &&
+            has_key(finding,"reproduction") && finding["method"]=="rolling-sample-deviation-v1" && finding["reproduction"]=="reproduced" {
+            status := reproduce_baseline(finding,records)
+            if status=="analysis-mismatch" {
+                return {"error":"report-baseline-replay-mismatch"}
+            }
+            output = append(output,{"finding_id":finding["id"],"status":status})
+        }
+    }
+    return {"method":"rolling-sample-deviation-v1","scope":"arithmetic-only","findings":output}
 }

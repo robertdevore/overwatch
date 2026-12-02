@@ -103,6 +103,11 @@ func finding_summary(db, spec, source, since, until) {
             }
             item["deviation"] = replay["recomputed"]["delta"]
             item["threshold"] = replay["recomputed"]["threshold"]
+            if row["method"]=="rolling-sample-deviation-v1" {
+                item["baseline_mean"] = replay["recomputed"]["mean"]
+                item["baseline_standard_deviation"] = replay["recomputed"]["sd"]
+                item["baseline_sample_count"] = replay["recomputed"]["sample_count"]
+            }
         }
         output = append(output,item)
     }

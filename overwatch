@@ -58,6 +58,14 @@ if [ "${1:-}" = backup-verify ]; then
     exec kujo run --untrusted --allow-clock --allow-fs-read src/workstation_backup_receipt.kujo -- backup-check-files "$snapshot/database.sqlite" "$snapshot/receipt.json"
 fi
 
+if [ "${1:-}" = brief-verify ]; then
+    [ "$#" -eq 2 ] || { echo "Specify a report bundle file" >&2; exit 1; }
+    report_bundle=$2
+    case "$report_bundle" in /*) ;; *) report_bundle="$caller/$report_bundle" ;; esac
+    [ -f "$report_bundle" ] || { echo "Specify a regular report bundle file" >&2; exit 1; }
+    exec kujo run --untrusted --allow-fs-read src/cli.kujo -- brief-verify "$report_bundle"
+fi
+
 if [ -L "$OVERWATCH_STATE" ]; then
     echo "State directory must not be a symlink" >&2
     exit 1
@@ -548,7 +556,7 @@ case "${1:-}" in
         [ "$#" -eq 1 ] || { echo "backup-list takes no arguments" >&2; exit 1; }
         exec "$project/scripts/managed-backup" list
         ;;
-    backup|exchange-verify|brief-verify)
+    backup|exchange-verify)
         [ "$#" -eq 2 ] || { echo "Specify a file path" >&2; exit 1; }
         case "$2" in /*) ;; *) set -- "$1" "$caller/$2" ;; esac
         ;;

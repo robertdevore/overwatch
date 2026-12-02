@@ -560,6 +560,35 @@ def main():
         envelope["digest"] = hashlib.sha256(envelope["payload_json"].encode()).hexdigest()
         bundle_file.write_text(json.dumps(envelope))
         assert "invalid-report-observations" in run(env, APP, "brief-verify", bundle_file, ok=False)
+        bundle_file.write_text(run(env, APP, "brief", "evidence", "synthetic", "1780000000", "1780000700", "bundle", "--observations"))
+        verification_state = root / "portable-report-verification"
+        offline_env = dict(env, OVERWATCH_STATE=str(verification_state))
+        portable = json.loads(run(offline_env, APP, "brief-verify", bundle_file))
+        assert not verification_state.exists()
+        assert portable["baseline_replay"]["scope"] == "arithmetic-only"
+        replays = {row["finding_id"]: row["status"] for row in portable["baseline_replay"]["findings"]}
+        assert replays and set(replays.values()) == {"reproduced"}
+        envelope = json.loads(bundle_file.read_text())
+        payload = json.loads(envelope["payload_json"])
+        baseline = next(row for row in payload["findings"] if row["id"] in replays)
+        attached = payload["observation_evidence"]
+        attached["records"] = [row for row in attached["records"] if row["digest"] != baseline["evidence_digest"]]
+        attached["omitted"] += 1
+        envelope["payload_json"] = json.dumps(payload)
+        envelope["digest"] = hashlib.sha256(envelope["payload_json"].encode()).hexdigest()
+        incomplete = root / "incomplete-report.json"
+        incomplete.write_text(json.dumps(envelope))
+        checked = json.loads(run(offline_env, APP, "brief-verify", incomplete))
+        assert {"finding_id": baseline["id"], "status": "inputs-unavailable"} in checked["baseline_replay"]["findings"]
+        envelope = json.loads(bundle_file.read_text())
+        payload = json.loads(envelope["payload_json"])
+        baseline = next(row for row in payload["findings"] if row["id"] in replays)
+        baseline["deviation"] += 1
+        envelope["payload_json"] = json.dumps(payload)
+        envelope["digest"] = hashlib.sha256(envelope["payload_json"].encode()).hexdigest()
+        inconsistent = root / "inconsistent-report.json"
+        inconsistent.write_text(json.dumps(envelope))
+        assert "report-baseline-replay-mismatch" in run(offline_env, APP, "brief-verify", inconsistent, ok=False)
         run(env, APP, "brief", "daily", "synthetic", "1780000000", "1780000700", "bundle", "--observations", ok=False)
 
         run(env, APP, "schedule", "fixture-brief", "report", "daily", "synthetic", "5")

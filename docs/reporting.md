@@ -44,6 +44,8 @@ JSON preserves the full typed report. CSV is a section/record/field/value export
 
 For a manual **Evidence Review**, choose **Evidence bundle with observations** to include exact retained observation payloads cited by the report. The export considers up to 48 unique references and includes an omitted count for unavailable, out-of-scope or excess references. Baseline evidence can predate the interval. The bundle can contain private infrastructure measurements. `brief-verify` verifies the report and each attached observation digest and schema. Exporting and verifying the bundle does not require the receiver or an AI model.
 
+On macOS and Linux, `brief-verify` runs without opening a workstation database. For an observation-bearing bundle, it also recomputes rolling-baseline arithmetic where the whole recorded sample set is attached. Each result identifies the finding and reports whether it was reproduced or lacked inputs. The `arithmetic-only` scope covers the recorded target, baseline values and deviation math. Use the original workstation's finding replay to verify historical policy and sample eligibility.
+
 ```sh
 ./overwatch brief evidence synthetic 1780000000 1780000700 bundle --observations > observations.json
 ./overwatch brief-verify observations.json
