@@ -135,5 +135,39 @@
     "workstation_test_exit": 1,
     "webkit_streaming": "unverified for this archive",
     "stderr_sha256": "f4133a74d792cd8b926150258894516c1bdc9925f95030a073cb3e0caa617621"
+  },
+  "fresh_install_retests_e0e151d": {
+    "application_commit": "e0e151d9f2bab9ff3777b4bf25330d94d3a679c6",
+    "archive_sha256": "31d9148d726bf110fa146cee9a52997ea84d223b193e1e579c59f6388b30e518",
+    "date": "2026-12-02",
+    "harness_commit": "6dee129eb4bb867a754e3c83faf5d62701e391f5",
+    "hfs_retry": {
+      "phase": "upgrade bundle staging",
+      "result": "no space left on device",
+      "stderr_sha256": "d7c69e695fabd407753fcca495a040d8aee5f1dc854a46270e29823829783823"
+    },
+    "apfs_retry": {
+      "phase": "installed CLI verify",
+      "result": "SQLite prepare disk I/O error",
+      "stderr_sha256": "8ebf3d34bd096a63910df7617f1356b3faa38c0cbe6c4ee5f313d9a39270040a"
+    },
+    "apfs_short_scratch_retry": {
+      "installer_checks_passed": true,
+      "synthetic_observations_verified": 36,
+      "phase": "native WebKit streaming smoke",
+      "timeout_seconds": 35,
+      "native_stdout_and_stderr_empty": true,
+      "stderr_sha256": "32b30438c5d564fd29ee0bda89de585fd204099089d256badf46ccf4f67350d7"
+    },
+    "diagnostic_control": {
+      "source": "extracted signed archive before installation",
+      "state_filesystems": [
+        "APFS",
+        "HFS+"
+      ],
+      "verified_observations": 36,
+      "sqlite_integrity": "ok on both"
+    },
+    "gate": "installed streaming remains unverified for this archive"
   }
 }
