@@ -11,13 +11,18 @@ import { setTimeout as delay } from "node:timers/promises";
 const [base, keyFile, dashboardMode] = process.argv.slice(2);
 const temporaryRoot = await realpath(tmpdir());
 const directory = await mkdtemp(join(temporaryRoot, "ow-"));
+const browserEnvironment = { ...process.env, TMPDIR: temporaryRoot };
+if (process.platform === "darwin") {
+  // Keep Chromium's singleton socket on the same volume as the test profile.
+  browserEnvironment.MAC_CHROMIUM_TMPDIR = temporaryRoot;
+}
 const browser = spawn(process.env.OVERWATCH_BROWSER, [
   "--headless", "--remote-debugging-port=0", "--disable-gpu",
   "--disable-background-networking", "--no-first-run", "--no-default-browser-check",
   // Chrome can still start external network jobs with background networking disabled.
   "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1",
   "--disable-component-update", "--user-data-dir=" + directory, "about:blank",
-], { stdio: "ignore", env: { ...process.env, TMPDIR: temporaryRoot } });
+], { stdio: "ignore", env: browserEnvironment });
 let connection;
 let browserError;
 browser.on("error", error => { browserError = error; });
