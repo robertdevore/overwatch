@@ -130,5 +130,37 @@
     "environment": "Intel development workstation, private RAM-backed state, with ARM64 emulation and endurance active",
     "late_storage_failure_rolled_back": true,
     "comparison": "five interleaved cold calls per implementation, full POSIX launcher wall time"
+  },
+  "synthetic_demo_command_startup": {
+    "cold_samples_ms": {
+      "baseline": [
+        1401.769,
+        1136.428,
+        1294.524,
+        1374.684,
+        1218.693
+      ],
+      "candidate": [
+        836.576,
+        890.538,
+        859.408,
+        872.138,
+        848.028
+      ]
+    },
+    "median_ms": {
+      "baseline": 1294.524,
+      "candidate": 859.408
+    },
+    "matching_observations": 36,
+    "matching_findings": 6,
+    "matching_alerts": 3,
+    "concurrent_launches": 2,
+    "baseline_commit": "5ebebbfc4375dd3388960f9fc59fbcd7f0dd40cd",
+    "entry_source_sha256": "6a4de05adceb3e7a217e578a4740b01b3f6f6db0d195e30257b10363b7f03f53",
+    "runtime": "signed Intel Kujo 1.10.0",
+    "environment": "Intel development workstation, private RAM-backed state, with workstation Eval and endurance running",
+    "comparison": "five interleaved calls per path from fresh state through the POSIX launcher",
+    "malformed_fixture_response_matched": true
   }
 }

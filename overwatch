@@ -126,6 +126,9 @@ if [ "$#" -eq 1 ]; then
         init)
             exec kujo run --untrusted --allow-clock --allow-env-read --allow-database --allow-fs-read src/workstation_init.kujo
             ;;
+        demo)
+            exec kujo run --untrusted --allow-clock --allow-env-read --allow-database --allow-fs-read src/workstation_demo.kujo
+            ;;
         capabilities|network-configuration|network-routes|dns-configuration)
             exec kujo run --untrusted --allow-env-read --allow-fs-read --allow-process-exec src/platform_probe.kujo -- "$1"
             ;;

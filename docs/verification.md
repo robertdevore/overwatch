@@ -64,6 +64,8 @@ The POSIX `init` command uses the existing Kujo storage initializer through a sm
 
 The demo loader validates its fixture before writing the replay in one SQLite transaction. An induced storage error rolled back the entire replay. Five interleaved cold starts on the Intel Mac measured 1,001 ms median with the transaction and 1,065 ms before it. Both paths produced the same 36 observation digests, six findings and three alerts. Repeated and concurrent loads retained exactly 36 observations. The updated loader is still unqualified on ARM64. [Demo load measurements](../artifacts/cli-capabilities-startup.json)
 
+The POSIX demo command now uses a smaller Kujo entry point with the same loader. A separate five-call comparison measured 859 ms median through the new path and 1,295 ms through the general CLI. The two paths produced identical findings, alerts and observation digests, and rejected the same malformed fixture. The launcher rejected writable-by-others and symlinked state before opening a database. [Demo command measurements](../artifacts/cli-capabilities-startup.json)
+
 ## Release gate
 
 Five workstation checks that timed out in the December 2 serialized Eval all passed when timed individually on the Intel Mac. They took 27 seconds for local network configuration, 29 for sensor TLS and scope, 31 for Citadel exchange, 65 for storage maintenance, and 207 for the end-to-end workstation check. The suite now gives those checks 60, 60, 60, 120, and 420 seconds respectively. See the [timing receipt](../artifacts/verification.json).
