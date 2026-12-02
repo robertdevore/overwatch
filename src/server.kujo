@@ -10,6 +10,7 @@ from src.module_observations import module_observation_types, configure_module_o
 from src.module_retention import module_retention, configure_module_retention
 from src.availability_history import availability_history
 from src.operational_log import operational_events, configure_module_log_level
+from src.platform_capabilities import read_platform_capabilities
 from src.diagnostics import diagnostics_source, operational_diagnostics
 from src.dashboard_layouts import dashboard_layouts, save_dashboard_layouts
 from src.registry import asset_list, asset_detail, revise_asset, change_asset_evidence, linked_asset_context
@@ -73,6 +74,7 @@ proof := hmac_sha256(token, "overwatch-dashboard-v1")
 host := "127.0.0.1:" + to_string(port)
 spool := env("OVERWATCH_STATE") + "/request-spool"
 dashboard_writable := env("OVERWATCH_NATIVE_PLATFORM")!="windows-x64-preview"
+platform_snapshot := read_platform_capabilities()
 server := http_listen("127.0.0.1", port)
 
 func header(req, name) {
@@ -231,7 +233,7 @@ server := server.route("GET", "/api/v1/diagnostics", func(req) {
     if !diagnostics_source(source) || !contains(["","wifi","bluetooth","network","radio"],module) || has_key(req["query"],"since") || has_key(req["query"],"until") {
         return respond(400,{"error":"Diagnostics require a current live source"})
     }
-    result := operational_diagnostics(db,source,module,to_int(now()))
+    result := operational_diagnostics(db,source,module,to_int(now()),platform_snapshot)
     if has_key(result,"error") {
         return write_result(result["error"])
     }

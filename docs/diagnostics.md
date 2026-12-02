@@ -38,6 +38,8 @@ Windows reports physical and available memory, state-volume capacity and writabl
 The workstation summary shows current sensor contact and the most recent reported queue depths of connected sensors. Workflow counts include active runs within their deadline and failures or interruptions in the last day. The browser tracks event-feed states independently of the data API. The diagnostics report includes the latest retained resource sample and its timestamp. It reflects the state at report generation.
 
 
+The dashboard probes installed platform capabilities once at service startup. CLI diagnostics still probe on demand. In an isolated ten-request comparison with a controlled 200 ms adapter delay, the dashboard made one adapter probe instead of ten, and median response time fell from 288.8 ms to 41.2 ms. Restarting the dashboard refreshed the capability snapshot. This comparison isolates the cost of probing and leaves the cause of the endurance timeout open.
+
 ## Check database integrity
 
 Run `overwatch doctor` on a workstation database, or `pwsh -File ./overwatch.ps1 doctor` on Windows. It opens the existing database in SQLite read-only mode, includes committed WAL pages, and runs `PRAGMA quick_check(1)`. It reports the observed schema, when available, and returns zero when the check and current schema pass. For an older supported schema it returns `upgrade-required` without migrating. Other nonzero outcomes distinguish missing, unreadable, unsupported, or structurally invalid storage. The report omits raw SQLite errors and internal details from failed checks.

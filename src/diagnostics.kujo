@@ -1,4 +1,3 @@
-from src.platform_capabilities import read_platform_capabilities
 from src.store import failed
 
 export func diagnostics_source(source) {
@@ -109,7 +108,7 @@ export func resource_diagnostics(db,stamp,limit) {
     return points
 }
 
-export func operational_diagnostics(db,source,module,stamp) {
+export func operational_diagnostics(db,source,module,stamp,platform) {
     diagnostics := observation_diagnostics(db,source,module,stamp)
     resources := resource_diagnostics(db,stamp,12)
     storage := storage_diagnostics(db)
@@ -141,5 +140,5 @@ export func operational_diagnostics(db,source,module,stamp) {
     }
     return {"schema":"overwatch.diagnostics/v1","as_of":stamp,"source":source,"module":module,
         "observations":activity,"resources":{"status":availability,"latest":current,"history":resources},
-        "storage":storage[0],"sensors":sensor_status[0],"workflows":workflows[0],"platform":read_platform_capabilities()}
+        "storage":storage[0],"sensors":sensor_status[0],"workflows":workflows[0],"platform":platform}
 }

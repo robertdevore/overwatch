@@ -273,7 +273,7 @@ if command == "init" {
     if !diagnostics_source(source) {
         abort("Select a live diagnostics source")
     }
-    result := operational_diagnostics(db,source,"",to_int(now()))
+    result := operational_diagnostics(db,source,"",to_int(now()),read_platform_capabilities())
     if has_key(result,"error") {
         abort(result["error"])
     }

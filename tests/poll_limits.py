@@ -8,7 +8,8 @@ import subprocess
 import tempfile
 import time
 
-from check import APP, ROOT
+from check import APP, ROOT, expect
+from mixed_soak import free_port, ready
 
 
 def main():
@@ -109,6 +110,30 @@ esac
             info = json.loads(run("diagnostic-events", "info"))["events"]
             assert any(row["code"] == "OW-BLUETOOTH-STARTUP-RECOVERED" for row in info) == recovered
         assert any(row["module"] == "bluetooth" for row in json.loads(run("observations")))
+
+        native.write_text('''#!/bin/sh
+test "$1" = capabilities || exit 1
+printf '%s\n' probe >> .build/capability-probes
+printf '%s\n' '{"version":1,"platform":"macos","architecture":"x86_64","status":"ready","rows":[]}'
+''')
+        run("auth-init")
+        key = (root / "state/dashboard-key").read_text().strip()
+        port = free_port()
+        base = f"http://127.0.0.1:{port}"
+        route = "/api/v1/diagnostics"
+        with subprocess.Popen([project / "overwatch", "dashboard"], cwd=project,
+                              env=dict(env, OVERWATCH_PORT=str(port)),
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as dashboard:
+            try:
+                ready(dashboard, lambda: expect(base, route, 200, key))
+                for _ in range(3):
+                    assert expect(base, route, 200, key)["platform"]["native_adapter"] == "ready"
+                assert (native.parent / "capability-probes").read_text().splitlines() == ["probe"]
+                assert json.loads(run("diagnostics", "local"))["platform"]["native_adapter"] == "ready"
+                assert (native.parent / "capability-probes").read_text().splitlines() == ["probe", "probe"]
+            finally:
+                dashboard.terminate()
+                dashboard.wait(timeout=10)
 
     print("Overwatch isolated adapter poll limits and interface selection passed")
 

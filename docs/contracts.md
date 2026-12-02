@@ -122,4 +122,4 @@ Use `local` for registered Bluetooth detection, `sensor` for enrolled sensor con
 
 ## Platform capabilities
 
-`GET /api/v1/diagnostics` includes a `platform` object for the workstation running the local adapter. `./overwatch capabilities` returns the same object. Each feature identifies whether the adapter supports it, requires compatible hardware, remains experimental, or reports it as unsupported. Device-specific collection modes still report their own live health and availability.
+`GET /api/v1/diagnostics` includes a `platform` object sampled when the dashboard service starts. Restart the service after changing the installed adapter or platform utilities. `./overwatch capabilities` and CLI diagnostics probe the platform on demand. Each feature identifies whether the adapter supports it, requires compatible hardware, remains experimental, or reports it as unsupported. Device-specific collection modes still report their own live health and availability.
