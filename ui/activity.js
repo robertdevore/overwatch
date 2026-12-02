@@ -180,7 +180,7 @@ function createActivityView({ names, time, inspect, inspectAsset }) {
         if (!count && !events) return;
         const distance = edge * (.2 + .77 * index / (binCount - 1));
         const across = Math.min(7, 2 + Math.sqrt(count));
-        ctx.globalAlpha = 1 - .64 * index / (binCount - 1);
+        ctx.globalAlpha = 1 - .48 * index / (binCount - 1);
         if (count) {
           ring(x * distance + 5 * y, y * distance - 5 * x, across);
           ctx.fill();
@@ -189,6 +189,7 @@ function createActivityView({ names, time, inspect, inspectAsset }) {
           ctx.save();
           ctx.translate(x * distance - 5 * y, y * distance + 5 * x);
           ctx.rotate(Math.PI / 4);
+          ctx.lineWidth = 2;
           ctx.strokeRect(-3, -3, 6, 6);
           ctx.restore();
         }

@@ -918,6 +918,46 @@ dashboard: try {
   assert.match(await evaluate('document.getElementById("history-legend").textContent'), /Histogram.*9 readings/);
   await evaluate('(() => { const type = document.getElementById("history-chart-type"); type.value = "heatmap"; type.dispatchEvent(new Event("change")); })()');
   assert.match(await evaluate('document.getElementById("history-legend").textContent'), /Heatmap.*9 readings/);
+  const heatmapColors = await evaluate(`(() => {
+    const chart = document.getElementById("chart");
+    const selected = document.getElementById("series").value;
+    const params = query();
+    const example = rows.find(row => seriesKey(row) === selected);
+    const fixture = Array.from({length: 101}, (_, index) => ({
+      ...example, seq: index, digest: String(index), value: index ? -80 : -45,
+      ts: index ? example.ts : example.ts + 120,
+    }));
+    const ctx = chart.getContext("2d");
+    const fillRect = ctx.fillRect;
+    const cells = [];
+    ctx.fillRect = function (x, y, width, height) {
+      cells.push([x + width / 2, y + height / 2, this.fillStyle === "#bcef87"]);
+      return fillRect.apply(this, arguments);
+    };
+    try {
+      historyChart.update(fixture, selected, params);
+      const background = getComputedStyle(document.getElementById("history-panel")).backgroundColor
+        .slice(4, -1).split(",").map(Number);
+      const scale = Math.min(2, window.devicePixelRatio || 1);
+      return cells.map(([x, y, populated]) => {
+        const pixel = ctx.getImageData(Math.floor(x * scale), Math.floor(y * scale), 1, 1).data;
+        const alpha = pixel[3] / 255;
+        const rgb = background.map((channel, i) => Math.round(channel * (1 - alpha) + pixel[i] * alpha));
+        return { populated, color: "rgb(" + rgb.join(", ") + ")" };
+      });
+    } finally {
+      ctx.fillRect = fillRect;
+      historyChart.update(rows, selected, params);
+    }
+  })()`);
+  const emptyHeatmapCell = heatmapColors.find(cell => !cell.populated);
+  const filledHeatmapCells = heatmapColors.filter(cell => cell.populated);
+  assert.equal(filledHeatmapCells.length, 2);
+  assert.ok(emptyHeatmapCell);
+  const heatmapRatios = filledHeatmapCells.map(cell => contrast(cell.color, emptyHeatmapCell.color));
+  assert.ok(heatmapRatios.every(ratio => ratio >= 3), "sparse and dense heatmap cells contrast with empty cells");
+  console.log("Chromium heatmap minimum populated-cell contrast " + Math.min(...heatmapRatios).toFixed(3) + ":1");
+
   await until(() => evaluate('(() => { const chart = document.getElementById("chart"); return chart.width > 0 && chart.getContext("2d").getImageData(0, 0, chart.width, chart.height).data.some((value, i) => i % 4 === 3 && value > 0); })()'));
   await evaluate('(() => { const canvas = document.getElementById("chart"); const box = canvas.getBoundingClientRect(); const kind = document.getElementById("history-chart-type"); const ctx = canvas.getContext("2d"); const original = ctx.fillRect; const marks = []; ctx.fillRect = function(x, y, w, h) { if (this.fillStyle === "#bcef87") marks.push([x + w / 2, y + h / 2]); return original.call(this, x, y, w, h); }; kind.dispatchEvent(new Event("change")); ctx.fillRect = original; const [x, y] = marks[0]; canvas.dispatchEvent(new PointerEvent("pointermove", {clientX: box.left + x, clientY: box.top + y})); })()');
   assert.match(await evaluate('document.getElementById("history-tooltip").textContent'), /dBm.*readings.*latest reading/);

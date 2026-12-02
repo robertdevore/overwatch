@@ -272,7 +272,7 @@ function createMeasurementHistory({ seriesKey, time, inspect }) {
         bins.forEach((items, column) => {
           const px = left + column * cellWidth;
           ctx.fillStyle = items.length ? accent : "#26332c";
-          ctx.globalAlpha = items.length ? .28 + .72 * items.length / maximum : 1;
+          ctx.globalAlpha = items.length ? .52 + .48 * items.length / maximum : 1;
           ctx.fillRect(px, py, Math.max(1, cellWidth - 1), Math.max(1, cellHeight - 1));
           ctx.globalAlpha = 1;
           if (!items.length) return;
