@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Export briefing review packs for offline PackWrite validation. Exports from saved runs include the matching evidence bundle digest.
 - Workstation diagnostics show the count, mean and maximum elapsed time for recent local module polls.
 - Radio waterfalls show UTC and frequency axes. Selecting a cell pauses playback and shows its exact timestamp, frequency and power.
 - Dashboard launchers support a configurable concurrent request limit of 8–32. The default remains 8.
