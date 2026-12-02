@@ -1,0 +1,25 @@
+export func report_catalog() {
+    return [
+        {"id":"daily","title":"Daily Environmental Briefing","seconds":86400,"module":"","collection":"measurements"},
+        {"id":"weekly","title":"Weekly Intelligence Summary","seconds":604800,"module":"","collection":"measurements"},
+        {"id":"monthly-network","title":"Monthly Network Health Assessment","seconds":2592000,"module":"network","collection":"measurements"},
+        {"id":"wireless","title":"Wireless Environment Assessment","seconds":86400,"module":"wifi","collection":"wireless"},
+        {"id":"equipment","title":"Registered Equipment Availability Report","seconds":604800,"module":"","collection":"equipment"},
+        {"id":"radio","title":"Radio Activity Assessment","seconds":86400,"module":"radio","collection":"measurements"},
+        {"id":"infrastructure","title":"Infrastructure Change Report","seconds":604800,"module":"","collection":"infrastructure"},
+        {"id":"sensor-health","title":"Sensor Health Report","seconds":86400,"module":"","collection":"health"},
+        {"id":"significant-events","title":"Significant Event Report","seconds":604800,"module":"","collection":"events"},
+        {"id":"baseline","title":"Baseline Comparison Report","seconds":604800,"module":"","collection":"measurements"},
+        {"id":"evidence","title":"Evidence Review","seconds":604800,"module":"","collection":"events"},
+        {"id":"diagnostics","title":"System Diagnostics Report","seconds":86400,"module":"","collection":"diagnostics"}
+    ]
+}
+
+export func report_definition(id) {
+    for item in report_catalog() {
+        if item["id"] == id {
+            return item
+        }
+    }
+    return {}
+}

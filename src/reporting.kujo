@@ -1,3 +1,4 @@
+from src.report_catalog import report_definition
 from src.operational_log import operational_events
 from src.diagnostics import storage_diagnostics, resource_diagnostics
 from src.registry import equipment_report_rows
@@ -11,32 +12,6 @@ from src.baselines import baseline_report
 from src.routers import router_gateway_changes
 from src.radio_report import radio_report_records
 from src.report_evidence import attach_report_observations
-
-export func report_catalog() {
-    return [
-        {"id":"daily","title":"Daily Environmental Briefing","seconds":86400,"module":"","collection":"measurements"},
-        {"id":"weekly","title":"Weekly Intelligence Summary","seconds":604800,"module":"","collection":"measurements"},
-        {"id":"monthly-network","title":"Monthly Network Health Assessment","seconds":2592000,"module":"network","collection":"measurements"},
-        {"id":"wireless","title":"Wireless Environment Assessment","seconds":86400,"module":"wifi","collection":"wireless"},
-        {"id":"equipment","title":"Registered Equipment Availability Report","seconds":604800,"module":"","collection":"equipment"},
-        {"id":"radio","title":"Radio Activity Assessment","seconds":86400,"module":"radio","collection":"measurements"},
-        {"id":"infrastructure","title":"Infrastructure Change Report","seconds":604800,"module":"","collection":"infrastructure"},
-        {"id":"sensor-health","title":"Sensor Health Report","seconds":86400,"module":"","collection":"health"},
-        {"id":"significant-events","title":"Significant Event Report","seconds":604800,"module":"","collection":"events"},
-        {"id":"baseline","title":"Baseline Comparison Report","seconds":604800,"module":"","collection":"measurements"},
-        {"id":"evidence","title":"Evidence Review","seconds":604800,"module":"","collection":"events"},
-        {"id":"diagnostics","title":"System Diagnostics Report","seconds":86400,"module":"","collection":"diagnostics"}
-    ]
-}
-
-export func report_definition(id) {
-    for item in report_catalog() {
-        if item["id"] == id {
-            return item
-        }
-    }
-    return {}
-}
 
 func measurements(db, source, module, wireless, since, until) {
     return db_query(db, "SELECT module,metric,unit,COUNT(*) AS samples,MIN(value) AS low,MAX(value) AS high,CASE WHEN "+numeric_metric_sql()+" THEN AVG(value) END AS mean,MIN(ts) AS first_ts,MAX(ts) AS last_ts FROM observations WHERE source=? AND ts>=? AND ts<? AND (source='synthetic' OR CAST(ingested AS INTEGER)<=?) AND (?='' OR module=? OR (? AND module='bluetooth')) GROUP BY module,metric,unit ORDER BY module,metric,unit", [source,since,until,until,module,module,wireless])

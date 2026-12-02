@@ -1,0 +1,23 @@
+from src.cli_output import abort, mutation
+from src.job_registration import job_enabled, local_schedule_kind, schedule_job
+
+export func run_schedule_cli(db,argv) {
+    command := argv[0]
+    if command == "schedule" && len(argv)==6 && argv[2]=="report" {
+        mutation(schedule_job(db,argv[1],"report",argv[3],argv[4],to_int(argv[5])),"updated")
+    } else if command == "schedule" && len(argv)==5 && argv[2]=="inventory-scan" {
+        mutation(schedule_job(db,argv[1],argv[2],argv[3],"local",to_int(argv[4])),"updated")
+    } else if command == "schedule" && len(argv)==5 && contains(["baseline-evaluation","asset-availability","notification-digest"],argv[2]) {
+        mutation(schedule_job(db,argv[1],argv[2],"",argv[3],to_int(argv[4])),"updated")
+    } else if command == "schedule" && len(argv)==4 && local_schedule_kind(argv[2]) {
+        mutation(schedule_job(db,argv[1],argv[2],"","local",to_int(argv[3])),"updated")
+    } else if command == "job-enable" && len(argv)==3 && contains(["on","off"],argv[2]) {
+        enabled := 0
+        if argv[2]=="on" {
+            enabled = 1
+        }
+        mutation(job_enabled(db,argv[1],enabled),"updated")
+    } else {
+        abort("Invalid command or arguments. Run overwatch help")
+    }
+}

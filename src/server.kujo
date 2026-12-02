@@ -25,7 +25,8 @@ from src.reviews import add_review, review_entries
 from src.replay import replay_finding, replay_finding_with_samples
 from src.timeline import serialized_timeline
 from src.sensors import list_sensors
-from src.reporting import report_catalog, generate_report, generate_evidence_report
+from src.report_catalog import report_catalog
+from src.reporting import generate_report, generate_evidence_report
 from src.report_formats import report_format, render_report, report_bundle_too_large
 from src.routers import list_routers, router_history, configure_router_neighbor_policy
 from src.baselines import baseline_series, baseline_comparison, change_baseline

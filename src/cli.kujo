@@ -1,6 +1,6 @@
 from src.cli_output import abort, output, mutation
 from src.module_cli import module_cli_command, run_module_cli
-from src.job_registration import local_schedule_kind
+from src.schedule_cli import run_schedule_cli
 from src.platform_capabilities import read_platform_capabilities
 from src.dns_configuration import read_dns_configuration
 from src.icmp_health import configure_icmp_health, icmp_health_settings
@@ -18,11 +18,12 @@ from src.reviews import add_review, review_entries
 from src.replay import replay_finding
 from src.timeline import timeline
 from src.sensors import enroll_sensor, rotate_sensor, revoke_sensor, list_sensors
-from src.reporting import report_catalog, generate_report, generate_evidence_report
+from src.report_catalog import report_catalog
+from src.reporting import generate_report, generate_evidence_report
 from src.report_formats import report_format, render_report, inspect_report_bundle, report_bundle_too_large
 from src.routers import router_adapters, register_router, router_enabled, list_routers, router_history, poll_router, configure_router_neighbor_policy
 from src.backups import workstation_backup_receipt, workstation_storage_operation
-from src.jobs import schedule_job, job_enabled, jobs, job_history, job_result, run_due_job
+from src.jobs import jobs, job_history, job_result, run_due_job
 from src.inventory import inventory
 from src.alerts import alert_list, alert_policies, configure_alerts, update_alert, configure_alert_priority, add_alert_window, cancel_alert_window, list_alert_windows, alert_history
 from src.alert_webhook import webhook_settings, enable_webhook, disable_webhook, webhook_deliveries
@@ -617,20 +618,8 @@ if command == "init" {
     print(rendered)
 } else if command == "jobs" && len(argv)==1 {
     output(jobs(db))
-} else if command == "schedule" && len(argv)==6 && argv[2]=="report" {
-    mutation(schedule_job(db,argv[1],"report",argv[3],argv[4],to_int(argv[5])),"updated")
-} else if command == "schedule" && len(argv)==5 && argv[2]=="inventory-scan" {
-    mutation(schedule_job(db,argv[1],argv[2],argv[3],"local",to_int(argv[4])),"updated")
-} else if command == "schedule" && len(argv)==5 && contains(["baseline-evaluation","asset-availability","notification-digest"],argv[2]) {
-    mutation(schedule_job(db,argv[1],argv[2],"",argv[3],to_int(argv[4])),"updated")
-} else if command == "schedule" && len(argv)==4 && local_schedule_kind(argv[2]) {
-    mutation(schedule_job(db,argv[1],argv[2],"","local",to_int(argv[3])),"updated")
-} else if command == "job-enable" && len(argv)==3 && contains(["on","off"],argv[2]) {
-    enabled := 0
-    if argv[2]=="on" {
-        enabled = 1
-    }
-    mutation(job_enabled(db,argv[1],enabled),"updated")
+} else if contains(["schedule","job-enable"],command) {
+    run_schedule_cli(db,argv)
 } else if command == "job-runs" && len(argv)==2 {
     output(job_history(db,argv[1]))
 } else if command == "job-result" && contains([2,3],len(argv)) {

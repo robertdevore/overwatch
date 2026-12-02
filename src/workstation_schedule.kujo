@@ -1,15 +1,9 @@
+from src.cli_output import abort
+from src.schedule_cli import run_schedule_cli
 from src.store import connection, migrate, failed
-from src.job_registration import schedule_local_job
 
 db := connection()
 if failed(db) || !migrate(db) {
-    print(to_json({"error":"Storage initialization failed"}))
-    exit(1)
+    abort("Storage initialization failed")
 }
-argv := args()
-status := schedule_local_job(db,argv[1],argv[2],to_int(argv[3]))
-if status!="updated" {
-    print(to_json({"error":status}))
-    exit(1)
-}
-print(to_json({"status":status}))
+run_schedule_cli(db,args())

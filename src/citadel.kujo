@@ -1,7 +1,8 @@
+from src.report_catalog import report_definition
 from src.registry import valid_asset_category
 from src.store import failed
 from src.service import finding_page, history_filter
-from src.reporting import generate_report, report_definition
+from src.reporting import generate_report
 from src.timeline import timeline
 from src.observations import valid_identifier, verify_record
 
