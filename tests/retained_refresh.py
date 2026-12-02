@@ -32,15 +32,39 @@ for index in range(0,180) {
 """
 
 
+FULL_SYNTHETIC_PAGE = """from src.store import connection, migrate, failed
+from src.observations import ingest
+from src.thresholds import add_threshold
+
+db := connection()
+assert(!failed(db) && migrate(db),"open synthetic findings fixture")
+subject := "retained-refresh-fixture"
+assert(add_threshold(db,"synthetic","network","local",subject,"latency","ms","above",80,70,2)
+    =="updated","install synthetic threshold")
+started := to_int(now())-600
+for index in range(0,560) {
+    value := 100
+    if index%2==1 {
+        value = 60
+    }
+    row := {"module":"network","subject":subject,"ts":started+index,
+        "metric":"latency","unit":"ms","value":value,"quality":"good"}
+    assert(ingest(db,row,"synthetic")=="stored","write synthetic threshold sample")
+}
+"""
+
+
 def observations(database):
     with closing(sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True)) as connection:
         return dict(connection.execute("SELECT source,count(*) FROM observations GROUP BY source"))
 
 
-def timed_request(base, path, key):
+def timed_request(base, path, key, expected_rows=None):
     start = time.monotonic()
     try:
-        expect(base, path, 200, key)
+        response = expect(base, path, 200, key)
+        if expected_rows is not None:
+            assert len(response) == expected_rows, (path, len(response), expected_rows)
     except UnexpectedHTTPStatus as error:
         return time.monotonic() - start, str(error.status)
     except OSError as error:
@@ -48,7 +72,7 @@ def timed_request(base, path, key):
     return time.monotonic() - start, "200"
 
 
-def measure(state, backup, count, period, min_findings):
+def measure(state, backup, count, period, min_findings, full_synthetic_page):
     database = state / "overwatch.sqlite"
     state.mkdir(mode=0o700)
     with closing(sqlite3.connect(f"{backup.as_uri()}?mode=ro", uri=True)) as source:
@@ -62,16 +86,21 @@ def measure(state, backup, count, period, min_findings):
                OVERWATCH_DB_MAX_PAGES="8192", KUJO_MODULE_PATH=str(ROOT))
     run(env, APP, "auth-init")
     key = (state / "dashboard-key").read_text().strip()
+    source = "synthetic" if full_synthetic_page else "local"
+    if full_synthetic_page:
+        seed = state.parent / "full-synthetic-page.kujo"
+        seed.write_text(FULL_SYNTHETIC_PAGE)
+        run(env, "kujo", "run", seed, timeout=60)
+    seeded = observations(database)
+    assert seeded.get("synthetic", 0) - before.get("synthetic", 0) == (560 if full_synthetic_page else 0)
     writer_script = state.parent / "writer.kujo"
     writer_script.write_text(WRITER)
-    paths = {
-        "observations": "/api/v1/observations?source=local&latest=1",
-        "findings": "/api/v1/findings?source=local&latest=1",
-        "modules": "/api/v1/modules",
-        "assets": "/api/v1/assets?source=local&latest=1",
-        "alerts": "/api/v1/alerts?source=local&latest=1",
-        "timeline": "/api/v1/timeline?source=local&latest=1",
-    }
+    paths = {"modules": "/api/v1/modules"}
+    for name in ("observations", "findings", "alerts", "timeline"):
+        paths[name] = f"/api/v1/{name}?source={source}&latest=1"
+    if source == "local":
+        paths["assets"] = "/api/v1/assets?source=local&latest=1"
+    expected_rows = {"observations": 250, "findings": 250} if full_synthetic_page else {}
     outcomes = {mode: {name: [] for name in (*paths, "refresh")} for mode in ("full", "summary")}
     with service(env, "dashboard") as dashboard:
         ready(dashboard, lambda: expect(base, paths["modules"], 200, key))
@@ -82,11 +111,13 @@ def measure(state, backup, count, period, min_findings):
         summaries = expect(base, paths["findings"] + "&summary=1", 200, key)
         assert [row["id"] for row in summaries] == [row["id"] for row in rows]
         observed_rows = expect(base, paths["observations"], 200, key)
+        if full_synthetic_page:
+            assert len(observed_rows) == len(rows) == 250
         with subprocess.Popen(
                 ["kujo", "run", writer_script], cwd=ROOT, env=env, text=True,
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as writer:
             try:
-                initial_synthetic = before.get("synthetic", 0)
+                initial_synthetic = seeded.get("synthetic", 0)
                 ready(writer, lambda: writer_ready(database, initial_synthetic))
                 with concurrent.futures.ThreadPoolExecutor(max_workers=len(paths)) as requests:
                     started = time.monotonic()
@@ -98,8 +129,10 @@ def measure(state, backup, count, period, min_findings):
                         if mode == "summary":
                             request_paths["findings"] += "&summary=1"
                         cycle_start = time.monotonic()
-                        pending = {name: requests.submit(timed_request, base, path, key)
-                                   for name, path in request_paths.items()}
+                        pending = {
+                            name: requests.submit(timed_request, base, path, key, expected_rows.get(name))
+                            for name, path in request_paths.items()
+                        }
                         results = {name: future.result() for name, future in pending.items()}
                         failures = [status for _, status in results.values() if status != "200"]
                         results["refresh"] = time.monotonic() - cycle_start, failures[0] if failures else "200"
@@ -109,8 +142,11 @@ def measure(state, backup, count, period, min_findings):
                 writer.terminate()
                 writer.wait(timeout=8)
     after = observations(database)
-    assert after.get("synthetic", 0) > before.get("synthetic", 0) + 5
-    assert after["local"] == before["local"]
+    synthetic_written = after.get("synthetic", 0) - seeded.get("synthetic", 0)
+    assert synthetic_written > 5
+    assert {key: value for key, value in after.items() if key != "synthetic"} == {
+        key: value for key, value in before.items() if key != "synthetic"
+    }
     verified = json.loads(run(env, APP, "verify", timeout=90))["verified"]
     assert verified == sum(after.values())
 
@@ -126,7 +162,9 @@ def measure(state, backup, count, period, min_findings):
     return {
         "schema": "overwatch.retained-refresh/v1",
         "retained_observations_by_source": before,
-        "synthetic_observations_written": after["synthetic"] - before.get("synthetic", 0),
+        "refresh_source": source,
+        "synthetic_observations_seeded": seeded.get("synthetic", 0) - before.get("synthetic", 0),
+        "synthetic_observations_written": synthetic_written,
         "retained_findings_per_refresh": len(rows),
         "retained_observations_per_refresh": len(observed_rows),
         "verified_observations_after_test": verified,
@@ -148,6 +186,8 @@ def main():
     parser.add_argument("--period", type=float, default=1.0, help="seconds between alternating refreshes")
     parser.add_argument("--min-findings", type=int, default=250,
                         help="minimum local findings on the initial page (default: 250)")
+    parser.add_argument("--full-synthetic-page", action="store_true",
+                        help="seed and measure a full synthetic findings page beside native history")
     args = parser.parse_args()
     if not 1 <= args.min_findings <= 250:
         parser.error("request a minimum of 1–250 retained findings")
@@ -155,7 +195,7 @@ def main():
         parser.error("request 10–60 refreshes per mode at a 0.5–2 second period and under 165 seconds total")
     with tempfile.TemporaryDirectory(prefix="overwatch-retained-refresh-") as temp:
         result = measure(Path(temp) / "state", args.database.resolve(strict=True),
-                         args.refreshes, args.period, args.min_findings)
+                         args.refreshes, args.period, args.min_findings, args.full_synthetic_page)
     print(json.dumps(result, indent=2))
 
 
