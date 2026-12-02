@@ -189,5 +189,177 @@
       }
     },
     "result": "Both listeners missed every paired HTTP 200 response. The isolated trial did not provide a reliable replacement."
+  },
+  "recovered_host_full_eval": {
+    "source_commit": "04a4134d09fa49acf70add9d4732846d42970f91",
+    "eval_commit": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "start_utc": "2026-12-02T10:12:34Z",
+    "run_id": "eval-ccf7955b-c65f-4659-ba9a-31ba82f2adf0",
+    "gate": {
+      "mode": "standard",
+      "reason": "assertion failed",
+      "verdict": "fail"
+    },
+    "outcomes": {
+      "blocked": 0,
+      "cancelled": 0,
+      "evaluator_error": 0,
+      "failed": 2,
+      "inconclusive": 0,
+      "invalid_input": 0,
+      "not_executed": 0,
+      "passed": 11,
+      "skipped": 0,
+      "timed_out": 0
+    },
+    "duration_ms": 375612,
+    "definition_sha256": "23cda4f4e4262f7b9e27d2fa1e8329e6fd86787676528f3b308517d7834a6c23",
+    "manifest": {
+      "algorithm": "sha256",
+      "verified_count": 8
+    },
+    "cases": [
+      {
+        "name": "end-to-end isolated workstation checks",
+        "outcome": "failed",
+        "duration_ms": 141846
+      },
+      {
+        "name": "authenticated TLS receiver and sensor scope checks",
+        "outcome": "passed",
+        "duration_ms": 12513
+      },
+      {
+        "name": "managed backup, compaction and tiered retention checks",
+        "outcome": "passed",
+        "duration_ms": 26970
+      },
+      {
+        "name": "scoped read-only router TLS contract",
+        "outcome": "passed",
+        "duration_ms": 39330
+      },
+      {
+        "name": "authorized and redacted Citadel exchange",
+        "outcome": "passed",
+        "duration_ms": 19049
+      },
+      {
+        "name": "authenticated resumable local event feed",
+        "outcome": "passed",
+        "duration_ms": 14742
+      },
+      {
+        "name": "opt-in local AI evidence policy and cancellation",
+        "outcome": "passed",
+        "duration_ms": 13618
+      },
+      {
+        "name": "bounded supervised collection recovery",
+        "outcome": "passed",
+        "duration_ms": 25564
+      },
+      {
+        "name": "isolated native adapter budgets and interface selection",
+        "outcome": "passed",
+        "duration_ms": 25110
+      },
+      {
+        "name": "bounded current local network configuration",
+        "outcome": "passed",
+        "duration_ms": 23436
+      },
+      {
+        "name": "authorized DNS resolver health and evidence isolation",
+        "outcome": "failed",
+        "duration_ms": 17421
+      },
+      {
+        "name": "authorized ICMP latency and packet-loss checks",
+        "outcome": "passed",
+        "duration_ms": 15204
+      },
+      {
+        "name": "named Kujo CLI entry point",
+        "outcome": "passed",
+        "duration_ms": 730
+      }
+    ],
+    "failures": [
+      {
+        "case": "end-to-end isolated workstation checks",
+        "phase": "Chromium root document readiness before unlock"
+      },
+      {
+        "case": "authorized DNS resolver health and evidence isolation",
+        "phase": "network observations before enabling a probe",
+        "native_adapter_built_before_eval": false
+      }
+    ],
+    "focused_controls": {
+      "dns_after_native_build": {
+        "exit": 0,
+        "adapter_sha256": "7cd90d295d26b48de1dce52063ff5bd9d8f92081d7e8c9d9b90ab12b61ccab04"
+      },
+      "headless_preview_root": {
+        "exit": 0,
+        "elapsed_seconds": 3.047,
+        "unlock_form_present": true,
+        "body_bytes": 29257
+      }
+    }
+  },
+  "native_adapter_full_eval": {
+    "source_commit": "04a4134d09fa49acf70add9d4732846d42970f91",
+    "eval_commit": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "adapter_sha256": "c43258fd1ee03c7295f91ab79ec4ea022903b72188974a9322e322d64e3c7177",
+    "run_id": "eval-a4148ca4-11b2-4a61-98f2-d7ada99d6600",
+    "start_utc": "2026-12-02T10:22:17Z",
+    "definition_sha256": "23cda4f4e4262f7b9e27d2fa1e8329e6fd86787676528f3b308517d7834a6c23",
+    "gate": {
+      "mode": "standard",
+      "reason": "assertion failed",
+      "verdict": "fail"
+    },
+    "duration_ms": 425839,
+    "outcomes": {
+      "blocked": 0,
+      "cancelled": 0,
+      "evaluator_error": 0,
+      "failed": 1,
+      "inconclusive": 0,
+      "invalid_input": 0,
+      "not_executed": 0,
+      "passed": 12,
+      "skipped": 0,
+      "timed_out": 0
+    },
+    "failed_case": "end-to-end isolated workstation checks",
+    "failed_checkpoint": "Radio view after clearing historical playback in the complete Chromium flow",
+    "manifest": {
+      "algorithm": "sha256",
+      "verified_count": 8
+    },
+    "followup_browser_trial": {
+      "exit": 1,
+      "check_reached": "PackWrite Page.navigate timeout before the complete flow"
+    }
+  },
+  "post_reboot_mixed_smoke": {
+    "target_seconds": 90,
+    "outcome": "failed",
+    "failure": {
+      "schema": "overwatch.soak-dashboard-failure/v1",
+      "route": "/api/v1/modules",
+      "error_type": "UnexpectedHTTPStatus",
+      "elapsed_seconds": 70.003,
+      "request_ms": 2568.753,
+      "tick_lag_ms": 2.656,
+      "http_status": 408,
+      "http_content_length": 0
+    },
+    "checkpoint_at_60_seconds_warning_codes": []
   }
 }

@@ -169,5 +169,22 @@
       "sqlite_integrity": "ok on both"
     },
     "gate": "installed streaming remains unverified for this archive"
+  },
+  "recovered_host_current_intel_archive": {
+    "application_commit": "04a4134d09fa49acf70add9d4732846d42970f91",
+    "runtime_input_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "archive": {
+      "file": "Overwatch-macos-x86_64-stream-04a4134.zip",
+      "sha256": "e53bd0de7f33ac8ffc267cf07c30f1c6809ee295facb9aa3a841365fc3afad6a",
+      "bytes": 24311228
+    },
+    "strict_signature": "passed before and after ZIP extraction",
+    "startup_deadline_fixture": "passed",
+    "isolated_installer_and_cli_checks": "passed through verified 36-observation replay",
+    "installed_webkit_stream": {
+      "outcome": "blocked",
+      "reason": "Screen locked; WebKit reported a hidden document",
+      "fixture_timeout_seconds": 35
+    }
   }
 }

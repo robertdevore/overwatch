@@ -17,9 +17,10 @@ python3 tests/idle_benchmark.py
 
 The native test expects working local Wi-Fi, a Bluetooth-enabled workstation and appropriate OS permission. The test prints only metric names and adapter health. The optional browser check uses Chromium DevTools with a temporary profile and requires Node 22 or newer. It exercises the authenticated UI, source isolation, chart, waveform bands, evidence inspection, mobile layout and locking. The interface also exposes ordinary keyboard-accessible controls and an observation table with exact samples. A complete accessibility and screen-reader review remains open.
 
-For ecosystem verification with sibling checkouts:
+The workstation Eval runs the source launcher. Build the native adapter first on macOS or Linux so the DNS case can verify ordinary network observations alongside its authorized probes. Set `OVERWATCH_BROWSER` to include Chromium coverage.
 
 ```sh
+./scripts/build-native
 ../spec/scripts/spec validate overwatch.spec.yml
 kujo run --isolated-imports ../eval/main.kujo -- run tests/eval.json --output-dir .build/eval --json
 ```
