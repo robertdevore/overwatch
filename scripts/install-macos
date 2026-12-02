@@ -3,15 +3,26 @@ set -eu
 umask 022
 [ "$(uname -s)" = Darwin ] || { echo "Desktop installation requires macOS" >&2; exit 1; }
 root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd -P)
-upgrade=0
-if [ "${1:-}" = --upgrade ]; then
-    upgrade=1
-    shift
+action=install
+case "${1:-}" in
+    --upgrade) action=upgrade; shift ;;
+    --rollback) action=rollback; shift ;;
+esac
+usage() {
+    echo "Usage: scripts/install-macos [--upgrade] [SOURCE.app] [APPLICATIONS_DIRECTORY]" >&2
+    echo "       scripts/install-macos --rollback [APPLICATIONS_DIRECTORY]" >&2
+    exit 1
+}
+case "${1:-}" in -*) usage ;; esac
+if [ "$action" = rollback ]; then
+    [ "$#" -le 1 ] || usage
+    applications=${1:-"$HOME/Applications"}
+else
+    [ "$#" -le 2 ] || usage
+    source_app=${1:-"$root/.build/Overwatch.app"}
+    applications=${2:-"$HOME/Applications"}
+    case "$source_app" in /*) ;; *) source_app="$PWD/$source_app" ;; esac
 fi
-[ "$#" -le 2 ] || { echo "Usage: scripts/install-macos [--upgrade] [SOURCE.app] [APPLICATIONS_DIRECTORY]" >&2; exit 1; }
-source_app=${1:-"$root/.build/Overwatch.app"}
-applications=${2:-"$HOME/Applications"}
-case "$source_app" in /*) ;; *) source_app="$PWD/$source_app" ;; esac
 case "$applications" in /*) ;; *) applications="$PWD/$applications" ;; esac
 
 validate_bundle() {
@@ -20,26 +31,62 @@ validate_bundle() {
     [ "$identifier" = local.overwatch.workstation ] && codesign --verify --deep --strict "$1"
 }
 
-validate_bundle "$source_app" || { echo "Source is not a verified Overwatch bundle" >&2; exit 1; }
+exists() { [ -e "$1" ] || [ -L "$1" ]; }
+if [ "$action" != rollback ]; then
+    validate_bundle "$source_app" || { echo "Source is not a verified Overwatch bundle" >&2; exit 1; }
+elif [ ! -d "$applications" ]; then
+    echo "No verified previous Overwatch installation to restore" >&2
+    exit 1
+fi
 mkdir -p "$applications"
 target="$applications/Overwatch.app"
 previous="$applications/Overwatch.previous.app"
 lock="$applications/.overwatch-install-lock"
 mkdir "$lock" || { echo "Another installation may be running" >&2; exit 1; }
 stage=""
-rollback=0
+restore_previous=0
 cleanup() {
-    if [ "$rollback" -eq 1 ] && [ -d "$previous" ] && [ ! -e "$target" ] && [ ! -L "$target" ]; then
-        mv "$previous" "$target"
+    result=$?
+    trap - EXIT
+    recovery_failed=0
+    if [ -n "$stage" ] && exists "$stage/displaced.app"; then
+        if ! exists "$target"; then
+            mv "$stage/displaced.app" "$target" || recovery_failed=1
+        elif ! exists "$previous"; then
+            mv "$stage/displaced.app" "$previous" || recovery_failed=1
+        else
+            recovery_failed=1
+        fi
+    elif [ "$restore_previous" -eq 1 ] && exists "$previous" && ! exists "$target"; then
+        mv "$previous" "$target" || recovery_failed=1
     fi
-    if [ -n "$stage" ] && [ -d "$stage" ]; then
-        find "$stage" -depth -delete
+    if [ "$recovery_failed" -eq 1 ]; then
+        printf 'Installation recovery needs attention. Staged files are at %s\n' "$stage" >&2
+        result=1
+    elif [ -n "$stage" ] && [ -d "$stage" ]; then
+        find "$stage" -depth -delete || result=1
     fi
-    rmdir "$lock"
+    rmdir "$lock" || result=1
+    exit "$result"
 }
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
-if [ "$upgrade" -eq 1 ]; then
+if [ "$action" = rollback ]; then
+    validate_bundle "$previous" || { echo "No verified previous Overwatch installation to restore" >&2; exit 1; }
+    if exists "$target"; then
+        validate_bundle "$target" || { echo "The current Overwatch installation could not be verified" >&2; exit 1; }
+        stage=$(mktemp -d "$applications/.overwatch-install.XXXXXXXX")
+        mv "$target" "$stage/displaced.app"
+    fi
+    mv "$previous" "$target"
+    if [ -n "$stage" ]; then
+        mv "$stage/displaced.app" "$previous"
+    fi
+    printf '%s\n' "$target"
+    exit 0
+fi
+
+if [ "$action" = upgrade ]; then
     validate_bundle "$target" || { echo "No verified Overwatch installation to upgrade" >&2; exit 1; }
     [ ! -e "$previous" ] && [ ! -L "$previous" ] || { echo "Move the previous app out of the Applications directory first" >&2; exit 1; }
 else
@@ -49,11 +96,11 @@ fi
 stage=$(mktemp -d "$applications/.overwatch-install.XXXXXXXX")
 cp -cR "$source_app" "$stage/Overwatch.app"
 validate_bundle "$stage/Overwatch.app"
-if [ "$upgrade" -eq 1 ]; then
-    rollback=1
+if [ "$action" = upgrade ]; then
+    restore_previous=1
     mv "$target" "$previous"
     mv "$stage/Overwatch.app" "$target"
-    rollback=0
+    restore_previous=0
 else
     mv "$stage/Overwatch.app" "$target"
 fi

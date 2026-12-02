@@ -39,9 +39,9 @@ Use the bundled [`sensor-service` helper](sensors.md#install-macos-sensor-and-re
 
 ## Upgrade and uninstall
 
-Quit Overwatch before replacing it. Take a database backup with the existing CLI. Build the updated app and run `./scripts/install-macos --upgrade`. The installer leaves the previous bundle as `Overwatch.previous.app` in the same directory. Move that copy to an archival location before a further upgrade. Database migrations run on startup. To roll back an incompatible database change, use the pre-upgrade backup in a fresh state directory.
+Quit Overwatch before replacing it. Take a database backup with the existing CLI. Build the updated app and run `./scripts/install-macos --upgrade`. The installer leaves the previous bundle as `Overwatch.previous.app` in the same directory. Run `./scripts/install-macos --rollback` to switch back to that verified bundle. Pass the Applications directory if you installed to a custom location. Move the retained copy to an archival location before a further upgrade. Database migrations run on startup. To roll back an incompatible database change, use the pre-upgrade backup in a fresh state directory.
 
-Move the application bundle to Trash to uninstall it. State and backups are separate from the bundle and remain available for your retention policy. If an interruption leaves only the previous app in the Applications directory, move it back into place after confirming the install process has ended.
+Move the application bundle to Trash to uninstall it. State and backups are separate from the bundle and remain available for your retention policy. If an interruption leaves only the previous app in the Applications directory, run the rollback command after confirming the install process has ended.
 
 ## Qualification
 
