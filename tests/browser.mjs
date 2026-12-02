@@ -213,9 +213,43 @@ dashboard: try {
       // The dashboard may still be inside its eight-second API request deadline.
       await until(() => evaluate(check), 200);
     } catch (error) {
-      const state = await evaluate('({ locked: document.getElementById("workspace").hidden, error: document.getElementById("error").textContent })');
+      const state = await evaluate(`({
+        locked: document.getElementById("workspace")?.hidden,
+        error: document.getElementById("error")?.textContent,
+        density: document.documentElement.dataset.density,
+        requests: performance.getEntriesByType("resource").filter(entry => entry.name.includes("/api/v1/"))
+          .slice(-12).map(entry => ({ path: new URL(entry.name).pathname, status: entry.responseStatus, durationMs: Math.round(entry.duration) })),
+      })`);
       throw new Error(`Dashboard ${action} failed: ${JSON.stringify({ ...state, scriptFaults: faults })}`, { cause: error });
     }
+  }
+  async function saveCompactLayout() {
+    await evaluate('document.getElementById("dashboard-settings").click()');
+    await until(() => evaluate('document.querySelectorAll("#layout-panels .layout-panel-option").length === 17 && !document.getElementById("dashboard-layout-editor").inert'));
+    assert.equal(await evaluate('document.getElementById("layout-preset").options.length'), 6);
+    await evaluate('document.getElementById("layout-preset").value = "Minimal monitoring"; document.getElementById("layout-load-preset").click(); document.querySelector(`#layout-panels [data-panel-id="history-panel"] [data-move="up"]`).focus()');
+    assert.equal(await evaluate('document.activeElement.dataset.move'), "up");
+    await call("Input.dispatchKeyEvent", { type: "keyDown", key: " ", code: "Space", windowsVirtualKeyCode: 32 });
+    await call("Input.dispatchKeyEvent", { type: "keyUp", key: " ", code: "Space", windowsVirtualKeyCode: 32 });
+    await until(() => evaluate('document.querySelectorAll("#layout-panels .layout-panel-option")[1].dataset.panelId === "history-panel"'));
+    await evaluate('document.getElementById("layout-density").value = "compact"; document.getElementById("layout-motion").value = "reduced"; document.getElementById("layout-name").value = "Field desk"; document.querySelectorAll(`#layout-panels [data-panel-id="history-panel"] input`)[1].click(); document.querySelectorAll(`#layout-panels [data-panel-id="findings-panel"] input`)[2].click(); document.getElementById("layout-save").requestSubmit()');
+    await until(() => evaluate('document.getElementById("dashboard-layout-status").textContent === "Layout saved."'));
+    assert.equal(await evaluate('document.documentElement.dataset.density'), "compact");
+    assert.equal(await evaluate('document.getElementById("dashboard-panels").children[1].id'), "history-panel");
+    assert.equal(await evaluate('document.getElementById("findings-panel").classList.contains("layout-collapsed")'), true);
+    assert.equal(await evaluate('document.getElementById("history-panel").classList.contains("layout-wide")'), true);
+    await evaluate('document.getElementById("dashboard-layout-settings").close()');
+  }
+  async function verifyReloadedLayout() {
+    await call("Page.reload");
+    await until(() => evaluate('document.getElementById("workspace")?.hidden && document.readyState === "complete"'));
+    await evaluate(`document.getElementById("key").value = ${JSON.stringify(key)}; document.getElementById("unlock").requestSubmit()`);
+    await waitForUnlockState('!document.getElementById("workspace").hidden && document.documentElement.dataset.density === "compact"', "saved layout after reload");
+    assert.equal(await evaluate('document.documentElement.dataset.motion'), "reduced");
+    assert.equal(await evaluate('document.getElementById("radio-replay").classList.contains("layout-hidden")'), true);
+    await evaluate('document.getElementById("dashboard-settings").click()');
+    await until(() => evaluate('document.getElementById("layout-saved").options[0]?.text === "Field desk"'));
+    await evaluate('document.getElementById("layout-load-saved").click(); document.getElementById("dashboard-layout-settings").close()');
   }
   await evaluate('document.getElementById("key").focus(); document.getElementById("key").value = "0".repeat(64); document.getElementById("unlock").requestSubmit()');
   await waitForUnlockState('!document.getElementById("error").hidden && document.getElementById("error").textContent === "Authorization required"', "invalid key rejection");
@@ -223,6 +257,13 @@ dashboard: try {
   assert.equal(await evaluate('document.getElementById("workspace").hidden'), true);
   await evaluate(`document.getElementById("key").value = ${JSON.stringify(key)}; document.getElementById("unlock").requestSubmit()`);
   await waitForUnlockState('!document.getElementById("workspace").hidden', "unlock");
+  if (dashboardMode === "layout-reload") {
+    await saveCompactLayout();
+    await verifyReloadedLayout();
+    assert.deepEqual(faults, []);
+    console.log("Chromium restored a saved layout after reload and unlock");
+    break dashboard;
+  }
   if (dashboardMode === "events") {
     await until(() => liveStream?.response.status === 200 && liveBytes > 0);
     assert.equal(liveStream.response.mimeType, "text/event-stream");
@@ -1033,33 +1074,12 @@ dashboard: try {
   assert.equal(await evaluate('document.querySelector("#radio-bin-table tbody tr:nth-child(2) td").textContent'), "-80");
   await evaluate('(() => { const source = document.getElementById("source"); source.value = "synthetic"; source.dispatchEvent(new Event("change")); })()');
   await until(() => evaluate('document.getElementById("radio-title").textContent === "Synthetic spectrum replay" && !document.getElementById("waterfall").hidden'));
-  await evaluate('document.getElementById("dashboard-settings").click()');
-  await until(() => evaluate('document.querySelectorAll("#layout-panels .layout-panel-option").length === 17 && !document.getElementById("dashboard-layout-editor").inert'));
-  assert.equal(await evaluate('document.getElementById("layout-preset").options.length'), 6);
-  await evaluate('document.getElementById("layout-preset").value = "Minimal monitoring"; document.getElementById("layout-load-preset").click(); document.querySelector(`#layout-panels [data-panel-id="history-panel"] [data-move="up"]`).focus()');
-  assert.equal(await evaluate('document.activeElement.dataset.move'), "up");
-  await call("Input.dispatchKeyEvent", { type: "keyDown", key: " ", code: "Space", windowsVirtualKeyCode: 32 });
-  await call("Input.dispatchKeyEvent", { type: "keyUp", key: " ", code: "Space", windowsVirtualKeyCode: 32 });
-  await until(() => evaluate('document.querySelectorAll("#layout-panels .layout-panel-option")[1].dataset.panelId === "history-panel"'));
-  await evaluate('document.getElementById("layout-density").value = "compact"; document.getElementById("layout-motion").value = "reduced"; document.getElementById("layout-name").value = "Field desk"; document.querySelectorAll(`#layout-panels [data-panel-id="history-panel"] input`)[1].click(); document.querySelectorAll(`#layout-panels [data-panel-id="findings-panel"] input`)[2].click(); document.getElementById("layout-save").requestSubmit()');
-  await until(() => evaluate('document.getElementById("dashboard-layout-status").textContent === "Layout saved."'));
-  assert.equal(await evaluate('document.documentElement.dataset.density'), "compact");
-  assert.equal(await evaluate('document.getElementById("dashboard-panels").children[1].id'), "history-panel");
-  assert.equal(await evaluate('document.getElementById("findings-panel").classList.contains("layout-collapsed")'), true);
-  assert.equal(await evaluate('document.getElementById("history-panel").classList.contains("layout-wide")'), true);
-  await evaluate('document.getElementById("dashboard-layout-settings").close(); document.getElementById("dashboard-destination").value = "radio-replay"; document.getElementById("dashboard-navigation").requestSubmit()');
+  await saveCompactLayout();
+  await evaluate('document.getElementById("dashboard-destination").value = "radio-replay"; document.getElementById("dashboard-navigation").requestSubmit()');
   await until(() => evaluate('!document.getElementById("radio-replay").hidden && !document.getElementById("radio-replay").classList.contains("layout-hidden")'));
   assert.match(await evaluate('document.activeElement.textContent'), /Synthetic spectrum replay/);
   assert.equal(await evaluate('document.activeElement.tabIndex'), -1);
-  await call("Page.reload");
-  await until(() => evaluate('document.getElementById("workspace")?.hidden && document.readyState === "complete"'));
-  await evaluate(`document.getElementById("key").value = ${JSON.stringify(key)}; document.getElementById("unlock").requestSubmit()`);
-  await until(() => evaluate('!document.getElementById("workspace").hidden && document.documentElement.dataset.density === "compact"'));
-  assert.equal(await evaluate('document.documentElement.dataset.motion'), "reduced");
-  assert.equal(await evaluate('document.getElementById("radio-replay").classList.contains("layout-hidden")'), true);
-  await evaluate('document.getElementById("dashboard-settings").click()');
-  await until(() => evaluate('document.getElementById("layout-saved").options[0]?.text === "Field desk"'));
-  await evaluate('document.getElementById("layout-load-saved").click(); document.getElementById("dashboard-layout-settings").close()');
+  await verifyReloadedLayout();
   await call("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await until(() => evaluate("screen.width === 390"));
   await evaluate('document.getElementById("availability-matrix").open = true');
