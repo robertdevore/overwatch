@@ -130,5 +130,67 @@
         "revised_eval_timeout_seconds": 420
       }
     ]
+  },
+  "revised_timeout_eval_qualification": {
+    "date_utc": "2026-12-02",
+    "application_commit": "973b32ddf57774496e6ae9a7021dca12c511d275",
+    "eval_commit": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "run_id": "eval-3ebf675f-8fa1-45cf-8aa7-c74489b9b78a",
+    "verdict": "inconclusive",
+    "duration_ms": 866331,
+    "outcomes": {
+      "blocked": 0,
+      "cancelled": 0,
+      "evaluator_error": 0,
+      "failed": 2,
+      "inconclusive": 0,
+      "invalid_input": 0,
+      "not_executed": 0,
+      "passed": 7,
+      "skipped": 0,
+      "timed_out": 4
+    },
+    "environment": "Intel development workstation with concurrent QEMU ARM64 GTK qualification and Eval at nice 10",
+    "persistent_evidence_export": {
+      "manifest_verified_after_copy": true,
+      "verified_artifact_count": 8
+    },
+    "nonpassing": [
+      {
+        "check": "managed backup, compaction and tiered retention checks",
+        "outcome": "timed_out",
+        "duration_ms": 120218
+      },
+      {
+        "check": "scoped read-only router TLS contract",
+        "outcome": "failed",
+        "duration_ms": 60250
+      },
+      {
+        "check": "authorized and redacted Citadel exchange",
+        "outcome": "failed",
+        "duration_ms": 46742
+      },
+      {
+        "check": "authenticated resumable local event feed",
+        "outcome": "timed_out",
+        "duration_ms": 31048
+      },
+      {
+        "check": "opt-in local AI evidence policy and cancellation",
+        "outcome": "timed_out",
+        "duration_ms": 30756
+      },
+      {
+        "check": "isolated native adapter budgets and interface selection",
+        "outcome": "timed_out",
+        "duration_ms": 60490
+      }
+    ],
+    "failure_details": [
+      "Router TLS fixture did not observe the request within its three-second wait.",
+      "An individual Citadel registration command exceeded the fixture's 30-second subprocess timeout."
+    ],
+    "followup": "Separate the full suite from ARM64 emulation before interpreting timeout and fixture results."
   }
 }
