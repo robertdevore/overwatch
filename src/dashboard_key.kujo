@@ -1,0 +1,5 @@
+key := sha256(secure_random_token(48))
+if type(key)!="string" || !regex_match(key,"^[a-f0-9]{64}$") {
+    exit(1)
+}
+print(key)

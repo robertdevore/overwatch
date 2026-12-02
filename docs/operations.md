@@ -2,7 +2,7 @@
 
 ## Dependencies and state
 
-Use Kujo 1.10.0, a POSIX shell, OpenSSL for the dashboard key, SQLite CLI for restore, and Apple Command Line Tools for native collection. The launcher checks the runtime and private state permissions. Build the adapter after a checkout or adapter upgrade. The same launcher serves the desktop-oriented command center and supports headless operation. Use the [native desktop bundle](desktop.md) for local macOS installation. Developer ID signing and notarization remain unqualified.
+Use Kujo 1.10.0, a POSIX shell, SQLite CLI for restore, and Apple Command Line Tools for native collection. The launcher checks the runtime and private state permissions. Build the adapter after a checkout or adapter upgrade. The same launcher serves the desktop-oriented command center and supports headless operation. Use the [native desktop bundle](desktop.md) for local macOS installation. Developer ID signing and notarization remain unqualified.
 
 | Setting | Default | Contract |
 |---|---|---|
@@ -91,7 +91,7 @@ Backups include authorized history and the asset registry. Restrict folder acces
 
 ## Linux headless preview
 
-On Linux x86-64 or ARM64, install Kujo 1.10.0, a C compiler, Python 3 for qualification, the OpenSSL CLI for dashboard key generation, and the SQLite CLI for backup and restore. Run `./scripts/build-native` for a source checkout. Run `./overwatch capabilities` or open **Workstation diagnostics** for the current adapter's support and requirements. [Kujo v1.10.0 releases](https://github.com/kujolang/kujo/releases/tag/v1.10.0)
+On Linux x86-64 or ARM64, install Kujo 1.10.0, a C compiler, Python 3 for qualification, and the SQLite CLI for backup and restore. Run `./scripts/build-native` for a source checkout. Run `./overwatch capabilities` or open **Workstation diagnostics** for the current adapter's support and requirements. [Kujo v1.10.0 releases](https://github.com/kujolang/kujo/releases/tag/v1.10.0)
 
 The released Kujo 1.10.0 Linux ARM64 binary requires glibc 2.39. For older systems such as Debian 12 ARM64, use a Kujo runtime built against a compatible glibc.
 
@@ -111,7 +111,7 @@ app="${XDG_DATA_HOME:-$HOME/.local/share}/overwatch/bin/overwatch"
 "$app" start
 ```
 
-Install the `openssl` command before running `auth-init`. Open the loopback URL and use the key from the path printed by `auth-init`. Run `"$app" demo` to load the synthetic replay. The packaged launcher keeps private state at `$XDG_STATE_HOME/overwatch` or `$HOME/.local/state/overwatch` by default. You can also run `overwatch-linux/bin/overwatch` directly from the extracted archive.
+Open the loopback URL and use the key from the path printed by `auth-init`. Kujo generates this key using operating-system randomness. Run `"$app" demo` to load the synthetic replay. The packaged launcher keeps private state at `$XDG_STATE_HOME/overwatch` or `$HOME/.local/state/overwatch` by default. You can also run `overwatch-linux/bin/overwatch` directly from the extracted archive.
 
 For a graphical session, close the headless service and launch the [GTK desktop preview](desktop.md#linux-gtk-desktop-preview) from the same bundle.
 

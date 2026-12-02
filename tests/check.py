@@ -439,7 +439,18 @@ def main():
         assert len(json.loads(run(correlation_env, APP, "dependencies"))) == 2
 
         run(env, APP, "init")
-        run(env, APP, "auth-init")
+        key_tools = root / "dashboard-key-tools"
+        key_tools.mkdir()
+        for utility in ("kujo", "dirname", "mkdir", "uname", "stat", "mktemp", "ln", "rm"):
+            (key_tools / utility).symlink_to(shutil.which(utility))
+        auth_env = dict(env, PATH=str(key_tools))
+        key_path = state / "dashboard-key"
+        assert run(auth_env, APP, "auth-init").strip() == str(key_path)
+        generated_key = key_path.read_text().strip()
+        assert len(generated_key) == 64 and all(char in "0123456789abcdef" for char in generated_key)
+        assert key_path.stat().st_mode & 0o777 == 0o600
+        run(auth_env, APP, "auth-init", ok=False)
+        assert key_path.read_text().strip() == generated_key
         remote_key = root / "fixture-sensor-key"
         remote_key.write_text(secrets.token_hex(32))
         remote_key.chmod(0o600)
