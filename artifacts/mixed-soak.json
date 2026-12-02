@@ -562,5 +562,453 @@
     "native_snapshot_source_commit": "1c94ed47231d5b457bf982056396141e9c79c604",
     "observations_verified": 10323,
     "method": "One read-only snapshot copied to isolated SQLite state, 30 alternating refresh cycles per format, six concurrent authenticated requests per cycle, real Kujo ingest of synthetic observations once per second, aggregate per-route and whole-refresh percentiles."
+  },
+  "retained_timeline_followup": {
+    "date": "2026-12-02",
+    "platform": "Intel macOS 26.6.2 (25G83)",
+    "baseline_commit": "cfac7d018fe62a496b8d31079e8897e085127815",
+    "candidate_commit": "727996cfc5e65b079fe92dc3d82541ea7d65cf6f",
+    "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "sqlite_cpu_comparison": {
+      "sqlite_version": "3.37.2",
+      "rows": 250,
+      "mean_cpu_ms_per_query": {
+        "baseline": [
+          61.406,
+          66.924
+        ],
+        "candidate": [
+          13.714,
+          13.666
+        ]
+      },
+      "query_plans": {
+        "baseline": [
+          "MERGE (UNION ALL)",
+          "LEFT",
+          "MERGE (UNION ALL)",
+          "LEFT",
+          "MERGE (UNION ALL)",
+          "LEFT",
+          "MERGE (UNION ALL)",
+          "LEFT",
+          "SEARCH o USING INDEX observation_source_sequence (source=?)",
+          "SEARCH f USING INTEGER PRIMARY KEY (rowid=?)",
+          "USE TEMP B-TREE FOR ORDER BY",
+          "RIGHT",
+          "SEARCH o USING INDEX observation_source_sequence (source=?)",
+          "SEARCH f USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH r USING INDEX finding_reviews_history (finding_id=? AND recorded_at>? AND recorded_at<?)",
+          "USE TEMP B-TREE FOR ORDER BY",
+          "RIGHT",
+          "SEARCH audit USING INDEX audit_timeline (ts>? AND ts<?)",
+          "USE TEMP B-TREE FOR RIGHT PART OF ORDER BY",
+          "RIGHT",
+          "SEARCH baseline_versions USING INDEX baseline_series_version (source=?)",
+          "USE TEMP B-TREE FOR ORDER BY",
+          "RIGHT",
+          "SEARCH o USING INDEX observation_source_sequence (source=?)",
+          "SEARCH f USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH h USING INDEX hypothesis_revision_finding (finding_id=?)",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ],
+        "candidate": [
+          "CO-ROUTINE SUBQUERY 7",
+          "MERGE (UNION ALL)",
+          "LEFT",
+          "MERGE (UNION ALL)",
+          "LEFT",
+          "MERGE (UNION ALL)",
+          "LEFT",
+          "MERGE (UNION ALL)",
+          "LEFT",
+          "SCAN f",
+          "SEARCH o USING INTEGER PRIMARY KEY (rowid=?)",
+          "USE TEMP B-TREE FOR ORDER BY",
+          "RIGHT",
+          "SCAN r USING INDEX finding_reviews_history",
+          "SEARCH f USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH o USING INTEGER PRIMARY KEY (rowid=?)",
+          "USE TEMP B-TREE FOR ORDER BY",
+          "RIGHT",
+          "SEARCH audit USING INDEX audit_timeline (ts>? AND ts<?)",
+          "USE TEMP B-TREE FOR RIGHT PART OF ORDER BY",
+          "RIGHT",
+          "SEARCH baseline_versions USING INDEX baseline_series_version (source=?)",
+          "USE TEMP B-TREE FOR ORDER BY",
+          "RIGHT",
+          "SCAN h USING INDEX hypothesis_revision_finding",
+          "SEARCH f USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH o USING INTEGER PRIMARY KEY (rowid=?)",
+          "USE TEMP B-TREE FOR ORDER BY",
+          "SCAN SUBQUERY 7"
+        ]
+      }
+    },
+    "api_parity": {
+      "matching_timeline_variants": 13,
+      "matching_response_headers": 5
+    },
+    "concurrent_load": {
+      "baseline": {
+        "schema": "overwatch.retained-refresh/v1",
+        "retained_observations_by_source": {
+          "local": 9599,
+          "sensor": 822
+        },
+        "synthetic_observations_written": 59,
+        "retained_findings_per_refresh": 250,
+        "refresh_rate_seconds": 1.0,
+        "routes": {
+          "full": {
+            "observations": {
+              "attempts": 30,
+              "latency": {
+                "requests": 30,
+                "median_ms": 56.498,
+                "p95_ms": 100.063,
+                "max_ms": 158.577
+              },
+              "failures": {}
+            },
+            "findings": {
+              "attempts": 30,
+              "latency": {
+                "requests": 30,
+                "median_ms": 161.405,
+                "p95_ms": 184.116,
+                "max_ms": 187.403
+              },
+              "failures": {}
+            },
+            "modules": {
+              "attempts": 30,
+              "latency": {
+                "requests": 30,
+                "median_ms": 22.519,
+                "p95_ms": 26.987,
+                "max_ms": 30.432
+              },
+              "failures": {}
+            },
+            "assets": {
+              "attempts": 30,
+              "latency": {
+                "requests": 30,
+                "median_ms": 26.143,
+                "p95_ms": 32.383,
+                "max_ms": 35.035
+              },
+              "failures": {}
+            },
+            "alerts": {
+              "attempts": 30,
+              "latency": {
+                "requests": 30,
+                "median_ms": 23.626,
+                "p95_ms": 28.83,
+                "max_ms": 31.226
+              },
+              "failures": {}
+            },
+            "timeline": {
+              "attempts": 30,
+              "latency": {
+                "requests": 30,
+                "median_ms": 86.218,
+                "p95_ms": 105.683,
+                "max_ms": 144.601
+              },
+              "failures": {}
+            },
+            "refresh": {
+              "attempts": 30,
+              "latency": {
+                "requests": 30,
+                "median_ms": 162.078,
+                "p95_ms": 184.721,
+                "max_ms": 187.995
+              },
+              "failures": {}
+            }
+          },
+          "summary": {
+            "observations": {
+              "attempts": 30,
+              "latency": {
+                "requests": 30,
+                "median_ms": 91.051,
+                "p95_ms": 104.173,
+                "max_ms": 118.869
+              },
+              "failures": {}
+            },
+            "findings": {
+              "attempts": 30,
+              "latency": {
+                "requests": 30,
+                "median_ms": 137.881,
+                "p95_ms": 148.18,
+                "max_ms": 167.936
+              },
+              "failures": {}
+            },
+            "modules": {
+              "attempts": 30,
+              "latency": {
+                "requests": 30,
+                "median_ms": 23.395,
+                "p95_ms": 27.645,
+                "max_ms": 29.649
+              },
+              "failures": {}
+            },
+            "assets": {
+              "attempts": 30,
+              "latency": {
+                "requests": 30,
+                "median_ms": 27.83,
+                "p95_ms": 32.319,
+                "max_ms": 32.554
+              },
+              "failures": {}
+            },
+            "alerts": {
+              "attempts": 30,
+              "latency": {
+                "requests": 30,
+                "median_ms": 24.55,
+                "p95_ms": 30.057,
+                "max_ms": 30.438
+              },
+              "failures": {}
+            },
+            "timeline": {
+              "attempts": 30,
+              "latency": {
+                "requests": 30,
+                "median_ms": 86.206,
+                "p95_ms": 95.871,
+                "max_ms": 96.968
+              },
+              "failures": {}
+            },
+            "refresh": {
+              "attempts": 30,
+              "latency": {
+                "requests": 30,
+                "median_ms": 138.379,
+                "p95_ms": 148.946,
+                "max_ms": 168.949
+              },
+              "failures": {}
+            }
+          }
+        }
+      },
+      "candidate": {
+        "schema": "overwatch.retained-refresh/v1",
+        "retained_observations_by_source": {
+          "local": 9599,
+          "sensor": 822
+        },
+        "synthetic_observations_written": 58,
+        "retained_findings_per_refresh": 250,
+        "refresh_rate_seconds": 1.0,
+        "routes": {
+          "full": {
+            "observations": {
+              "attempts": 30,
+              "latency": {
+                "requests": 30,
+                "median_ms": 90.403,
+                "p95_ms": 328.971,
+                "max_ms": 374.795
+              },
+              "failures": {}
+            },
+            "findings": {
+              "attempts": 30,
+              "latency": {
+                "requests": 30,
+                "median_ms": 272.176,
+                "p95_ms": 826.993,
+                "max_ms": 831.339
+              },
+              "failures": {}
+            },
+            "modules": {
+              "attempts": 30,
+              "latency": {
+                "requests": 30,
+                "median_ms": 35.193,
+                "p95_ms": 187.809,
+                "max_ms": 256.868
+              },
+              "failures": {}
+            },
+            "assets": {
+              "attempts": 30,
+              "latency": {
+                "requests": 30,
+                "median_ms": 40.269,
+                "p95_ms": 192.322,
+                "max_ms": 254.322
+              },
+              "failures": {}
+            },
+            "alerts": {
+              "attempts": 30,
+              "latency": {
+                "requests": 30,
+                "median_ms": 39.096,
+                "p95_ms": 196.321,
+                "max_ms": 471.937
+              },
+              "failures": {}
+            },
+            "timeline": {
+              "attempts": 30,
+              "latency": {
+                "requests": 30,
+                "median_ms": 100.002,
+                "p95_ms": 437.788,
+                "max_ms": 508.819
+              },
+              "failures": {}
+            },
+            "refresh": {
+              "attempts": 30,
+              "latency": {
+                "requests": 30,
+                "median_ms": 273.176,
+                "p95_ms": 828.187,
+                "max_ms": 833.004
+              },
+              "failures": {}
+            }
+          },
+          "summary": {
+            "observations": {
+              "attempts": 30,
+              "latency": {
+                "requests": 30,
+                "median_ms": 88.255,
+                "p95_ms": 302.937,
+                "max_ms": 408.251
+              },
+              "failures": {}
+            },
+            "findings": {
+              "attempts": 30,
+              "latency": {
+                "requests": 30,
+                "median_ms": 192.217,
+                "p95_ms": 438.165,
+                "max_ms": 710.813
+              },
+              "failures": {}
+            },
+            "modules": {
+              "attempts": 30,
+              "latency": {
+                "requests": 30,
+                "median_ms": 35.146,
+                "p95_ms": 60.251,
+                "max_ms": 81.128
+              },
+              "failures": {}
+            },
+            "assets": {
+              "attempts": 30,
+              "latency": {
+                "requests": 30,
+                "median_ms": 39.232,
+                "p95_ms": 85.576,
+                "max_ms": 187.319
+              },
+              "failures": {}
+            },
+            "alerts": {
+              "attempts": 30,
+              "latency": {
+                "requests": 30,
+                "median_ms": 37.252,
+                "p95_ms": 74.824,
+                "max_ms": 83.45
+              },
+              "failures": {}
+            },
+            "timeline": {
+              "attempts": 30,
+              "latency": {
+                "requests": 30,
+                "median_ms": 97.246,
+                "p95_ms": 263.634,
+                "max_ms": 280.002
+              },
+              "failures": {}
+            },
+            "refresh": {
+              "attempts": 30,
+              "latency": {
+                "requests": 30,
+                "median_ms": 198.285,
+                "p95_ms": 439.04,
+                "max_ms": 711.763
+              },
+              "failures": {}
+            }
+          }
+        }
+      },
+      "status": "inconclusive",
+      "reason": "Host pressure intensified during the candidate trial and unrelated routes slowed. Both trials completed successfully on the same copied snapshot."
+    }
+  },
+  "native_endurance_bluetooth_timeout": {
+    "date": "2026-12-02",
+    "source_commit": "1c94ed47231d5b457bf982056396141e9c79c604",
+    "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "first_reported_checkpoint_seconds": 13980.59,
+    "warning": "OW-ADAPTER-TIMEOUT",
+    "module": "bluetooth",
+    "occurred_unix_seconds": 1796234074,
+    "recovered_unix_seconds": 1796234087,
+    "occurrences": 1,
+    "zero_warning_gate": "failed",
+    "next_checkpoint": {
+      "elapsed_seconds": 14041.73,
+      "latest_age_seconds": {
+        "bluetooth": 15.02,
+        "network": 9.02,
+        "wifi": 8.02,
+        "tls_sensor": 9.02
+      }
+    },
+    "resource_samples": [
+      {
+        "recorded_at": 1796234007,
+        "host_cpu_percent": 33.54679028836332,
+        "memory_compressed_bytes": 4154630144,
+        "bluetooth_module_max_ms": 4418.676686998457,
+        "bluetooth_adapter_max_ms": 4397.629344997928
+      },
+      {
+        "recorded_at": 1796234074,
+        "host_cpu_percent": 61.61771834101841,
+        "memory_compressed_bytes": 6259335168,
+        "bluetooth_module_max_ms": 7472.092730998993,
+        "bluetooth_adapter_max_ms": 7447.453048000112
+      },
+      {
+        "recorded_at": 1796234134,
+        "host_cpu_percent": 88.52886977886978,
+        "memory_compressed_bytes": 7135653888,
+        "bluetooth_module_max_ms": 7335.381524998695,
+        "bluetooth_adapter_max_ms": 7145.304940000176
+      }
+    ],
+    "cause": "undetermined"
   }
 }
