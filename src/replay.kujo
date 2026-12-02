@@ -27,7 +27,8 @@ func replay_threshold(db,target) {
     if has_key(evidence,"delta")==0 || evidence["delta"]!=delta || !threshold_crossed(rule["direction"],target["value"],rule["trip"]) {
         return {"status":"analysis-mismatch"}
     }
-    return {"status":"reproduced","finding_id":target["seq"],"method":target["method"],"baseline_policy_id":0,"observation_digest":target["digest"],"baseline_digests":[],"recomputed":{"delta":delta,"threshold":rule["trip"],"clear":rule["clear"],"rule_id":rule["id"]}}
+    return {"status":"reproduced","finding_id":target["seq"],"method":target["method"],"baseline_policy_id":0,"observation_digest":target["digest"],"baseline_digests":[],
+        "recomputed":{"delta":delta,"threshold":rule["trip"],"direction":rule["direction"],"clear":rule["clear"],"rule_id":rule["id"]}}
 }
 
 func replay_availability(db,target,until) {

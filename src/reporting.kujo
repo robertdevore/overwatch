@@ -107,6 +107,10 @@ func finding_summary(db, spec, source, since, until) {
                 item["baseline_mean"] = replay["recomputed"]["mean"]
                 item["baseline_standard_deviation"] = replay["recomputed"]["sd"]
                 item["baseline_sample_count"] = replay["recomputed"]["sample_count"]
+            } else if row["method"]=="threshold-rule-v1" {
+                item["threshold_rule"] = {"id":replay["recomputed"]["rule_id"],"direction":replay["recomputed"]["direction"],"clear":replay["recomputed"]["clear"]}
+            } else if row["method"]=="availability-v1" {
+                item["availability_rule"] = {"id":replay["recomputed"]["rule_id"],"kind":replay["recomputed"]["kind"],"sample_count":replay["recomputed"]["sample_count"]}
             }
         }
         output = append(output,item)

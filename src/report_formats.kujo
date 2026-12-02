@@ -1,4 +1,4 @@
-from src.report_evidence import verify_report_observations, replay_report_baselines
+from src.report_evidence import verify_report_observations, replay_report_findings
 
 export func report_format(format) {
     return contains(["json","csv","markdown","html","bundle","packwrite"],format)
@@ -230,12 +230,13 @@ export func inspect_report_bundle(text) {
         if !verify_report_observations(data) {
             return {"error":"invalid-report-observations"}
         }
-        replay := replay_report_baselines(data)
+        replay := replay_report_findings(data)
         if has_key(replay,"error") {
             return replay
         }
         return {"verified":true,"digest":bundle["digest"],"schema":data["schema"],"verification":"payload-and-observation-integrity",
-            "observation_count":len(data["observation_evidence"]["records"]),"omitted":data["observation_evidence"]["omitted"],"baseline_replay":replay}
+            "observation_count":len(data["observation_evidence"]["records"]),"omitted":data["observation_evidence"]["omitted"],
+            "baseline_replay":replay["baseline_replay"],"rule_replay":replay["rule_replay"]}
     }
     return {"verified":true,"digest":bundle["digest"],"schema":data["schema"],"verification":"payload-integrity-only"}
 }

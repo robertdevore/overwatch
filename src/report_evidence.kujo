@@ -1,6 +1,8 @@
 from src.store import failed
 from src.observations import verify_record
 from src.analysis import deviation
+from src.thresholds import threshold_crossed
+from src.availability import availability_kind, unavailable_sample
 
 const evidence_limit = 48
 const evidence_schema = "overwatch.report-observations/v1"
@@ -140,10 +142,8 @@ func reproduce_baseline(finding,records) {
         if sample["quality"]!="good" || sample["ts"]>=target["ts"] {
             return "analysis-mismatch"
         }
-        for key in ["source","module","sensor","subject","metric","unit"] {
-            if sample[key]!=target[key] {
-                return "analysis-mismatch"
-            }
+        if !same_series(sample,target) {
+            return "analysis-mismatch"
         }
         baseline = append(baseline,sample)
     }
@@ -161,21 +161,112 @@ func reproduce_baseline(finding,records) {
     return "analysis-mismatch"
 }
 
-export func replay_report_baselines(report) {
+func same_series(left,right) {
+    for key in ["source","module","sensor","subject","metric","unit"] {
+        if left[key]!=right[key] {
+            return false
+        }
+    }
+    return true
+}
+
+func reproduce_threshold(finding,records) {
+    if has_key(finding,"threshold_rule")==0 || has_key(finding,"evidence_digest")==0 ||
+        has_key(finding,"deviation")==0 || has_key(finding,"threshold")==0 ||
+        type(finding["evidence_digest"])!="string" || has_key(records,finding["evidence_digest"])==0 {
+        return "inputs-unavailable"
+    }
+    rule := finding["threshold_rule"]
+    trip := finding["threshold"]
+    target := records[finding["evidence_digest"]]
+    if type(rule)!="dict" || has_key(rule,"clear")==0 || has_key(rule,"direction")==0 ||
+        !contains(["int","float"],type(trip)) || !contains(["int","float"],type(rule["clear"])) || target["quality"]!="good" {
+        return "analysis-mismatch"
+    }
+    direction := rule["direction"]
+    clear := rule["clear"]
+    ordered := (direction=="above" && clear<trip) || (direction=="below" && clear>trip)
+    if ordered && threshold_crossed(direction,target["value"],trip) && target["value"]-clear==finding["deviation"] {
+        return "reproduced"
+    }
+    return "analysis-mismatch"
+}
+
+func reproduce_availability(finding,records) {
+    for key in ["availability_rule","evidence_digest","availability_evidence_digests","deviation","threshold"] {
+        if has_key(finding,key)==0 {
+            return "inputs-unavailable"
+        }
+    }
+    digest := finding["evidence_digest"]
+    if type(digest)!="string" || has_key(records,digest)==0 {
+        return "inputs-unavailable"
+    }
+    rule := finding["availability_rule"]
+    refs := finding["availability_evidence_digests"]
+    required := finding["threshold"]
+    target := records[digest]
+    kind := availability_kind(target)
+    if type(rule)!="dict" || has_key(rule,"kind")==0 || has_key(rule,"sample_count")==0 ||
+        kind=="" || rule["kind"]!=kind || type(required)!="int" || required<1 || type(refs)!="array" {
+        return "analysis-mismatch"
+    }
+    count := required
+    delta := 0
+    if kind=="sensor" {
+        if required<60 || required>86400 {
+            return "analysis-mismatch"
+        }
+        count = 1
+        delta = target["value"]-required
+    } else if required>10 || (contains(["icmp","bluetooth"],kind) && required<2) {
+        return "analysis-mismatch"
+    }
+    if count!=len(refs) || count!=rule["sample_count"] || refs[count-1]!=digest || delta!=finding["deviation"] {
+        return "analysis-mismatch"
+    }
+    previous := 0
+    for ref in refs {
+        if type(ref)!="string" || has_key(records,ref)==0 {
+            return "inputs-unavailable"
+        }
+        sample := records[ref]
+        if sample["quality"]!="good" || sample["ts"]<=previous || !same_series(sample,target) || !unavailable_sample(sample,required) {
+            return "analysis-mismatch"
+        }
+        previous = sample["ts"]
+    }
+    return "reproduced"
+}
+
+export func replay_report_findings(report) {
     records := {}
     for item in report["observation_evidence"]["records"] {
         records[item["digest"]] = parse_json(item["payload_json"])
     }
-    output := []
+    methods := {"rolling-sample-deviation-v1":reproduce_baseline,"threshold-rule-v1":reproduce_threshold,"availability-v1":reproduce_availability}
+    baselines := []
+    rules := []
     for finding in report["findings"] {
         if type(finding)=="dict" && has_key(finding,"id") && has_key(finding,"method") &&
-            has_key(finding,"reproduction") && finding["method"]=="rolling-sample-deviation-v1" && finding["reproduction"]=="reproduced" {
-            status := reproduce_baseline(finding,records)
+            type(finding["method"])=="string" && has_key(methods,finding["method"]) &&
+            has_key(finding,"reproduction") && finding["reproduction"]=="reproduced" {
+            method := finding["method"]
+            reproduce := methods[method]
+            status := reproduce(finding,records)
             if status=="analysis-mismatch" {
-                return {"error":"report-baseline-replay-mismatch"}
+                if method=="rolling-sample-deviation-v1" {
+                    return {"error":"report-baseline-replay-mismatch"}
+                }
+                return {"error":"report-rule-replay-mismatch"}
             }
-            output = append(output,{"finding_id":finding["id"],"status":status})
+            if method=="rolling-sample-deviation-v1" {
+                baselines = append(baselines,{"finding_id":finding["id"],"status":status})
+            } else {
+                rules = append(rules,{"finding_id":finding["id"],"method":method,"status":status})
+            }
         }
     }
-    return {"method":"rolling-sample-deviation-v1","scope":"arithmetic-only","findings":output}
+    return {"baseline_replay":{"method":"rolling-sample-deviation-v1","scope":"arithmetic-only","findings":baselines},
+        "rule_replay":{"scope":"recorded-rule-only","findings":rules}}
 }

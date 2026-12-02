@@ -141,6 +141,12 @@ def main():
                 assert incident["state"] == "open" and incident["priority"] == 3 and incident["count"] == 1
                 replay = json.loads(run(central, APP, "finding-replay", str(incident["finding_id"])))
                 assert replay["status"] == "reproduced" and replay["recomputed"]["kind"] == "sensor"
+                portable_bundle = root / "sensor-evidence.json"
+                portable_bundle.write_text(run(central, APP, "brief", "evidence", "sensor",
+                                               str(stamp-10), str(int(time.time())+1), "bundle", "--observations"))
+                checked = json.loads(run(dict(central, OVERWATCH_STATE=str(root / "offline")),
+                                         APP, "brief-verify", portable_bundle))
+                assert {"finding_id": incident["finding_id"], "method": "availability-v1", "status": "reproduced"} in checked["rule_replay"]["findings"]
                 assert json.loads(run(central, APP, "alerts", "local")) == []
                 while int(time.time()) <= sensor["last_seen"]:
                     time.sleep(0.05)

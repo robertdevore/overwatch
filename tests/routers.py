@@ -210,6 +210,12 @@ def main():
                 assert incident["priority"] == 4 and incident["state"] == "open" and incident["subject"] == "WAN"
                 replay = json.loads(run(env, APP, "finding-replay", str(incident["finding_id"])))
                 assert replay["status"] == "reproduced" and len(replay["evidence_digests"]) == 2
+                portable_bundle = root / "gateway-evidence.json"
+                portable_bundle.write_text(run(env, APP, "brief", "evidence", "router",
+                                               str(matrix_start), str(int(time.time())+1), "bundle", "--observations"))
+                checked = json.loads(run(dict(env, OVERWATCH_STATE=str(root / "offline")), APP,
+                                         "brief-verify", portable_bundle))
+                assert {"finding_id": incident["finding_id"], "method": "availability-v1", "status": "reproduced"} in checked["rule_replay"]["findings"]
                 poll_gateway("normal")
                 alerts = json.loads(run(env, APP, "alerts", "router"))
                 assert next(row for row in alerts if row["id"] == incident["id"])["state"] == "resolved"

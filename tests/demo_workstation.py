@@ -1,5 +1,6 @@
 """Qualify the demonstration launcher against an isolated dashboard."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -61,6 +62,26 @@ def qualify(launcher):
                 digest = observations[0]["digest"]
                 assert expect(base, f"/api/v1/evidence?source=synthetic&digest={digest}", 200, key)["verified"]
                 assert len(expect(base, "/api/v1/radio/replay", 200, key)["frames"]) == 18
+                report_path = "/api/v1/reports?kind=evidence&source=synthetic&since=1780000000&until=1780000700&format=bundle&observations=1"
+                bundle = root / "evidence.json"
+                evidence = expect(base, report_path, 200, key)
+                bundle.write_text(json.dumps(evidence))
+                offline_state = root / "offline-state"
+                result = subprocess.run([launcher, "brief-verify", bundle], cwd=ROOT,
+                                        env=dict(env, OVERWATCH_STATE=str(offline_state)), check=True,
+                                        capture_output=True, text=True, timeout=15)
+                replays = json.loads(result.stdout)["rule_replay"]["findings"]
+                assert any(row["method"] == "threshold-rule-v1" and row["status"] == "reproduced" for row in replays)
+                assert not offline_state.exists()
+                report = json.loads(evidence["payload_json"])
+                threshold = next(row for row in report["findings"] if row["method"] == "threshold-rule-v1")
+                threshold["threshold_rule"]["clear"] = threshold["threshold"]
+                evidence["payload_json"] = json.dumps(report)
+                evidence["digest"] = hashlib.sha256(evidence["payload_json"].encode()).hexdigest()
+                bundle.write_text(json.dumps(evidence))
+                rejected = subprocess.run([launcher, "brief-verify", bundle], cwd=ROOT, env=env,
+                                          capture_output=True, text=True, timeout=15)
+                assert rejected.returncode != 0 and json.loads(rejected.stdout)["error"] == "report-rule-replay-mismatch"
                 graph = expect(base, "/api/v1/topology?scope=demo-lab", 200, key)
                 assert {(edge["from"], edge["to"]) for edge in graph["edges"]} == {
                     ("asset:lab-gateway", "asset:demo-access-point"),

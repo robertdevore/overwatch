@@ -46,6 +46,8 @@ For a manual **Evidence Review**, choose **Evidence bundle with observations** t
 
 On macOS and Linux, `brief-verify` runs without opening a workstation database. For an observation-bearing bundle, it also recomputes rolling-baseline arithmetic where the whole recorded sample set is attached. Each result identifies the finding and reports whether it was reproduced or lacked inputs. The `arithmetic-only` scope covers the recorded target, baseline values and deviation math. Use the original workstation's finding replay to verify historical policy and sample eligibility.
 
+The same verification checks recorded threshold crossings and availability rules from their attached observations. The `recorded-rule-only` scope covers threshold direction and bounds, and the retained availability sequence or sensor contact age. The original workstation provides the rule's activation and observation history.
+
 ```sh
 ./overwatch brief evidence synthetic 1780000000 1780000700 bundle --observations > observations.json
 ./overwatch brief-verify observations.json
