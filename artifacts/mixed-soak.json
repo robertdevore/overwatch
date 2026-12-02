@@ -2130,5 +2130,170 @@
       "Full 250-finding page",
       "Windows launcher runtime verification"
     ]
+  },
+  "native_full_page_source_switch": {
+    "baseline_commit": "ef861a56e75167be6a93cee9e386953a3fc0d9f9",
+    "candidate_commit": "5139dac36e633b186ba8fa626716bbdff0a3c3ee",
+    "native_snapshot_source_commit": "5a296e59a1be44d3b6db060d32c319baf203a11b",
+    "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "platform": "Intel macOS",
+    "browser": "Chromium 158 headless",
+    "method": "Identical private snapshots; 12 local-to-synthetic transitions per build with native Network collection. Interaction to populated DOM and next animation frame. Resource timing cleared before each measurement.",
+    "starting_history": {
+      "by_source": {
+        "local": 2365,
+        "sensor": 200,
+        "synthetic": 560
+      },
+      "findings": 371,
+      "archive": [
+        [
+          "synthetic",
+          3600,
+          120,
+          120
+        ],
+        [
+          "synthetic",
+          86400,
+          6,
+          120
+        ]
+      ]
+    },
+    "retained_native_findings": 91,
+    "retained_synthetic_findings": 280,
+    "baseline": {
+      "latency": {
+        "finding_page": {
+          "requests": 12,
+          "median_ms": 217.35,
+          "p95_ms": 1206.4,
+          "max_ms": 1206.4
+        },
+        "daily": {
+          "requests": 12,
+          "median_ms": 171.0,
+          "p95_ms": 206.2,
+          "max_ms": 206.2
+        },
+        "hourly": {
+          "requests": 12,
+          "median_ms": 59.75,
+          "p95_ms": 83.2,
+          "max_ms": 83.2
+        }
+      },
+      "counts": {
+        "finding_page": [
+          250,
+          250
+        ],
+        "daily": 6,
+        "hourly": 120
+      },
+      "verified_raw_observations": 3129,
+      "active_native_rows": 4,
+      "responses": [
+        {
+          "status": 200,
+          "count": 95
+        },
+        {
+          "status": 503,
+          "count": 2
+        }
+      ],
+      "retry_routes": [
+        {
+          "path": "/api/v1/timeline",
+          "count": 2
+        }
+      ]
+    },
+    "candidate": {
+      "latency": {
+        "finding_page": {
+          "requests": 12,
+          "median_ms": 244.0,
+          "p95_ms": 266.4,
+          "max_ms": 266.4
+        },
+        "daily": {
+          "requests": 12,
+          "median_ms": 67.35,
+          "p95_ms": 193.8,
+          "max_ms": 193.8
+        },
+        "hourly": {
+          "requests": 12,
+          "median_ms": 71.65,
+          "p95_ms": 199.2,
+          "max_ms": 199.2
+        }
+      },
+      "counts": {
+        "finding_page": [
+          250,
+          250
+        ],
+        "daily": 6,
+        "hourly": 120
+      },
+      "verified_raw_observations": 3129,
+      "active_native_rows": 4,
+      "responses": [
+        {
+          "status": 200,
+          "count": 135
+        }
+      ],
+      "retry_routes": []
+    },
+    "verification": {
+      "full_integration": {
+        "exit_status": 0,
+        "phases": [
+          {
+            "phase": "schema-and-policy-fixtures",
+            "elapsed_seconds": 0.0
+          },
+          {
+            "phase": "cli-and-workflow-fixtures",
+            "elapsed_seconds": 37.678
+          },
+          {
+            "phase": "authenticated-dashboard-api",
+            "elapsed_seconds": 93.035
+          },
+          {
+            "phase": "browser-fixtures",
+            "elapsed_seconds": 99.584
+          },
+          {
+            "phase": "browser-radio-refresh",
+            "elapsed_seconds": 115.318
+          },
+          {
+            "phase": "browser-radio-overload-retry",
+            "elapsed_seconds": 117.577
+          },
+          {
+            "phase": "browser-report-downloads",
+            "elapsed_seconds": 120.967
+          },
+          {
+            "phase": "browser-full-flow",
+            "elapsed_seconds": 124.487
+          },
+          {
+            "phase": "complete",
+            "elapsed_seconds": 145.447
+          }
+        ]
+      },
+      "event_client_fixture": "passed",
+      "browser_event_source_switch": "held the observations reply and verified new event feed began only after render"
+    }
   }
 }
