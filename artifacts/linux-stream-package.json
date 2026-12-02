@@ -115,8 +115,8 @@
       }
     },
     "unverified_for_this_archive": [
-      "Installed WebKitGTK streaming",
       "Physical hardware and separate sensor hosts"
-    ]
+    ],
+    "gtk_qualification": "artifacts/linux-gtk-stream-package.json#debian_guest_current_gtk"
   }
 }

@@ -47,5 +47,43 @@
       "Closing the GTK window stopped its private service and collector, closed the listener and left no persistent dashboard key or collector lock."
     ],
     "fixture": "GTK dependencies occupied the disposable overlay and were released on exit."
+  },
+  "debian_guest_current_gtk": {
+    "date_utc": "2026-12-02",
+    "application_commit": "ea0d9d0c46cf5fd4c0bf08ce01fdfbae49de4047",
+    "fixture_commit": "05035e7c1da8181850e833a9660434fc9755165c",
+    "archive": {
+      "file": "Overwatch-linux-x64-stream-ea0d9d0.tar.gz",
+      "bytes": 11479660,
+      "sha256": "efb7ee6466ab1050fb81ff09a7b168170488986eb8405f82e7e6389b26fbe1f0"
+    },
+    "bundled_runtime_sha256": "f89f02f7447f60793b3898a1fd043d5454b66e1415cdfdc60e0e5d96ddc62de2",
+    "guest_image": {
+      "url": "https://cloud.debian.org/images/cloud/bookworm/latest/debian-12-genericcloud-amd64.qcow2",
+      "sha512": "2fc43c1c977c4e1d81aef0789b410e3d2b663aec32bc6b9340e102669b822311608aa93aa5fb9d98b585902134fb850a09e5aeaadfaf43be271d462b938c9397",
+      "checksum_verified": true
+    },
+    "environment": "Private Debian 12 x86-64 QEMU/HVF guest with unprivileged GTK on Xvfb",
+    "packages": {
+      "gir1.2-gtk-3.0:amd64": "3.24.38-2~deb12u3",
+      "gir1.2-webkit2-4.1:amd64": "2.50.6-1~deb12u2",
+      "xvfb": "2:21.1.7-3+deb12u13"
+    },
+    "checks": {
+      "archive_and_extracted_manifest": "passed",
+      "per_user_install_with_space_in_path": "passed",
+      "visible_webkitgtk_authentication_focus_and_replay": "passed",
+      "persistent_authenticated_event_page_in_webkitgtk": "passed",
+      "private_collector_listener_and_key_cleanup": "passed",
+      "desktop_menu_registration_literal_exec_and_removal": "passed"
+    },
+    "qualification_log_sha256": {
+      "gtk.log": "d3cb054f81265c0b1d5558986712c58a30af7f1d19a3c17fcee007b3c00ed795",
+      "gtk-menu.log": "3a5e5ab3b91018df8fe5d01dc7e9133813032d1fd5ef257bd05a095484cf63da"
+    },
+    "unverified": [
+      "Physical desktop display and hardware permissions",
+      "Installed WebKitGTK on ARM64"
+    ]
   }
 }
