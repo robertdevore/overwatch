@@ -104,5 +104,39 @@
   ],
   "native_event_query_output_sha256": "14abc9b46120669beccb7e304f8291a5bb706d2109f3d5025db36a682f4bb157",
   "run_status_at_checkpoint": "active",
-  "zero_warning_requirement_met": false
+  "zero_warning_requirement_met": false,
+  "native_timeout_followup": {
+    "first_ready_transition_after_warning_seconds": {
+      "bluetooth": 28,
+      "wifi": 14
+    },
+    "resource_sample_epoch": 1796183533,
+    "resource_host_cpu_percent": 88.22,
+    "resource_collector_cpu_percent_of_core": 1.76,
+    "module_poll_timing_in_sample": {
+      "bluetooth": {
+        "count": 3,
+        "max_ms": 5348.725,
+        "mean_ms": 4487.524
+      },
+      "network": {
+        "count": 3,
+        "max_ms": 1837.678,
+        "mean_ms": 718.158
+      },
+      "wifi": {
+        "count": 3,
+        "max_ms": 9138.344,
+        "mean_ms": 4524.855
+      }
+    },
+    "host_log_window_epoch": [
+      1796183450,
+      1796183550
+    ],
+    "host_log_markers": {
+      "bluetoothd_rescan_timer_messages": 5
+    },
+    "scope": "Poll timing measures claim through health update, including application and adapter work. Resource and host log samples do not identify the cause of either timeout."
+  }
 }
