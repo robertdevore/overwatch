@@ -200,5 +200,32 @@
         "collector cleanup after closing the app"
       ]
     }
+  },
+  "current_intel_requalification": {
+    "date": "2026-12-02",
+    "application_commit": "cbf0333dd59d47c794706b4ca984faf8fc31cb54",
+    "archive": {
+      "file": "Overwatch-macos-x86_64-stream-cbf0333.zip",
+      "bytes": 24311900,
+      "sha256": "df2727992edcc3cad2b394a07f9891ba8840ca88fd9178b975d828c289541b05",
+      "signing": "local ad hoc"
+    },
+    "bundled_sha256": {
+      "kujo": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+      "desktop": "4af0f5bb9e72c4d30bf16d01efd557e123af408225543687fe6f86a7454d926f",
+      "adapter": "6af735dd249421045c27d3efed786845b05ab888c814781881dad2aa80aad768"
+    },
+    "evidence_sha256": {
+      "desktop_bundle_check": "e85bb12becfb84bf7f49f7e2e95f983dd09862b70312ad547b8ba01553aef595",
+      "packaged_event_check": "277219dd3c320bedecb11b35baea7a3a593e8497f19e9fca4c176335f5ccfac5"
+    },
+    "verified": [
+      "ZIP integrity and deep, strict signature verification before and after extraction",
+      "Isolated install, upgrade, rollback and interrupted installation recovery",
+      "Bundled CLI verification of 36 synthetic observations",
+      "Installed WebKit keyboard focus, rendered evidence, and authenticated persistent event delivery",
+      "Fresh state behavior, unsafe state rejection and private service shutdown",
+      "Packaged CLI authenticated event delivery with stream capacity reservation and cursor resumption"
+    ]
   }
 }

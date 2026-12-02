@@ -18,7 +18,7 @@ The build produces `.build/Overwatch.app` by default and accepts an alternate `.
 
 The desktop bundle, bundled runtime and native adapter use local ad-hoc signing. The hosted Apple Silicon runner passed the packaged desktop smoke test. Developer ID signing, notarization, live Apple Silicon hardware checks, and distribution to unmanaged Macs remain open.
 
-A separate Intel macOS archive with a source-built streaming runtime passed extraction, installation, upgrade, and authenticated WebKit event delivery. The receipt identifies the exact runtime and archive. [Stream-capable Intel package verification](../artifacts/macos-stream-package.json)
+An Intel macOS archive built from `cbf0333` with the pinned streaming runtime passed extraction, isolated installation, upgrade, rollback and authenticated WebKit event delivery. The installed CLI verified 36 synthetic observations. The bundle uses a local ad hoc signature. [Stream-capable Intel package verification](../artifacts/macos-stream-package.json)
 
 A later Intel archive passed signature and extraction checks. Its isolated installer check reached the 15-second test deadline before WebKit ran. The installer test now allows 45 seconds per operation, including package verification and copying. [Intel archive receipt](../artifacts/macos-stream-package.json)
 
