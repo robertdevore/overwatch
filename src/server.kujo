@@ -20,7 +20,7 @@ from src.alerts import alert_list, update_alert_scoped, alert_history
 from src.alert_webhook import webhook_settings, enable_webhook, disable_webhook
 from src.correlation import valid_source
 from src.workstation_health import module_list
-from src.service import configure_module, configure_module_intelligence, register_asset, observation_page, serialized_finding_page, history_filter, rollup_span, archived_measurements, configure_module_identity_policy
+from src.service import configure_module, configure_module_intelligence, register_asset, serialized_observation_page, serialized_finding_page, history_filter, rollup_span, archived_measurements, configure_module_identity_policy
 from src.reviews import add_review, review_entries
 from src.replay import replay_finding, replay_finding_with_samples
 from src.timeline import serialized_timeline
@@ -869,7 +869,7 @@ server := server.route("GET", "/api/v1/observations", func(req) {
     if len(filter) == 0 {
         return respond(400, {"error":"Invalid history query"})
     }
-    return deliver(observation_page(observation_reader, source_for(req), filter))
+    return deliver_json_page(serialized_observation_page(observation_reader, source_for(req), filter))
 })
 server := server.route("GET", "/api/v1/findings", func(req) {
     if !authorized(req) {

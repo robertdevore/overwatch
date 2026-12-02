@@ -65,7 +65,7 @@ export func update_finding(db, id, state) {
     return add_review(db,id,"state",state,"")
 }
 
-export func observation_page(db, source, filter) {
+func read_observation_page(db, source, filter, serialized) {
     sql := "SELECT seq,digest,module,sensor,subject,metric,ts,ingested,value,unit,source,quality FROM observations WHERE source=? AND (?='' OR module=?) AND (?='' OR sensor=?) AND (?='' OR subject=?) AND (?='' OR metric=?) AND (?='' OR digest=?) AND ts BETWEEN ? AND ? AND (source='synthetic' OR CAST(ingested AS INTEGER)<=?) AND seq>?"
     order := " ORDER BY seq LIMIT 250"
     if filter["latest"] {
@@ -73,7 +73,22 @@ export func observation_page(db, source, filter) {
         sql = "SELECT * FROM (" + sql + order + ") ORDER BY seq"
         order = ""
     }
-    return db_query(db, sql + order, [source,filter["module"],filter["module"],filter["sensor"],filter["sensor"],filter["subject"],filter["subject"],filter["metric"],filter["metric"],filter["digest"],filter["digest"],filter["since"],filter["until"],filter["until"],filter["after"]])
+    sql = sql + order
+    if serialized {
+        # Use SQLite's extended precision format so numeric evidence round-trips as a double.
+        sql = "SELECT json_group_array(json_object('seq',seq,'digest',digest,'module',module,'sensor',sensor," +
+            "'subject',subject,'metric',metric,'ts',ts,'ingested',ingested,'value',json(printf('%!.26g',value))," +
+            "'unit',unit,'source',source,'quality',quality)) AS payload FROM (" + sql + ")"
+    }
+    return db_query(db, sql, [source,filter["module"],filter["module"],filter["sensor"],filter["sensor"],filter["subject"],filter["subject"],filter["metric"],filter["metric"],filter["digest"],filter["digest"],filter["since"],filter["until"],filter["until"],filter["after"]])
+}
+
+export func observation_page(db, source, filter) {
+    return read_observation_page(db,source,filter,false)
+}
+
+export func serialized_observation_page(db, source, filter) {
+    return read_observation_page(db,source,filter,true)
 }
 
 func find_page(db, source, filter, format, id) {
