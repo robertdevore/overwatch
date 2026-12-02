@@ -140,5 +140,93 @@
     ],
     "local_preview_authentication_and_status": "passed",
     "physical_receiver": "unverified"
+  },
+  "report_band_activity": {
+    "application_commit": "7007fb7c3b16302c26b76951ca4c96238add6146",
+    "baseline_commit": "31c8fdfaddba83a125bc874b294f694771b5f9e6",
+    "platform": "Intel macOS",
+    "method": "first-frame-low-quartile-plus-6-v1",
+    "synthetic_fixture": {
+      "frames": 18,
+      "first_noise_floor": -86.5,
+      "last_noise_floor": -85.9,
+      "bins_became_active": 11,
+      "bins_became_inactive": 1,
+      "sustained_active_bins": 12
+    },
+    "verification": [
+      "single-frame comparison fields are null",
+      "same-grid history preserves first and last frame evidence digests",
+      "simulated receiver snapshot and monitor checks",
+      "authenticated radio report on the refreshed preview"
+    ],
+    "capacity_fixture": {
+      "baseline": {
+        "frames": 60,
+        "bins": 512,
+        "latency": {
+          "requests": 12,
+          "median_ms": 985.54,
+          "p95_ms": 1050.932,
+          "max_ms": 1050.932
+        },
+        "fixture": "simulated retained captures"
+      },
+      "candidate": {
+        "frames": 60,
+        "bins": 512,
+        "latency": {
+          "requests": 12,
+          "median_ms": 802.733,
+          "p95_ms": 831.952,
+          "max_ms": 831.952
+        },
+        "fixture": "simulated retained captures"
+      },
+      "method": "sequential authenticated report calls on private copies of one simulated 60-frame grid"
+    },
+    "integration_phases": [
+      {
+        "phase": "schema-and-policy-fixtures",
+        "elapsed_seconds": 0.0
+      },
+      {
+        "phase": "cli-and-workflow-fixtures",
+        "elapsed_seconds": 52.536
+      },
+      {
+        "phase": "authenticated-dashboard-api",
+        "elapsed_seconds": 112.984
+      },
+      {
+        "phase": "browser-fixtures",
+        "elapsed_seconds": 118.371
+      },
+      {
+        "phase": "browser-radio-refresh",
+        "elapsed_seconds": 133.501
+      },
+      {
+        "phase": "browser-radio-overload-retry",
+        "elapsed_seconds": 135.435
+      },
+      {
+        "phase": "browser-report-downloads",
+        "elapsed_seconds": 138.324
+      },
+      {
+        "phase": "browser-full-flow",
+        "elapsed_seconds": 141.547
+      },
+      {
+        "phase": "complete",
+        "elapsed_seconds": 160.282
+      }
+    ],
+    "physical_receiver": {
+      "rtl_candidates": 0,
+      "airspy_candidates": 0,
+      "live_sampling": false
+    }
   }
 }
