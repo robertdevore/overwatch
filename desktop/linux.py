@@ -13,6 +13,7 @@ import subprocess
 import sys
 import threading
 import time
+from uuid import UUID
 
 
 SERVICE_STARTUP_SECONDS = 30
@@ -76,6 +77,8 @@ def run(launcher, smoke, Gtk, GLib, WebKit):
     finished = False
     ready = False
     checking = False
+    export_download = None
+    report_smoke = smoke == "report-download"
     last_proof_status = "no completed probe"
     window = Gtk.Window(title="Overwatch")
     window.set_default_size(1180, 800)
@@ -105,6 +108,16 @@ def run(launcher, smoke, Gtk, GLib, WebKit):
         nonlocal last_proof_status
         last_proof_status = value
 
+    def finish_smoke():
+        nonlocal status
+        status = 0
+        print(f"Linux WebKitGTK authenticated, focused and rendered 36 replay records on port {port}", flush=True)
+        if smoke in ("stream", "report-download"):
+            print("Linux WebKitGTK received an authenticated persistent event page", flush=True)
+        if report_smoke:
+            print("Linux WebKitGTK saved the authenticated report bundle", flush=True)
+        window.destroy()
+
     def checked(view, result, *_):
         nonlocal ready, checking, status
         checking = False
@@ -116,12 +129,10 @@ def run(launcher, smoke, Gtk, GLib, WebKit):
             fail("Could not inspect the embedded command center.")
             return
         if ready:
-            status = 0
-            if smoke:
-                print(f"Linux WebKitGTK authenticated, focused and rendered 36 replay records on port {port}", flush=True)
-                if smoke == "stream":
-                    print("Linux WebKitGTK received an authenticated persistent event page", flush=True)
-                window.destroy()
+            if smoke and not report_smoke:
+                finish_smoke()
+            elif not smoke:
+                status = 0
 
     def monitor():
         nonlocal checking
@@ -135,8 +146,11 @@ def run(launcher, smoke, Gtk, GLib, WebKit):
         if view_deadline is None and now >= service_deadline:
             fail(f"The local workstation did not verify its service within {SERVICE_STARTUP_SECONDS} seconds ({last_proof_status}).")
             return False
-        if view_deadline is not None and not ready and now >= view_deadline:
-            fail(f"The local service verified, but the embedded command center did not become ready within {VIEW_STARTUP_SECONDS} seconds.")
+        if view_deadline is not None and (not ready or report_smoke) and now >= view_deadline:
+            if ready and report_smoke:
+                fail("The embedded command center did not save the report export.")
+            else:
+                fail(f"The local service verified, but the embedded command center did not become ready within {VIEW_STARTUP_SECONDS} seconds.")
             return False
         if not ready and not checking and not key:
             checking = True
@@ -155,15 +169,43 @@ def run(launcher, smoke, Gtk, GLib, WebKit):
                     return document.getElementById('source-status').textContent === 'Synthetic replay' &&
                         document.getElementById('observation-count').textContent === '36';
                 }})()"""
-                if smoke == "stream":
+                if smoke in ("stream", "report-download"):
                     script += " && document.getElementById('diagnostics-events')?.dataset.delivery === 'stream'"
+                if report_smoke:
+                    script += """ && (() => {
+                        document.getElementById('report-tools').open = true;
+                        const type = document.getElementById('report-type');
+                        if (!type.options.length) return false;
+                        const form = document.getElementById('generate-report');
+                        if (!form.dataset.smokeRequested) {
+                            type.value = 'daily';
+                            form.dataset.smokeRequested = '1';
+                            form.requestSubmit();
+                            return false;
+                        }
+                        const download = document.getElementById('export-report');
+                        if (download.disabled) return false;
+                        document.getElementById('report-format').value = 'bundle';
+                        download.click();
+                        return true;
+                    })()"""
             window.get_child().evaluate_javascript(script, -1, None, None, None, checked, None)
         return True
 
-    def decide(_view, decision, kind):
+    def is_export(uri):
+        prefix = "blob:" + origin
+        if key or not uri or not uri.startswith(prefix):
+            return False
+        try:
+            identifier = uri[len(prefix):]
+            return str(UUID(identifier)) == identifier.lower()
+        except ValueError:
+            return False
+
+    def decide(view, decision, kind):
         if kind == WebKit.PolicyDecisionType.NAVIGATION_ACTION:
             request = decision.get_navigation_action().get_request()
-            if request.get_uri().startswith("blob:" + origin):
+            if view.get_uri() == origin and is_export(request.get_uri()):
                 decision.download()
                 return True
         elif kind == WebKit.PolicyDecisionType.RESPONSE:
@@ -224,8 +266,53 @@ def run(launcher, smoke, Gtk, GLib, WebKit):
         return True
 
     def check_download(_context, download):
-        if not download.get_request().get_uri().startswith("blob:" + origin):
+        nonlocal export_download
+        if export_download is not None or not is_export(download.get_request().get_uri()):
             download.cancel()
+            return
+        export_download = download
+        download.set_allow_overwrite(False)
+
+        def destination(item, suggested_name):
+            if report_smoke:
+                def select_test_destination():
+                    if not finished:
+                        item.set_destination((Path(env["OVERWATCH_STATE"]).absolute() / "report-smoke.json").as_uri())
+                    return False
+
+                GLib.timeout_add(1200, select_test_destination)
+                return True
+            chooser = Gtk.FileChooserNative.new(
+                "Save export", window, Gtk.FileChooserAction.SAVE, "Save", "Cancel"
+            )
+            chooser.set_local_only(True)
+            chooser.set_current_name(Path(suggested_name or "overwatch-export").name)
+            selected = chooser.get_filename() if chooser.run() == Gtk.ResponseType.ACCEPT else None
+            chooser.destroy()
+            if selected and not finished:
+                item.set_destination(Path(selected).as_uri())
+            else:
+                item.cancel()
+            return True
+
+        def download_failed(item, _error):
+            if report_smoke:
+                fail("Could not save the embedded report export.")
+            elif item.get_destination() and not finished:
+                alert = Gtk.MessageDialog(transient_for=window, modal=True, message_type=Gtk.MessageType.ERROR,
+                                          buttons=Gtk.ButtonsType.CLOSE, text="Could not save the export.")
+                alert.connect("response", lambda dialog, _response: dialog.destroy())
+                alert.show_all()
+
+        def download_finished(_item):
+            nonlocal export_download
+            export_download = None
+            if report_smoke and not finished:
+                finish_smoke()
+
+        download.connect("decide-destination", destination)
+        download.connect("failed", download_failed)
+        download.connect("finished", download_finished)
 
     def open_view():
         nonlocal view_deadline
@@ -282,6 +369,7 @@ def main():
     smoke = parser.add_mutually_exclusive_group()
     smoke.add_argument("--smoke", dest="smoke", action="store_const", const="replay")
     smoke.add_argument("--smoke-stream", dest="smoke", action="store_const", const="stream")
+    smoke.add_argument("--smoke-report-download", dest="smoke", action="store_const", const="report-download")
     args = parser.parse_args()
     if sys.platform != "linux":
         parser.exit(1, "This desktop launcher requires Linux.\n")
