@@ -32,5 +32,39 @@
     "failed": 0,
     "verdict": "pass"
   },
-  "runledger": "2026-11-30-codex-overwatch-synthetic-radio-controls-qualification-001"
+  "runledger": "2026-11-30-codex-overwatch-synthetic-radio-controls-qualification-001",
+  "dashboard_receiver_discovery_1807845": {
+    "date_utc": "2026-12-03",
+    "source_commit": "18078454b2595cc3b4827cd47d59645a3326ae49",
+    "platform": "Intel macOS 26.6.2",
+    "native_probe": {
+      "airspy_candidates": 0,
+      "live_sampling": false,
+      "rtl_candidates": 0,
+      "status": "no-known-rtl-usb-id"
+    },
+    "fixture_checks": [
+      "multiple receiver candidates",
+      "redacted unexpected adapter fields",
+      "negative count rejected",
+      "unknown adapter status rejected"
+    ],
+    "authenticated_dashboard_checks": [
+      "receiver probe requires authentication",
+      "probe limited to current local view",
+      "manual discovery displays its outcome in Chromium",
+      "results cleared on switching to synthetic replay"
+    ],
+    "integration_wall_seconds": 109.97,
+    "qualification_log_sha256": {
+      "native-probe.json": "f5755e35d66f8e16bd0c00b067d804d1629549376a85ecf9df255563c5676a28",
+      "probe-fixtures.log": "f3980e3e58cd05988e968ba0a4ed0fcbcf061cf07c375fd66bd77b7b3757b178",
+      "result.log": "7220b04b12d4a1ec90c7655ce0a644ecf6a0581f759414e7c9c9952a01929e96",
+      "check-progress.jsonl": "80c99bb6afc70b45699a05790b7a582543e23e53ac55f82aefa4042f143e682c"
+    },
+    "unverified": [
+      "Positive RTL-SDR and Airspy attachment on physical hardware",
+      "Receiver operating range and calibration"
+    ]
+  }
 }
