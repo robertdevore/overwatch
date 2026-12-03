@@ -3,9 +3,11 @@
 import argparse
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import plistlib
+import re
 import shutil
 import signal
 import subprocess
@@ -58,10 +60,60 @@ def supervise(directory):
     return code if code >= 0 else 128 - code
 
 
+def read_receipt(directory):
+    config = json.loads((directory / "run.json").read_text())
+    metadata = {key: config[key] for key in ("source_commit", "runtime_sha256", "adapter_sha256", "seconds")}
+    if any(not re.fullmatch(f"[0-9a-f]{{{length}}}", metadata[key])
+           for key, length in (("source_commit", 40), ("runtime_sha256", 64), ("adapter_sha256", 64))):
+        raise ValueError("Invalid source or binary digests")
+    target = metadata["seconds"]
+    if type(target) is not int or not 90 <= target <= 172800:
+        raise ValueError("Invalid configured duration")
+
+    status_file = directory / "status.json"
+    if not status_file.exists():
+        return {**metadata, "verdict": "incomplete", "reason": "No terminal status"}
+    status = json.loads(status_file.read_text())
+    returncode = status.get("returncode")
+    if type(returncode) is not int or returncode != 0:
+        return {**metadata, "verdict": "failed", "reason": "Workload did not exit successfully",
+                "returncode": returncode if type(returncode) is int else None}
+
+    result_file = directory / "result.log"
+    result = json.loads(result_file.read_text())
+    duration = result["duration_seconds"]
+    observations = result["verified_restored_observations"]
+    rollups = result["verified_restored_rollup_rows"]
+    counts = [row["count"] for row in result["observation_counts"]]
+    minimum_rollup_count = 1 if target > 86400 else 0
+    if (type(duration) not in (float, int) or not math.isfinite(duration) or duration < target
+            or result["warning_codes"] != []
+            or type(observations) is not int or observations <= 0
+            or any(type(count) is not int or count <= 0 for count in counts)
+            or observations != sum(counts)
+            or any(type(rollups[tier]) is not int or rollups[tier] < minimum_rollup_count
+                   for tier in ("hourly", "daily"))):
+        raise ValueError("Terminal workload result did not satisfy the configured run")
+    return {**metadata, "verdict": "passed", "duration_seconds": duration,
+            "verified_restored_observations": observations, "verified_restored_rollup_rows": rollups,
+            "result_sha256": sha256(result_file), "status_sha256": sha256(status_file)}
+
+
+def verify_receipt(directory):
+    try:
+        result = read_receipt(directory)
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError):
+        result = {"verdict": "invalid", "reason": "Malformed or missing receipt data"}
+    print(json.dumps(result))
+    return {"passed": 0, "incomplete": 2}.get(result["verdict"], 1)
+
+
 def main():
     if len(sys.argv) == 3 and sys.argv[1] == "--supervise":
         return supervise(Path(sys.argv[2]))
-    parser = argparse.ArgumentParser(description=__doc__)
+    if len(sys.argv) == 3 and sys.argv[1] == "--verify":
+        return verify_receipt(Path(sys.argv[2]))
+    parser = argparse.ArgumentParser(description=__doc__, epilog="Verify a saved receipt with --verify RECEIPT_DIRECTORY.")
     parser.add_argument("work_volume", type=Path, help="directory for private run state and logs")
     parser.add_argument("--receipt-dir", type=Path, help="separate parent directory for private run receipts")
     parser.add_argument("--seconds", type=int, default=172800)

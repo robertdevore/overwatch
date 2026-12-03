@@ -6,6 +6,7 @@ import io
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 import tempfile
 from threading import Thread
@@ -85,10 +86,53 @@ wait
     raise AssertionError("service child survived the process-group cleanup")
 
 
+def check_native_receipt_verdict(root):
+    receipt = root / "native-receipt"
+    receipt.mkdir()
+    (receipt / "run.json").write_text(json.dumps({
+        "source_commit": "a" * 40, "runtime_sha256": "b" * 64,
+        "adapter_sha256": "c" * 64, "seconds": 172800,
+    }))
+    output = receipt / "result.log"
+    status = receipt / "status.json"
+    launcher = Path(__file__).with_name("run_native_soak.py").resolve()
+
+    def verify(expected, verdict):
+        result = subprocess.run([sys.executable, launcher, "--verify", receipt],
+                                capture_output=True, text=True, timeout=4)
+        assert result.returncode == expected and not result.stderr, result
+        record = json.loads(result.stdout)
+        assert record["verdict"] == verdict, record
+        return record
+
+    output.write_text(json.dumps({
+        "duration_seconds": 172801, "verified_restored_observations": 36,
+        "warning_codes": [], "observation_counts": [{"count": 36}],
+        "verified_restored_rollup_rows": {"hourly": 5, "daily": 2},
+    }))
+    verify(2, "incomplete")
+    status.write_text(json.dumps({"returncode": 73}))
+    assert verify(1, "failed")["returncode"] == 73
+    status.write_text(json.dumps({"returncode": 0}))
+    record = verify(0, "passed")
+    assert record["verified_restored_observations"] == 36 and len(record["result_sha256"]) == 64
+
+    valid = json.loads(output.read_text())
+    for change in ({"duration_seconds": 21600}, {"warning_codes": ["OW-TEST"]},
+                   {"verified_restored_observations": 35},
+                   {"verified_restored_rollup_rows": {"hourly": 5, "daily": 0}}):
+        output.write_text(json.dumps({**valid, **change}))
+        verify(1, "invalid")
+    output.write_text("interrupted write")
+    verify(1, "invalid")
+    print("Native soak receipt verdict checks passed")
+
+
 def main():
     check_dashboard_failure()
     with tempfile.TemporaryDirectory(prefix="overwatch-soak-diagnostics-") as folder:
         root = Path(folder)
+        check_native_receipt_verdict(root)
         check_cleanup_preserves_failure(root)
         runtime = root / "kujo"
         runtime.write_text('''#!/bin/sh
