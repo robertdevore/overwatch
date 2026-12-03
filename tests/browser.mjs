@@ -1512,6 +1512,27 @@ with sqlite3.connect(Path(sys.argv[1]) / "overwatch.sqlite") as database:
   await evaluate('document.querySelector("#alert-history summary").click()');
   await until(() => evaluate('document.getElementById("alert-history-list").textContent.includes("available in app")'));
   await until(() => evaluate('document.getElementById("alert-history-list").textContent.includes("Webhook delivered · 1 attempt")'));
+  const priorityFilter = '#alert-filters [name="min_priority"]';
+  assert.equal((await accessibleNode(priorityFilter)).name.value, "Minimum priority");
+  await evaluate(`(() => {
+    const field = document.querySelector(${JSON.stringify(priorityFilter)});
+    field.focus();
+    field.value = "4";
+    field.dispatchEvent(new Event("change", { bubbles: true }));
+  })()`);
+  await until(() => evaluate('document.getElementById("alert-filter-status").textContent === "0 matching entries." && document.getElementById("alert-count").textContent === "0"'));
+  assert.equal(await evaluate(`document.activeElement.matches(${JSON.stringify(priorityFilter)})`), true);
+  await evaluate(`(() => {
+    const current = document.getElementById("alert-filters");
+    current.elements.min_priority.value = "0";
+    current.elements.state.value = "resolved";
+    current.elements.state.dispatchEvent(new Event("change", { bubbles: true }));
+    const decision = document.getElementById("alert-history-filters").elements.event;
+    decision.value = "resolved";
+    decision.dispatchEvent(new Event("change", { bubbles: true }));
+  })()`);
+  await until(() => evaluate('document.getElementById("alert-filter-status").textContent === "1 matching entry." && document.querySelectorAll("#alerts .row").length === 1 && document.getElementById("alerts").textContent.includes("resolved")'));
+  await until(() => evaluate('document.getElementById("alert-history-filter-status").textContent === "1 matching entry." && document.querySelectorAll("#alert-history-list .row").length === 1'));
   await evaluate('const until = document.getElementById("until"); const cutoff = new Date(1780000700 * 1000); until.value = new Date(cutoff.getTime() - cutoff.getTimezoneOffset() * 60000).toISOString().slice(0, 19); until.dispatchEvent(new Event("change"));');
   await until(() => evaluate('document.getElementById("alert-panel").hidden && document.getElementById("findings").textContent.includes("Review activity after the playback cutoff")'));
   assert.equal(await evaluate('document.getElementById("alert-webhook-settings").hidden'), true);

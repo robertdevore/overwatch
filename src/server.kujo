@@ -16,7 +16,7 @@ from src.dashboard_layouts import dashboard_layouts, save_dashboard_layouts
 from src.registry import asset_list, asset_detail, revise_asset, change_asset_evidence, linked_asset_context
 from src.store import connection, migrate, failed
 from src.observations import verify_record, valid_identifier
-from src.alerts import alert_list, update_alert_scoped, alert_history
+from src.alerts import filtered_alert_list, update_alert_scoped, filtered_alert_history
 from src.alert_webhook import webhook_settings, enable_webhook, disable_webhook
 from src.correlation import valid_source
 from src.workstation_health import module_list
@@ -652,15 +652,28 @@ server := server.route("GET", "/api/v1/sensors", func(req) {
     }
     return deliver(list_sensors(db))
 })
+func valid_alert_module(module) {
+    return contains(["","wifi","bluetooth","network","radio"],module)
+}
+
+func alert_minimum(req) {
+    value := param(req,"min_priority","0")
+    if !contains(["0","1","2","3","4"],value) { return -1 }
+    return to_int(value)
+}
+
 server := server.route("GET", "/api/v1/alerts", func(req) {
     if !authorized(req) {
         return denied()
     }
     source := source_for(req)
-    if !valid_source(source) {
-        return respond(400,{"error":"Invalid alert source"})
+    module := param(req,"module","")
+    minimum := alert_minimum(req)
+    state := param(req,"state","")
+    if !valid_source(source) || !valid_alert_module(module) || minimum<0 || !contains(["","open","acknowledged","resolved"],state) {
+        return respond(400,{"error":"Invalid alert query"})
     }
-    return deliver(alert_list(db,source))
+    return deliver(filtered_alert_list(db,source,module,minimum,state))
 })
 server := server.route("GET", "/api/v1/alert-history", func(req) {
     if !authorized(req) {
@@ -668,10 +681,14 @@ server := server.route("GET", "/api/v1/alert-history", func(req) {
     }
     source := source_for(req)
     until := to_int(param(req,"until",to_string(to_int(now()))))
-    if !valid_source(source) || failed(until) || until<0 {
+    module := param(req,"module","")
+    minimum := alert_minimum(req)
+    event := param(req,"event","")
+    if !valid_source(source) || failed(until) || until<0 || !valid_alert_module(module) || minimum<0 ||
+        !contains(["","checkpoint","opened","grouped","escalated","acknowledged","resolved","suppressed"],event) {
         return respond(400,{"error":"Invalid alert history query"})
     }
-    return deliver(alert_history(db,source,until))
+    return deliver(filtered_alert_history(db,source,until,module,minimum,event))
 })
 server := server.route_upload("POST", "/api/v1/alerts", spool, 1024, authorize_write, func(req) {
     data := body(req)

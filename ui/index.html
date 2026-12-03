@@ -354,7 +354,13 @@
       <div id="timeline"></div>
     </section>
     <section class="panel alerts-panel" id="alert-panel">
-      <header><h2>Current alerts</h2></header><div id="alerts"></div>
+      <header><h2>Current alerts</h2></header>
+      <form id="alert-filters" class="inline" aria-label="Current alert filters">
+        <label>Minimum priority <select name="min_priority"><option value="0">Informational</option><option value="1">Advisory</option><option value="2">Elevated</option><option value="3">High</option><option value="4">Critical</option></select></label>
+        <label>Alert state <select name="state"><option value="">All states</option><option value="open">Open</option><option value="acknowledged">Acknowledged</option><option value="resolved">Resolved</option></select></label>
+      </form>
+      <p id="alert-filter-status" class="note" role="status" hidden></p>
+      <div id="alerts"></div>
       <details id="alert-webhook-settings" data-dashboard-write hidden>
         <summary>Local alert webhook</summary>
         <div class="note">
@@ -371,7 +377,15 @@
         </div>
       </details>
     </section>
-    <details class="panel alerts-panel" id="alert-history"><summary>Alert history</summary><div id="alert-history-list"></div></details>
+    <details class="panel alerts-panel" id="alert-history">
+      <summary>Alert history</summary>
+      <form id="alert-history-filters" class="inline" aria-label="Alert history filters">
+        <label>Minimum priority <select name="min_priority"><option value="0">Informational</option><option value="1">Advisory</option><option value="2">Elevated</option><option value="3">High</option><option value="4">Critical</option></select></label>
+        <label>Decision <select name="event"><option value="">All decisions</option><option value="opened">Opened</option><option value="grouped">Grouped</option><option value="escalated">Escalated</option><option value="acknowledged">Acknowledged</option><option value="resolved">Resolved</option><option value="suppressed">Suppressed</option><option value="checkpoint">Migration checkpoint</option></select></label>
+      </form>
+      <p id="alert-history-filter-status" class="note" role="status" hidden></p>
+      <div id="alert-history-list"></div>
+    </details>
     <section class="panel" id="observation-panel">
       <header><h2 id="observation-heading">Observation log</h2></header>
       <div class="scroll"><table aria-labelledby="observation-heading"><thead><tr><th scope="col">Time</th><th scope="col">Module</th><th scope="col">Subject</th><th scope="col">Metric</th><th scope="col">Value</th><th scope="col">Quality</th><th scope="col">Evidence</th></tr></thead><tbody id="observations"></tbody></table></div>

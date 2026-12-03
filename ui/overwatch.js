@@ -1936,8 +1936,37 @@ function renderAlertHistory(event) {
   return node;
 }
 
+const alertFilters = byId("alert-filters");
+const alertHistoryFilters = byId("alert-history-filters");
+for (const form of [alertFilters, alertHistoryFilters]) {
+  form.addEventListener("change", refresh);
+  form.addEventListener("submit", event => event.preventDefault());
+}
+
+function alertQuery(view, module, filters) {
+  const params = new URLSearchParams(view);
+  if (module) params.set("module", module);
+  for (const [field, value] of new FormData(filters)) {
+    if (value && value !== "0") params.set(field, value);
+  }
+  return params;
+}
+
+function alertFilterStatus(id, filtered, count) {
+  const status = byId(id);
+  status.hidden = !filtered;
+  const message = filtered ? (count === 250 ? "Showing the 250 most recent matches." :
+    `${count} matching ${count === 1 ? "entry" : "entries"}.`) : "";
+  if (status.textContent !== message) status.textContent = message;
+}
+
 byId("alert-history").addEventListener("toggle", () => {
-  if (byId("alert-history").open) refresh();
+  if (byId("alert-history").open) {
+    refresh();
+  } else {
+    byId("alert-history-list").replaceChildren();
+    alertFilterStatus("alert-history-filter-status", false, 0);
+  }
 });
 
 const webhookPanel = byId("alert-webhook-settings");
@@ -2322,14 +2351,17 @@ async function refresh() {
     refreshSensors(source === "sensor" && !historical);
     const findingView = new URLSearchParams(params);
     findingView.set("module", module);
+    const currentAlerts = alertQuery(params, module, alertFilters);
+    const alertHistory = alertQuery(params, module, alertHistoryFilters);
+    const readAlertHistory = byId("alert-history").open;
     const [readings, findings, modules, assets, alerts, events, alertEvents] = await Promise.all([
       read("observations?" + params + "&module=" + module),
       read("findings?" + findingView + "&summary=1"),
       read("modules"),
       params.get("source") === "local" ? read("assets?" + params) : [],
-      params.has("until") ? [] : read("alerts?" + params),
+      historical ? [] : read("alerts?" + currentAlerts),
       read("timeline?" + params + "&module=" + module),
-      byId("alert-history").open ? read("alert-history?" + params) : [],
+      readAlertHistory ? read("alert-history?" + alertHistory) : [],
     ]);
     if (generation !== requestGeneration) return;
     rows = readings;
@@ -2421,13 +2453,17 @@ async function refresh() {
     byId("source-status").textContent = source === "synthetic" ? "Synthetic replay" : params.has("until") ? "Historical playback" : source === "sensor" ? "Enrolled sensors" : source === "router" ? "Router telemetry" : "Local measurements";
     byId("observation-count").textContent = readings.length;
     diagnosticsPanel.load(params, module);
-    const alertsInView = alerts.filter(alert => !module || module === alert.module);
-    byId("alert-count").textContent = alertsInView.filter(alert => alert.state !== "resolved").length;
-    if (!byId("alerts").contains(document.activeElement) || initialView) {
-      list(byId("alerts"), alertsInView, renderAlert, "No alerts in this view.");
+    if (currentAlerts.toString() === alertQuery(params, module, alertFilters).toString()) {
+      byId("alert-count").textContent = alerts.filter(alert => alert.state !== "resolved").length;
+      if (!byId("alerts").contains(document.activeElement) || initialView) {
+        list(byId("alerts"), alerts, renderAlert, "No alerts in this view.");
+      }
+      alertFilterStatus("alert-filter-status", currentAlerts.has("min_priority") || currentAlerts.has("state"), alerts.length);
     }
-    list(byId("alert-history-list"), alertEvents.filter(event => !module || module === event.module),
-      renderAlertHistory, "No alert events in this view.");
+    if (readAlertHistory && byId("alert-history").open && alertHistory.toString() === alertQuery(params, module, alertHistoryFilters).toString()) {
+      list(byId("alert-history-list"), alertEvents, renderAlertHistory, "No alert events in this view.");
+      alertFilterStatus("alert-history-filter-status", alertHistory.has("min_priority") || alertHistory.has("event"), alertEvents.length);
+    }
     byId("freshness").textContent = readings.length ? time(Math.max(...readings.map(row => row.ts))) : "No observations";
     if (pendingModuleSettings === 0 && moduleReadRevision === moduleSettingsRevision &&
         (!byId("modules").contains(document.activeElement) || initialView)) {
@@ -2511,6 +2547,12 @@ byId("unlock").addEventListener("submit", event => {
 byId("lock").addEventListener("click", () => {
   key = "";
   timelineFilterForm.reset();
+  alertFilters.reset();
+  alertHistoryFilters.reset();
+  byId("alert-history").open = false;
+  byId("alert-history-list").replaceChildren();
+  alertFilterStatus("alert-filter-status", false, 0);
+  alertFilterStatus("alert-history-filter-status", false, 0);
   byId("timeline-filters").open = false;
   dashboardLayout.reset();
   diagnosticsPanel.reset();

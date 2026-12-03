@@ -1342,6 +1342,13 @@ def main():
                 expect(base, f"/api/v1/evidence?source=synthetic&digest={digest}&until=1700000000", 404, key)
                 alerts = expect(base, "/api/v1/alerts?source=synthetic", 200, key)
                 assert len(alerts) == 3 and all(item["count"] == 2 for item in alerts)
+                alert_path = "/api/v1/alerts?source=synthetic"
+                selected_alert = "&module=wifi&min_priority=1&state=open"
+                expect(base, alert_path + selected_alert, 401)
+                assert expect(base, alert_path + selected_alert, 200, key) == [a for a in alerts if a["module"] == "wifi"]
+                assert expect(base, alert_path + "&min_priority=4", 200, key) == []
+                for invalid_filter in ("module=bad", "min_priority=1.5", "min_priority=5", "state=grouped"):
+                    expect(base, alert_path + "&" + invalid_filter, 400, key)
                 alert_history_path = "/api/v1/alert-history?source=synthetic"
                 expect(base, alert_history_path, 401)
                 assert expect(base, alert_history_path + "&until=1", 200, key) == []
@@ -1370,6 +1377,12 @@ def main():
                 expect(base, "/api/v1/alerts?source=synthetic", 200, key, update)
                 history = expect(base, alert_history_path, 200, key)
                 assert history[0]["event"] == "resolved" and history[0]["delivery"] == "available-in-app"
+                resolved = "&module=" + alerts[0]["module"] + "&min_priority=1&event=resolved"
+                assert expect(base, alert_history_path + resolved, 200, key) == [history[0]]
+                assert expect(base, alert_history_path + resolved + "&until=1", 200, key) == []
+                assert [a["id"] for a in expect(base, alert_path + "&state=resolved", 200, key)] == [alerts[0]["id"]]
+                for invalid_filter in ("module=bad", "min_priority=-1", "event=open"):
+                    expect(base, alert_history_path + "&" + invalid_filter, 400, key)
                 assert history[0]["webhook_status"] == "pending" and history[0]["webhook_attempts"] == 0
                 assert all(row["webhook_status"] is None for row in history[1:])
                 event_id = history[0]["id"]

@@ -34,6 +34,10 @@ The priority command sets the minimum accepted rank and the repeat count for pro
 
 Alert policy affects in-app alerts. The observations and linked findings remain available while priority, cooldown or windows suppress delivery. Use `alert ID acknowledged` or `alert ID resolved` to change state. The authenticated dashboard shows recent alert history at the selected source and playback cutoff. History uses decision time and reports opening, grouping, escalation, acknowledgment, resolution and suppression. For data migrated from schema 12, a checkpoint records the state present at migration. History retention follows the database time policy with periodic trimming to approximately 4,096 rows overall. Each query returns up to 250 recent rows.
 
+## Filter the command center
+
+In **Current alerts**, select a minimum priority and an alert state. The unresolved count reflects the displayed results. **Alert history** has its own minimum priority and decision filters, so you can review an escalation or suppression at the selected playback cutoff. Both panels honor the selected source and module and return the most recent 250 matching entries. Use **Informational**, **All states**, and **All decisions** to clear the panel filters.
+
 ## Monitor expected availability
 
 Availability monitoring is opt-in for registered Bluetooth equipment, an enrolled sensor, or a named gateway on a configured router. The last argument selects alert rank.

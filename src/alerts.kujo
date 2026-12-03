@@ -85,7 +85,11 @@ func observe_alert(db, record, id, upstream, priority, kind) {
 }
 
 export func alert_list(db, source) {
-    return db_query(db,"SELECT a.id,a.module,a.subject,a.metric,a.first_ts,a.last_ts,a.count,a.state,a.priority,a.finding_id,o.digest,'available-in-app' AS delivery FROM alerts a JOIN observations o ON o.seq=a.finding_id WHERE a.source=? ORDER BY a.last_ts DESC,a.id DESC LIMIT 250",[source])
+    return filtered_alert_list(db,source,"",0,"")
+}
+
+export func filtered_alert_list(db,source,module,minimum,state) {
+    return db_query(db,"SELECT a.id,a.module,a.subject,a.metric,a.first_ts,a.last_ts,a.count,a.state,a.priority,a.finding_id,o.digest,'available-in-app' AS delivery FROM alerts a JOIN observations o ON o.seq=a.finding_id WHERE a.source=? AND (?='' OR a.module=?) AND a.priority>=? AND (?='' OR a.state=?) ORDER BY a.last_ts DESC,a.id DESC LIMIT 250",[source,module,module,minimum,state,state])
 }
 
 export func alert_policies(db) {
@@ -145,7 +149,11 @@ export func list_alert_windows(db,source) {
 }
 
 export func alert_history(db,source,until) {
-    return db_query(db,"SELECT a.id,a.recorded_at,a.module,a.event,a.priority,a.alert_id,a.finding_id,a.reason,CASE WHEN a.event='suppressed' THEN 'suppressed' ELSE 'available-in-app' END AS delivery,h.status AS webhook_status,h.attempts AS webhook_attempts FROM alert_history a LEFT JOIN alert_delivery_history h ON h.id=(SELECT state.id FROM alert_delivery_history state WHERE state.delivery_id=a.id AND state.recorded_at<=? ORDER BY state.recorded_at DESC,state.id DESC LIMIT 1) WHERE a.source=? AND a.recorded_at<=? ORDER BY a.id DESC LIMIT 250",[until,source,until])
+    return filtered_alert_history(db,source,until,"",0,"")
+}
+
+export func filtered_alert_history(db,source,until,module,minimum,event) {
+    return db_query(db,"SELECT a.id,a.recorded_at,a.module,a.event,a.priority,a.alert_id,a.finding_id,a.reason,CASE WHEN a.event='suppressed' THEN 'suppressed' ELSE 'available-in-app' END AS delivery,h.status AS webhook_status,h.attempts AS webhook_attempts FROM alert_history a LEFT JOIN alert_delivery_history h ON h.id=(SELECT state.id FROM alert_delivery_history state WHERE state.delivery_id=a.id AND state.recorded_at<=? ORDER BY state.recorded_at DESC,state.id DESC LIMIT 1) WHERE a.source=? AND a.recorded_at<=? AND (?='' OR a.module=?) AND a.priority>=? AND (?='' OR a.event=?) ORDER BY a.id DESC LIMIT 250",[until,source,until,module,module,minimum,event,event])
 }
 
 export func update_alert_scoped(db,id,state,source) {

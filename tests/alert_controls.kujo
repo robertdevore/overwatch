@@ -1,4 +1,4 @@
-from src.alerts import add_alert_window, alert_history, alert_list, cancel_alert_window, configure_alert_priority, update_alert_scoped
+from src.alerts import add_alert_window, alert_history, alert_list, cancel_alert_window, configure_alert_priority, filtered_alert_history, filtered_alert_list, update_alert_scoped
 from src.observations import ingest
 from src.replay import replay_finding
 from src.reporting import generate_report
@@ -59,4 +59,14 @@ assert(history[0]["reason"]=="cooldown" && history[3]["event"]=="resolved" && hi
 assert(len(alert_history(db,"local",clock+10))==0 && len(alert_history(db,"synthetic",clock-60))==0,"scope alert history by source and recorded time")
 report := generate_report(db,"daily","synthetic",clock-120,clock)
 assert(has_key(report,"findings") && len(report["findings"])==5,"include threshold evidence in reports")
+noise := "WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM seq WHERE n<250) "
+assert(!failed(db_execute(db,noise+"INSERT INTO alerts(id,series,source,module,sensor,subject,metric,finding_id,first_ts,last_ts,priority) SELECT 10000+n,'lower-'||n,'synthetic','network','local','fixture','latency',?,?,?,1 FROM seq",[active["finding_id"],clock,clock])),"fill the unfiltered page with newer advisory alerts")
+assert(len(alert_list(db,"synthetic"))==250 && len(alert_history(db,"synthetic",clock+10))==250,"cap unfiltered alert results")
+filtered := filtered_alert_list(db,"synthetic","network",3,"resolved")
+assert(len(filtered)==1 && filtered[0]["id"]==active["id"],"find older high-priority resolved alert before capping results")
+assert(len(filtered_alert_list(db,"synthetic","wifi",3,"resolved"))==0 && len(filtered_alert_list(db,"synthetic","network",3,"open"))==0,"combine module and state constraints")
+decisions := filtered_alert_history(db,"synthetic",clock+10,"network",3,"escalated")
+assert(len(decisions)==1 && decisions[0]["alert_id"]==active["id"],"find earlier escalation before capping history")
+assert(len(filtered_alert_history(db,"synthetic",decisions[0]["recorded_at"]-1,"network",3,"escalated"))==0,"honor the historical decision cutoff")
+assert(len(filtered_alert_history(db,"local",clock+10,"network",3,"escalated"))==0,"honor the requested decision source")
 print("Overwatch alert controls passed")
