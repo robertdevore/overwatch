@@ -1036,6 +1036,30 @@ async function loadJobs() {
   }
 }
 
+function radioNoiseComparison(comparison, unit) {
+  if (!comparison) return document.createDocumentFragment();
+  if (comparison.status === "insufficient-frames") {
+    return element("p", "The noise-floor comparison needs eight reference frames and three recent frames.");
+  }
+  if (comparison.status === "sampling-gap") {
+    return element("p", `A sampling gap longer than ${comparison.max_pair_gap_seconds}s prevents a noise-floor comparison.`);
+  }
+  if (comparison.status !== "evaluated") return element("p", "Noise-floor comparison unavailable.");
+  const labels = { higher: "Sustained higher noise floor", lower: "Sustained lower noise floor",
+    "no-sustained-shift": "No sustained noise-floor shift" };
+  const details = element("details");
+  details.append(element("summary", labels[comparison.direction]),
+    element("p", `Reference median ${comparison.reference_median.toFixed(2)} ${unit} · Recent median ${comparison.recent_median.toFixed(2)} ${unit}`));
+  for (const [label, samples] of [["Reference frames", comparison.reference_frames], ["Recent frames", comparison.recent_frames]]) {
+    const list = element("ul");
+    for (const frame of samples) {
+      list.append(element("li", `${time(frame.ts)} · ${frame.noise_floor} ${unit} · ${frame.digest}`));
+    }
+    details.append(element("h5", label), list);
+  }
+  return details;
+}
+
 function radioReportActivity(records) {
   const labels = { "synthetic-spectrum": "Synthetic spectrum", "receiver-history": "Receiver history", "receiver-snapshot": "Receiver snapshot" };
   return records.filter(row => row.observed_activity).map(row => {
@@ -1079,6 +1103,7 @@ function radioReportActivity(records) {
       details.append(bins);
       section.append(details);
     }
+    section.append(radioNoiseComparison(row.noise_floor_comparison, row.unit));
     return section;
   });
 }

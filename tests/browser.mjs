@@ -700,6 +700,19 @@ with sqlite3.connect(Path(sys.argv[1]) / "overwatch.sqlite") as database:
     console.log("Chromium displayed repeated radio appearances and their retained evidence references");
     break dashboard;
   }
+  if (dashboardMode === "radio-noise-report") {
+    await evaluate('document.getElementById("report-tools").open = true');
+    await until(() => evaluate('document.querySelector("#report-type option[value=radio]") !== null'));
+    await evaluate('document.getElementById("report-type").value = "radio"; document.getElementById("generate-report").requestSubmit()');
+    const selector = '#report-preview details:has(h5)';
+    await until(() => evaluate(`document.querySelector(${JSON.stringify(selector)})?.querySelector("summary").textContent === "Sustained higher noise floor"`));
+    await evaluate(`document.querySelector(${JSON.stringify(selector)}).querySelector("summary").click()`);
+    assert.match(await evaluate(`document.querySelector(${JSON.stringify(selector)}).textContent`), /Reference median -95\.00 relative-dB · Recent median -91\.00 relative-dB/);
+    assert.equal(await evaluate(`document.querySelector(${JSON.stringify(selector)}).querySelectorAll("li").length`), 11);
+    assert.deepEqual(faults, []);
+    console.log("Chromium displayed verified reference and recent noise-floor frames");
+    break dashboard;
+  }
   if (dashboardMode === "radio-preview") {
     await evaluate('const modulePicker = document.getElementById("module"); modulePicker.value = "radio"; modulePicker.dispatchEvent(new Event("change"));');
     await until(() => evaluate('!document.getElementById("radio-preview-controls").hidden && !document.getElementById("radio-replay").hidden'));

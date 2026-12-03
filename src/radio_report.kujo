@@ -12,6 +12,43 @@ func noise_floor(bins) {
     return ordered[to_int(ceil(len(bins)/4.0))-1]
 }
 
+func compare_noise_floor(frames,activity) {
+    method := "preceding-eight-and-recent-three-low-quartiles-v1"
+    if len(frames)<11 { return {"status":"insufficient-frames","method":method} }
+    if activity["status"]!="evaluated" { return {"status":"unavailable","method":method} }
+    gap := activity["max_pair_gap_seconds"]
+    start := len(frames)-11
+    reference := []
+    recent := []
+    reference_floors := []
+    recent_floors := []
+    for index in range(start,len(frames)) {
+        frame := frames[index]
+        if index>start && frame["ts"]-frames[index-1]["ts"]>gap {
+            return {"status":"sampling-gap","method":method,"max_pair_gap_seconds":gap}
+        }
+        floor_estimate := noise_floor(frame["bins"])
+        witness := {"ts":frame["ts"],"noise_floor":floor_estimate,"digest":frame["digest"]}
+        if index<start+8 {
+            reference = append(reference,witness)
+            reference_floors = append(reference_floors,floor_estimate)
+        } else {
+            recent = append(recent,witness)
+            recent_floors = append(recent_floors,floor_estimate)
+        }
+    }
+    ordered := sort(reference_floors)
+    current := sort(recent_floors)
+    median := (ordered[3]+ordered[4])/2.0
+    minimum_change := 3
+    direction := "no-sustained-shift"
+    if current[0]>ordered[7] && current[0]-median>=minimum_change { direction = "higher" }
+    if current[2]<ordered[0] && median-current[2]>=minimum_change { direction = "lower" }
+    return {"status":"evaluated","method":method,"direction":direction,"reference_median":median,
+        "recent_median":current[1],"median_change":current[1]-median,"minimum_change":minimum_change,
+        "max_pair_gap_seconds":gap,"reference_frames":reference,"recent_frames":recent}
+}
+
 func spectrum_summary(db,id,frames,start_hz,step_hz,unit) {
     first := frames[0]
     last := frames[len(frames)-1]
@@ -54,7 +91,9 @@ func spectrum_summary(db,id,frames,start_hz,step_hz,unit) {
         summary["bins_became_inactive"] = counts["became_inactive"]
     }
     if len(frames)>=3 { summary["sustained_active_bins"] = counts["sustained"] }
-    summary["observed_activity"] = observed_radio_transitions(db,frames,encoded_power,start_hz,step_hz,threshold)
+    observed := observed_radio_transitions(db,frames,encoded_power,start_hz,step_hz,threshold)
+    summary["observed_activity"] = observed
+    summary["noise_floor_comparison"] = compare_noise_floor(frames,observed)
     return summary
 }
 

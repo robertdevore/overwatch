@@ -104,6 +104,54 @@ assert(ingest(db,synthetic,"synthetic")=="stored","seed near synthetic finding")
     assert report["network_context"]["findings"] == []
 
 
+def verify_noise_comparison(state, env, base, key_file, key, exemplar):
+    reference = [-95, -94, -96, -94, -95, -96, -95, -95]
+    cases = [
+        ([-98, -99, -100], False, "lower"),
+        ([-86, -94, -95], False, "no-sustained-shift"),
+        ([-92, -91, -90], True, "sampling-gap"),
+        ([-92, -91, -90], False, "higher"),
+    ]
+    start = int(time.time()) - 2000
+    path = state / "radio-history.sqlite"
+    with sqlite3.connect(path) as database:
+        database.execute("DELETE FROM radio_frames")
+    for index, (recent, has_gap, expected) in enumerate(cases):
+        origin = start + index * 400
+        frames = []
+        for position, floor in enumerate(reference + recent):
+            stamp = origin + position * 10
+            if has_gap and position == 10:
+                stamp += 90
+            radio = json.loads(exemplar["capture_json"])
+            radio["captured_at"] = stamp
+            radio["frame"]["bins"] = [floor, floor + 1, -76, -60]
+            body = json.dumps(radio, separators=(",", ":"))
+            frames.append((stamp, hashlib.sha256(body.encode()).hexdigest(), body, floor))
+        with sqlite3.connect(path) as database:
+            database.executemany("INSERT INTO radio_frames(captured_at,sha256,capture_json) VALUES(?,?,?)",
+                                 [row[:3] for row in frames])
+        route = f"/api/v1/reports?kind=radio&source=local&since={origin}&until="
+        row, = expect(base, route + str(frames[-1][0] + 1), 200, key)["operational_records"]
+        comparison = row["noise_floor_comparison"]
+        assert comparison["max_pair_gap_seconds"] == 15
+        if has_gap:
+            assert comparison["status"] == expected
+            assert "reference_frames" not in comparison
+        else:
+            assert comparison["status"] == "evaluated" and comparison["direction"] == expected
+            assert comparison["reference_median"] == -95
+            assert comparison["recent_median"] == sorted(recent)[1]
+            assert comparison["median_change"] == comparison["recent_median"] + 95
+            witnesses = comparison["reference_frames"] + comparison["recent_frames"]
+            assert witnesses == [{"ts": ts, "digest": digest, "noise_floor": floor}
+                                 for ts, digest, _, floor in frames]
+        cutoff, = expect(base, route + str(frames[-1][0]), 200, key)["operational_records"]
+        assert cutoff["noise_floor_comparison"]["status"] == "insufficient-frames"
+    if env.get("OVERWATCH_BROWSER"):
+        print(run(env, "node", "tests/browser.mjs", base, key_file, "radio-noise-report", timeout=30).strip())
+
+
 def verify_repeated_activity(state, env, base, key_file, key, exemplar):
     start = int(time.time()) - 400
     stamps = [start + offset for offset in (0, 10, 20, 30, 200, 210, 220, 230)]
@@ -307,6 +355,7 @@ def verify(root):
             with sqlite3.connect(state / "radio-history.sqlite") as database:
                 assert not database.execute("SELECT 1 FROM sqlite_master WHERE name='radio_recording_exit'").fetchone()
             verify_repeated_activity(state, env, base, state / "dashboard-key", key, history["captures"][0])
+            verify_noise_comparison(state, env, base, state / "dashboard-key", key, history["captures"][0])
         finally:
             server.terminate()
             server.wait(timeout=10)
