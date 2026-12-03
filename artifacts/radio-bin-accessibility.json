@@ -48,5 +48,29 @@
       "receiver": "19e4eb57c66797522d938c321419da5b04585373ea3848d8f088d92ab2659c68"
     },
     "scope": "Synthetic spectrum playback and a simulated receiver. Physical RF qualification remains open."
+  },
+  "keyboard_waterfall_cells": {
+    "application_commit": "897fb5fb52815a448af7ea0d8620c4eb1414c503",
+    "environment": "Intel macOS with synthetic replay and a simulated RTL-SDR receiver",
+    "checks": {
+      "packaged_assets_match_source": "passed",
+      "strict_ad_hoc_signature_and_embedded_webkit_replay": "passed",
+      "installer_upgrade_and_rollback": "passed",
+      "locked_webkit_stops_private_collector_cleanly": "passed",
+      "radio_replay_and_monitor": "passed",
+      "release_spec": "passed",
+      "keyboard_frequency_and_frame_navigation": "passed",
+      "retained_receiver_selection_and_expiry": "passed",
+      "chromium_accessibility_tree_and_full_integration": "passed"
+    },
+    "log_sha256": {
+      "radio_and_spec": "207b85fea54babfc2451fd9db1ada59a9ea5186633a73b9fbcf4d69e42452ef8",
+      "integration": "5048ea6c832aedfb744ecdcb604f61ca34210da49bce6e2ef67990e9d65f3770"
+    },
+    "remaining_qualification": [
+      "visible WebKit event stream and native report download on an unlocked Mac",
+      "manual screen-reader use",
+      "physical receiver sample accuracy"
+    ]
   }
 }

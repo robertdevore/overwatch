@@ -980,3 +980,7 @@ The Intel macOS fixture deleted a selected managed backup by its numeric ID. Con
 ## Debian x86-64 archive at 43d4c80
 
 The archive built and passed manifest verification in an isolated Debian 12.15 x86-64 guest. The installed CLI passed targeted backup deletion and verified the remaining snapshot and live observations. Upgrading from the `239a30c` archive and rolling back verified all 36 retained observations on both revisions. The installed GTK desktop passed authenticated streaming, replay, menu registration and report download under Xvfb. The report bundle verified the digest and all 36 synthetic measurements. [Archive checksum and qualification evidence](../artifacts/linux-x64-43d4c80-qualification.json)
+
+## Keyboard inspection of waterfall cells
+
+The **Waterfall frequency** slider exposes the selected bin and power to the accessibility tree. Adjusting frequency pauses playback. Adjusting the **Frame** slider after selecting a bin keeps the frequency and reports the power at the new time. Simulated retained receiver history keeps the selected time through incoming frames and clears the reading when that frame expires. The installed Intel bundle passed strict signature, install, rollback and embedded WebKit replay checks. The full visible WebKit stream and manual screen-reader check require an unlocked desktop session. [Radio accessibility receipt](../artifacts/radio-bin-accessibility.json)
