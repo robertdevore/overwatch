@@ -182,6 +182,8 @@
       <p id="radio-monitor-status" class="note" role="status" tabindex="-1" hidden></p>
       <button class="secondary" id="radio-stop-monitor" type="button" hidden>Stop spectrum recording</button>
       <p id="radio-stop-result" class="note" role="status" hidden></p>
+      <button class="secondary" id="radio-clear-history" type="button" hidden>Delete retained spectrum history</button>
+      <p id="radio-clear-result" class="note" role="status" hidden></p>
       <div class="plot" id="radio-plot">
         <div class="inline radio-controls">
           <label data-replay-only>Frame <input id="radio-frame" type="range" min="1" value="1" aria-describedby="radio-summary radio-frame-request"></label>
@@ -470,6 +472,14 @@
     <label for="review-value" id="review-value-label" hidden>Analyst note</label>
     <textarea id="review-value" maxlength="500" rows="3" hidden></textarea>
     <button type="submit">Save review</button>
+  </form>
+</dialog>
+<dialog id="radio-clear-dialog" aria-labelledby="radio-clear-title" aria-describedby="radio-clear-description">
+  <h2 id="radio-clear-title">Delete retained spectrum history?</h2>
+  <p id="radio-clear-description"></p>
+  <form method="dialog" class="inline">
+    <button class="secondary" value="cancel" autofocus>Cancel</button>
+    <button value="delete">Delete history</button>
   </form>
 </dialog>
 <dialog id="dashboard-layout-settings" aria-labelledby="dashboard-layout-title">

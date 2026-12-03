@@ -2281,6 +2281,9 @@ const receiverCheck = byId("radio-check-receivers");
 const receiverResult = byId("radio-receiver-result");
 const stopRadioMonitor = byId("radio-stop-monitor");
 const stopRadioResult = byId("radio-stop-result");
+const clearRadioHistory = byId("radio-clear-history");
+const radioClearDialog = byId("radio-clear-dialog");
+const radioClearResult = byId("radio-clear-result");
 const receiverPreviewControls = byId("radio-preview-controls");
 const receiverPreviewForm = byId("radio-preview-form");
 const receiverPreviewSubmit = receiverPreviewForm.querySelector('button[type="submit"]');
@@ -2288,6 +2291,51 @@ const receiverPreviewClear = byId("radio-preview-clear");
 const receiverPreviewStatus = byId("radio-preview-status");
 let receiverPreviewEnabled;
 let receiverPreview;
+let radioHistorySelection;
+let confirmedRadioHistory;
+
+clearRadioHistory.addEventListener("click", () => {
+  if (!radioHistorySelection || clearRadioHistory.disabled) return;
+  confirmedRadioHistory = radioHistorySelection;
+  const count = confirmedRadioHistory.retained_frames;
+  byId("radio-clear-description").textContent =
+    `Permanently delete ${count} retained ${count === 1 ? "frame" : "frames"} from this workstation’s recording history?`;
+  radioClearDialog.showModal();
+});
+
+radioClearDialog.querySelector("form").addEventListener("submit", async event => {
+  if (event.submitter?.value !== "delete") return;
+  event.preventDefault();
+  const selection = confirmedRadioHistory;
+  confirmedRadioHistory = undefined;
+  radioClearDialog.close();
+  if (!selection) return;
+  const requestedView = generation;
+  if (document.activeElement === clearRadioHistory) byId("radio-monitor-status").focus();
+  clearRadioHistory.disabled = true;
+  radioClearResult.hidden = false;
+  radioClearResult.textContent = "Deleting retained spectrum history…";
+  try {
+    await api("radio/history/clear?" + query(), selection);
+    if (requestedView !== generation) return;
+    radioHistorySelection = undefined;
+    clearRadioHistory.hidden = true;
+    radioClearResult.textContent = "Retained spectrum history deleted.";
+  } catch (error) {
+    if (requestedView !== generation) return;
+    const messages = {
+      "receiver-recording-active": "Stop the spectrum recording before deleting its history.",
+      "receiver-history-changed": "The retained frames changed. Review the latest history and confirm again.",
+      "receiver-history-unavailable": "Receiver history is unavailable.",
+    };
+    radioClearResult.textContent = messages[error.message] ?? error.message;
+  } finally {
+    if (requestedView === generation) {
+      clearRadioHistory.disabled = false;
+      refresh();
+    }
+  }
+});
 
 receiverPreviewForm.addEventListener("submit", async event => {
   event.preventDefault();
@@ -2517,6 +2565,7 @@ async function refresh() {
     byId("asset-register").hidden = historical;
     let receiverStatus = "";
     let receiverRecording = false;
+    let clearableHistory;
     receiverDiscovery.hidden = source !== "local" || module !== "radio" || historical || params.has("since");
     receiverPreviewControls.hidden = receiverDiscovery.hidden || !receiverPreviewEnabled || !dashboardWritable;
     if (source === "synthetic" && module === "radio") {
@@ -2563,6 +2612,10 @@ async function refresh() {
       }
       const snapshots = history?.captures ?? [];
       const latest = snapshots.at(-1);
+      if (current && dashboardWritable && latest && ["idle", "expired"].includes(monitor?.status) &&
+          snapshots.length === monitor.retained_frames) {
+        clearableHistory = { latest_digest: latest.sha256, retained_frames: snapshots.length };
+      }
       const preview = current ? receiverPreview : undefined;
       const single = preview ?? (shot && (!latest || JSON.parse(shot.capture_json).captured_at > JSON.parse(latest.capture_json).captured_at) ? shot : null);
       const captures = single ? [single] : snapshots;
@@ -2591,6 +2644,8 @@ async function refresh() {
     }
     radioReplay.monitorStatus(receiverStatus);
     stopRadioMonitor.hidden = !dashboardWritable || !receiverRecording;
+    radioHistorySelection = clearableHistory;
+    clearRadioHistory.hidden = !clearableHistory;
     const moveFocus = byId("workspace").hidden &&
       (document.activeElement === document.body || byId("unlock").contains(document.activeElement));
     byId("workspace").hidden = false;
@@ -2688,6 +2743,11 @@ function invalidateView() {
   stopRadioMonitor.hidden = stopRadioResult.hidden = true;
   stopRadioMonitor.disabled = false;
   stopRadioResult.textContent = "";
+  radioHistorySelection = confirmedRadioHistory = undefined;
+  if (radioClearDialog.open) radioClearDialog.close();
+  clearRadioHistory.hidden = radioClearResult.hidden = true;
+  clearRadioHistory.disabled = false;
+  radioClearResult.textContent = "";
   activeRefresh?.abort();
   activeSensorRefresh?.abort();
   activeSensorRefresh = undefined;

@@ -78,6 +78,8 @@ The monitor saves the most recent clean stop or application error code with its 
 
 Choose **Stop spectrum recording** in the current writable Radio view, or run `./overwatch radio-monitor-stop` from another terminal. The monitor stops cooperatively and its retained frames remain available. Use `./overwatch radio-monitor-clear` after the monitor stops to remove its frames. Only one monitor can write to the private history database. A new session replaces the existing history when it saves its first successful frame. A failed acquisition leaves prior data available. The monitor retains averaged power bins exclusively.
 
+Once recording has stopped, choose **Delete retained spectrum history** and confirm the displayed frame count. The dashboard verifies the confirmed selection before deleting it. If another recording starts or the history changes, review the current view before confirming again. Standalone captures, saved reports, exports and backups have separate retention.
+
 The subprocess, parsing, storage, display and source boundaries were checked with a simulated driver. Physical receiver operating range, gain and bandwidth behavior, calibration, and signal accuracy still require qualification. See the [receiver history verification receipt](../artifacts/rtl-sdr-receiver-history.json).
 
 ## Download and verify radio evidence

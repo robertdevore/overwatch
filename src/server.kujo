@@ -37,7 +37,7 @@ from src.storage_health import open_storage_for_check
 from src.radio_replay import load_radio_replay
 from src.radio_receiver import latest_radio_capture, read_radio_receivers
 from src.radio_preview import start_radio_preview, poll_radio_preview
-from src.radio_history import recent_radio_history, radio_monitor_status, stop_radio_recording
+from src.radio_history import recent_radio_history, radio_monitor_status, stop_radio_recording, clear_radio_history_checked
 from src.radio_evidence import export_radio_evidence
 from src.wifi import wifi_overview, wifi_ap_overview
 from src.wifi_survey import read_wifi_survey
@@ -417,6 +417,19 @@ server := server.route_upload("POST", "/api/v1/radio/monitor", spool, 1024, auth
     }
     status := stop_radio_recording()
     if status=="storage-error" { return respond(503,{"error":"Receiver history unavailable"}) }
+    return respond(200,{"status":status})
+})
+server := server.route_upload("POST", "/api/v1/radio/history/clear", spool, 1024, authorize_write, func(req) {
+    if !current_local_probe_view(req) { return respond(400,{"error":"Receiver history deletion requires the current workstation view"}) }
+    selection := body(req)
+    if len(selection)!=2 || has_key(selection,"latest_digest")==0 || type(selection["latest_digest"])!="string" ||
+        !regex_match(selection["latest_digest"],"^[a-f0-9]{64}$") || has_key(selection,"retained_frames")==0 ||
+        type(selection["retained_frames"])!="int" || selection["retained_frames"]<1 || selection["retained_frames"]>60 {
+        return respond(400,{"error":"invalid-receiver-history-selection"})
+    }
+    status := clear_radio_history_checked(selection)
+    if status=="storage-error" { return respond(503,{"error":"receiver-history-unavailable"}) }
+    if status!="cleared" { return respond(409,{"error":status}) }
     return respond(200,{"status":status})
 })
 server := server.route("GET", "/api/v1/radio/receivers", func(req) {

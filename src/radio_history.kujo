@@ -160,8 +160,13 @@ export func radio_monitor_status() {
 }
 
 export func clear_radio_history() {
+    return clear_radio_history_checked(null)
+}
+
+export func clear_radio_history_checked(expected) {
     db := radio_history_open(false)
     if db==null {
+        if expected!=null { return "receiver-history-changed" }
         return "cleared"
     }
     if failed(db) || failed(db_begin_immediate(db)) {
@@ -175,6 +180,18 @@ export func clear_radio_history() {
     if len(active)>0 {
         db_rollback(db)
         return "receiver-recording-active"
+    }
+    if expected!=null {
+        current := db_query(db,"SELECT count(*) AS retained_frames,"+
+            "(SELECT sha256 FROM radio_frames ORDER BY captured_at DESC LIMIT 1) AS latest_digest FROM radio_frames",[])
+        if failed(current) {
+            db_rollback(db)
+            return "storage-error"
+        }
+        if current[0]["retained_frames"]!=expected["retained_frames"] || current[0]["latest_digest"]!=expected["latest_digest"] {
+            db_rollback(db)
+            return "receiver-history-changed"
+        }
     }
     if failed(db_execute(db,"DELETE FROM radio_frames",[])) || failed(db_commit(db)) {
         db_rollback(db)

@@ -219,6 +219,39 @@ def verify_repeated_activity(state, env, base, key_file, key, exemplar):
     assert wide_report["network_context"]["anchor_ts"] == start + 30
 
 
+def verify_dashboard_clear(state, env, base, key):
+    history_path = "/api/v1/radio/history"
+    clear_path = history_path + "/clear"
+    history = expect(base, history_path, 200, key)
+    captures = history["captures"]
+    selection = {"latest_digest": captures[-1]["sha256"], "retained_frames": len(captures)}
+    body = json.dumps(selection).encode()
+    expect(base, clear_path, 401, data=body)
+    for query in ("source=synthetic", "since=10", "until=100"):
+        expect(base, f"{clear_path}?{query}", 400, key, body)
+    expect(base, clear_path, 400, key, b"{}")
+    for invalid in (dict(selection, retained_frames=0), dict(selection, latest_digest="wrong"),
+                    {"digest": selection["latest_digest"], "retained_frames": len(captures)}):
+        expect(base, clear_path, 400, key, json.dumps(invalid).encode())
+    with sqlite3.connect(state / "radio-history.sqlite") as database:
+        database.execute("UPDATE radio_recording SET expires=strftime('%s','now')+60")
+    assert expect(base, clear_path, 409, key, body)["error"] == "receiver-recording-active"
+    with sqlite3.connect(state / "radio-history.sqlite") as database:
+        database.execute("UPDATE radio_recording SET expires=1")
+    for stale in (dict(selection, latest_digest="0" * 64), dict(selection, retained_frames=3)):
+        assert expect(base, clear_path, 409, key, json.dumps(stale).encode())["error"] == "receiver-history-changed"
+    assert expect(base, history_path, 200, key) == history
+
+    snapshot = json.loads(run(env, APP, "radio-capture", DRIVER, "0", "100000000", "100100000", "25000"))
+    if env.get("OVERWATCH_BROWSER"):
+        print(run(env, "node", "tests/browser.mjs", base, state / "dashboard-key", "clear-radio-history", timeout=30).strip())
+    else:
+        assert expect(base, clear_path, 200, key, body) == {"status": "cleared"}
+    assert expect(base, history_path, 200, key)["captures"] == []
+    assert expect(base, "/api/v1/radio/capture?source=local", 200, key) == snapshot
+    assert expect(base, clear_path, 409, key, body)["error"] == "receiver-history-changed"
+
+
 def verify(root):
     state = root / "state"
     with socket.socket() as reservation:
@@ -356,6 +389,7 @@ def verify(root):
                 assert not database.execute("SELECT 1 FROM sqlite_master WHERE name='radio_recording_exit'").fetchone()
             verify_repeated_activity(state, env, base, state / "dashboard-key", key, history["captures"][0])
             verify_noise_comparison(state, env, base, state / "dashboard-key", key, history["captures"][0])
+            verify_dashboard_clear(state, env, base, key)
         finally:
             server.terminate()
             server.wait(timeout=10)

@@ -700,6 +700,27 @@ with sqlite3.connect(Path(sys.argv[1]) / "overwatch.sqlite") as database:
     console.log("Chromium displayed repeated radio appearances and their retained evidence references");
     break dashboard;
   }
+  if (dashboardMode === "clear-radio-history") {
+    await evaluate('document.getElementById("module").value = "radio"; document.getElementById("module").dispatchEvent(new Event("change"))');
+    await until(() => evaluate('!document.getElementById("radio-clear-history").hidden'));
+    const initial = await evaluate('document.getElementById("radio-monitor-status").textContent');
+    await evaluate('document.getElementById("radio-clear-history").click()');
+    assert.equal((await accessibleNode("#radio-clear-dialog")).role.value, "dialog");
+    assert.equal(await evaluate('document.activeElement.textContent'), "Cancel");
+    await call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+    await call("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+    await until(() => evaluate('!document.getElementById("radio-clear-dialog").open'));
+    assert.equal(await evaluate('document.getElementById("radio-monitor-status").textContent'), initial);
+    await evaluate('document.getElementById("radio-clear-history").click()');
+    await evaluate('document.querySelector("#radio-clear-dialog button[value=delete]").click()');
+    await until(() => evaluate('document.getElementById("radio-clear-result").textContent === "Retained spectrum history deleted."'));
+    await until(() => evaluate('document.getElementById("radio-monitor-status").textContent.includes("0 retained frames")'));
+    assert.equal(await evaluate('document.getElementById("radio-clear-history").hidden'), true);
+    assert.equal(await evaluate('document.getElementById("radio-title").textContent'), "RTL-SDR receiver capture");
+    assert.deepEqual(faults, []);
+    console.log("Chromium canceled and confirmed retained spectrum history deletion");
+    break dashboard;
+  }
   if (dashboardMode === "radio-noise-report") {
     await evaluate('document.getElementById("report-tools").open = true');
     await until(() => evaluate('document.querySelector("#report-type option[value=radio]") !== null'));
