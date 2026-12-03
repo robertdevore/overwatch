@@ -283,6 +283,33 @@ dashboard: try {
     assert.equal(workstation, "Windows · x86_64");
     await evaluate('document.getElementById("operational-diagnostics").open = false');
   }
+  async function verifyTimelineFilters() {
+    await evaluate(`(() => {
+      document.getElementById("timeline-filters").open = true;
+      const form = document.getElementById("timeline-filter-form");
+      form.elements.kind.value = "finding";
+      form.elements.severity.value = "advisory";
+      form.elements.subject.value = "lab-gateway";
+      form.elements.metric.value = "signal";
+      form.requestSubmit();
+    })()`);
+    await until(() => evaluate('document.getElementById("timeline-filter-status").textContent === "2 matching events." && document.querySelectorAll("#timeline .row button").length === 2'));
+    const timelineLink = await accessibleNode("#timeline .row button");
+    assert.match(timelineLink.name.value, /Inspect evidence for finding on lab-gateway at/);
+    await evaluate('document.querySelector("#timeline .row button").click()');
+    await until(() => evaluate('document.getElementById("evidence").open && document.getElementById("evidence-integrity").textContent === "Stored digest verified."'));
+    assert.match(await evaluate('document.getElementById("evidence-summary").textContent'), /Synthetic replay.*lab-gateway/);
+    await evaluate('document.getElementById("evidence").close(); document.getElementById("timeline-filter-form").reset(); document.getElementById("timeline-filters").open = false');
+    await until(() => evaluate('document.getElementById("timeline-filter-status").hidden && document.querySelectorAll("#timeline .row").length > 2'));
+  }
+  if (dashboardMode === "timeline-filters") {
+    await evaluate('const source = document.getElementById("source"); source.value = "synthetic"; source.dispatchEvent(new Event("change"))');
+    await until(() => evaluate('document.getElementById("source-status").textContent === "Synthetic replay"'));
+    await verifyTimelineFilters();
+    assert.deepEqual(faults, []);
+    console.log("Chromium narrowed the timeline, opened verified observation evidence, and reset the filters");
+    break dashboard;
+  }
   if (dashboardMode === "windows-diagnostics") {
     await verifyWindowsDiagnostics();
     assert.deepEqual(faults, []);
@@ -1136,7 +1163,10 @@ with sqlite3.connect(Path(sys.argv[1]) / "overwatch.sqlite") as database:
   await evaluate('const sensorSource = document.getElementById("source"); sensorSource.value = "sensor"; sensorSource.dispatchEvent(new Event("change"));');
   await until(() => evaluate('!document.getElementById("sensor-panel").hidden && document.getElementById("sensor-list").textContent.includes("Fixture sensor")'));
   // Sensor metadata can render before the dashboard's selected history.
-  await until(() => evaluate('document.getElementById("source-status").textContent === "Enrolled sensors"'));
+  await until(() => evaluate('document.getElementById("source-status").textContent === "Enrolled sensors"')).catch(async error => {
+    const state = await evaluate('({source: document.getElementById("source-status").textContent, error: document.getElementById("error").textContent})');
+    throw new Error(`${error.message} ${JSON.stringify(state)}`);
+  });
   assert.match(await evaluate('document.querySelector("#sensor-list [data-sensor-id=never-contacted] summary").textContent'), /Awaiting first contact/);
   await evaluate('window.sensorSummary = document.querySelector("#sensor-list [data-sensor-id=fixture-sensor] summary"); window.sensorSummary.focus()');
   await call("Input.dispatchKeyEvent", { type: "keyDown", key: " ", code: "Space", windowsVirtualKeyCode: 32 });
@@ -1182,6 +1212,7 @@ with sqlite3.connect(Path(sys.argv[1]) / "overwatch.sqlite") as database:
   await evaluate('const mode = document.getElementById("source"); mode.value = "synthetic"; mode.dispatchEvent(new Event("change"));');
   await until(() => evaluate('document.getElementById("observation-count").textContent === "36"'));
   assert.equal(await evaluate('document.getElementById("source-status").textContent'), "Synthetic replay");
+  await verifyTimelineFilters();
   assert.equal(await evaluate('document.querySelectorAll("#sensor-list [data-sensor-id]").length'), 0);
   assert.equal(await evaluate('document.getElementById("retention-settings").hidden'), true);
   assert.equal(await evaluate('document.getElementById("observation-settings").hidden'), true);

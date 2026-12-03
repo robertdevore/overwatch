@@ -178,6 +178,21 @@ def main():
         output = run(dict(env, OVERWATCH_STATE=str(root / "core")), "kujo", "run", "tests/core.kujo")
         assert "Overwatch core checks passed" in output, output
 
+        timeline_state = root / "timeline-filter"
+        timeline_env = dict(env, OVERWATCH_STATE=str(timeline_state))
+        run(timeline_env, APP, "init")
+        with sqlite3.connect(timeline_state / "overwatch.sqlite") as database:
+            database.execute("INSERT INTO audit(ts,action,subject) VALUES(1,'asset-registered','target')")
+            database.executemany("INSERT INTO audit(ts,action,subject) VALUES(?,'asset-revised','other')",
+                                 ((stamp,) for stamp in range(2, 253)))
+        unfiltered = json.loads(run(timeline_env, APP, "timeline", "local", "0", "252"))
+        assert len(unfiltered) == 250 and all(item["subject"] == "other" for item in unfiltered)
+        matched, = json.loads(run(timeline_env, APP, "timeline", "local", "0", "252", "--kind", "operational", "--subject", "target"))
+        assert matched["ts"] == 1 and matched["detail"] == "asset-registered"
+        for flags in (("--kind", "unknown"), ("--kind",), ("--module", "unknown"),
+                      ("--kind", "review", "--kind", "finding"), ("--digest", "Not-A-Hash")):
+            run(timeline_env, APP, "timeline", "local", *flags, ok=False)
+
         alert_env = dict(env, OVERWATCH_STATE=str(root / "alerts"))
         run(alert_env, APP, "init")
         assert "Overwatch alert controls passed" in run(alert_env, "kujo", "run", "tests/alert_controls.kujo")
@@ -1247,6 +1262,20 @@ def main():
                 events = expect(base, "/api/v1/timeline?source=synthetic&until=1780000700", 200, key)
                 assert len(events) == 6 and all(row["kind"] == "finding" for row in events)
                 assert len(expect(base, "/api/v1/timeline?source=synthetic", 200, key)) > len(events)
+                timeline_path = "/api/v1/timeline?source=synthetic"
+                expect(base, timeline_path + "&kind=finding", 401)
+                for invalid in ("kind=alert", "severity=warning", "confidence=unknown", "digest=invalid", "sensor=%2F"):
+                    expect(base, timeline_path + "&" + invalid, 400, key)
+                filters = "&module=wifi&kind=finding&severity=advisory&confidence=limited&sensor=local&subject=lab-gateway&metric=signal"
+                matched = expect(base, timeline_path + "&until=1780000700" + filters, 200, key)
+                assert len(matched) == 2 and all(row in events for row in matched)
+                assert matched == json.loads(run(env, APP, "timeline", "synthetic", "0", "1780000700", "--module", "wifi",
+                                                "--kind", "finding", "--severity", "advisory", "--confidence", "limited",
+                                                "--sensor", "local", "--subject", "lab-gateway", "--metric", "signal"))
+                assert expect(base, timeline_path + filters + "&digest=" + matched[0]["digest"], 200, key) == matched[:1]
+                assert expect(base, timeline_path + "&kind=review&until=1780000700", 200, key) == []
+                assert expect(base, timeline_path + f"&kind=review&severity=advisory&digest={observed['digest']}", 200, key)
+                assert expect(base, timeline_path + "&kind=operational&severity=advisory", 200, key) == []
                 operational = expect(base, "/api/v1/timeline?module=wifi", 200, key)
                 assert any(item["detail"] == "module:0:15" for item in operational)
                 visible = expect(base, "/api/v1/observations?source=synthetic&module=wifi&subject=lab-gateway&since=1780000060&until=1780000120", 200, key)

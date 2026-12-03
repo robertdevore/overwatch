@@ -331,7 +331,25 @@
       </div>
     </details>
     <section class="panel alerts-panel" id="sensor-panel" hidden><header><h2>Enrolled sensors</h2></header><p class="note" id="sensor-list-status" role="status" hidden></p><div id="sensor-list"></div></section>
-    <section class="panel alerts-panel" id="timeline-panel"><header><h2>Intelligence timeline</h2></header><div id="timeline"></div></section>
+    <section class="panel alerts-panel" id="timeline-panel">
+      <header><h2>Intelligence timeline</h2></header>
+      <details class="note" id="timeline-filters">
+        <summary>Filter timeline</summary>
+        <form id="timeline-filter-form" class="inline">
+          <label>Event type <select name="kind"><option value="">All events</option><option value="finding">Findings</option><option value="review">Reviews</option><option value="operational">Operational changes</option><option value="baseline">Baseline changes</option><option value="hypothesis">Hypothesis revisions</option></select></label>
+          <label>Finding severity <select name="severity"><option value="">Any severity</option><option value="informational">Informational</option><option value="advisory">Advisory</option><option value="elevated">Elevated</option><option value="high">High</option><option value="critical">Critical</option></select></label>
+          <label>Finding confidence <select name="confidence"><option value="">Any confidence</option><option value="limited">Limited</option></select></label>
+          <label>Sensor ID <input name="sensor" maxlength="64" pattern="[a-zA-Z0-9_.\-]{1,64}"></label>
+          <label>Subject ID <input name="subject" maxlength="64" pattern="[a-zA-Z0-9_.\-]{1,64}"></label>
+          <label>Metric <input name="metric" maxlength="64" pattern="[a-zA-Z0-9_.\-]{1,64}"></label>
+          <label>Evidence SHA-256 <input name="digest" maxlength="64" pattern="[a-fA-F0-9]{64}" spellcheck="false"></label>
+          <button type="submit" class="secondary">Apply filters</button>
+          <button type="reset" class="secondary">Clear filters</button>
+        </form>
+      </details>
+      <p id="timeline-filter-status" class="note" role="status" hidden></p>
+      <div id="timeline"></div>
+    </section>
     <section class="panel alerts-panel" id="alert-panel">
       <header><h2>Current alerts</h2></header><div id="alerts"></div>
       <details id="alert-webhook-settings" data-dashboard-write hidden>

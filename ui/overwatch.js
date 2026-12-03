@@ -2187,6 +2187,88 @@ receiverCheck.addEventListener("click", async () => {
   }
 });
 
+const timelineFilterForm = byId("timeline-filter-form");
+const timelineFilterStatus = byId("timeline-filter-status");
+let timelineFilters = new URLSearchParams();
+let activeTimelineRead;
+let timelineRequestKey;
+
+timelineFilterForm.addEventListener("submit", event => {
+  event.preventDefault();
+  timelineFilters = new URLSearchParams();
+  for (const [field, value] of new FormData(timelineFilterForm)) {
+    if (value) timelineFilters.set(field, field === "digest" ? value.toLowerCase() : value);
+  }
+  invalidateTimeline();
+  refresh();
+});
+
+timelineFilterForm.addEventListener("reset", () => {
+  timelineFilters = new URLSearchParams();
+  invalidateTimeline();
+  refresh();
+});
+
+function invalidateTimeline() {
+  activeTimelineRead?.abort();
+  timelineRequestKey = undefined;
+  timelineFilterStatus.hidden = true;
+  timelineFilterStatus.textContent = "";
+  byId("timeline").replaceChildren();
+}
+
+function renderTimeline(events, source, emptyMessage) {
+  const container = byId("timeline");
+  if (container.contains(document.activeElement)) return;
+  list(container, events, event => {
+    const node = element("div", "", "row");
+    const prefix = "network-configuration-change:";
+    const label = event.detail.startsWith(prefix)
+      ? "Network configuration changed · " + event.detail.slice(prefix.length).replaceAll("primary-dns", "primary DNS").replaceAll("-", " ").replaceAll(",", ", ")
+      : `${event.subject} · ${event.kind} · ${event.detail}`;
+    const recordedAt = time(event.ts);
+    node.append(element("span", recordedAt), element("span", label));
+    if (event.digest) {
+      const inspect = button("Inspect evidence", () => viewEvidence(event.digest, true, source));
+      inspect.setAttribute("aria-label", `Inspect evidence for ${event.kind} on ${event.subject} at ${recordedAt}`);
+      node.append(inspect);
+    }
+    return node;
+  }, emptyMessage);
+}
+
+async function loadTimeline(events, filters, module) {
+  activeTimelineRead?.abort();
+  const source = filters.get("source");
+  if (!timelineFilters.size) {
+    timelineFilterStatus.hidden = true;
+    renderTimeline(events, source, "No recorded events in this range.");
+    return;
+  }
+  const request = new URLSearchParams(filters);
+  request.set("module", module);
+  for (const [field, value] of timelineFilters) request.set(field, value);
+  const controller = new AbortController();
+  activeTimelineRead = controller;
+  timelineFilterStatus.hidden = false;
+  const requestKey = request.toString();
+  if (timelineRequestKey !== requestKey) timelineFilterStatus.textContent = "Loading filtered events…";
+  timelineRequestKey = requestKey;
+  try {
+    const matches = await api("timeline?" + requestKey, undefined, controller.signal);
+    if (controller.signal.aborted) return;
+    const message = matches.length === 250 ? "Showing the latest 250 matching events." :
+      `${matches.length} matching ${matches.length === 1 ? "event" : "events"}.`;
+    if (timelineFilterStatus.textContent !== message) timelineFilterStatus.textContent = message;
+    renderTimeline(matches, source, "No events match these filters.");
+  } catch (error) {
+    if (controller.signal.aborted) return;
+    timelineFilterStatus.textContent = error.message;
+  } finally {
+    if (activeTimelineRead === controller) activeTimelineRead = undefined;
+  }
+}
+
 async function refresh() {
   if (!key) return;
   if (activeRefresh) {
@@ -2323,15 +2405,7 @@ async function refresh() {
     if (!byId("assets").contains(document.activeElement) || initialView) {
       list(byId("assets"), assets, renderAsset, "No registered assets in this view.");
     }
-    list(byId("timeline"), events, event => {
-      const node = element("div", "", "row");
-      const prefix = "network-configuration-change:";
-      const label = event.detail.startsWith(prefix)
-        ? "Network configuration changed · " + event.detail.slice(prefix.length).replaceAll("primary-dns", "primary DNS").replaceAll("-", " ").replaceAll(",", ", ")
-        : `${event.subject} · ${event.kind} · ${event.detail}`;
-      node.append(element("span", time(event.ts)), element("span", label));
-      return node;
-    }, "No recorded events in this range.");
+    loadTimeline(events, params, module);
     const observed = byId("observations");
     if (!observed.contains(document.activeElement) || initialView) {
       observed.replaceChildren(...readings.toReversed().slice(0, 250).map(row => {
@@ -2379,6 +2453,7 @@ async function refresh() {
 
 function invalidateView() {
   generation++;
+  invalidateTimeline();
   receiverDiscovery.hidden = true;
   receiverResult.textContent = "";
   receiverCheck.disabled = false;
@@ -2401,6 +2476,8 @@ byId("unlock").addEventListener("submit", event => {
 });
 byId("lock").addEventListener("click", () => {
   key = "";
+  timelineFilterForm.reset();
+  byId("timeline-filters").open = false;
   dashboardLayout.reset();
   diagnosticsPanel.reset();
   clearRetentionSettings();

@@ -23,7 +23,7 @@ from src.workstation_health import module_list
 from src.service import configure_module, configure_module_intelligence, register_asset, serialized_observation_page, serialized_finding_page, history_filter, rollup_span, archived_measurements, configure_module_identity_policy
 from src.reviews import add_review, review_entries
 from src.replay import replay_finding, replay_finding_with_samples
-from src.timeline import serialized_timeline
+from src.timeline import serialized_timeline, valid_timeline_filters
 from src.sensors import list_sensors
 from src.report_catalog import report_catalog
 from src.reporting import generate_report_export
@@ -966,10 +966,15 @@ server := server.route("GET", "/api/v1/timeline", func(req) {
         return denied()
     }
     filter := query_filters(req)
-    if len(filter) == 0 {
+    if len(filter)==0 {
         return respond(400, {"error":"Invalid timeline query"})
     }
-    return deliver_json_page(serialized_timeline(timeline_reader,source_for(req),filter["module"],filter["since"],filter["until"]))
+    criteria := {"kind":param(req,"kind",""),"severity":filter["severity"],"confidence":filter["confidence"],
+        "digest":filter["digest"],"sensor":filter["sensor"],"subject":filter["subject"],"metric":filter["metric"]}
+    if !valid_timeline_filters(criteria) {
+        return respond(400, {"error":"Invalid timeline query"})
+    }
+    return deliver_json_page(serialized_timeline(timeline_reader,source_for(req),filter["module"],filter["since"],filter["until"],criteria))
 })
 server := server.route("GET", "/api/v1/finding-reviews", func(req) {
     if !authorized(req) {

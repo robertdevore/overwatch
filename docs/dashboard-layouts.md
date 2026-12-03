@@ -21,6 +21,17 @@ Load a preset or saved layout to edit a draft. Enter a name under **Save as** to
 
 Dashboard layouts contain display preferences. Collectors, authorization, data-source and playback filters, and workflow schedules are controlled elsewhere in the command center. If another dashboard window saves a newer revision, reopen Layout settings to load that revision before applying a new draft.
 
+## Intelligence timeline filters
+
+Open **Filter timeline** to narrow events by type, finding severity or confidence, sensor, subject, metric, or exact evidence SHA-256. Apply filters to the current source, module and time window. Overwatch applies the filters before selecting the latest 250 matching events. **Inspect evidence** opens the observation referenced by an event. **Clear filters** returns to the full timeline for the current view.
+
+Reviews and hypothesis revisions use their parent finding’s severity, confidence, sensor, subject and metric. A review that links new evidence matches the linked digest. Operational events can match their recorded subject, and sensor enrollment and revocation events can match the enrollment ID. A metric filter selects observation-based or baseline events that carry that metric. The observation activity view retains its own source and time scope.
+
+```sh
+./overwatch timeline synthetic 1780000000 1780000700 --module wifi --kind finding --severity advisory --metric signal
+./overwatch timeline local --digest SHA256
+```
+
 ## Measurement history charts
 
 Select one measurement series, then choose **Time series**, **Area**, **Distribution**, **Paired scatter**, or **Time and value heatmap**. Each view uses the same bounded observation page and global filters. Quality can restrict the plot to good or limited readings. Zoom can show the last five minutes or hour ending at the selected playback cutoff or the latest displayed series time. The legend shows the source, actual measurement times and counts.

@@ -1,19 +1,65 @@
-func timeline_query(db, source, module, since, until, serialized) {
-    # Operational events are workstation events. Synthetic replay only shows
-    # replay findings, their reviews and explicitly approved baseline changes.
-    # Join from findings so a large observation history need not be scanned for each event kind.
-    sql := "WITH observed_findings AS (SELECT f.id,o.module,o.subject,o.digest,CASE WHEN o.source='synthetic' THEN o.ts ELSE MAX(o.ts,CAST(o.ingested AS INTEGER)) END AS known_at FROM findings f CROSS JOIN observations o ON o.seq=f.id WHERE o.source=? AND (?='' OR o.module=?) AND o.ts<=? AND (o.source='synthetic' OR CAST(o.ingested AS INTEGER)<=?)), events AS (SELECT known_at AS ts,'finding' AS kind,id AS event_id,module,subject,'created' AS detail,digest,id AS finding_id FROM observed_findings UNION ALL SELECT MAX(f.known_at,r.recorded_at),'review',r.seq,f.module,f.subject,r.action,CASE WHEN r.action='link' THEN r.value ELSE f.digest END,r.finding_id FROM finding_reviews r JOIN observed_findings f ON f.id=r.finding_id WHERE r.recorded_at BETWEEN ? AND ? UNION ALL SELECT ts,'operational',id,CASE WHEN action IN ('module-retention','module-intelligence','module-log-level','module-observation-types','module-poll-limits','module-interface','module-identity-policy') OR action LIKE 'network-configuration-%' OR action LIKE 'dns-health-%' OR action LIKE 'icmp-health-%' OR action LIKE 'module:%' OR action LIKE 'module-health:%' OR action LIKE 'alert-policy:%' THEN subject WHEN action LIKE 'router-%' THEN 'network' WHEN action LIKE 'bluetooth-equipment-%' THEN 'bluetooth' ELSE '' END,subject,action,NULL,NULL FROM audit WHERE ts BETWEEN ? AND ? AND ((?='sensor' AND ?='' AND action IN ('sensor-enrolled','sensor-credential-rotated','sensor-revoked')) OR (?='router' AND ? IN ('','network') AND action IN ('router-registered','router-enabled:0','router-enabled:1','router-neighbor-policy')) OR (?='local' AND ((action LIKE 'asset-%' AND ?='') OR (action LIKE 'bluetooth-equipment-%' AND ? IN ('','bluetooth')) OR ((action IN ('module-retention','module-intelligence','module-log-level','module-observation-types','module-poll-limits','module-interface','module-identity-policy') OR action LIKE 'network-configuration-%' OR action LIKE 'dns-health-%' OR action LIKE 'icmp-health-%' OR action LIKE 'module:%' OR action LIKE 'module-health:%' OR action LIKE 'alert-policy:%') AND (?='' OR subject=?))))) UNION ALL SELECT recorded_at,'baseline',id,module,subject,'baseline-' || action || ':' || metric,NULL,NULL FROM baseline_versions WHERE source=? AND (?='' OR module=?) UNION ALL SELECT MAX(f.known_at,h.recorded_at),'hypothesis',h.id,f.module,f.subject,h.name || ':' || h.resolution,f.digest,h.finding_id FROM hypothesis_revisions h JOIN observed_findings f ON f.id=h.finding_id WHERE h.recorded_at BETWEEN ? AND ?) SELECT * FROM events WHERE ts BETWEEN ? AND ? ORDER BY ts DESC,kind,event_id DESC LIMIT 250"
-    if serialized {
-        sql = "SELECT json_group_array(json_object('ts',ts,'kind',kind,'event_id',event_id,'module',module," +
-            "'subject',subject,'detail',detail,'digest',digest,'finding_id',finding_id)) AS payload FROM (" + sql + ")"
+from src.identifiers import valid_identifier_value
+
+export func empty_timeline_filters() {
+    return {"kind":"","severity":"","confidence":"","digest":"","sensor":"","subject":"","metric":""}
+}
+
+export func valid_timeline_filters(filters) {
+    for field in ["sensor","subject","metric"] {
+        if filters[field]!="" && !valid_identifier_value(filters[field]) { return false }
     }
-    return db_query(db,sql,[source,module,module,until,until,since,until,since,until,source,module,source,module,source,module,module,module,module,source,module,module,since,until,since,until])
+    return contains(["","finding","review","operational","baseline","hypothesis"],filters["kind"]) &&
+        contains(["","informational","advisory","elevated","high","critical"],filters["severity"]) &&
+        contains(["","limited"],filters["confidence"]) &&
+        (filters["digest"]=="" || regex_match(filters["digest"],"^[0-9a-f]{64}$"))
 }
 
-export func timeline(db, source, module, since, until) {
-    return timeline_query(db,source,module,since,until,false)
+func timeline_query(db,source,module,since,until,filters,serialized) {
+    # Build the same cutoff-aware event stream for API, CLI, reports and Citadel.
+    # Start at findings so a large observation history need not be scanned.
+    module_action := "action IN ('module-retention','module-intelligence','module-log-level','module-observation-types','module-poll-limits','module-interface','module-identity-policy') OR action LIKE 'network-configuration-%' OR action LIKE 'dns-health-%' OR action LIKE 'icmp-health-%' OR action LIKE 'module:%' OR action LIKE 'module-health:%' OR action LIKE 'alert-policy:%'"
+    sql := "WITH observed_findings AS (SELECT f.id,o.module,o.subject,o.sensor,o.metric,o.digest,f.severity,f.confidence,"+
+        "CASE WHEN o.source='synthetic' THEN o.ts ELSE MAX(o.ts,CAST(o.ingested AS INTEGER)) END AS known_at "+
+        "FROM findings f CROSS JOIN observations o ON o.seq=f.id WHERE o.source=? AND (?='' OR o.module=?) AND o.ts<=? "+
+        "AND (o.source='synthetic' OR CAST(o.ingested AS INTEGER)<=?)), events AS ("+
+        "SELECT known_at AS ts,'finding' AS kind,id AS event_id,module,subject,'created' AS detail,digest,id AS finding_id,severity,confidence,sensor,metric FROM observed_findings "+
+        "UNION ALL SELECT MAX(f.known_at,r.recorded_at),'review',r.seq,f.module,f.subject,r.action,CASE WHEN r.action='link' THEN r.value ELSE f.digest END,r.finding_id,f.severity,f.confidence,f.sensor,f.metric "+
+        "FROM finding_reviews r JOIN observed_findings f ON f.id=r.finding_id WHERE r.recorded_at BETWEEN ? AND ? "+
+        "UNION ALL SELECT ts,'operational',id,CASE WHEN "+module_action+" THEN subject WHEN action LIKE 'router-%' THEN 'network' "+
+        "WHEN action LIKE 'bluetooth-equipment-%' THEN 'bluetooth' ELSE '' END,subject,action,NULL,NULL,NULL,NULL,"+
+        "CASE WHEN action IN ('sensor-enrolled','sensor-credential-rotated','sensor-revoked') THEN subject END,NULL FROM audit WHERE ts BETWEEN ? AND ? "+
+        "AND ((?='sensor' AND ?='' AND action IN ('sensor-enrolled','sensor-credential-rotated','sensor-revoked')) "+
+        "OR (?='router' AND ? IN ('','network') AND action IN ('router-registered','router-enabled:0','router-enabled:1','router-neighbor-policy')) "+
+        "OR (?='local' AND ((action LIKE 'asset-%' AND ?='') OR (action LIKE 'bluetooth-equipment-%' AND ? IN ('','bluetooth')) "+
+        "OR (("+module_action+") AND (?='' OR subject=?))))) "+
+        "UNION ALL SELECT recorded_at,'baseline',id,module,subject,'baseline-' || action || ':' || metric,NULL,NULL,NULL,NULL,sensor,metric "+
+        "FROM baseline_versions WHERE source=? AND (?='' OR module=?) "+
+        "UNION ALL SELECT MAX(f.known_at,h.recorded_at),'hypothesis',h.id,f.module,f.subject,h.name || ':' || h.resolution,f.digest,h.finding_id,f.severity,f.confidence,f.sensor,f.metric "+
+        "FROM hypothesis_revisions h JOIN observed_findings f ON f.id=h.finding_id WHERE h.recorded_at BETWEEN ? AND ?) "+
+        "SELECT ts,kind,event_id,module,subject,detail,digest,finding_id FROM events WHERE ts BETWEEN ? AND ?"
+    parameters := [source,module,module,until,until,since,until,since,until,source,module,source,module,source,module,module,module,module,source,module,module,since,until,since,until]
+    for field in ["kind","severity","confidence","digest","sensor","subject","metric"] {
+        if has_key(filters,field) && filters[field]!="" {
+            sql = sql+" AND "+field+"=?"
+            parameters = append(parameters,filters[field])
+        }
+    }
+    sql = sql+" ORDER BY ts DESC,kind,event_id DESC LIMIT 250"
+    if serialized {
+        sql = "SELECT json_group_array(json_object('ts',ts,'kind',kind,'event_id',event_id,'module',module,"+
+            "'subject',subject,'detail',detail,'digest',digest,'finding_id',finding_id)) AS payload FROM ("+sql+")"
+    }
+    return db_query(db,sql,parameters)
 }
 
-export func serialized_timeline(db, source, module, since, until) {
-    return timeline_query(db,source,module,since,until,true)
+export func timeline(db,source,module,since,until) {
+    return timeline_query(db,source,module,since,until,{},false)
+}
+
+export func filtered_timeline(db,source,module,since,until,filters) {
+    return timeline_query(db,source,module,since,until,filters,false)
+}
+
+export func serialized_timeline(db,source,module,since,until,filters) {
+    return timeline_query(db,source,module,since,until,filters,true)
 }

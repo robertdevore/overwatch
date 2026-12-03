@@ -17,7 +17,7 @@ from src.service import register_asset, update_finding, history, findings, rollu
 from src.demo import demo
 from src.reviews import add_review, review_entries
 from src.replay import replay_finding
-from src.timeline import timeline
+from src.timeline import empty_timeline_filters, valid_timeline_filters, filtered_timeline
 from src.sensor_outbox import sensor_outbox_status
 from src.sensors import enroll_sensor, rotate_sensor, revoke_sensor, list_sensors
 from src.report_catalog import report_catalog
@@ -110,7 +110,8 @@ if command == "help" {
     print("hypotheses SOURCE FINDING_ID [UNTIL] | hypothesis-revise SOURCE FINDING_ID JSON_FILE")
     print("capabilities | config-validate")
     print("diagnostics [local|sensor|router] | diagnostic-events [debug|info|warn|error]")
-    print("timeline local|synthetic|sensor|router [SINCE UNTIL] | auth-init | radio | radio-replay | doctor | version")
+    print("timeline local|synthetic|sensor|router [SINCE UNTIL] [--module MODULE] [--kind KIND] [--severity SEVERITY] [--confidence CONFIDENCE] [--sensor ID] [--subject ID] [--metric METRIC] [--digest SHA256]")
+    print("auth-init | radio | radio-replay | doctor | version")
     print("radio-capture [--no-store] RTL_POWER DEVICE LOW_HZ HIGH_HZ MAX_BIN_HZ [auto|GAIN_DB] | radio-capture-clear")
     print("radio-monitor RTL_POWER DEVICE LOW_HZ HIGH_HZ MAX_BIN_HZ GAIN_DB SECONDS FRAMES | radio-monitor-status | radio-monitor-stop | radio-monitor-clear")
     print("radio-evidence local|synthetic [SINCE UNTIL] | radio-evidence-verify FILE")
@@ -601,17 +602,36 @@ if command == "init" {
         abort("Invalid hypothesis revision")
     }
     mutation(revise_hypothesis(db,to_int(argv[2]),argv[1],parse_json(data)),"updated")
-} else if command == "timeline" && contains([2,4],len(argv)) && contains(["local","synthetic","sensor","router"],argv[1]) {
+} else if command == "timeline" && len(argv)>=2 && valid_source(argv[1]) {
     since := 0
     until := to_int(now())
-    if len(argv) == 4 {
+    next := 2
+    if len(argv)>2 && !starts_with(argv[2],"--") {
+        if len(argv)<4 { abort("Specify both timeline bounds") }
         since = to_int(argv[2])
         until = to_int(argv[3])
+        next = 4
     }
     if failed(since) || failed(until) || since < 0 || since > until {
         abort("Invalid timeline range")
     }
-    output(timeline(db,argv[1],"",since,until))
+    filters := empty_timeline_filters()
+    filters["module"] = ""
+    seen := {}
+    while next<len(argv) {
+        flag := argv[next]
+        field := replace(flag,"--","")
+        if flag!="--"+field || has_key(filters,field)==0 || has_key(seen,field) || next+1>=len(argv) {
+            abort("Invalid or repeated timeline filter")
+        }
+        filters[field] = argv[next+1]
+        seen[field] = true
+        next = next+2
+    }
+    if !valid_timeline_filters(filters) || !contains(["","wifi","bluetooth","network","radio"],filters["module"]) {
+        abort("Invalid timeline filter value")
+    }
+    output(filtered_timeline(db,argv[1],filters["module"],since,until,filters))
 } else if command == "observations" && len(argv) <= 2 {
     filter := ""
     if len(argv) == 2 {
