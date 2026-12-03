@@ -241,5 +241,32 @@
       "working_state": "persistent host data volume",
       "state_at_launch": "running"
     }
+  },
+  "read_budget_replacement_ninety_minutes": {
+    "observed_at_utc": "2026-12-03T15:29:54.824220+00:00",
+    "source_commit": "3b0a62f217a5dacde593952b7fde185295794bd6",
+    "state": "running",
+    "prior_terminal_elapsed_seconds": 5235.0,
+    "checkpoint": {
+      "latest_observation_age_seconds": {
+        "local/bluetooth": 10.23,
+        "local/network": 8.23,
+        "local/wifi": 8.23,
+        "sensor/network": 4.23
+      },
+      "hourly_archived_observations": 0,
+      "retained_bluetooth_startup_recoveries": 0,
+      "workflow_completions": {
+        "mixed-report": 18,
+        "mixed-verify": 18,
+        "mixed-backup": 2
+      },
+      "elapsed_seconds": 5400.16,
+      "sqlite_bytes": 5726208,
+      "work_volume_free_bytes": 763744256,
+      "warning_codes": []
+    },
+    "checkpoints": 91,
+    "progress_prefix_sha256": "34833062a3a16595a9fdfcc344f1ed50af709e30eb7df3f0339ab8069687744b"
   }
 }
