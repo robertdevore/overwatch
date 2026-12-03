@@ -127,11 +127,11 @@ function createDiagnosticsPanel(api) {
       resourceSamples.replaceChildren(...history.map(label => element("li", label)));
     }
     const platform = data.platform;
-    const platformName = { macos: "macOS", linux: "Linux", unknown: "Unknown" };
+    const platformName = { macos: "macOS", linux: "Linux", windows: "Windows" };
     const support = { supported: "Supported", experimental: "Experimental",
       unsupported: "Unsupported", "hardware-dependent": "Hardware dependent" };
     const capabilities = measurements("Platform capabilities", [
-      ["Workstation", `${platformName[platform.platform]} · ${platform.architecture}`],
+      ["Workstation", `${platformName[platform.platform] ?? "Unknown"} · ${platform.architecture}`],
       ["Native adapter", platform.native_adapter === "ready" ? "Available" : "Unavailable"],
       ...platform.features.map(feature => [feature.label, `${support[feature.status]} · ${feature.requirement}`]),
     ]);

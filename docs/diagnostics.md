@@ -16,6 +16,8 @@ The continuous collector samples workstation resources approximately once per mi
 
 **Recent resource samples** stays open and keeps keyboard focus during successful refreshes. The diagnostics timestamp updates as ordinary text. The live status announces a failed request and the return of diagnostics.
 
+**Platform capabilities** identifies the workstation operating system and architecture and lists the requirements for each feature. An authenticated Chromium check exercises the Windows x64 label in the read-only dashboard using the Windows capability response from a fixture.
+
 | Metric | Measurement |
 | --- | --- |
 | Host CPU | Change in non-idle CPU ticks as a share of all CPU ticks over the interval |

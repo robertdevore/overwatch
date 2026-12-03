@@ -273,6 +273,21 @@ dashboard: try {
   assert.equal(await evaluate('document.getElementById("workspace").hidden'), true);
   await evaluate(`document.getElementById("key").value = ${JSON.stringify(key)}; document.getElementById("unlock").requestSubmit()`);
   await waitForUnlockState('!document.getElementById("workspace").hidden', "unlock");
+  async function verifyWindowsDiagnostics() {
+    assert.equal(await evaluate('document.documentElement.dataset.dashboardAccess'), "read-only");
+    await evaluate('document.getElementById("operational-diagnostics").open = true');
+    await until(() => evaluate('document.getElementById("diagnostics-content").textContent.includes("Platform capabilities")'));
+    const workstation = await evaluate(`Array.from(document.querySelectorAll("#diagnostics-content dt"))
+      .find(term => term.textContent === "Workstation")?.nextElementSibling.textContent`);
+    assert.equal(workstation, "Windows · x86_64");
+    await evaluate('document.getElementById("operational-diagnostics").open = false');
+  }
+  if (dashboardMode === "windows-diagnostics") {
+    await verifyWindowsDiagnostics();
+    assert.deepEqual(faults, []);
+    console.log("Chromium identified the Windows x64 workstation in read-only diagnostics");
+    break dashboard;
+  }
   if (dashboardMode === "demo-workspace") {
     assert.equal(await evaluate('!document.getElementById("demo-workspace-notice").hidden'), true);
     assert.equal(await evaluate('document.getElementById("source").value'), "synthetic");
@@ -606,7 +621,7 @@ dashboard: try {
   await evaluate('delete document.getElementById("timeline-panel").scrollIntoView; document.getElementById("dashboard-destination").value = "workspace"; document.getElementById("dashboard-navigation").requestSubmit()');
   await call("Emulation.setEmulatedMedia", { features: [] });
   if (dashboardMode === "read-only") {
-    assert.equal(await evaluate('document.documentElement.dataset.dashboardAccess'), "read-only");
+    await verifyWindowsDiagnostics();
     assert.match(await evaluate('document.getElementById("read-only-dashboard").innerText'), /PowerShell/);
     assert.equal(await evaluate('document.getElementById("read-only-dashboard").hidden'), false);
     assert.equal(await evaluate('getComputedStyle(document.getElementById("dashboard-settings")).display'), "none");
