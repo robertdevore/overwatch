@@ -3329,5 +3329,23 @@
     ],
     "first_archive_progress_prefix_sha256": "d399ffade77e008835b428f4a42dac9d5f98715fcbef21f43d13dfb1bcac75a9",
     "state": "running"
+  },
+  "read_budget_replacement_post_retention_restore": {
+    "observed_at_utc": "2026-12-03T17:04:13.515720+00:00",
+    "source_commit": "3b0a62f217a5dacde593952b7fde185295794bd6",
+    "snapshot_database_sha256": "adb7f640238ba426d80ac62ac73d7ad83f9a0c72a16069b4420ac01683fdd98e",
+    "verified_restored_observation_digests": 8000,
+    "retained_scheduled_backups": 3,
+    "restored_completed_workflow_result_digests": 19,
+    "matched_rollups": {
+      "hourly_rows": 26,
+      "daily_rows": 13,
+      "archived_samples_per_tier": {
+        "3600": 977,
+        "86400": 977
+      }
+    },
+    "restore_wall_seconds": 11.909,
+    "sqlite_quick_check_passed": true
   }
 }
