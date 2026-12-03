@@ -1,4 +1,5 @@
 """Check bounded receiver capture using a simulated rtl_power subprocess."""
+import argparse
 import hashlib
 import json
 import os
@@ -15,10 +16,10 @@ DRIVER = ROOT / "tests/fixtures/rtl_power"
 SELECTION = ("0", "100000000", "100100000", "25000")
 
 
-def verify(root):
+def verify(root, launcher):
     state = root / "state"
     settings = dict(os.environ, OVERWATCH_STATE=str(state))
-    run(settings, APP, "auth-init")
+    run(settings, launcher, "auth-init")
     key = (state / "dashboard-key").read_text().strip()
     with socket.socket() as reservation:
         reservation.bind(("127.0.0.1", 0))
@@ -27,12 +28,22 @@ def verify(root):
     base = f"http://127.0.0.1:{port}"
     route = "/api/v1/radio/capture"
     target = state / "radio-capture.json"
-    with subprocess.Popen([APP, "dashboard"], cwd=ROOT, env=env,
+    with subprocess.Popen([launcher, "dashboard"], cwd=ROOT, env=env,
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as server:
         try:
             wait_until(lambda: expect(base, route, 404, key))
             expect(base, route, 401)
-            output = json.loads(run(env, APP, "radio-capture", DRIVER, *SELECTION, "12.5"))
+            ephemeral = json.loads(run(env, launcher, "radio-capture", "--no-store", DRIVER, *SELECTION, "12.5"))
+            assert ephemeral["sha256"] == hashlib.sha256(ephemeral["capture_json"].encode()).hexdigest()
+            ephemeral_sample = json.loads(ephemeral["capture_json"])
+            assert ephemeral_sample["requested_gain"] == "12.5"
+            assert ephemeral_sample["frame"]["bins"] == [-90, -80, -92, -88]
+            assert not target.exists() and not list(state.glob(".radio-capture.*"))
+            expect(base, route, 404, key)
+            stamp = ephemeral_sample["captured_at"]
+            report_route = f"/api/v1/reports?kind=radio&source=local&since={stamp}&until={stamp+1}"
+            assert expect(base, report_route, 200, key)["operational_records"] == []
+            output = json.loads(run(env, launcher, "radio-capture", DRIVER, *SELECTION, "12.5"))
             payload = json.loads(output["capture_json"])
             assert output["sha256"] == hashlib.sha256(output["capture_json"].encode()).hexdigest()
             assert payload["source"] == "local" and payload["receiver"] == "rtl-sdr"
@@ -54,8 +65,13 @@ def verify(root):
             expect(base, route + "?since=1", 400, key)
             assert expect(base, "/api/v1/radio/replay", 200, key)["source"] == "synthetic"
 
-            automatic = json.loads(run(env, APP, "radio-capture", DRIVER, *SELECTION))
+            automatic = json.loads(run(env, launcher, "radio-capture", DRIVER, *SELECTION))
             assert json.loads(automatic["capture_json"])["requested_gain"] == "auto"
+            assert expect(base, route, 200, key) == automatic
+            saved = target.read_bytes()
+            json.loads(run(env, launcher, "radio-capture", "--no-store", DRIVER, *SELECTION, "12.5"))
+            run(env, launcher, "radio-capture", "--no-store", DRIVER, "16", *SELECTION[1:], ok=False)
+            assert target.read_bytes() == saved and not list(state.glob(".radio-capture.*"))
             assert expect(base, route, 200, key) == automatic
             for override in (
                 {"requested_gain": 12.5}, {"requested_gain": "50"},
@@ -78,10 +94,10 @@ def verify(root):
             ):
                 invalid_driver.write_text(f"#!/bin/sh\nprintf '%s\\n' '{line}'\n")
                 invalid_driver.chmod(0o700)
-                run(env, APP, "radio-capture", invalid_driver, *SELECTION, ok=False)
+                run(env, launcher, "radio-capture", invalid_driver, *SELECTION, ok=False)
                 assert expect(base, route, 200, key) == output
-            run(env, APP, "radio-capture", DRIVER, "16", *SELECTION[1:], ok=False)
-            run(env, APP, "radio-capture", DRIVER, *SELECTION, "52", ok=False)
+            run(env, launcher, "radio-capture", DRIVER, "16", *SELECTION[1:], ok=False)
+            run(env, launcher, "radio-capture", DRIVER, *SELECTION, "52", ok=False)
             assert not list(state.glob(".radio-capture.*"))
             payload["frame"]["bins"] = ["invalid"]
             encoded = json.dumps(payload)
@@ -91,7 +107,7 @@ def verify(root):
             assert expect(base, report_route, 200, key)["operational_records"] == [
                 {"id": "receiver-snapshot", "status": "invalid-receiver-capture"},
             ]
-            assert json.loads(run(env, APP, "radio-capture-clear")) == {"status": "cleared"}
+            assert json.loads(run(env, launcher, "radio-capture-clear")) == {"status": "cleared"}
             expect(base, route, 404, key)
         finally:
             server.terminate()
@@ -99,6 +115,9 @@ def verify(root):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("launcher", nargs="?", type=Path, default=APP)
+    launcher = parser.parse_args().launcher.resolve(strict=True)
     with tempfile.TemporaryDirectory(prefix="overwatch-receiver-") as directory:
-        verify(Path(directory))
+        verify(Path(directory), launcher)
     print("RTL-SDR command, bounded CSV, private capture and authenticated local API passed with a simulated driver")

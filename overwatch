@@ -400,11 +400,22 @@ radio_history_path() {
 
 case "${1:-}" in
     radio-capture)
-        if [ "$#" -ne 6 ] && [ "$#" -ne 7 ]; then
-            echo 'Use radio-capture RTL_POWER DEVICE LOW_HZ HIGH_HZ MAX_BIN_HZ [auto|GAIN_DB]' >&2
+        shift
+        keep_capture=yes
+        if [ "${1:-}" = --no-store ]; then
+            keep_capture=no
+            shift
+        fi
+        if [ "$#" -ne 5 ] && [ "$#" -ne 6 ]; then
+            echo 'Use radio-capture [--no-store] RTL_POWER DEVICE LOW_HZ HIGH_HZ MAX_BIN_HZ [auto|GAIN_DB]' >&2
             exit 1
         fi
-        radio_driver "$2"
+        radio_driver "$1"
+        set -- kujo run --untrusted --allow-clock --allow-process-exec src/radio_capture.kujo -- \
+            "$receiver" "$2" "$3" "$4" "$5" "${6:-auto}"
+        if [ "$keep_capture" = no ]; then
+            exec "$@"
+        fi
         target="$OVERWATCH_STATE/radio-capture.json"
         if [ -L "$target" ] || { [ -e "$target" ] && [ ! -f "$target" ]; }; then
             echo 'Invalid receiver capture destination' >&2
@@ -413,8 +424,7 @@ case "${1:-}" in
         temporary=$(mktemp "$OVERWATCH_STATE/.radio-capture.XXXXXXXX")
         trap 'rm -f "$temporary"' EXIT
         trap 'exit 1' HUP INT TERM
-        if ! kujo run --untrusted --allow-clock --allow-process-exec src/radio_capture.kujo -- \
-            "$receiver" "$3" "$4" "$5" "$6" "${7:-auto}" > "$temporary"; then
+        if ! "$@" > "$temporary"; then
             cat "$temporary" >&2
             exit 1
         fi

@@ -36,6 +36,12 @@ On macOS or Linux, install the trusted `rtl_power` driver tool and connect an au
 
 Use `rtl_power` from `PATH` or its absolute executable path. Select an index from 0 through 15, a band of 100 kHz through 2.8 MHz within 24 MHz through 1.7 GHz, and a maximum bin width of at least 1 kHz that yields two through 256 requested bins. The command asks the driver for one second of integration and allows at most 6.5 seconds and 16 KiB of output. Overwatch retains the latest successful set of averaged power bins in the private state directory. A failed acquisition preserves the previous capture. Capture clearance removes the saved snapshot.
 
+Add `--no-store` before the driver to return the same validated spectrum JSON on standard output without saving a snapshot. Overwatch leaves any existing snapshot and radio history untouched. The one-off result does not appear in the dashboard or reports.
+
+```sh
+./overwatch radio-capture --no-store rtl_power 0 100000000 100100000 25000 auto
+```
+
 Choose **Local measurements → Radio** to display the latest capture with its timestamp, range, peak power and lower-quartile noise-floor estimate. Axis labels and PNG exports identify uncalibrated relative dB. A single capture shows the proportion of bins above the chosen threshold. The API and UI keep receiver snapshots separate from the synthetic replay.
 
 The selected receiver frame shows its requested band, maximum bin width and tuner gain alongside the bin width reported by the driver. These settings come from the saved capture, including during historical playback. A requested gain describes the command sent to the driver.
