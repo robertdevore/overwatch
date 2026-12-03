@@ -657,7 +657,7 @@
       "Developer ID signing and notarization"
     ]
   },
-  "current_intel_archive": {
+  "intel_archive_989f5f8": {
     "date": "2026-12-03",
     "application_commit": "989f5f8be74eafaa83475556bb498b59a773f62a",
     "platform": "x86_64 macOS 26.6.2",
@@ -694,6 +694,42 @@
     },
     "open": [
       "Manual VoiceOver review",
+      "Physical USB SDR calibration",
+      "Packaged hardware permissions and Bluetooth positive matching",
+      "Developer ID signing and notarization"
+    ]
+  },
+  "current_intel_archive": {
+    "date": "2026-12-03",
+    "application_commit": "96e7d565ab8d6ecbce51e670b75314df36d6aa25",
+    "platform": "x86_64 macOS 26.6.2",
+    "archive": {
+      "file": "Overwatch-macos-x86_64-stream-96e7d56.zip",
+      "bytes": 24337371,
+      "sha256": "f08df6fed3efdaba6ef98f047a87b0c13e3175e3245825a4646f25fb34d22eb9",
+      "signing": "local ad hoc",
+      "storage": "persistent local filesystem"
+    },
+    "matched_files_and_modes": 115,
+    "desktop_host_sha256": "77e85dd59a2efad1d98d2996fbad4d92b038db464331b77bb0fd98b9046b9513",
+    "bundled_runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "bundled_adapter_sha256": "b0720aa7d3d1a2268effe340cc8c19482e08bd5c500f0be45ffbbda87985f479",
+    "verification": {
+      "strict_extracted_signature": "passed",
+      "desktop_install_upgrade_rollback_and_replay": "passed",
+      "visible_installed_webkit_authenticated_persistent_event_page": "passed",
+      "visible_installed_webkit_verified_evidence_matches_raw_record": "passed",
+      "launch_services_fresh_workstation": "passed",
+      "installed_webkit_report_bundle_saved_to_private_test_destination": "passed",
+      "saved_report_digest_and_36_synthetic_measurements": "passed"
+    },
+    "verification_command": "python3 tests/desktop.py EXTRACTED_APP --install --report-download --launch-services",
+    "qualification_log_sha256": {
+      "native-report-download.log": "f3d88d45435d6c772c27a74de4a450118e140535b2d120fad5d527dcab050cf8"
+    },
+    "open": [
+      "Hands-on Save dialog and VoiceOver review",
+      "Apple Silicon stream and report download qualification",
       "Physical USB SDR calibration",
       "Packaged hardware permissions and Bluetooth positive matching",
       "Developer ID signing and notarization"
