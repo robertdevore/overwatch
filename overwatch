@@ -594,6 +594,17 @@ case "${1:-}" in
     ai-external-preview|ai-external-approve)
         exec kujo run --untrusted --allow-clock --allow-env-read --allow-database --allow-fs-read src/cli.kujo -- "$@"
         ;;
+    ai-external-run)
+        [ "${OVERWATCH_EXTERNAL_AI:-0}" = 1 ] || { echo '{"error":"external-ai-execution-disabled"}'; exit 1; }
+        [ "$#" -eq 9 ] || [ "$#" -eq 10 ] || { echo "Run overwatch help for external AI arguments" >&2; exit 1; }
+        approved_digest=$2
+        external_credential=$3
+        case "$external_credential" in /*) ;; *) external_credential="$caller/$external_credential" ;; esac
+        private_credential "$external_credential" || { echo "External AI credential needs an owner-only regular file" >&2; exit 1; }
+        shift 3
+        exec kujo run --untrusted --allow-clock --allow-env-read --allow-database --allow-fs-read --allow-process-exec \
+            src/cli.kujo -- ai-external-run "$approved_digest" "$external_credential" "$@"
+        ;;
     schedule|job-enable)
         exec kujo run --untrusted --allow-clock --allow-env-read --allow-database --allow-fs-read src/workstation_schedule.kujo -- "$@"
         ;;

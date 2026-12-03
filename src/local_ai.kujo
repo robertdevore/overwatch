@@ -239,7 +239,7 @@ export func local_ai_command(db,argv) {
     return run_local_ai(db,plan,argv[1],model,port)
 }
 
-func validate_answer(answer,refs) {
+export func validate_answer(answer,refs) {
     if type(answer)!="dict" || len(answer)!=2 || has_key(answer,"claims")==0 || has_key(answer,"insufficient")==0 || type(answer["claims"])!="array" || len(answer["claims"])>5 || type(answer["insufficient"])!="bool" || (len(answer["claims"])==0 && !answer["insufficient"]) {
         return false
     }

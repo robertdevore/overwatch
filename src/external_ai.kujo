@@ -1,8 +1,11 @@
 from src.store import failed
-from src.local_ai import read_ai_evidence_context
+from src.local_ai import read_ai_evidence_context, validate_answer
 
 const destination = "https://api.openai.com/v1/responses"
 const policy_version = "overwatch.external-ai-policy/v1"
+const external_output_tokens = 512
+const latest_dispatch = "COALESCE((SELECT MAX(id) FROM audit WHERE subject=? AND action='external-ai-dispatched'),0)"
+const pending_approval = "EXISTS(SELECT 1 FROM audit WHERE subject=? AND action='external-ai-approved' AND id>"+latest_dispatch+")"
 
 func projected_groups(rows,window,minimum) {
     groups := {}
@@ -67,7 +70,7 @@ func external_ai_preview(db,policy,model,task,source,since,until,limit) {
     refs := []
     for group in concat(current["summaries"],previous["summaries"]) { refs = append(refs,group["ref"]) }
     selection := {"source":source,"since":since,"until":until,"max_records_per_window":limit,"task":task}
-    request := {"model":model,"store":false,"max_output_tokens":512,
+    request := {"model":model,"store":false,"max_output_tokens":external_output_tokens,
         "instructions":"Describe only supplied aggregate evidence and cite its refs with every claim. State when evidence is insufficient. Avoid causal claims.",
         "input":to_json({"task":task,"current":current["summaries"],"previous":previous["summaries"]}),"text":response_format(refs)}
     bytes := to_json(request)
@@ -82,16 +85,106 @@ export func external_ai_command(db,argv) {
     approve := argv[0]=="ai-external-approve"
     offset := 0
     if approve { offset = 1 }
+    preview := preview_selection(db,argv,offset)
+    if !approve || has_key(preview,"error") { return preview }
+    digest := preview["approval_sha256"]
+    if argv[1]!=digest { return {"error":"external-ai-approval-mismatch"} }
+    saved := db_execute(db,"INSERT INTO audit(ts,action,subject) SELECT unixepoch(),'external-ai-approved',? WHERE NOT "+pending_approval,[digest,digest,digest])
+    if failed(saved) { return {"error":"external-ai-authorization-record-failed"} }
+    return {"status":"approval-recorded","approval_sha256":digest,"destination":preview["destination"],"execution_enabled":false}
+}
+
+func preview_selection(db,argv,offset) {
     count := len(argv)-offset
     if count!=7 && count!=8 { return {"error":"invalid-external-ai-arguments"} }
     limit := 12
     if count==8 { limit = to_int(argv[7+offset]) }
-    preview := external_ai_preview(db,argv[1+offset],argv[2+offset],argv[3+offset],argv[4+offset],
+    return external_ai_preview(db,argv[1+offset],argv[2+offset],argv[3+offset],argv[4+offset],
         to_int(argv[5+offset]),to_int(argv[6+offset]),limit)
-    if !approve || has_key(preview,"error") { return preview }
+}
+
+export func external_ai_curl_config(payload,credential) {
+    return "header = "+to_json("Authorization: Bearer "+credential)+"\n"+
+        "header = "+to_json("Content-Type: application/json")+"\n"+
+        "data-binary = "+to_json(payload)+"\n"
+}
+
+export func request_openai_response(payload,credential) {
+    command := ["/usr/bin/curl","--disable","--silent","--fail","--noproxy","*","--proto","=https",
+        "--connect-timeout","3","--max-time","30","--max-filesize","131072","--write-out","\n%{http_code}",
+        "--config","-",destination]
+    try {
+        result := spawn_process(command,{"stdin":external_ai_curl_config(payload,credential),"inherit_env":false,
+            "timeout_ms":30500,"max_output_bytes":131072})
+        if failed(result) || !result.success || result.stdout_truncated { return null }
+        lines := split(result.stdout,"\n")
+        if len(lines)<2 || lines[len(lines)-1]!="200" { return null }
+        return parse_json(join(slice(lines,0,len(lines)-1),"\n"))
+    } except err {
+        return null
+    }
+}
+
+func response_answer(response,refs) {
+    if type(response)!="dict" || has_key(response,"status")==0 || response["status"]!="completed" ||
+        has_key(response,"output")==0 || type(response["output"])!="array" || len(response["output"])>8 {
+        return null
+    }
+    answer := null
+    for item in response["output"] {
+        if type(item)!="dict" || has_key(item,"type")==0 { return null }
+        if item["type"]=="reasoning" { continue }
+        if answer!=null || item["type"]!="message" || has_key(item,"role")==0 || item["role"]!="assistant" ||
+            has_key(item,"status")==0 || item["status"]!="completed" || has_key(item,"content")==0 ||
+            type(item["content"])!="array" || len(item["content"])!=1 { return null }
+        content := item["content"][0]
+        if type(content)!="dict" || has_key(content,"type")==0 || content["type"]!="output_text" ||
+            has_key(content,"text")==0 || type(content["text"])!="string" || len(content["text"])>8192 { return null }
+        answer = parse_json(content["text"])
+        if !validate_answer(answer,refs) { return null }
+    }
+    return answer
+}
+
+export func run_external_ai(db,argv,transport) {
+    if env("OVERWATCH_EXTERNAL_AI")!="1" { return {"error":"external-ai-execution-disabled"} }
+    if env("OVERWATCH_NATIVE_PLATFORM")=="windows-x64-preview" { return {"error":"external-ai-execution-unsupported"} }
+    preview := preview_selection(db,argv,2)
+    if has_key(preview,"error") { return preview }
     digest := preview["approval_sha256"]
     if argv[1]!=digest { return {"error":"external-ai-approval-mismatch"} }
-    saved := db_execute(db,"INSERT INTO audit(ts,action,subject) SELECT unixepoch(),'external-ai-approved',? WHERE NOT EXISTS(SELECT 1 FROM audit WHERE action='external-ai-approved' AND subject=?)",[digest,digest])
-    if failed(saved) { return {"error":"external-ai-authorization-record-failed"} }
-    return {"status":"approval-recorded","approval_sha256":digest,"destination":preview["destination"],"execution_enabled":false}
+    credential_file := argv[2]
+    size := file_size(credential_file)
+    if failed(size) || size<16 || size>512 { return {"error":"invalid-external-ai-credential"} }
+    raw := read_file(credential_file)
+    if failed(raw) { return {"error":"invalid-external-ai-credential"} }
+    credential := trim(raw)
+    if !regex_match(credential,"^sk-[A-Za-z0-9_-]{13,500}$") { return {"error":"invalid-external-ai-credential"} }
+    claimed := db_query(db,"INSERT INTO audit(ts,action,subject) SELECT unixepoch(),'external-ai-dispatched',? WHERE "+pending_approval+" RETURNING id",[digest,digest,digest])
+    if failed(claimed) { return {"error":"external-ai-dispatch-record-failed"} }
+    if len(claimed)==0 { return {"error":"external-ai-pending-approval-required"} }
+    start := time_ns()
+    response := transport(preview["payload_json"],credential)
+    duration := to_int((time_ns()-start)/1000000)
+    if response==null { return {"error":"external-ai-provider-failed"} }
+    refs := preview["local_evidence_refs"]
+    answer := response_answer(response,keys(refs))
+    if answer==null { return {"error":"invalid-external-ai-provider-response"} }
+    diagnostics := {"wall_ms":duration}
+    if has_key(response,"usage")!=0 && type(response["usage"])=="dict" {
+        for field in ["input_tokens","output_tokens"] {
+            if has_key(response["usage"],field)!=0 && type(response["usage"][field])=="int" && response["usage"][field]>=0 {
+                diagnostics[field] = response["usage"][field]
+            }
+        }
+        if has_key(diagnostics,"output_tokens")!=0 && diagnostics["output_tokens"]>external_output_tokens {
+            return {"error":"invalid-external-ai-provider-response"}
+        }
+    }
+    cited := {}
+    for claim in answer["claims"] {
+        for ref in claim["refs"] { cited[ref] = refs[ref] }
+    }
+    return {"schema":"overwatch.external-ai-answer/v1","provider":"openai","destination":destination,
+        "approval_sha256":digest,"answer":answer,"local_evidence_refs":cited,"diagnostics":diagnostics}
 }

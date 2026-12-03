@@ -33,4 +33,12 @@ Use the offline review to inspect the exact JSON prepared for the OpenAI Respons
 ./overwatch ai-external-approve APPROVAL_SHA256 synthetic-only gpt-4.1-mini summarize synthetic 1780000000 1780000700
 ```
 
-The explicit `synthetic-only` policy accepts synthetic evidence. The `local-aggregates` policy accepts workstation measurements and requires at least three selected readings in each included group. Both policies use a named task and sendable aggregates with request-scoped references. The original evidence references and exact time window are available in the local review. The destination, policy, selection, exact payload bytes and local references are bound to the approval digest. Approval recomputes that digest and records it once in the workstation audit. Both commands run locally with network and process execution permissions disabled. External provider execution remains unavailable. [OpenAI Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create)
+The explicit `synthetic-only` policy accepts synthetic evidence. The `local-aggregates` policy accepts workstation measurements and requires at least three selected readings in each included group. Both policies use a named task and aggregates with request-scoped references. The original evidence references and exact time window are available in the local review. The destination, policy, selection, exact payload bytes and local references are bound to the approval digest. Approval recomputes that digest and records it in the workstation audit. Preview and approval both run locally with network and process execution permissions disabled. [OpenAI Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create)
+
+External execution is disabled by default. On macOS or Linux, use a private regular file containing the OpenAI API key with mode 600 or 400. Pass the approved digest and the same selection used in the preview.
+
+```sh
+OVERWATCH_EXTERNAL_AI=1 ./overwatch ai-external-run APPROVAL_SHA256 /private/openai-key.txt synthetic-only gpt-4.1-mini summarize synthetic 1780000000 1780000700
+```
+
+Run recomputes the payload and consumes one pending approval before attempting the fixed HTTPS destination. A failed attempt also consumes that approval. Review and approve again to retry. The request uses a 30-second deadline, a 512-token output limit, and `store: false`. The key travels to the transport over standard input. The audit records approval and dispatch digests, and the CLI returns validated claims with their cited local evidence. [OpenAI API authentication](https://developers.openai.com/api/reference/overview/)

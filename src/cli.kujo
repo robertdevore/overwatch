@@ -35,7 +35,7 @@ from src.observations import verify_record, valid_identifier
 from src.exchange import summary_bundle, inspect_bundle
 from src.citadel import citadel_key, citadel_export, citadel_verify
 from src.local_ai import local_ai_command
-from src.external_ai import external_ai_command
+from src.external_ai import external_ai_command, run_external_ai, request_openai_response
 from src.radio_replay import load_radio_replay
 from src.radio_receiver import read_radio_receivers
 from src.correlation import valid_source, dependencies, configure_dependency, correlation_policies, configure_correlation
@@ -68,6 +68,7 @@ if command == "help" {
     print("ai-run APPROVAL_SHA256 MODEL TASK SOURCE SINCE UNTIL QUESTION_FILE [PORT [SECONDS [MAX_RECORDS [CONTEXT_TOKENS [OUTPUT_TOKENS]]]]]")
     print("ai-external-preview POLICY MODEL TASK SOURCE SINCE UNTIL [MAX_RECORDS]")
     print("ai-external-approve APPROVAL_SHA256 POLICY MODEL TASK SOURCE SINCE UNTIL [MAX_RECORDS]")
+    print("ai-external-run APPROVAL_SHA256 CREDENTIAL_FILE POLICY MODEL TASK SOURCE SINCE UNTIL [MAX_RECORDS]")
     print("citadel-export KIND SOURCE SINCE UNTIL coarse|linked KEY_FILE [SELECTOR] | citadel-verify KEY_FILE FILE")
     print("network-configuration-history on|off")
     print("icmp-health | icmp-health disable | icmp-health authorize TARGET_IP REQUESTS")
@@ -679,6 +680,10 @@ if command == "init" {
     output(result)
 } else if contains(["ai-external-preview","ai-external-approve"],command) {
     result := external_ai_command(db,argv)
+    if has_key(result,"error") { abort(result["error"]) }
+    output(result)
+} else if command=="ai-external-run" {
+    result := run_external_ai(db,argv,request_openai_response)
     if has_key(result,"error") { abort(result["error"]) }
     output(result)
 } else if command=="citadel-export" && contains([7,8],len(argv)) {

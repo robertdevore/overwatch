@@ -1,0 +1,68 @@
+from src.store import connection,migrate,failed
+from src.external_ai import external_ai_command,run_external_ai,external_ai_curl_config
+
+db := connection()
+assert(!failed(db) && migrate(db),"open isolated external AI state")
+selection := ["synthetic-only","gpt-4.1-mini","summarize","synthetic","1780000000","1780000700","4"]
+plan := external_ai_command(db,concat(["ai-external-preview"],selection))
+assert(has_key(plan,"error")==0,"build the approved synthetic fixture")
+digest := plan["approval_sha256"]
+credential := args()[0]
+request := concat(["ai-external-run",digest,credential],selection)
+should_connect := false
+calls := 0
+mode := "valid"
+transport := func(bytes,key) {
+    assert(should_connect,"transport ran without approval")
+    assert(bytes==plan["payload_json"] && key=="sk-fixture-only-for-tests","use the exact bytes and private credential")
+    calls = calls+1
+    if mode=="offline" { return null }
+    if mode=="unexpected-output" { return {"status":"completed","output":[{"type":"function_call"}]} }
+    input := parse_json(parse_json(bytes)["input"])
+    ref := input["current"][0]["ref"]
+    if mode=="bad-ref" { ref = "unapproved-ref" }
+    item := {"type":"output_text","text":to_json({"claims":[{"text":"One fixture measurement.","refs":[ref]}],"insufficient":false})}
+    if mode=="refusal" { item = {"type":"refusal","refusal":"Fixture refused the request."} }
+    count := 25
+    if mode=="over-budget" { count = 513 }
+    return {"status":"completed","output":[{"type":"reasoning"},{"type":"message","status":"completed","role":"assistant","content":[item]}],
+        "usage":{"input_tokens":112,"output_tokens":count}}
+}
+
+if len(args())==2 && args()[1]=="claim-once" {
+    should_connect = true
+    result := run_external_ai(db,request,transport)
+    if has_key(result,"error") {
+        assert(calls==0,"an unclaimed dispatch made no transport call")
+        print(to_json(result))
+    } else {
+        assert(calls==1,"the successful claim sent one request")
+        print(to_json({"status":"sent"}))
+    }
+    exit(0)
+}
+
+assert(run_external_ai(db,request,transport)["error"]=="external-ai-pending-approval-required","require a stored authorization")
+approve := concat(["ai-external-approve",digest],selection)
+assert(external_ai_command(db,approve)["status"]=="approval-recorded","record the first approval")
+changed := concat(["ai-external-run",digest,credential],slice(selection,0,6))
+assert(run_external_ai(db,changed,transport)["error"]=="external-ai-approval-mismatch","reject a different selection")
+should_connect = true
+answer := run_external_ai(db,request,transport)
+assert(answer["answer"]["claims"][0]["text"]=="One fixture measurement." && answer["diagnostics"]["output_tokens"]==25,"return only validated claims")
+assert(len(answer["local_evidence_refs"])==1 && calls==1,"expose only the cited local mapping")
+assert(run_external_ai(db,request,transport)["error"]=="external-ai-pending-approval-required" && calls==1,"consume each approval once")
+
+for fault in ["offline","bad-ref","refusal","over-budget","unexpected-output"] {
+    assert(external_ai_command(db,approve)["status"]=="approval-recorded","allow a new explicit approval for the same bytes")
+    mode = fault
+    failed_call := run_external_ai(db,request,transport)
+    expected := "invalid-external-ai-provider-response"
+    if fault=="offline" { expected = "external-ai-provider-failed" }
+    assert(failed_call["error"]==expected,"reject unavailable and invalid responses")
+    assert(run_external_ai(db,request,transport)["error"]=="external-ai-pending-approval-required","a failed response also consumes the approval")
+}
+assert(calls==6,"send one request per approval")
+audit := db_query(db,"SELECT count(*) AS count FROM audit WHERE subject=? AND action='external-ai-dispatched'",[digest])
+assert(audit[0]["count"]==calls,"record each attempted dispatch before sending")
+print(to_json({"wire_config":external_ai_curl_config(plan["payload_json"],"sk-fixture-only-for-tests"),"payload":plan["payload_json"]}))

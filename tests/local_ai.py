@@ -1,4 +1,5 @@
 """Exercise preview, approval, evidence validation and loopback-only inference."""
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import http.server
 import json
@@ -57,6 +58,57 @@ def check_external_review(env, state):
     assert "Authorized fixture" not in inner and "wifi-east" not in inner
     assert all(row["sample_count"] >= 3 for row in json.loads(json.loads(inner)["input"])["current"])
     print("External AI preview and approval stayed offline and preserved aggregate-only redaction")
+
+
+def check_external_execution(env, root):
+    credential = root / "fixture-external-credential"
+    credential.write_text("sk-fixture-only-for-tests\n")
+    credential.chmod(0o600)
+    disabled = dict(env, OVERWATCH_EXTERNAL_AI="0")
+    assert json.loads(run(disabled, APP, "ai-external-run", "0" * 64, credential, ok=False))["error"] == "external-ai-execution-disabled"
+    enabled = dict(env, OVERWATCH_EXTERNAL_AI="1")
+    selection = ["synthetic-only", "gpt-4.1-mini", "summarize", "synthetic", "1780000000", "1780000700", "4"]
+    preview = json.loads(run(env, APP, "ai-external-preview", *selection))
+    invoke = (APP, "ai-external-run", preview["approval_sha256"], credential, *selection)
+    credential.chmod(0o644)
+    run(enabled, *invoke, ok=False)
+    credential.chmod(0o600)
+    result = json.loads(run(enabled, *invoke, ok=False))
+    assert result["error"] == "external-ai-pending-approval-required"
+    wire = json.loads(run(enabled, "kujo", "run", "tests/external_ai_execution.kujo", "--", credential))
+    run(env, APP, "ai-external-approve", preview["approval_sha256"], *selection)
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        attempts = [executor.submit(run, enabled, "kujo", "run", "tests/external_ai_execution.kujo",
+                                    "--", credential, "claim-once") for _ in range(2)]
+        results = [json.loads(attempt.result()) for attempt in attempts]
+    assert results.count({"status": "sent"}) == 1, results
+    assert results.count({"error": "external-ai-pending-approval-required"}) == 1, results
+
+    received = []
+
+    class WireFixture(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_POST(self):
+            received.append((self.path, self.headers["Authorization"],
+                             self.rfile.read(int(self.headers["Content-Length"])).decode()))
+            self.send_response(200)
+            self.end_headers()
+
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), WireFixture) as provider:
+        thread = threading.Thread(target=provider.serve_forever, daemon=True)
+        thread.start()
+        try:
+            address = f"http://127.0.0.1:{provider.server_port}/v1/responses"
+            subprocess.run(["/usr/bin/curl", "--disable", "--silent", "--fail", "--noproxy", "*",
+                            "--config", "-", address], input=wire["wire_config"], text=True,
+                           check=True, capture_output=True, timeout=5)
+            assert received == [("/v1/responses", "Bearer sk-fixture-only-for-tests", wire["payload"])]
+        finally:
+            provider.shutdown()
+            thread.join(timeout=4)
+    print("Approved external execution and exact curl wire formatting passed with fixtures and loopback")
 
 
 def main():
@@ -221,6 +273,7 @@ def main():
                 provider.shutdown()
                 thread.join(timeout=4)
         check_external_review(env, root / "state")
+        check_external_execution(env, root)
     print("Overwatch opt-in local AI checks passed")
 
 
