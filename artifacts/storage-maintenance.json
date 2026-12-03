@@ -37,6 +37,33 @@
     ],
     "modified_daily_value_sum_rejected": true
   },
+  "retention_writer_recovery": {
+    "test_commit": "bf8d2eb950179d73d2a58d3f1652f804429ea7f2",
+    "verified_date": "2026-12-03",
+    "platform": "Intel macOS 26.6.2 with Kujo 1.10.0 on APFS",
+    "termination_signal": "SIGKILL",
+    "sqlite_synchronous": "FULL",
+    "before_commit": {
+      "wal_frames": 37,
+      "commit_markers": 0,
+      "verified_raw_digests_after_reopen": 160,
+      "archived_observations_per_tier_after_reopen": 0
+    },
+    "after_commit_before_receipt": {
+      "wal_frames": 38,
+      "commit_markers": 1,
+      "verified_raw_digests_after_reopen": 1,
+      "archived_observations_per_tier_after_reopen": 159
+    },
+    "checks": {
+      "separate_reader_sees_only_committed_state": "passed",
+      "wal_bytes_preserved_at_abrupt_exit": "passed",
+      "sqlite_integrity_and_foreign_keys": "passed",
+      "retry_preserves_exact_rollup_values": "passed",
+      "maintenance_backup_and_supervisor_recovery_regressions": "passed",
+      "spec_validation": "passed"
+    }
+  },
   "retention_preview": {
     "application_commit": "5cbdc0e74f71082ec2336c630c38da85330f03ee",
     "verified_at": "2026-12-03T20:23:10+00:00",

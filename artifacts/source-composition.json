@@ -1,9 +1,9 @@
 {
-  "source_commit": "6bcf8f02468174cacb8f6a2d9082b1381f76caa3",
+  "source_commit": "bf8d2eb950179d73d2a58d3f1652f804429ea7f2",
   "units": "physical lines, including blank lines and comments",
   "file_counts": {
     "production": 137,
-    "verification": 91
+    "verification": 92
   },
   "production": {
     "C": 2090,
@@ -22,6 +22,6 @@
     "Kujo": 1665,
     "Objective-C": 161,
     "POSIX shell": 110,
-    "Python": 9827
+    "Python": 9977
   }
 }
