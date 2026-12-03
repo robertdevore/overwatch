@@ -7,6 +7,29 @@ const bluetoothStatus = new Map([
   ["stale", "Collection overdue"],
 ]);
 
+function bluetoothDetectionHistory(history, truncated) {
+  const section = element("section");
+  section.id = "bluetooth-detection-history";
+  section.append(element("h4", "Detection history"));
+  const { detected, not_detected: notDetected, latest, changes } = history;
+  const retained = truncated ? " · recent retained readings" : "";
+  const limit = changes.length > 20 ? " · showing 20 latest changes" : "";
+  section.append(element("p", `${detected} detected · ${notDetected} without a match${retained}${limit}`));
+  section.append(button(`Inspect latest scan at ${time(latest.ts)}`, () => viewEvidence(latest.digest, true, "local")));
+  if (changes.length) {
+    const list = element("ul");
+    for (const change of changes.slice(0, 20)) {
+      const outcome = change.detected ? "Advertisement detected" : "No matching advertisement";
+      const item = element("li", `${time(change.previous_ts)} to ${time(change.ts)} · ${outcome}`);
+      item.append(button(`Inspect previous scan at ${time(change.previous_ts)}`, () => viewEvidence(change.previous_digest, true, "local")),
+        button(`Inspect changed scan at ${time(change.ts)}`, () => viewEvidence(change.digest, true, "local")));
+      list.append(item);
+    }
+    section.append(list);
+  }
+  return section;
+}
+
 function createBluetoothPanel() {
   const panel = byId("bluetooth-tools");
   const select = byId("bluetooth-equipment");
@@ -30,6 +53,9 @@ function createBluetoothPanel() {
     const last = equipment.last_detected == null ? "No retained detection" : `Last detected ${time(equipment.last_detected)}`;
     const note = equipment.revoked_at ? ` · registration revoked ${time(equipment.revoked_at)}` : "";
     detail.replaceChildren(head, element("p", `${equipment.category} · ${last}${note}`));
+    if (history.detection_history?.latest) {
+      detail.append(bluetoothDetectionHistory(history.detection_history, history.truncated));
+    }
 
     const signals = history.observations.filter(row => row.metric === "ble_rssi");
     const assist = button("Compare recent signal", () => {

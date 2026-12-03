@@ -330,6 +330,28 @@ dashboard: try {
     console.log("Chromium surfaced a shared authorized Wi-Fi name and opened the peer signal evidence");
     break dashboard;
   }
+  if (dashboardMode === "bluetooth-detection-history") {
+    await evaluate(`(() => {
+      const source = document.getElementById("source");
+      source.value = "local";
+      source.dispatchEvent(new Event("change"));
+      document.querySelector("#bluetooth-tools summary").click();
+    })()`);
+    await until(() => evaluate('Array.from(document.getElementById("bluetooth-equipment").options).some(option => option.value === "speaker")'));
+    await evaluate('const equipment = document.getElementById("bluetooth-equipment"); equipment.value = "speaker"; equipment.dispatchEvent(new Event("change"))');
+    await until(() => evaluate('document.querySelector("#bluetooth-detection-history p")?.textContent === "1 detected · 3 without a match"'));
+    const changes = await evaluate('Array.from(document.querySelectorAll("#bluetooth-detection-history li"), row => row.firstChild.textContent)');
+    assert.match(changes[0], /No matching advertisement$/);
+    assert.match(changes[1], /Advertisement detected$/);
+    assert.equal(changes.length, 2);
+    await evaluate('document.querySelector("#bluetooth-detection-history li button:last-child").click()');
+    await until(() => evaluate('document.getElementById("evidence").open && document.getElementById("evidence-body").textContent.includes("ble_seen")'));
+    const reading = await evaluate('JSON.parse(document.getElementById("evidence-body").textContent)');
+    assert.match(JSON.stringify(reading), /"value":0[,}]/);
+    assert.deepEqual(faults, []);
+    console.log("Chromium displayed registered Bluetooth detection changes and opened the original no-match evidence");
+    break dashboard;
+  }
   if (["empty-radio-monitor", "failed-radio-monitor", "active-radio-monitor"].includes(dashboardMode)) {
     await evaluate(`(() => {
       const source = document.getElementById("source");

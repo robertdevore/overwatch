@@ -183,6 +183,32 @@ export func equipment_list(db,until) {
     return db_query(db,sql,[until,until,until+1,until])
 }
 
+func equipment_detection_history(observations) {
+    changes := []
+    detected := 0
+    not_detected := 0
+    previous := null
+    for row in reverse(observations) {
+        if row["metric"]=="ble_seen" && row["quality"]=="good" && (row["value"]==0 || row["value"]==1) {
+            if row["value"]==1 {
+                detected = detected+1
+            } else {
+                not_detected = not_detected+1
+            }
+            if previous!=null && previous["value"]!=row["value"] {
+                changes = append(changes,{"detected":row["value"]==1,"ts":row["ts"],"digest":row["digest"],
+                    "previous_ts":previous["ts"],"previous_digest":previous["digest"]})
+            }
+            previous = row
+        }
+    }
+    latest := null
+    if previous!=null {
+        latest = {"ts":previous["ts"],"digest":previous["digest"],"detected":previous["value"]==1}
+    }
+    return {"detected":detected,"not_detected":not_detected,"changes":reverse(changes),"latest":latest}
+}
+
 export func equipment_history(db,id,since,until) {
     shown := db_query(db,"SELECT id FROM bluetooth_equipment WHERE id=? AND registered_at<=?",[id,until])
     if failed(shown) {
@@ -195,5 +221,7 @@ export func equipment_history(db,id,since,until) {
     if failed(rows) {
         return {"error":"storage-error"}
     }
-    return {"id":id,"cutoff":until,"observations":slice(rows,0,to_int(min(300,len(rows)))),"truncated":len(rows)>300}
+    observations := slice(rows,0,to_int(min(300,len(rows))))
+    return {"id":id,"cutoff":until,"observations":observations,"truncated":len(rows)>300,
+        "detection_history":equipment_detection_history(observations)}
 }

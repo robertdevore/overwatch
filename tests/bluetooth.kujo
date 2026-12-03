@@ -52,4 +52,16 @@ assert(ingest_bluetooth_poll(db,aggregate(clock+2),[],allowed)=="ready","preserv
 assert(len(equipment_history(db,"speaker",0,to_int(now())+2)["observations"])==2,"no absence observation while aggregate-only")
 assert(db_query(db,"SELECT count(*) AS total FROM observations",[])[0]["total"]==8,"store only the aggregate")
 assert(configure_module_identity_policy(db,"bluetooth","authorized")=="updated" && len(poll_allowlist(db))==1,"resume the existing equipment allowlist")
+allowed = poll_allowlist(db)
+assert(ingest_bluetooth_poll(db,aggregate(clock+3),[{"id":"speaker","ts":clock+3,"rssi":-71}],allowed)=="ready","record a detection after earlier misses")
+assert(ingest_bluetooth_poll(db,aggregate(clock+4),[],allowed)=="ready","record a later successful scan without a match")
+loaded := equipment_history(db,"speaker",0,clock+4)
+summary := loaded["detection_history"]
+assert(summary["detected"]==1 && summary["not_detected"]==3,"count recorded scan outcomes and exclude signal and inactive scans")
+assert(len(summary["changes"])==2,"skip repeated no-match observations as changes")
+assert(summary["latest"]["detected"]==false && summary["latest"]["ts"]==clock+4,"preserve the latest documented outcome")
+assert(summary["changes"][0]["digest"]==loaded["observations"][0]["digest"] && summary["changes"][0]["previous_ts"]==clock+3,"link the changed and preceding scans")
+assert(summary["changes"][1]["detected"]==true && summary["changes"][1]["previous_ts"]==clock+1,"retain the preceding observed scan across a paused poll")
+early := equipment_history(db,"speaker",0,clock+1)["detection_history"]
+assert(early["detected"]==0 && early["not_detected"]==2 && len(early["changes"])==0,"respect the playback cutoff")
 print("Overwatch Bluetooth equipment lifecycle checks passed")
