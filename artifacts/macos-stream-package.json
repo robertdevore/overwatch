@@ -849,5 +849,35 @@
       "Current archive visible WebKit streaming and native report download",
       "Developer ID signing and notarization"
     ]
+  },
+  "intel_archive_18b305e": {
+    "date": "2026-12-03",
+    "source_commit": "18b305eed6ca6a65986cc6989050519c837053d6",
+    "platform": "Intel macOS 26.6.2",
+    "signing": "local ad-hoc",
+    "archive": {
+      "local_path": ".build/releases/18b305e/Overwatch-macos-x86_64-18b305e.zip",
+      "bytes": 24368552,
+      "sha256": "c643e48acec689e8e401a2f12fea3725a3bff4befd787de1344a64b55ef44976",
+      "extracted_files_with_matching_modes_and_sha256": 123
+    },
+    "checks": {
+      "strict_signature_verification_after_extraction": "passed",
+      "isolated_install_upgrade_rollback_and_fresh_state_launch_services": "passed",
+      "installed_embedded_webkit_synthetic_replay_and_evidence": "passed",
+      "packaged_cli_authenticated_persistent_stream_and_cursor_resumption": "passed",
+      "hidden_webkit_stopped_its_temporary_private_service": "passed"
+    },
+    "cross_build_upgrade_and_rollback": {
+      "previous_commit": "b2bc1c1",
+      "previous_archive_sha256": "a86db768257cc2a9eff5b99dc9968f7275e59bc6de2a7dbecaa3066a57da9fc6",
+      "preserved_verified_observation_digests": 36,
+      "upgrade": "passed",
+      "rollback": "passed"
+    },
+    "unverified": {
+      "visible_webkit_stream_and_native_report_download": "The application reported that an unlocked desktop session and visible window are required.",
+      "developer_id_and_notarization": "The local keychain reported zero valid code-signing identities."
+    }
   }
 }

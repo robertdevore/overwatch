@@ -116,6 +116,8 @@ The Intel archive from `e3656af` passed strict signature verification, installat
 
 The Intel archive from `b2bc1c1` passed installation, upgrade and rollback, fresh-state Launch Services, strict ad-hoc code signature verification, and persistent event streaming through the packaged CLI. The hidden WebKit check stopped the private service and reported that visible-window streaming required an unlocked desktop session. Visible WebKit streaming and native report download remain open for this archive. [Current Intel package receipt](../artifacts/macos-stream-package.json)
 
+The Intel archive from `18b305e` passed strict signature verification and matched all 123 assembled files by mode and digest. It passed installation, Launch Services, embedded WebKit synthetic replay, and authenticated persistent streaming through the packaged CLI. Upgrading from `b2bc1c1` and rolling back preserved all 36 verified synthetic observation digests. The visible WebKit stream and report-download check requires an unlocked desktop session. [Current Intel archive receipt](../artifacts/macos-stream-package.json)
+
 To qualify streaming on the hosted Apple Silicon runner, choose **Run workflow** in **Apple Silicon desktop qualification** and enable **stream**. That mode builds the pinned Kujo source with the locked dependencies and requires persistent event delivery in the API and in the installed WebKit app. A successful run produces `Overwatch-macos-arm64-stream.zip`.
 
 After the native window unlocks, focus starts at the command center’s destination selector. The skip link moves focus to the observation filters. These focus targets work in the macOS WebKit and Windows WebView2 previews. [Desktop focus verification](verification.md#native-desktop-focus-checkpoint)
