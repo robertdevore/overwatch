@@ -102,11 +102,23 @@ async function viewEvidence(digest, includeEarlier = false, source) {
     params.set("digest", digest);
     const record = await api("evidence?" + params);
     if (!key || generation !== requestedView) return;
+    const dialog = byId("evidence");
     const asset = byId("evidence-asset");
-    asset.hidden = !record.linked_asset;
-    asset.textContent = record.linked_asset ? `${record.linked_asset.label} · Operational importance: ${record.linked_asset.importance}` : "";
+    const linked = record.verified && record.linked_asset;
+    asset.hidden = !linked;
+    asset.replaceChildren();
+    if (linked) {
+      const action = button("Inspect linked equipment", () => {
+        if (generation !== requestedView || !dialog.open) return;
+        dialog.close();
+        inspectAsset(linked.id, params.get("until"));
+        assetDialog.querySelector("button").focus();
+      });
+      action.setAttribute("aria-label", `Inspect linked equipment ${linked.label}`);
+      asset.append(`${linked.label} · Operational importance ${linked.importance} `, action);
+    }
     byId("evidence-body").textContent = JSON.stringify(record, null, 2);
-    byId("evidence").showModal();
+    dialog.showModal();
   } catch (error) {
     if (key && generation === requestedView) showError(error.message);
   }
@@ -307,10 +319,9 @@ function assetEvidenceLink(link) {
   return item;
 }
 
-async function inspectAsset(id) {
+async function inspectAsset(id, until = query().get("until")) {
   const request = ++assetSequence;
   const params = new URLSearchParams({ id });
-  const until = query().get("until");
   if (until) params.set("until", until);
   const content = byId("asset-content");
   content.replaceChildren();

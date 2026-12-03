@@ -42,3 +42,5 @@ Use `asset-evidence ID unlink DIGEST REASON` to correct an association. Revocati
 The asset list and equipment report use the registry summary. The authenticated detail view includes private identifiers, notes, full revisions and links. An explicit Citadel asset export shares the selected asset category and pseudonymous reference at the export cutoff. Browser editing is available in the current local registry.
 
 Use [authorized Wi-Fi access point bindings](wifi.md#authorized-access-point-history) to attribute current CoreWLAN link measurements to an access point registered here.
+
+From a verified observation that has an active authorized registry link, choose **Inspect linked equipment** to open its asset record. Historical evidence opens the asset at the same playback cutoff.

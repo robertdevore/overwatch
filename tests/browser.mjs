@@ -677,6 +677,39 @@ dashboard: try {
   await call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
   await call("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
   await until(() => evaluate('!document.getElementById("evidence").open && document.getElementById("activity-rows").contains(document.activeElement)'));
+  async function openLinkedFixtureEvidence() {
+    await evaluate('document.querySelector("#activity-asset-list button").click()');
+    await until(() => evaluate('document.getElementById("asset-content").textContent.includes("Activity view fixture")'));
+    await evaluate('Array.from(document.querySelectorAll("#asset-content li")).find(item => item.textContent.includes("Activity view fixture")).querySelector("button").click()');
+    await until(() => evaluate('!!document.querySelector("#evidence-asset button")'));
+  }
+  await openLinkedFixtureEvidence();
+  const linkedEquipment = await accessibleNode("#evidence-asset button");
+  assert.equal(linkedEquipment.role.value, "button");
+  assert.equal(linkedEquipment.name.value, "Inspect linked equipment Activity fixture workstation");
+  await evaluate('document.querySelector("#evidence-asset button").focus()');
+  await call("Input.dispatchKeyEvent", { type: "keyDown", key: " ", code: "Space", windowsVirtualKeyCode: 32 });
+  await call("Input.dispatchKeyEvent", { type: "keyUp", key: " ", code: "Space", windowsVirtualKeyCode: 32 });
+  await until(() => evaluate('!document.getElementById("evidence").open && document.getElementById("asset-inspector").open && document.getElementById("asset-title").textContent === "Activity fixture workstation"'));
+  assert.equal(await evaluate('document.activeElement === document.querySelector("#asset-inspector button")'), true);
+  await evaluate('document.getElementById("asset-inspector").close()');
+  const assetCutoff = await evaluate(`(() => {
+    const field = document.getElementById("until");
+    const cutoff = new Date(Math.floor(Date.now() / 1000) * 1000);
+    field.value = new Date(cutoff.getTime() - cutoff.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+    field.dispatchEvent(new Event("change"));
+    return String(cutoff.getTime() / 1000);
+  })()`);
+  await until(() => evaluate('document.getElementById("activity-status").textContent.includes("Live workstation playback")'));
+  await openLinkedFixtureEvidence();
+  await evaluate('document.querySelector("#evidence-asset button").click()');
+  await until(() => evaluate('document.getElementById("asset-content").textContent.includes("Activity view fixture")'));
+  const assetQuery = await evaluate(`performance.getEntriesByType("resource")
+    .map(entry => new URL(entry.name)).filter(url => url.pathname === "/api/v1/asset").at(-1).searchParams.get("until")`);
+  assert.equal(assetQuery, assetCutoff);
+  assert.equal(await evaluate('!!document.querySelector("#asset-content form")'), false);
+  await evaluate('document.getElementById("asset-inspector").close(); document.getElementById("return-live").click()');
+  await until(() => evaluate('!document.getElementById("activity-status").textContent.includes("playback")'));
   execFileSync("./overwatch", ["register", "browser-feed", "Feed delivery fixture", "computer", "lab"], { stdio: "ignore", timeout: 15000, killSignal: "SIGKILL" });
   await until(() => evaluate('document.getElementById("assets").textContent.includes("Feed delivery fixture")'));
   await evaluate('(() => { const field = document.getElementById("intelligence-wifi"); field.value = "deviation"; field.closest(".row").querySelector("label + button").click(); })()');
@@ -1102,6 +1135,7 @@ dashboard: try {
   assert.equal(reviewObservation.subject, "lab-gateway");
   assert.equal(reviewObservation.source, "synthetic");
   assert.equal(reviewObservation.quality, "good");
+  assert.equal(await evaluate('document.getElementById("evidence-asset").hidden && !document.querySelector("#evidence-asset button")'), true);
   await evaluate('document.getElementById("evidence").close()');
   assert.match(assessment, /assigns advisory severity/);
   assert.match(assessment, /leaves the cause open/);
