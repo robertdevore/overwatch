@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- DNS health shows the last successful result and its evidence when the configured probe fails to resolve an address.
 - One-off receiver captures can return validated spectrum readings without saving them.
 - Radio playback lists the frequencies that cross the selected power threshold and shows the readings from both frames.
 - Finding review connects related observations and counterevidence in a keyboard-operable graph with links to the retained evidence.

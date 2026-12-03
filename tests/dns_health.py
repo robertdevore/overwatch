@@ -175,6 +175,14 @@ def qualify(state, resolver, ipv6, launcher):
         with sqlite3.connect(database) as db:
             return db.execute("SELECT metric,value FROM observations WHERE subject=? ORDER BY seq", (series,)).fetchall()
 
+    def interface_samples():
+        with sqlite3.connect(database) as db:
+            return db.execute("SELECT count(*) FROM observations WHERE metric='interfaces_up'").fetchone()[0]
+
+    def successful_result():
+        probe = expect(base, path, 200, key)["probe"]
+        return probe["last_resolved_at"], probe["last_resolved_digest"]
+
     def check_sample(mode, state, server=resolver, name=probe["name"], rr=1):
         server.mode = mode
         before = len(server.requests)
@@ -214,10 +222,25 @@ def qualify(state, resolver, ipv6, launcher):
             put(probe)
             assert expect(base, path, 200, key)["probe"]["series"] == first
             for mode, state in (("alias", 1), ("unrelated", 3), ("missing", 2), ("empty", 3),
-                                ("refused", 4), ("silence", 0)):
+                                ("refused", 4)):
                 assert check_sample(mode, state) == first
+            resolved_at, resolved_digest = successful_result()
+            assert resolved_at and resolved_digest
+            for _ in range(3):
+                interfaces_before = interface_samples()
+                assert check_sample("silence", 0) == first
+                assert interface_samples() > interfaces_before
+                assert successful_result() == (resolved_at, resolved_digest)
+                assert supervisor.poll() is None
+            evidence = expect(base, f"/api/v1/evidence?digest={resolved_digest}&source=local", 200, key)
+            assert evidence["verified"] and evidence["record"]["subject"] == first
+            assert evidence["record"]["value"] == 1 and evidence["record"]["ts"] == resolved_at
+            assert check_sample("resolved", 1) == first
+            recovered_at, recovered_digest = successful_result()
+            assert recovered_at > resolved_at and recovered_digest != resolved_digest
             # Replacing the target gives its history a separate anonymous series.
             run(env, launcher, "dns-health", "authorize", "::1", str(ipv6.server_address[1]), "v6.example.", "AAAA")
+            assert successful_result() == (None, None)
             second = check_sample("ipv6", 1, ipv6, "v6.example.", 28)
             assert second != first
             filtered = "/api/v1/module-observations"

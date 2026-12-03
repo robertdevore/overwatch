@@ -52,7 +52,15 @@ export func configure_dns_health(db,data) {
 }
 
 export func dns_health_settings(db) {
-    sql := "SELECT d.address,d.port,d.name,d.record_type,'dns-'||d.generation AS series,m.enabled AS network_enabled,m.interval_s,r.value AS last_state,r.ts AS last_sample FROM dns_health d JOIN modules m ON m.id='network' LEFT JOIN observations r ON r.seq=(SELECT seq FROM observations WHERE source='local' AND module='network' AND sensor='local' AND subject='dns-'||d.generation AND metric='dns_resolution' ORDER BY ts DESC,seq DESC LIMIT 1) WHERE d.id=1"
+    series_rows := "SELECT seq FROM observations WHERE source='local' AND module='network' AND sensor='local' "+
+        "AND subject='dns-'||d.generation AND metric='dns_resolution'"
+    latest := " ORDER BY ts DESC,seq DESC LIMIT 1"
+    sql := "SELECT d.address,d.port,d.name,d.record_type,'dns-'||d.generation AS series,m.enabled AS network_enabled,"+
+        "m.interval_s,r.value AS last_state,r.ts AS last_sample,success.ts AS last_resolved_at,success.digest AS last_resolved_digest "+
+        "FROM dns_health d JOIN modules m ON m.id='network' "+
+        "LEFT JOIN observations r ON r.seq=("+series_rows+latest+") "+
+        "LEFT JOIN observations success ON success.seq=CASE WHEN r.value=1 THEN r.seq "+
+        "WHEN r.seq IS NOT NULL THEN ("+series_rows+" AND value=1"+latest+") END WHERE d.id=1"
     rows := db_query(db,sql,[])
     if failed(rows) {
         return rows

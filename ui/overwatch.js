@@ -658,7 +658,7 @@ const dnsHealthStates = ["No response", "Resolved", "Name does not exist", "No a
 
 function renderDNSHealth(result, target, current) {
   const probe = result.probe;
-  return renderProbeControls(result, target, current, {
+  const status = renderProbeControls(result, target, current, {
     route: "dns-health", label: "DNS", addressLabel: "Resolver IP", addressLength: 45,
     target: ({ address, port, name, record_type }) => `Resolver ${address} · Port ${port} · ${name} ${record_type}`,
     authorization: "I am authorized to probe this resolver and name",
@@ -686,6 +686,17 @@ function renderDNSHealth(result, target, current) {
         "Waiting for a recorded DNS sample.";
     },
   });
+  if (probe?.last_sample && probe.last_state !== 1) {
+    const previous = element("p", probe.last_resolved_at ?
+      `Last successful resolution · ${time(probe.last_resolved_at)}` : "No retained successful DNS result.");
+    if (probe.last_resolved_digest) {
+      previous.append(" ", button("Inspect successful DNS result", () => {
+        if (current()) viewEvidence(probe.last_resolved_digest, true, "local");
+      }));
+    }
+    target.append(previous);
+  }
+  return status;
 }
 
 function renderICMPHealth(result, target, current) {

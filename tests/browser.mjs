@@ -1006,6 +1006,17 @@ with sqlite3.connect(Path(sys.argv[1]) / "overwatch.sqlite") as database:
   await until(() => evaluate('document.querySelector("#dns-health").textContent.includes("DNS probe disabled.")'));
   await evaluate('document.querySelector("#dns-health summary").click()');
   await until(() => evaluate('!document.querySelector("#dns-health form")'));
+  const dnsOutageView = await evaluate(`(() => {
+    const target = document.createElement("div");
+    const probe = { network_enabled: 1, interval_s: 60, last_state: 0, last_sample: 1780000030,
+      last_resolved_at: 1780000000, last_resolved_digest: "a".repeat(64) };
+    renderDNSHealth({ probe }, target, () => true);
+    return { recent: target.firstElementChild.textContent, recovery: target.lastElementChild.textContent,
+      action: target.lastElementChild.querySelector("button").textContent };
+  })()`);
+  assert.match(dnsOutageView.recent, /No response/);
+  assert.match(dnsOutageView.recovery, /^Last successful resolution/);
+  assert.equal(dnsOutageView.action, "Inspect successful DNS result");
   await evaluate('document.querySelector("#icmp-health summary").click()');
   await until(() => evaluate('document.querySelector("#icmp-health").textContent.includes("ICMP probing is off.")'));
   await evaluate('(() => { const form = document.querySelector("#icmp-health form"); form.elements.address.value = "127.0.0.1"; form.elements.requests.value = "4"; form.elements.authorized.checked = true; form.requestSubmit(); })()');

@@ -51,7 +51,7 @@ A desktop host starts a private dashboard session with a fresh key and an IPv4 l
 | POST | `/api/v1/module-log` | Set `id` and `level` in the current workstation view. Use `debug`, `info`, `warn`, `error` or `null` to inherit. Module status exposes the override as `log_level`. |
 | POST | `/api/v1/network-configuration-history` | Set `id=network` and `mode` to `on` or `off` for current local interface configuration and routing change categories. |
 | GET | `/api/v1/dns-configuration` | Read the bounded default, supplemental, interface-scoped, and service-specific resolver snapshot from the current local workstation. |
-| GET | `/api/v1/dns-health` | Read the current local DNS probe settings and latest recorded state. Returns `probe: null` when disabled. |
+| GET | `/api/v1/dns-health` | Read the current local DNS probe settings, latest recorded state, and optional `last_resolved_at` and `last_resolved_digest` from the current probe's retained history. Returns `probe: null` when disabled. |
 | POST | `/api/v1/dns-health` | Authorize a current local probe with a numeric unicast `address`, integer `port`, absolute `name`, `record_type` of `A` or `AAAA`, and `authorized: true`. Send `enabled: false` alone to remove the settings and stop probes. |
 | GET | `/api/v1/icmp-health` | Read current ICMP settings and results from the latest retained batch. Returns `probe: null` and an empty `results` list when disabled. |
 | POST | `/api/v1/icmp-health` | Authorize one current local ICMP target with a literal unicast `address`, integer `requests` from 3 to 5, and `authorized: true`. Send `enabled: false` alone to remove the settings and stop probes. |
