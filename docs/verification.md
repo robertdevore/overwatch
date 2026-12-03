@@ -458,6 +458,8 @@ The pinned trial reached six hours with 361 checkpoints, zero warnings, 72 compl
 
 The host rebooted after the `5a296e5` trial's 6-hour 22-minute checkpoint and again after the first minute of its `3e74383` replacement. Both stopped with zero recorded warnings and no terminal result. A fresh 48-hour trial on `3e74383` has its working state and receipts on persistent storage. It reached its first complete checkpoint with all four series. The macOS power log reported SMC shutdown code 3 for both reboots, labeled a power-button press longer than four seconds. The underlying trigger remains unknown. [Interrupted runs and replacement](../artifacts/mixed-soak.json) [Current Intel release checks](../artifacts/workstation-phased-eval.json)
 
+The replacement on persistent storage published a managed backup. An isolated copy passed receipt verification and restored all 11 original observation digests and sequences. SQLite passed its integrity check. The active workload continued. [Persistent trial backup proof](../artifacts/mixed-soak.json)
+
 ## Observation activity checkpoint
 
 Chromium rendered the rings with data, opened measurement evidence from the keyboard and inspected a linked registry asset. It also checked source isolation, playback, module selection, the five-minute window, the mobile layout and clearing data on lock. The full integration run took 35.31 seconds. A separate Chromium DevTools probe counted 53 canvas paints with motion enabled and 1 paint with reduced motion. The animated view stopped repainting after the pulse.

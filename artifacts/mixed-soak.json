@@ -3214,5 +3214,16 @@
         "warning_codes": []
       }
     }
+  },
+  "persistent_replacement_first_managed_backup": {
+    "date_utc": "2026-12-03T08:23:55.714538+00:00",
+    "source_commit": "3e74383547f5cb8da6923d2216b38accd5f0b43d",
+    "sampled_elapsed_seconds": 1260.18,
+    "managed_snapshot_sha256": "3c2f0876408d10e14f51daab670ec98faf40262d29fa17589d151c44f625f1b9",
+    "managed_backup_verified": true,
+    "restored_observations_verified": 11,
+    "stored_digests_preserved": 11,
+    "completed_workflow_results_preserved": 0,
+    "sqlite_quick_check_passed": true
   }
 }
