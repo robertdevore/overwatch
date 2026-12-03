@@ -1459,6 +1459,8 @@ def main():
                     print(run(env, "node", "tests/browser.mjs", base, str(key_file), "radio-overload-retry", timeout=30).strip())
                     record_progress(progress, "browser-report-downloads", started_at)
                     print(run(env, "node", "tests/browser.mjs", base, str(key_file), "packwrite", timeout=30).strip())
+                    record_progress(progress, "browser-sensor-empty-state", started_at)
+                    print(run(env, "node", "tests/browser.mjs", base, str(key_file), "sensor-empty-state", timeout=30).strip())
                     record_progress(progress, "browser-full-flow", started_at)
                     print(run(env, "node", "tests/browser.mjs", base, str(key_file), timeout=60).strip())
             finally:

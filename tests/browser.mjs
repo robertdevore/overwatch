@@ -597,6 +597,25 @@ with sqlite3.connect(Path(sys.argv[1]) / "overwatch.sqlite") as database:
     console.log("Chromium kept the enrolled sensor list available during a failed history request");
     break dashboard;
   }
+  if (dashboardMode === "sensor-empty-state") {
+    await evaluate('const source = document.getElementById("source"); source.value = "sensor"; source.dispatchEvent(new Event("change"));');
+    const row = '#sensor-list [data-sensor-id="never-contacted"]';
+    await until(() => evaluate(`document.querySelector(${JSON.stringify(row)}) && document.getElementById("source-status").textContent === "Enrolled sensors"`));
+    await evaluate(`(async () => {
+      const details = document.querySelector(${JSON.stringify(row)});
+      const panel = document.getElementById("sensor-panel");
+      const toggled = new Promise(resolve => details.addEventListener("toggle", resolve, { once: true }));
+      // The disclosure event is deferred and can arrive during a presentation change.
+      panel.hidden = true;
+      details.querySelector("summary").click();
+      await toggled;
+      panel.hidden = false;
+    })()`, true);
+    await until(() => evaluate(`document.querySelector(${JSON.stringify(row + " [role=status]")}).textContent === "No retained observations for this sensor."`));
+    assert.deepEqual(faults, []);
+    console.log("Chromium loaded an opened sensor's empty state across a presentation change");
+    break dashboard;
+  }
   if (dashboardMode === "sensor-refresh") {
     await evaluate('const source = document.getElementById("source"); source.value = "sensor"; source.dispatchEvent(new Event("change"))');
     await until(() => evaluate('!!document.querySelector("#sensor-list [data-sensor-id=fixture-sensor] summary")'));

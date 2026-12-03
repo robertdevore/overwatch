@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Opening a sensor still loads its recent observations if the dashboard panel briefly hides while the disclosure event is pending.
 - Current alerts can be filtered by minimum priority and state. Alert history can be filtered by minimum priority and decision at the selected playback cutoff.
 - Finding review shows earlier digest-verified findings connected through explicitly authorized registry evidence links at the selected cutoff.
 - Baseline comparisons show median, percentiles, spread, and median trend for eligible readings, with links to retained sample evidence.

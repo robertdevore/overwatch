@@ -289,12 +289,13 @@ function sensorDetails(id) {
   status.setAttribute("role", "status");
   const readings = element("ul");
   let request = 0;
-  const visible = () => key && row.isConnected && row.open && !row.closest("[hidden]") &&
-    byId("source").value === "sensor" && !query().has("until");
+  // Disclosure events are deferred. Keep authorization tied to the selected view.
+  const inLiveSensorView = () => key && row.isConnected && row.open &&
+    byId("source").value === "sensor" && !byId("until").value;
   const load = async () => {
-    if (!visible()) return;
+    if (!inLiveSensorView()) return;
     const ticket = ++request;
-    const current = () => visible() && ticket === request;
+    const current = () => inLiveSensorView() && ticket === request;
     status.textContent = "Loading recent observations…";
     try {
       const params = new URLSearchParams({ source: "sensor", sensor: id, latest: "1" });
