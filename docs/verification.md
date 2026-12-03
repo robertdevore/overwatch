@@ -25,7 +25,7 @@ The workstation Eval runs the source launcher. Build the native adapter first on
 kujo run --isolated-imports ../eval/main.kujo -- run tests/eval.json --output-dir .build/eval --json
 ```
 
-The Eval result reports a gate verdict, executed check count and pass/fail outcome. The synthetic tests exercise valid and invalid records, scope policy, insufficient measurements, changing values, evidence integrity, related deviations, alert grouping, threshold hysteresis and replay, maintenance, severity filtering, escalation, scoped decision history, retention, controlled writes, snapshot restore and schema upgrade. They do not measure performance under hostile input or real-world detector accuracy.
+The Eval result reports a gate verdict, executed check count and pass/fail outcome. The workstation gate includes fixture checks for explicit external AI approval, one-off radio capture privacy, and bounded receiver history and shutdown. For stream qualification, use the stream-capable runtime, set `OVERWATCH_REQUIRE_LIVE_EVENTS=1` and `OVERWATCH_BROWSER`, and run both `tests/eval.json` and `tests/intelligence-eval.json` with `--artifact-checksums`. Use Eval's `verify-manifest` against each output directory. The synthetic intelligence suite exercises insufficient measurements, changing values, evidence integrity, related deviations, alert grouping, threshold behavior and replay. Real-world detector accuracy and performance under hostile input require separate evidence.
 
 ## Measured performance
 
@@ -918,3 +918,7 @@ The authenticated Chromium flow exercised the keyboard filter, exact rising and 
 ## One-off radio capture privacy
 
 The source launcher and installed Intel macOS CLI returned validated simulated receiver power on standard output with `radio-capture --no-store`. No snapshot, staging file, dashboard capture, or report record appeared for the one-off result. Successful and failed one-off attempts preserved a previously retained snapshot byte for byte. The ad hoc bundle passed package signature, install, upgrade, rollback and WebKit smoke checks. [Receiver capture verification receipt](../artifacts/rtl-sdr-receiver-capture.json)
+
+## Current Intel workstation and intelligence gates
+
+At `8878e5b`, all 16 workstation cases and five intelligence cases passed on Intel macOS with Chromium and required persistent event delivery. The workstation gate now exercises receiver capture privacy and rolling receiver history. A separate one-shot native check verified 5 GHz associated Wi-Fi, aggregate Bluetooth, local Network, and retained evidence. The Bluetooth fixture remained a native non-match and the USB probe found no supported receiver. Spec validation passed, and Eval verified eight SHA-256 manifest entries per suite from the persistent copies. [Current gate receipt](../artifacts/workstation-phased-eval.json)
