@@ -1,0 +1,38 @@
+{
+  "application_commit": "cb5bdf50c8518a5903aabf74a898e87f2cd44c33",
+  "date": "2026-12-03",
+  "platform": "Intel macOS 26.6.2 with Kujo 1.10.0",
+  "installed_cli_cache": {
+    "status": "ready",
+    "read_at": 1796330197,
+    "bands_ghz": [2.4, 5],
+    "channel_buckets": 9,
+    "corewlan_records": 33,
+    "discarded_records": 0,
+    "state_created": false
+  },
+  "persistent_preview_cache": {
+    "status": "ready",
+    "read_at": 1796330215,
+    "bands_ghz": [2.4, 5],
+    "channel_buckets": 9,
+    "corewlan_records": 33,
+    "unauthenticated_http_status": 401,
+    "historical_query_http_status": 400,
+    "broadcast_mode_query_http_status": 400,
+    "authenticated_http_status": 200,
+    "cache_control": "no-store"
+  },
+  "checks": {
+    "native_collector_regression": "passed",
+    "missing_wifi_interface_status": "passed",
+    "isolated_adapter_modes_channel_math_privacy_and_bounds": "passed",
+    "isolated_install_and_adhoc_signatures": "passed",
+    "authenticated_api_and_chromium_integration": "passed",
+    "spec_validation": "passed"
+  },
+  "remaining_field_qualification": [
+    "Operator-initiated broadcast scan on an authorized network",
+    "6 GHz cache on a compatible physical interface"
+  ]
+}
