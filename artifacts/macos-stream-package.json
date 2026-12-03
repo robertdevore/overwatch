@@ -734,5 +734,44 @@
       "Packaged hardware permissions and Bluetooth positive matching",
       "Developer ID signing and notarization"
     ]
+  },
+  "intel_archive_237497f": {
+    "date": "2026-12-03",
+    "application_commit": "237497f7b8575dadf51ed7ef8eb0fa1929a672c4",
+    "platform": "x86_64 macOS 26.6.2",
+    "archive": {
+      "file": "Overwatch-macos-x86_64-stream-237497f.zip",
+      "bytes": 24337363,
+      "sha256": "097aa475019f392ec2036eb932f5d1826c14504cec520c7919df1d2f79f174e1",
+      "signing": "local ad hoc",
+      "storage": "persistent local filesystem"
+    },
+    "matched_files_and_modes": 115,
+    "bundled_runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "verification": {
+      "strict_extracted_signature": "passed",
+      "installed_router_schedule_registration_matches_source": "passed",
+      "install_in_path_containing_spaces": "passed",
+      "visible_installed_webkit_authenticated_persistent_event_page": "passed",
+      "visible_installed_webkit_verified_evidence_matches_raw_record": "passed",
+      "launch_services_fresh_workstation": "passed",
+      "installed_webkit_report_bundle_saved_to_private_test_destination": "passed",
+      "saved_report_digest_and_36_synthetic_measurements": "passed",
+      "installed_cli_scoped_read_only_router_tls_fixture": "passed",
+      "installed_cli_scheduled_router_report_matches_manual_measurements": "passed",
+      "scheduled_router_report_bundle_verified_offline": "passed",
+      "scheduled_reporting_makes_no_router_requests": "passed"
+    },
+    "router_fixture": "tests/routers.py against the installed CLI and bundled Kujo, with fixture controller cwd set to the immutable test checkout",
+    "qualification_log_sha256": {
+      "archive-comparison.json": "1caaa7a04af3733a25e0009a83143a1b8caf48421b3bfbc9b1faae8b710ec5ca",
+      "native-report-download.log": "f3d88d45435d6c772c27a74de4a450118e140535b2d120fad5d527dcab050cf8",
+      "scheduled-router-report.log": "7601859246fc8bb828d8b07167f93c8b3a33bef26e2310ad364813b820d4094e"
+    },
+    "open": [
+      "Authorized production router and physical appliance qualification",
+      "Hands-on Save dialog and VoiceOver review",
+      "Developer ID signing and notarization"
+    ]
   }
 }
