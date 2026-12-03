@@ -1,0 +1,29 @@
+{
+  "application_commit": "0e1fb43affd4208e67b916ae8c097321c7869ee0",
+  "verified_date": "2026-12-03",
+  "platform": "Intel macOS 26.6.2 with Kujo 1.10.0",
+  "synthetic_download": {
+    "since": 1780000030,
+    "until": 1780000090,
+    "matching_frames": 3,
+    "sha256": "83d88ab4d41acccc56d42db574cc85703352a1a46c69d10f62c67a205e88548f",
+    "fixture_sha256": "c15023d002b47221e69cef3e4479c5e58fd1a3083f0cf760074734fc0d9ac122",
+    "installed_cli_export_matches_preview_endpoint": true,
+    "offline_verification_created_state": false
+  },
+  "simulated_receiver": {
+    "verified_retained_frames": 2,
+    "exact_standalone_snapshot_verified": true,
+    "radio_history_database_bytes_unchanged_by_export": true,
+    "installed_live_history_read_with_uri_sensitive_state_path": true,
+    "reordered_frames_or_out_of_window_frames_rejected_after_rehash": true
+  },
+  "checks": {
+    "core_and_authenticated_api_integration": "passed",
+    "chromium_download_source_window_and_both_digests": "passed",
+    "receiver_snapshot_and_monitor_suites": "passed",
+    "installed_intel_macos_cli_and_adhoc_signatures": "passed",
+    "tampered_fixture_rejected_after_rehash": "passed",
+    "spec_validation": "passed"
+  }
+}
