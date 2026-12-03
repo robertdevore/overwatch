@@ -27,5 +27,23 @@
     "passed": 9,
     "failed": 0,
     "verdict": "pass"
+  },
+  "refresh_isolation_and_keyboard_focus": {
+    "date": "2026-12-03",
+    "baseline_commit": "87372c346160cad2a7254024cfaadafef0f89277",
+    "application_commit": "597b1ec44356442461199c305cbde5379db88d5f",
+    "forced_findings_failure": "Baseline lost the sensor matrix when the findings read returned HTTP 503. The patched matrix rendered the overdue cell and opened digest-verified evidence.",
+    "held_matrix_response": "Baseline discarded an update that arrived while a cell had keyboard focus. The patched matrix preserved focus and applied the update after focus left the table.",
+    "concurrent_api_baseline_requests": 100,
+    "baseline_integration_elapsed_seconds": 124.845,
+    "patched_integration_elapsed_seconds": 135.148,
+    "checks": {
+      "baseline_and_patched_full_integration": "passed",
+      "focused_chromium_regressions_against_patched_installed_intel_package": "passed",
+      "installed_intel_native_webkit_synthetic_regression": "passed",
+      "persistent_preview_and_authentication": "passed",
+      "spec_validation": "passed"
+    },
+    "open_intermittent_timeout": "The prior intermittent contact-overdue timeout did not recur in either full run. The two forced cases establish separate reproducible failure paths without identifying the original timeout cause."
   }
 }

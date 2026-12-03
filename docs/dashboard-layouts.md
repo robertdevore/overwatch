@@ -53,7 +53,7 @@ The activity table shows good and limited observation counts and event counts. S
 
 ## Availability history
 
-Open **Availability history** under Measurement history. Select **Live workstation** for registered Bluetooth equipment, **Enrolled sensors** for contact evidence, or **Router telemetry** for monitored gateways. The matrix covers six hours by default. Use the dashboard time filters to change the window or play back a cutoff. Each column shows the newest retained sample in its time bucket and the number and quality of samples. Select a populated cell to inspect the original measurement. The table scrolls horizontally on smaller screens.
+Open **Availability history** under Measurement history. Select **Live workstation** for registered Bluetooth equipment, **Enrolled sensors** for contact evidence, or **Router telemetry** for monitored gateways. The matrix covers six hours by default. Use the dashboard time filters to change the window or play back a cutoff. Each column shows the newest retained sample in its time bucket and the number and quality of samples. Select a populated cell to inspect the original measurement. The table scrolls horizontally on smaller screens. If keyboard focus is in the table, the dashboard applies refreshed rows after focus leaves.
 
 Select **Live workstation** and the **Network** module to compare active-interface readings and ICMP reachability. Each cell also counts samples with no active interface or with some or all echo replies missing, so a recovery within the same time bucket leaves the earlier impairment visible. ICMP rows use opaque series labels.
 

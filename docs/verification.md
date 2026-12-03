@@ -508,6 +508,8 @@ Fixtures verified the newest evidence in each time bucket, empty intervals, inge
 
 All nine Eval checks passed. The Intel desktop installation and WebKit suite took 14.61 seconds, including the empty matrix in a fresh workstation. The extracted signed archive matched 71 files in the tested bundle. The hardware and network sources in this checkpoint used controlled fixtures. See the [availability history receipt](../artifacts/availability-matrix.json).
 
+The matrix remained available while a controlled findings request returned HTTP 503. Chromium opened an overdue sensor cell and verified its digest. A separate test held a matrix response while keyboard focus was on a cell and verified that the update appeared after focus moved. An authenticated loopback fixture also returned the overdue cell in 100 concurrent history requests across roster and module filters. [Availability history receipt](../artifacts/availability-matrix.json)
+
 ## Measurement history charts checkpoint
 
 Chromium exercised numeric and categorical chart modes, quality and time filters, heatmap hover, exact-timestamp scatter pairing and keyboard inspection of a paired observation. It checked that locking clears the chart and picker. The end-to-end suite ran in 41.31 seconds. All nine Eval checks passed.
