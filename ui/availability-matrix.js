@@ -17,9 +17,14 @@ function createAvailabilityMatrix({ api, time, inspect }) {
   let generation = 0;
   let request = "";
   let lastFetch = -Infinity;
+  let activeRequest;
+  let pendingRender;
 
   function clear() {
     generation++;
+    activeRequest?.abort();
+    activeRequest = undefined;
+    pendingRender = undefined;
     request = "";
     lastFetch = -Infinity;
     status.textContent = "";
@@ -89,6 +94,15 @@ function createAvailabilityMatrix({ api, time, inspect }) {
     scroll.hidden = table.hidden = !entries.length;
   }
 
+  function applyPendingRender() {
+    if (!pendingRender || !panel.open || table.contains(document.activeElement)) return;
+    const { data, historical, module } = pendingRender;
+    pendingRender = undefined;
+    render(data, historical, module);
+  }
+
+  table.addEventListener("focusout", () => setTimeout(applyPendingRender, 0));
+
   async function load(params, module) {
     if (!panel.open) return;
     const query = new URLSearchParams(params);
@@ -105,16 +119,24 @@ function createAvailabilityMatrix({ api, time, inspect }) {
     const historical = query.has("until");
     if (request === next && (historical || performance.now() - lastFetch < 15000 || table.contains(document.activeElement))) return;
     const current = ++generation;
+    activeRequest?.abort();
+    const controller = new AbortController();
+    activeRequest = controller;
+    pendingRender = undefined;
     request = next;
     lastFetch = performance.now();
     if (table.hidden) status.textContent = "Loading availability history…";
     try {
-      const data = await api("availability-history?" + query);
-      if (generation === current && panel.open && !table.contains(document.activeElement)) render(data, historical, module);
+      const data = await api("availability-history?" + query, undefined, controller.signal);
+      if (generation !== current || !panel.open) return;
+      pendingRender = { data, historical, module };
+      applyPendingRender();
     } catch {
       if (generation !== current) return;
       clear();
       status.textContent = "Availability history is unavailable.";
+    } finally {
+      if (activeRequest === controller) activeRequest = undefined;
     }
   }
 

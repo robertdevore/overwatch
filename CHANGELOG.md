@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Availability history stays available during a failed findings read. Matrix updates apply once keyboard focus leaves the table.
 - Opening a sensor still loads its recent observations if the dashboard panel briefly hides while the disclosure event is pending.
 - Current alerts can be filtered by minimum priority and state. Alert history can be filtered by minimum priority and decision at the selected playback cutoff.
 - Finding review shows earlier digest-verified findings connected through explicitly authorized registry evidence links at the selected cutoff.

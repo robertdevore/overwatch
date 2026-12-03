@@ -2350,6 +2350,7 @@ async function refresh() {
     const source = params.get("source");
     const historical = params.has("until");
     refreshSensors(source === "sensor" && !historical);
+    availabilityMatrix.load(params, module);
     const findingView = new URLSearchParams(params);
     findingView.set("module", module);
     const currentAlerts = alertQuery(params, module, alertFilters);
@@ -2367,7 +2368,6 @@ async function refresh() {
     if (generation !== requestGeneration) return;
     rows = readings;
     activityView.update(params, module, readings, events, assets);
-    availabilityMatrix.load(params, module);
     bluetoothHealth = modules.find(module => module.id === "bluetooth");
     bluetoothPanel.load(params, bluetoothHealth, readings);
     wifiPanel.load(rows, params, events);

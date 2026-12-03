@@ -597,6 +597,76 @@ with sqlite3.connect(Path(sys.argv[1]) / "overwatch.sqlite") as database:
     console.log("Chromium kept the enrolled sensor list available during a failed history request");
     break dashboard;
   }
+  if (dashboardMode === "availability-focus") {
+    await call("Emulation.setFocusEmulationEnabled", { enabled: true });
+    await evaluate(`(() => {
+      const source = document.getElementById("source");
+      source.value = "sensor";
+      source.dispatchEvent(new Event("change"));
+      document.getElementById("availability-matrix").open = true;
+    })()`);
+    await until(() => evaluate('document.querySelector("#availability-table [data-state=contact-overdue]") !== null'));
+    await evaluate(`(() => {
+      const original = window.fetch;
+      window.fetch = async (input, options) => {
+        const url = new URL(input, location.href);
+        if (url.pathname !== "/api/v1/availability-history") return original(input, options);
+        window.fetch = original;
+        const response = await original(input, options);
+        const update = await response.json();
+        const cell = update.rows.find(row => row.sensor === "fixture-sensor").cells.find(cell => cell.state === "contact-overdue");
+        cell.state = "contact-restored";
+        return new Promise(resolve => { window.releaseAvailability = () => resolve(Response.json(update)); });
+      };
+      const originalNow = performance.now;
+      performance.now = () => originalNow.call(performance) + 16000;
+      try {
+        window.availabilityUpdate = availabilityMatrix.load(query(), document.getElementById("module").value);
+      } finally {
+        delete performance.now;
+      }
+    })()`);
+    await until(() => evaluate('typeof window.releaseAvailability === "function"'));
+    await evaluate(`(async () => {
+      const current = document.querySelector("#availability-table [data-state=contact-overdue]");
+      current.focus();
+      window.releaseAvailability();
+      await window.availabilityUpdate;
+    })()`, true);
+    assert.equal(await evaluate('document.activeElement.dataset.state'), "contact-overdue");
+    await evaluate('document.querySelector("#availability-matrix summary").focus()');
+    await until(() => evaluate('document.querySelector("#availability-table [data-state=contact-restored]") !== null'));
+    assert.equal(await evaluate('document.activeElement === document.querySelector("#availability-matrix summary")'), true);
+    assert.deepEqual(faults, []);
+    console.log("Chromium applied refreshed availability evidence after keyboard focus left the matrix");
+    break dashboard;
+  }
+  if (dashboardMode === "availability-isolation") {
+    const matrix = "#availability-matrix";
+    await evaluate(`document.querySelector(${JSON.stringify(matrix)}).open = true`);
+    await until(() => evaluate('document.getElementById("availability-status").textContent.startsWith("Registered Bluetooth")'));
+    await evaluate(`(() => {
+      const original = window.fetch;
+      window.fetch = (input, options) => {
+        const url = new URL(input, location.href);
+        if (url.pathname === "/api/v1/findings" && url.searchParams.get("source") === "sensor") {
+          return Promise.resolve(new Response(JSON.stringify({ error: "Fixture findings unavailable" }), { status: 503 }));
+        }
+        return original(input, options);
+      };
+      const source = document.getElementById("source");
+      source.value = "sensor";
+      source.dispatchEvent(new Event("change"));
+    })()`);
+    await until(() => evaluate('document.getElementById("error").textContent === "Fixture findings unavailable"'));
+    await until(() => evaluate('document.querySelector("#availability-table [data-state=contact-overdue]") !== null'));
+    await evaluate('document.querySelector("#availability-table [data-state=contact-overdue]").click()');
+    await until(() => evaluate('document.getElementById("evidence").open && document.getElementById("evidence-integrity").textContent === "Stored digest verified."'));
+    assert.match(await evaluate('document.getElementById("evidence-summary").textContent'), /fixture-sensor/);
+    assert.deepEqual(faults, []);
+    console.log("Chromium retained availability evidence during a failed findings request");
+    break dashboard;
+  }
   if (dashboardMode === "sensor-empty-state") {
     await evaluate('const source = document.getElementById("source"); source.value = "sensor"; source.dispatchEvent(new Event("change"));');
     const row = '#sensor-list [data-sensor-id="never-contacted"]';
