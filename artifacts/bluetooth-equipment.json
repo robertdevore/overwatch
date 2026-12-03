@@ -54,5 +54,35 @@
     "unverified": [
       "Positive live matching and paired-device connection diagnostics"
     ]
+  },
+  "registered_connection_lookup": {
+    "application_commit": "300756c0958c823c9d287710623591af003bb245",
+    "date_utc": "2026-12-03",
+    "platform": "Intel macOS with Kujo 1.10.0 and Chromium",
+    "lookup": "CoreBluetooth known peripheral lookup for one explicitly registered identifier",
+    "checks": {
+      "native_cli_and_authenticated_dashboard_registered_unknown_fixture": "passed",
+      "anonymous_nonlocal_historical_and_revoked_checks": "rejected",
+      "aggregate_only_policy_stops_identifier_lookup": "passed",
+      "state_projection_and_identifier_redaction": "passed",
+      "packaged_intel_lookup_stored_no_observations": "passed",
+      "native_bluetooth_advertisement_and_non_detection_regression": "passed",
+      "local_preview_existing_key_and_36_digests": "passed"
+    },
+    "native_result": {
+      "connection": "peripheral-not-known",
+      "status": "ready"
+    },
+    "qualification_log_sha256": {
+      "eval.log": "cbbd52e16dd839a0a831e302bb0e14ad9794e3130b6dc21060b1ffc743b5d11e",
+      "browser.log": "58d547961e37c8491e244fe78d1b26642adc9bbfd484420f5f3c17ba5a6d2ef0",
+      "native.log": "25774ffb36aac7b308cf4bca362af86eea70f65643fbe09fb014aff720842d18",
+      "package.log": "dad89b2e66610dcdb232b651709778109b0bb3a70a531d6ca83799720fc2a771",
+      "preview.log": "e7d50e3d341fae508d0fe2203cc73796b628ed6186a100e5ac975ef334a7236d"
+    },
+    "unverified": [
+      "Positive live connection for a known registered peripheral",
+      "Apple Silicon package runtime"
+    ]
   }
 }
