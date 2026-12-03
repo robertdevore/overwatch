@@ -39,5 +39,26 @@
     "failed": 0,
     "verdict": "pass"
   },
-  "runledger": "2026-11-30-codex-overwatch-wi-fi-link-quality-qualification-001"
+  "runledger": "2026-11-30-codex-overwatch-wi-fi-link-quality-qualification-001",
+  "repeated_interruptions": {
+    "application_commit": "032d90583c0bbaa3d3406877077eadd8f183fbc8",
+    "date_utc": "2026-12-03",
+    "platform": "Intel macOS with Kujo 1.10.0 and Chromium",
+    "checks": {
+      "three_retained_interruptions_within_inclusive_900_second_limit": "passed",
+      "901_second_group_adapter_failure_interface_change_and_playback_cutoff": "excluded",
+      "authenticated_workstation_scope_and_original_audit_ids": "passed",
+      "chromium_refresh_on_audit_event_without_added_measurement": "passed",
+      "related_wifi_diagnostics_and_access_point_suites": "passed",
+      "local_preview_existing_key_and_36_digests": "passed"
+    },
+    "qualification_log_sha256": {
+      "suites.log": "47551c243839d8a7ef279aab483c0c315cf7f5428cd133531326648de6d6dd61",
+      "browser.log": "7619bed4054746c8c35d93ba9433f376c3e0f75122549d64d16090fc8b569d62",
+      "preview.log": "d460cc927b6f7d7b3f07a29f610f33ba8ef5ba521de6481379fc87e61e93480a"
+    },
+    "unverified": [
+      "Naturally occurring repeated interruptions on live Wi-Fi"
+    ]
+  }
 }

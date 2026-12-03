@@ -291,6 +291,8 @@ Fixtures verified score clipping and evidence coverage, abstention when either c
 
 Three native 5 GHz workstation polls scored 100/100 with all three signal and noise pairs available. That short run measured link quality under the documented heuristic. Live owned access point advice and airtime remain unqualified. The Intel installation and WebKit suite took 11.52 seconds. The extracted archive matched the signed bundle in 62 files and returned the quality fields through its bundled CLI. See the [Wi-Fi link quality receipt](../artifacts/wifi-link-quality.json).
 
+The repeated-interruption fixture included a 900-second group, excluded one spanning 901 seconds, and broke the comparison on interface changes and adapter failures. Chromium updated the association history after a new audit event with no new measurement and displayed all three retained timestamps. [Repeated interruption receipt](../artifacts/wifi-link-quality.json)
+
 ## Command center layout checkpoint
 
 Schema 17 tests verified authenticated preferences, six built-in presets, layout validation and stale-write rejection. Chromium moved a panel by keyboard, changed its width and expansion, saved compact density and reduced motion, and restored the settings on reload. Navigation revealed a hidden panel for the visit, and the mobile viewport showed no horizontal overflow. All eight Eval checks passed.
