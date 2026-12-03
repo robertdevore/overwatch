@@ -4,7 +4,12 @@ const schema = "overwatch.radio-capture/v1"
 
 export func read_radio_receivers() {
     unavailable := {"status":"adapter-unavailable","live_sampling":false}
-    result := spawn_process(["./.build/workstation","radio"],{"timeout_ms":3000,"max_output_bytes":2048,"inherit_env":false})
+    result := null
+    try {
+        result = spawn_process(["./.build/workstation","radio"],{"timeout_ms":3000,"max_output_bytes":2048,"inherit_env":false})
+    } except err {
+        return unavailable
+    }
     if failed(result) || !result.success || result.stdout_truncated {
         return unavailable
     }
