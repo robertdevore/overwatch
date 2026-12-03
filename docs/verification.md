@@ -468,6 +468,8 @@ The four-second read budget passed authenticated event delivery with cursor resu
 
 The replacement with the four-second budget reached 90 minutes, past the previous 87-minute stop. It recorded 91 warning-free checkpoints, 18 completed reports, 18 verification jobs and two backups. The workload was still running. [Ninety-minute replacement checkpoint](../artifacts/mixed-soak-dashboard-timeout.json)
 
+The same trial reached its first retention pass at 3 hours 1 minute. Both the hourly and daily rollups accounted for all 977 archived observations, including 902 workstation and 75 sensor observations. The next checkpoint recorded a completed verification job and zero warnings. [First retention pass on the replacement](../artifacts/mixed-soak.json)
+
 ## Observation activity checkpoint
 
 Chromium rendered the rings with data, opened measurement evidence from the keyboard and inspected a linked registry asset. It also checked source isolation, playback, module selection, the five-minute window, the mobile layout and clearing data on lock. The full integration run took 35.31 seconds. A separate Chromium DevTools probe counted 53 canvas paints with motion enabled and 1 paint with reduced motion. The animated view stopped repainting after the pulse.

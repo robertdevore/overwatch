@@ -3259,5 +3259,75 @@
       "completed_workflow_result_digests": 17,
       "sqlite_quick_check_passed": true
     }
+  },
+  "read_budget_replacement_first_retention": {
+    "observed_at_utc": "2026-12-03T17:02:38.519671+00:00",
+    "source_commit": "3b0a62f217a5dacde593952b7fde185295794bd6",
+    "first_archive_checkpoint": {
+      "latest_observation_age_seconds": {
+        "local/bluetooth": 7.25,
+        "local/network": 15.25,
+        "local/wifi": 3.25,
+        "sensor/network": 4.25
+      },
+      "hourly_archived_observations": 977,
+      "retained_bluetooth_startup_recoveries": 0,
+      "workflow_completions": {
+        "mixed-report": 36,
+        "mixed-verify": 36,
+        "mixed-backup": 4
+      },
+      "elapsed_seconds": 10860.2,
+      "sqlite_bytes": 11206656,
+      "work_volume_free_bytes": 596271104,
+      "warning_codes": []
+    },
+    "following_completed_verification_checkpoint": {
+      "latest_observation_age_seconds": {
+        "local/bluetooth": 5.21,
+        "local/network": 11.21,
+        "local/wifi": 2.21,
+        "sensor/network": 1.21
+      },
+      "hourly_archived_observations": 977,
+      "retained_bluetooth_startup_recoveries": 0,
+      "workflow_completions": {
+        "mixed-report": 37,
+        "mixed-verify": 37,
+        "mixed-backup": 4
+      },
+      "elapsed_seconds": 10920.15,
+      "sqlite_bytes": 11206656,
+      "work_volume_free_bytes": 590970880,
+      "warning_codes": []
+    },
+    "live_sqlite_rollup_totals": [
+      {
+        "source": "local",
+        "span": 3600,
+        "rows": 24,
+        "samples": 902
+      },
+      {
+        "source": "local",
+        "span": 86400,
+        "rows": 12,
+        "samples": 902
+      },
+      {
+        "source": "sensor",
+        "span": 3600,
+        "rows": 2,
+        "samples": 75
+      },
+      {
+        "source": "sensor",
+        "span": 86400,
+        "rows": 1,
+        "samples": 75
+      }
+    ],
+    "first_archive_progress_prefix_sha256": "d399ffade77e008835b428f4a42dac9d5f98715fcbef21f43d13dfb1bcac75a9",
+    "state": "running"
   }
 }
