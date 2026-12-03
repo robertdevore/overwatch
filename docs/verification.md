@@ -881,6 +881,8 @@ Linux x64 and ARM64 also filled a private 2 MiB filesystem to `ENOSPC`. A schedu
 
 On Intel macOS, separate managed snapshots restored a simulated receiver capture, retained radio history, or both. Capture bytes and retained frame digests matched the originals. Backing up an active monitor left it running on the source and restored its history as idle. An invalid embedded capture with a matching outer receipt left the restore destination unpublished. The packaged Intel CLI also verified and restored a managed snapshot with receiver evidence. [Receiver evidence backup receipt](../artifacts/managed-backup-recovery.json)
 
+The installed Linux x86-64 bundle passed capture-only, history-only and combined restore checks on Debian 12 in QEMU. A separate private 2 MiB filesystem test forced real `ENOSPC` with receiver evidence present. The earlier snapshot stayed verifiable, the failed restore left its destination unpublished, and a retry restored the exact capture bytes and all 36 retained observation digests. [Linux receiver evidence backup receipt](../artifacts/managed-backup-recovery.json)
+
 ## Workstation storage pressure checkpoint
 
 The Intel macOS and Linux x64 tests filled separate 16 MiB memory-backed filesystems to `ENOSPC` for 65 seconds while the normal workstation launcher was serving authenticated requests. The dashboard continued to serve module status and verify previously committed evidence. After space returned, the collector recorded a fresh native Network observation and the due verification job completed once. On both platforms the same workstation stayed running and all 38 observations passed digest verification and SQLite integrity checks. The Linux test ran in a network-disabled container.

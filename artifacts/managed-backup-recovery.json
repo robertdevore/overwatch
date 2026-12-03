@@ -54,8 +54,42 @@
       "package.log": "5b4ead7ec8f32f90f19ec12064b660269bf744a7353452fbcc336791572adc78"
     },
     "unverified": [
-      "Current Linux and Apple Silicon packaging",
+      "Current Linux ARM64 and Apple Silicon packaging",
       "Physical receiver recording during restore qualification"
-    ]
+    ],
+    "linux_x86_64": {
+      "date_utc": "2026-12-03",
+      "application_commit": "be5657171be20ea7a3eb275e8fbe56467e306f9d",
+      "test_commit": "ac0eeaeded593ae75cee19502e0325c9319ff0e6",
+      "test_tree": "50085de2b07c7ed7187898e720ed847bb72bf121",
+      "environment": "Private Debian 12 x86-64 QEMU/HVF guest",
+      "debian_version": "12.15",
+      "sqlite_version": "3.40.1",
+      "guest_image": {
+        "url": "https://cloud.debian.org/images/cloud/bookworm/latest/debian-12-genericcloud-amd64.qcow2",
+        "sha512": "2fc43c1c977c4e1d81aef0789b410e3d2b663aec32bc6b9340e102669b822311608aa93aa5fb9d98b585902134fb850a09e5aeaadfaf43be271d462b938c9397",
+        "checksum_verified": true
+      },
+      "bundled_runtime_sha256": "f89f02f7447f60793b3898a1fd043d5454b66e1415cdfdc60e0e5d96ddc62de2",
+      "archive": {
+        "file": "Overwatch-linux-x64-radio-backup-be56571.tar.gz",
+        "bytes": 11485981,
+        "sha256": "c731d8796216601c0f97150cb697f3dd54f1bc05e32c46fc6cb7b87a13d68c68"
+      },
+      "checks": {
+        "package_manifest_and_backup_helper_provenance": "passed",
+        "installed_capture_only_history_only_and_combined_restores": "passed",
+        "source_monitor_leases_remain_on_source_and_restored_history_is_idle": "passed",
+        "source_managed_backup_recovers_after_interrupted_sqlite_writer": "passed",
+        "private_ENOSPC_failure_and_retry_restore_exact_capture_and_36_observations": "passed",
+        "install_upgrade_rollback_and_authenticated_stream": "passed"
+      },
+      "qualification_log_sha256": {
+        "guest-qualification.log": "b5a2f5f041acbaf5a109121733ea8df52070a03a95b97722a79847e580744bd3",
+        "image-verify.log": "9d32592d55e35d8e9252e5ca560357a3649e6bd08b9802843118cbbee15afee1",
+        "prior-manifest.log": "e0f49bc9803d2212b2a760440b9b76f9b9e0344e81b942622ae752a4c3ada74e",
+        "installed-manifest.log": "452b7db2247b0dd343d5d4be0f614819db3aeb533e7edee9634e6fba2cb8d0c0"
+      }
+    }
   }
 }
