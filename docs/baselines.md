@@ -8,6 +8,8 @@ Open **Current baseline statistics** or **Previous baseline statistics** for the
 
 Percentiles use linear interpolation at rank `(n − 1) × percentile` after sorting, with ranks starting at zero. Median absolute deviation is the median distance from the median. Sample variance divides squared deviations from the mean by `n − 1`. The median trend groups samples at the same timestamp by their median, then takes the median slope across pairs of distinct timestamps. A trend requires at least three distinct timestamps and describes the observed span. The rolling-deviation detector continues to use its existing mean and standard deviation rule.
 
+The installed Intel CLI and authenticated API returned the same summaries for the synthetic fixture and verified the linked sample. The labeled detector fixture produced byte-identical classification and replay results before and after the change. [Verification receipt](../artifacts/baseline-statistics.json)
+
 | Action | Result |
 |---|---|
 | Approve rolling policy | Choose a 1–720-hour window, a minimum of 5–32 good samples, and either all hours, the same UTC hour of day, or the same UTC day of week. The series adapts as eligible samples enter or age out of the window. |

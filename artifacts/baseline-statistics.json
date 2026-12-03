@@ -1,0 +1,32 @@
+{
+  "application_commit": "a2de66770ba4a5367c6a61d9670fa33f17f937cb",
+  "comparison_commit": "f4f482d4b774d336228ab805abefda706f12717c",
+  "verified_date": "2026-12-03",
+  "platform": "Intel macOS 26.6.2 with Kujo 1.10.0",
+  "synthetic_outlier_fixture": {
+    "unit": "dBm",
+    "p10": -68,
+    "median": -60,
+    "p90": -22,
+    "mad": 5,
+    "sample_variance": 812.5,
+    "median_trend_db_per_hour": 5
+  },
+  "installed_synthetic_comparison": {
+    "sample_digests": 7,
+    "median_dbm": -50,
+    "median_trend_db_per_hour": 0,
+    "latest_sample_digest_verified": true
+  },
+  "checks": {
+    "baseline_policy_membership_cutoffs_and_expiry": "passed",
+    "repeated_timestamps_and_mixed_units": "passed",
+    "detector_classification_and_replay_byte_identical_to_prior_commit": "passed",
+    "scheduled_baseline_and_correlation_regressions": "passed",
+    "installed_cli_and_authenticated_api_match": "passed",
+    "full_integration_and_chromium": "passed",
+    "persistent_preview_statistics_and_evidence_control": "passed",
+    "spec_validation": "passed"
+  },
+  "remaining_qualification": "Real-world detector calibration requires authorized field measurements."
+}
