@@ -141,6 +141,8 @@ def hold_journal(database):
 
 def full_volume(root):
     state, env = seed(root)
+    run(env, APP, "radio-capture", DRIVER, *SELECTION)
+    capture = (state / "radio-capture.json").read_bytes()
     pool = state / "backups"
     pool.mkdir(mode=0o700)
     # CI runs this in a private mount namespace. Limit capacity without
@@ -175,9 +177,10 @@ def full_volume(root):
         assert snapshot_paths(env) == [recovered, original]
         assert json.loads(run(restore_env, APP, "restore", recovered)) == {"verified": 36}
         assert json.loads(run(restore_env, APP, "verify")) == {"verified": 36}
+        assert (destination / "radio-capture.json").read_bytes() == capture
     finally:
         subprocess.run(["umount", pool], check=True)
-    print("Managed backup and restore recovered after real ENOSPC on a private 2 MiB filesystem")
+    print("Managed backup and restore recovered receiver evidence after real ENOSPC on a private 2 MiB filesystem")
 
 
 if __name__ == "__main__":
