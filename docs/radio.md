@@ -42,6 +42,10 @@ Run the monitor in a terminal to retain recent spectrum frames. Use the same dev
 
 In **Local measurements → Radio**, the latest frame and waterfall update with the dashboard. Use the time range and frame slider to inspect earlier retained frames. The history uses one frequency grid and its power remains uncalibrated. A newer explicit snapshot takes precedence in the current view. Time-filtered playback uses the retained frames.
 
+During playback, incoming frames on the same frequency grid preserve the selected frame while it remains in retention. Playback stops at the frame that was newest when you pressed **Play**. Press **Play** again to include newly retained frames.
+
+The Chromium integration check covers the rollover case. It expires an older fixture frame, appends a new one and verifies that playback advances from the same timestamp to the original endpoint.
+
 The current Radio view shows the monitor state, the retained frame count and the latest retained frame time, including when no spectrum is available. Run `./overwatch radio-monitor-status` for the same information as JSON. An expired monitor lease means the previous process stopped renewing its recording lease. The monitor state describes the local recording process.
 
 The monitor saves the most recent clean stop or application error code with its completion time. A failed acquisition leaves retained frames available. Clearing frames preserves this exit diagnostic. Forced exits that prevented a final write leave the lease to expire. Driver output stays out of the diagnostic.

@@ -1305,6 +1305,41 @@ dashboard: try {
   assert.match(await evaluate('document.querySelector("#radio-bin-table caption").textContent'), /^Uncalibrated RTL-SDR receiver power/);
   assert.equal(await evaluate('document.getElementById("radio-bin-power").textContent'), "Power (relative dB)");
   assert.equal(await evaluate('document.querySelector("#radio-bin-table tbody tr:nth-child(2) td").textContent'), "-80");
+  const evolvingPlayback = await evaluate(`(() => {
+    const play = document.getElementById("radio-play");
+    const summary = document.getElementById("radio-summary");
+    const sample = ts => ({ ts, bins: [-90, -80, -85, -95] });
+    const history = (...timestamps) => ({
+      source: "local", recorded: true, start_mhz: 100, step_mhz: 0.025,
+      frames: timestamps.map(sample),
+    });
+    const nativeSetInterval = window.setInterval;
+    const states = [];
+    let tick;
+    try {
+      window.setInterval = callback => {
+        tick = callback;
+        return nativeSetInterval(callback, 60_000);
+      };
+      radioReplay.show(history(100, 110, 120), 0, Infinity);
+      document.getElementById("radio-frame").value = "3";
+      play.click();
+      tick();
+      radioReplay.show(history(110, 120, 130), 0, Infinity);
+      states.push([play.textContent, summary.textContent]);
+      tick();
+      tick();
+      states.push([play.textContent, summary.textContent]);
+    } finally {
+      if (play.textContent === "Pause") play.click();
+      window.setInterval = nativeSetInterval;
+    }
+    return states;
+  })()`);
+  assert.equal(evolvingPlayback[0][0], "Pause");
+  assert.match(evolvingPlayback[0][1], /^Frame 1 of 3 · 1970-01-01T00:01:50Z/);
+  assert.equal(evolvingPlayback[1][0], "Play");
+  assert.match(evolvingPlayback[1][1], /^Frame 2 of 3 · 1970-01-01T00:02:00Z/);
   await evaluate('(() => { const source = document.getElementById("source"); source.value = "synthetic"; source.dispatchEvent(new Event("change")); })()');
   await until(() => evaluate('document.getElementById("radio-title").textContent === "Synthetic spectrum replay" && !document.getElementById("waterfall").hidden'));
   assert.equal(await evaluate('document.getElementById("radio-monitor-status").hidden'), true);

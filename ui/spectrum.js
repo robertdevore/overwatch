@@ -326,11 +326,12 @@ const radioReplay = (() => {
       pause();
       return;
     }
-    const last = frames.length;
-    if (slider.valueAsNumber === last) slider.value = 1;
+    const lastTimestamp = frames.at(-1).ts;
+    if (slider.valueAsNumber === frames.length) slider.value = 1;
     play.textContent = "Pause";
     timer = setInterval(() => {
-      if (slider.valueAsNumber >= last || panel.hidden || document.hidden) {
+      const next = frames[slider.valueAsNumber];
+      if (!next || next.ts > lastTimestamp || panel.hidden || document.hidden) {
         pause();
         return;
       }
@@ -444,8 +445,9 @@ const radioReplay = (() => {
       const changed = data !== scenario;
       const sameGrid = data?.source === scenario.source && data.start_mhz === scenario.start_mhz &&
         data.step_mhz === scenario.step_mhz && data.frames[0].bins.length === scenario.frames[0].bins.length;
+      const sameRecording = sameGrid && data.recorded && scenario.recorded && scenario.source === "local";
       const selected = frames[slider.valueAsNumber - 1]?.ts;
-      const followLatest = slider.valueAsNumber === frames.length;
+      const followLatest = !timer && slider.valueAsNumber === frames.length;
       if (changed) {
         const sourceChanged = data?.source !== scenario.source;
         data = scenario;
@@ -473,12 +475,12 @@ const radioReplay = (() => {
         }
       }
       if (changed || frameStart !== start || frameEnd !== end || !frames.length) {
-        pause();
         frames = scenario.frames.slice(start, end + 1);
+        const retainedIndex = sameRecording && !followLatest ? frames.findIndex(frame => frame.ts === selected) : -1;
+        if (!changed || retainedIndex < 0 || frames.length < 2) pause();
         frameStart = start;
         frameEnd = end;
         slider.max = frames.length;
-        const retainedIndex = sameGrid && receiverMode() && !followLatest ? frames.findIndex(frame => frame.ts === selected) : -1;
         slider.value = retainedIndex < 0 ? frames.length : retainedIndex + 1;
         play.disabled = frames.length < 2;
       }
