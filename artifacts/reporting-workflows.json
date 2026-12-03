@@ -38,5 +38,30 @@
       "Browser downloaded a completed report manifest and evidence bundle",
       "Saved manifest report digest matched its evidence bundle"
     ]
+  },
+  "printable_html_reports": {
+    "application_commit": "e70561c297ec77c379857a41c248a3c968ec0d7f",
+    "verified_at": "2026-12-03T20:29:03+00:00",
+    "platform": "Intel macOS 26.6.2, Kujo 1.10.0, headless Chromium 158.0.8127.38",
+    "checks": {
+      "manual_and_saved_html_digest_matches_evidence_bundle": "passed",
+      "escaped_report_labels_and_standalone_content_policy": "passed",
+      "synthetic_pdf_has_complete_drawable_pages_and_verified_footer": "passed",
+      "page_renders_reviewed_for_readability_and_clipping": "passed",
+      "chromium_integration_and_overwatch_spec": "passed"
+    },
+    "synthetic_pdf": {
+      "pages": 7,
+      "format": "US Letter",
+      "bytes": 223414,
+      "sha256": "0d5c46d486db945adbf0b16d132bc12b1a2550338a472c53b7cee5fa09e44539",
+      "report_sha256": "48123ef9fc67a8eed11e8ea9b99e8e645bb45cd6211f2f8698b01a6e20c9bbfd"
+    },
+    "log_sha256": {
+      "integration.log": "7220b04b12d4a1ec90c7655ce0a644ecf6a0581f759414e7c9c9952a01929e96",
+      "pdf-qualification-text.log": "80d7481b48492922e26579e1d356272db477fa2c4795cd3015146890c5ba5edc",
+      "pdf-digest.log": "97682d971172d7ac3561613ab1acf9cc5c34833d757bbb056723dc392696e4a9",
+      "spec.log": "58be44934eb39a298f315945a93981bfefe90f7130855efb16bcd03d2b6619fb"
+    }
   }
 }

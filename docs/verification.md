@@ -938,3 +938,7 @@ The CLI and authenticated dashboard showed inherited and stricter module limits,
 ## Read-only retention preview
 
 The preview counted a committed WAL observation and a stricter module row limit, matched the next pass's raw observation and primary finding expiry, and preserved the database and WAL bytes. Missing and older-schema state stayed untouched. The installed Intel Mac CLI returned the same preview shape and preserved the database hash. The maintenance suite and Spec passed. [Storage verification receipt](../artifacts/storage-maintenance.json)
+
+## Printable HTML report export
+
+Chromium downloaded manual and saved HTML reports and matched each footer digest to its evidence bundle. The synthetic Daily Environmental Briefing printed to seven US Letter pages with content inside the print margins. The extracted PDF footer matched the source HTML digest, and all seven page renders were reviewed. [Report verification receipt](../artifacts/reporting-workflows.json)
