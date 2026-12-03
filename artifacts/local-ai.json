@@ -65,5 +65,27 @@
       "default-compatibility.log": "4427a1572ba980f660753d78c02b582119aaf80d9cbaa2f93be45a86a8c49cfd",
       "live.json": "bd1346a2c09263bf0296847faccacb84d4a08b037c50a13c07bd2d9ac64dbd19"
     }
+  },
+  "external_request_review": {
+    "application_commit": "7cf929ce88ed511b2a818c9cab0bf81d432a337d",
+    "date_utc": "2026-12-03",
+    "platform": "Intel macOS with Kujo 1.10.0",
+    "destination": "https://api.openai.com/v1/responses",
+    "checks": {
+      "exact_deterministic_preview_and_recorded_approval": "passed",
+      "synthetic_only_and_local_aggregate_policy_enforcement": "passed",
+      "raw_name_time_identifier_and_reference_redaction": "passed",
+      "changed_payload_rejected_and_approval_audit_idempotent": "passed",
+      "offline_runtime_permissions_and_existing_local_ai_regression": "passed",
+      "spec_validation": "passed"
+    },
+    "execution_enabled": false,
+    "qualification_log_sha256": {
+      "local-ai.log": "0784b7d2d6591476e7973758d8ecb319dad4c3258fe8cd28dc4bd3c54ff01d9a",
+      "spec.log": "58be44934eb39a298f315945a93981bfefe90f7130855efb16bcd03d2b6619fb"
+    },
+    "unverified": [
+      "External provider execution and Windows runtime qualification"
+    ]
   }
 }
