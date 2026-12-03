@@ -29,7 +29,7 @@
     "application_commit": "8bd2bf3d0878e6d10253ee248514bd74e3cf8031",
     "platform": "Intel macOS 26.6.2",
     "chromium": "158.0.8127.38 headless",
-    "cache_scope": "Full detail by finding ID, within the original source and cutoff filters",
+    "response_scope": "Full detail by finding ID, within the original source and cutoff filters",
     "verified": [
       "Recorded value, unit and quality agree with the observation",
       "Default and summary collection shapes remain stable",
