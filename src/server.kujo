@@ -7,7 +7,7 @@ from src.network_configuration import read_network_configuration, read_network_r
 from src.module_interfaces import configure_module_interface, discover_module_interfaces
 from src.adapter_poll import configure_adapter_poll
 from src.module_observations import module_observation_types, configure_module_observations
-from src.module_retention import module_retention, configure_module_retention
+from src.module_retention import module_retention, effective_module_retention, configure_module_retention
 from src.availability_history import availability_history
 from src.operational_log import operational_events, configure_module_log_level
 from src.platform_capabilities import read_platform_capabilities
@@ -895,6 +895,13 @@ server := server.route("GET", "/api/v1/module-retention", func(req) {
     }
     if source_for(req)!="local" || has_key(req["query"],"until") {
         return respond(400,{"error":"Retention settings require the current workstation view"})
+    }
+    view := param(req,"effective","0")
+    if view=="1" {
+        return deliver(effective_module_retention(db))
+    }
+    if view!="0" {
+        return respond(400,{"error":"effective must be 0 or 1"})
     }
     return deliver(module_retention(db))
 })

@@ -1434,18 +1434,35 @@ const retentionPanel = byId("retention-settings");
 const retentionForm = byId("retention-form");
 const retentionModule = byId("retention-module");
 const retentionStatus = byId("retention-status");
+const retentionEffective = byId("retention-effective");
 const retentionFields = ["raw_days", "raw_rows", "hourly_days", "daily_days"];
 let retentionPolicies = [];
+let retentionWorkstation;
 let retentionRequest = 0;
 
 function clearRetentionSettings() {
   retentionRequest++;
   retentionPolicies = [];
+  retentionWorkstation = undefined;
   retentionStatus.textContent = "";
+  retentionEffective.textContent = "";
   retentionForm.hidden = true;
   retentionForm.reset();
   retentionModule.replaceChildren();
   retentionPanel.open = false;
+}
+
+function showEffectiveRetention() {
+  const limits = retentionPolicies.find(row => row.id === retentionModule.value)?.effective;
+  if (!limits || !retentionWorkstation) {
+    retentionEffective.textContent = "Effective workstation limits are unavailable.";
+    return;
+  }
+  const count = value => value.toLocaleString();
+  const days = value => `${value} ${value === 1 ? "day" : "days"}`;
+  const archive = value => value === 0 ? "off" : days(value);
+  const moduleCap = limits.module_raw_rows === null ? "" : ` · Up to ${count(limits.module_raw_rows)} rows for this module`;
+  retentionEffective.textContent = `Raw history · ${days(limits.raw_days)} from ingestion${moduleCap} · Workstation window of ${count(retentionWorkstation.raw_sequence_span)} sequences · Hourly archive ${archive(limits.hourly_days)} · Daily archive ${archive(limits.daily_days)}`;
 }
 
 function fillRetentionFields() {
@@ -1456,6 +1473,7 @@ function fillRetentionFields() {
     input.value = policy[field] ?? "";
     input.readOnly = !dashboardWritable;
   }
+  showEffectiveRetention();
   retentionForm.hidden = false;
 }
 
@@ -1463,12 +1481,14 @@ retentionPanel.addEventListener("toggle", async () => {
   if (!retentionPanel.open || retentionPanel.hidden || !key) return;
   const request = ++retentionRequest;
   retentionStatus.textContent = "Loading retention settings…";
+  retentionEffective.textContent = "";
   retentionForm.hidden = true;
   try {
-    const policies = await api("module-retention");
+    const { workstation, modules: policies } = await api("module-retention?effective=1");
     if (request !== retentionRequest || !retentionPanel.open) return;
     const previous = retentionModule.value;
     retentionPolicies = policies;
+    retentionWorkstation = workstation;
     retentionModule.replaceChildren(...policies.map(row => new Option(names[row.id] || row.id, row.id)));
     if (policies.some(row => row.id === previous)) retentionModule.value = previous;
     fillRetentionFields();
@@ -1493,14 +1513,24 @@ retentionForm.addEventListener("submit", async event => {
     policy[field] = value === "" ? null : Number(value);
   }
   const submit = event.submitter;
+  let saved = false;
   try {
     if (submit) submit.disabled = true;
     await api("module-retention", policy);
     if (request !== retentionRequest) return;
+    saved = true;
     retentionPolicies = retentionPolicies.map(row => row.id === policy.id ? policy : row);
+    showEffectiveRetention();
+    const refresh = await api("module-retention?effective=1");
+    if (request !== retentionRequest) return;
+    retentionPolicies = refresh.modules;
+    retentionWorkstation = refresh.workstation;
+    showEffectiveRetention();
     if (retentionModule.value === policy.id) retentionStatus.textContent = "Retention saved.";
   } catch (error) {
-    if (request === retentionRequest && retentionModule.value === policy.id) retentionStatus.textContent = error.message;
+    if (request === retentionRequest && retentionModule.value === policy.id) {
+      retentionStatus.textContent = saved ? "Retention saved. Reopen this panel to refresh the effective limits." : error.message;
+    }
   } finally {
     if (submit) submit.disabled = false;
   }

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The dashboard and CLI show effective per-module retention limits, including inherited workstation ceilings and disabled archives.
 - DNS health shows the last successful result and its evidence when the configured probe fails to resolve an address.
 - One-off receiver captures can return validated spectrum readings without saving them.
 - Radio playback lists the frequencies that cross the selected power threshold and shows the readings from both frames.

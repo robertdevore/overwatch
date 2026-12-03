@@ -64,7 +64,7 @@ A desktop host starts a private dashboard session with a fresh key and an IPv4 l
 | POST | `/api/v1/module-poll-limits` | Set `id`, `timeout_ms` and `output_bytes` for a native module in the current workstation view. Use `null` to inherit. Module status exposes overrides and supported bounds. |
 | GET | `/api/v1/module-observations` | List installed metric IDs and the active allowlist for each module in the current workstation view. |
 | POST | `/api/v1/module-observations` | Set `id` and `metrics`. Use a list of installed metric IDs, `[]` to store none, or `null` to follow the installed catalog. |
-| GET | `/api/v1/module-retention` | List module storage overrides in the current workstation view. |
+| GET | `/api/v1/module-retention` | List module storage overrides in the current workstation view. Add `effective=1` for the workstation ceilings and each module's effective limits. The response gives `workstation: null` when the retention environment settings are invalid. |
 | POST | `/api/v1/module-retention` | Set `id`, `raw_days`, `raw_rows`, `hourly_days`, and `daily_days` together. Send `null` to inherit the workstation limit. |
 | GET | `/api/v1/availability-history` | Use `source`, optional `module`, `since`, `until`, `sensor`, and `subject` for the [availability matrix](dashboard-layouts.md#availability-history). |
 | GET | `/api/v1/findings` | `source`, `module`, `sensor`, `subject`, `severity`, `confidence`, `after` ID, `since`, `until`, and `latest=1`. Disposition is projected at the cutoff. Use `summary=1` for counts in place of the evidence string. Use `id` to select a single match within the same filters. A detail selected by ID includes the recorded measurement value, unit and quality. The response is always an array. |

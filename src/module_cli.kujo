@@ -4,7 +4,7 @@ from src.operational_log import configure_module_log_level
 from src.module_interfaces import configure_module_interface, discover_module_interfaces
 from src.adapter_poll import configure_adapter_poll
 from src.module_observations import module_observation_types, configure_module_observations
-from src.module_retention import module_retention, configure_module_retention
+from src.module_retention import module_retention, effective_module_retention, configure_module_retention
 
 func nullable_decimal(token) {
     if token=="inherit" {
@@ -67,6 +67,8 @@ export func run_module_cli(db,argv) {
         mutation(configure_adapter_poll(db,argv[1],nullable_decimal(argv[2]),nullable_decimal(argv[3])),"updated")
     } else if command=="module-retention" && len(argv)==1 {
         output(module_retention(db))
+    } else if command=="module-retention" && len(argv)==2 && argv[1]=="--effective" {
+        output(effective_module_retention(db))
     } else if command=="module-retention" && len(argv)==6 {
         policy := {"id":argv[1]}
         fields := ["raw_days","raw_rows","hourly_days","daily_days"]

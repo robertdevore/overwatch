@@ -60,7 +60,7 @@ if command == "help" {
     print("module-identity-policy wifi|bluetooth authorized|aggregate-only")
     print("module-interfaces ID | module-interface ID auto|INTERFACE")
     print("module-poll-limits ID TIMEOUT_MS OUTPUT_BYTES (use inherit for built-in limits)")
-    print("module-retention [ID RAW_DAYS RAW_ROWS HOURLY_DAYS DAILY_DAYS] (use inherit to leave a setting at its default)")
+    print("module-retention [--effective | ID RAW_DAYS RAW_ROWS HOURLY_DAYS DAILY_DAYS] (use inherit to leave a setting at its default)")
     print("asset ID [UNTIL] | asset-revise ID PATCH.json | asset-evidence ID link|unlink DIGEST REASON")
     print("finding ID open|acknowledged|resolved|dismissed|false-positive | evidence DIGEST | verify | retain DAYS | backup PATH | restore PATH")
     print("finding-note ID TEXT | finding-link ID DIGEST | finding-reviews ID | finding-replay ID")

@@ -46,6 +46,7 @@ The collector takes an SQLite claim for each scheduled sample, calls the fixed a
 | `timeline SOURCE [SINCE UNTIL]` | Display retained intelligence and configuration events. Use Unix seconds for range boundaries. |
 | `evidence DIGEST`, `verify` | Inspect one record or validate the normalized payloads and indexed values |
 | `retain DAYS` | Apply the specified 1–365 day retention policy immediately |
+| `module-retention --effective` | Show workstation retention ceilings and effective per-module limits |
 | `backup PATH`, `restore PATH` | Write a fresh snapshot or restore into a fresh private state directory |
 | `exchange SOURCE`, `exchange-verify PATH` | Create a redacted summary envelope or inspect its integrity and schema |
 

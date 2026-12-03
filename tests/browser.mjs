@@ -950,8 +950,10 @@ with sqlite3.connect(Path(sys.argv[1]) / "overwatch.sqlite") as database:
   await until(() => evaluate('document.querySelectorAll("#observation-policy-options input:checked").length === 8 && document.getElementById("observation-policy-status").textContent === "Observation settings saved."'));
   await evaluate('document.querySelector("#retention-settings summary").click()');
   await until(() => evaluate('!document.getElementById("retention-form").hidden'));
+  assert.match(await evaluate('document.getElementById("retention-effective").textContent'), /Raw history.*Workstation window.*sequences/);
   await evaluate('(() => { const picker = document.getElementById("retention-module"); picker.value = "wifi"; picker.dispatchEvent(new Event("change")); const form = document.getElementById("retention-form"); form.elements.raw_days.value = "4"; form.elements.hourly_days.value = "0"; form.requestSubmit(); })()');
   await until(() => evaluate('document.getElementById("retention-status").textContent === "Retention saved."'));
+  assert.match(await evaluate('document.getElementById("retention-effective").textContent'), /Hourly archive off/);
   await evaluate('document.querySelector("#retention-settings summary").click(); document.querySelector("#retention-settings summary").click()');
   await until(() => evaluate('!document.getElementById("retention-form").hidden && document.getElementById("retention-form").elements.raw_days.value === "4"'));
   assert.equal(await evaluate('document.getElementById("retention-form").elements.hourly_days.value'), "0");
@@ -1619,6 +1621,7 @@ with sqlite3.connect(Path(sys.argv[1]) / "overwatch.sqlite") as database:
   assert.equal(await evaluate('!document.getElementById("radio-crossings-only").checked && !document.getElementById("radio-crossing-window").textContent'), true);
   assert.equal(await evaluate('document.getElementById("workspace").hidden'), true);
   assert.equal(await evaluate('document.getElementById("retention-module").options.length'), 0);
+  assert.equal(await evaluate('document.getElementById("retention-effective").textContent'), "");
   assert.equal(await evaluate('document.getElementById("evidence-body").textContent'), "");
   assert.equal(await evaluate('document.getElementById("evidence-summary").children.length'), 0);
   assert.equal(await evaluate('document.getElementById("evidence-integrity").textContent'), "");

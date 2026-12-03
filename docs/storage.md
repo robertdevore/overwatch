@@ -30,11 +30,14 @@ Set optional raw age, raw row count, hourly archive and daily archive overrides 
 
 ```sh
 ./overwatch module-retention
+./overwatch module-retention --effective
 ./overwatch module-retention wifi 7 10000 14 90
 ./overwatch module-retention wifi inherit inherit inherit inherit
 ```
 
 In the live workstation dashboard, open **Collection modules → Retention by module**. Saving updates policy and records it in the local timeline. Apply it immediately with `overwatch retain DAYS`, or let the collector apply it at its next retention pass. A policy can govern rows from the workstation, enrolled sensors, authorized routers or synthetic replay for that module. Existing backups retain the state they captured. Widening a limit applies to future passes and can retain surviving records for longer.
+
+The panel and `module-retention --effective` show the environment-derived limits used by the running process. The workstation sequence window spans all modules. The module row cap appears when it is stricter than the workstation window. Archive tiers display as off when their effective limit is zero. A manual `retain DAYS` uses the specified raw age for that pass. Receiver snapshots and monitor frames have their own [Radio retention controls](radio.md#record-rolling-rtl-sdr-power-history).
 
 Read up to 250 buckets through **Archived measurements** in the dashboard or with `overwatch rollups SOURCE hourly|daily SINCE UNTIL`. Timestamps refer to bucket start, with an inclusive beginning and exclusive end. The archive displays current retained summaries within the measurement range. Reports show whole-day archive statistics separately from raw totals and comparisons. A bucket can contain only the expired portion of a period while other readings in the same period are still retained. Finding counts preserve aggregate context. Individual findings and their review history expire with their primary observation.
 

@@ -126,8 +126,9 @@
           <summary>Retention by module</summary>
           <div class="note">
             <p data-dashboard-write>Blank fields inherit workstation limits. Zero days disables an archive tier. Changes apply at the next retention pass.</p>
+            <p id="retention-effective"></p>
             <form id="retention-form" class="inline" hidden>
-              <label>Module <select id="retention-module"></select></label>
+              <label>Module <select id="retention-module" aria-describedby="retention-effective"></select></label>
               <label>Raw days <input name="raw_days" type="number" min="1" max="365" placeholder="Inherit"></label>
               <label>Raw rows <input name="raw_rows" type="number" min="1" max="100000" placeholder="Inherit"></label>
               <label>Hourly archive days <input name="hourly_days" type="number" min="0" max="180" placeholder="Inherit"></label>

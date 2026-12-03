@@ -264,6 +264,17 @@ def main():
         assert next(row for row in json.loads(run(legacy_alert_env, APP, "module-retention")) if row["id"] == "wifi") == {
             "id": "wifi", "raw_days": 3, "raw_rows": 25, "hourly_days": 0, "daily_days": 90,
         }
+        tighter_env = dict(legacy_alert_env, OVERWATCH_RETENTION_DAYS="2", OVERWATCH_RAW_MAX_ROWS="2000",
+                           OVERWATCH_HOURLY_DAYS="12", OVERWATCH_DAILY_DAYS="21")
+        effective = json.loads(run(tighter_env, APP, "module-retention", "--effective"))
+        assert effective["workstation"] == {"raw_days": 2, "raw_sequence_span": 2000, "hourly_days": 12, "daily_days": 21}
+        effective_modules = {row["id"]: row["effective"] for row in effective["modules"]}
+        assert effective_modules["wifi"] == {"raw_days": 2, "module_raw_rows": 25, "hourly_days": 0, "daily_days": 21}
+        assert effective_modules["radio"] == {"raw_days": 2, "module_raw_rows": None, "hourly_days": 12, "daily_days": 21}
+        unavailable = json.loads(run(dict(tighter_env, OVERWATCH_HOURLY_DAYS="invalid"),
+                                     APP, "module-retention", "--effective"))
+        assert unavailable == {"schema": "overwatch.effective-retention/v1", "workstation": None,
+                               "modules": json.loads(run(legacy_alert_env, APP, "module-retention"))}
         run(legacy_alert_env, APP, "module-retention", "wifi", "1e1", "inherit", "inherit", "inherit", ok=False)
         run(legacy_alert_env, APP, "module-retention", "wifi", "inherit", "inherit", "inherit", "inherit")
         assert all(row["raw_days"] is None for row in json.loads(run(legacy_alert_env, APP, "module-retention")))
@@ -873,8 +884,10 @@ def main():
                 expect(base, intelligence_path, 200, key, b'{"id":"radio","mode":"full"}')
                 policy_path = "/api/v1/module-retention"
                 expect(base, policy_path, 401)
+                expect(base, policy_path + "?effective=1", 401)
                 expect(base, policy_path + "?until=1", 400, key)
                 expect(base, policy_path + "?source=sensor", 400, key)
+                expect(base, policy_path + "?effective=invalid", 400, key)
                 policy = {"id": "radio", "raw_days": 3, "raw_rows": 500, "hourly_days": 0, "daily_days": None}
                 expect(base, policy_path, 401, data=json.dumps(policy).encode())
                 expect(base, policy_path + "?until=1", 400, key, json.dumps(policy).encode())
@@ -883,6 +896,13 @@ def main():
                 expect(base, policy_path, 404, key, json.dumps(dict(policy, id="unknown")).encode())
                 expect(base, policy_path, 200, key, json.dumps(policy).encode())
                 assert policy in expect(base, policy_path, 200, key)
+                resolved = expect(base, policy_path + "?effective=1", 200, key)
+                assert resolved["schema"] == "overwatch.effective-retention/v1"
+                radio_policy = next(row for row in resolved["modules"] if row["id"] == "radio")
+                assert radio_policy["effective"] == {
+                    "raw_days": min(3, resolved["workstation"]["raw_days"]),
+                    "module_raw_rows": 500, "hourly_days": 0, "daily_days": resolved["workstation"]["daily_days"],
+                }
                 timeline = expect(base, "/api/v1/timeline?source=local&module=radio", 200, key)
                 assert any(event["detail"] == "module-retention" and event["module"] == "radio" for event in timeline)
                 expect(base, policy_path, 200, key, json.dumps(dict.fromkeys(policy, None) | {"id": "radio"}).encode())

@@ -1,9 +1,41 @@
 from src.store import failed
+from src.workstation_settings import read_numeric_setting
 
 export const module_retention_bounds = {"raw_days":[1,365],"raw_rows":[1,100000],"hourly_days":[0,180],"daily_days":[0,1095]}
 
 export func module_retention(db) {
     return db_query(db,"SELECT m.id,p.raw_days,p.raw_rows,p.hourly_days,p.daily_days FROM modules m LEFT JOIN module_retention p ON p.id=m.id ORDER BY m.id",[])
+}
+
+func tighter_limit(override, ceiling) {
+    if override==null { return ceiling }
+    return to_int(min(override,ceiling))
+}
+
+export func effective_module_retention(db) {
+    rows := module_retention(db)
+    if failed(rows) { return rows }
+    days := read_numeric_setting("OVERWATCH_RETENTION_DAYS")
+    sequence_span := read_numeric_setting("OVERWATCH_RAW_MAX_ROWS")
+    hourly := read_numeric_setting("OVERWATCH_HOURLY_DAYS")
+    daily := read_numeric_setting("OVERWATCH_DAILY_DAYS")
+    result := {"schema":"overwatch.effective-retention/v1","workstation":null,"modules":rows}
+    if days==null || sequence_span==null || hourly==null || daily==null {
+        return result
+    }
+    result["workstation"] = {"raw_days":days,"raw_sequence_span":sequence_span,"hourly_days":hourly,"daily_days":daily}
+    modules := []
+    for row in rows {
+        rows_limit := null
+        if row["raw_rows"]!=null && row["raw_rows"]<sequence_span {
+            rows_limit = row["raw_rows"]
+        }
+        row["effective"] = {"raw_days":tighter_limit(row["raw_days"],days),"module_raw_rows":rows_limit,
+            "hourly_days":tighter_limit(row["hourly_days"],hourly),"daily_days":tighter_limit(row["daily_days"],daily)}
+        modules = append(modules,row)
+    }
+    result["modules"] = modules
+    return result
 }
 
 export func configure_module_retention(db,request) {
