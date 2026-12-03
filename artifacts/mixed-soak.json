@@ -3347,5 +3347,38 @@
     },
     "restore_wall_seconds": 11.909,
     "sqlite_quick_check_passed": true
+  },
+  "owner_accepted_early_soak_stop": {
+    "source_commit": "3b0a62f217a5dacde593952b7fde185295794bd6",
+    "configured_seconds": 172800,
+    "ended_at_utc": "2026-12-03T17:14:10.768300+00:00",
+    "disposition": "stopped early at owner request: full-duration soak waived for this run",
+    "terminal_returncode": 1,
+    "completed_checkpoints": 195,
+    "last_checkpoint": {
+      "latest_observation_age_seconds": {
+        "local/bluetooth": 2.38,
+        "local/network": 11.38,
+        "local/wifi": 11.38,
+        "sensor/network": 11.38
+      },
+      "hourly_archived_observations": 977,
+      "retained_bluetooth_startup_recoveries": 0,
+      "workflow_completions": {
+        "mixed-report": 39,
+        "mixed-verify": 39,
+        "mixed-backup": 4
+      },
+      "elapsed_seconds": 11640.33,
+      "sqlite_bytes": 11206656,
+      "work_volume_free_bytes": 583262208,
+      "warning_codes": []
+    },
+    "terminal_48_hour_restore_completed": false,
+    "receipt_sha256": {
+      "progress.jsonl": "a3684f27c7ec1a0cca43b5f56898a6dbf5b663572c7a536d3588de7802925870",
+      "result.log": "f2e6b7895ad46eb1b6b05f59e03dc6ca948c7371ba4c041a641ff54f095f6f34",
+      "status.json": "a235f540bfafb07cc1caf47c8db564afbeda9c5ca943a7b998f1e4f1c9d34c16"
+    }
   }
 }
