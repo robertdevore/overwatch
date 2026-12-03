@@ -984,3 +984,7 @@ The archive built and passed manifest verification in an isolated Debian 12.15 x
 ## Keyboard inspection of waterfall cells
 
 The **Waterfall frequency** slider exposes the selected bin and power to the accessibility tree. Adjusting frequency pauses playback. Adjusting the **Frame** slider after selecting a bin keeps the frequency and reports the power at the new time. Simulated retained receiver history keeps the selected time through incoming frames and clears the reading when that frame expires. The installed Intel bundle passed strict signature, install, rollback and embedded WebKit replay checks. The full visible WebKit stream and manual screen-reader check require an unlocked desktop session. [Radio accessibility receipt](../artifacts/radio-bin-accessibility.json)
+
+## Retained noise-floor comparison
+
+The receiver fixture tested sustained increases and decreases, an isolated spike, a sampling gap and historical cutoffs. Each accepted comparison returned eight reference frames and three recent frames with matching timestamps, power estimates and digests. Chromium displayed the comparison and its evidence. A fresh checkout with no native adapter returned the authenticated `adapter-unavailable` result without starting collection. [Noise-floor and receiver discovery receipt](../artifacts/radio-noise-floor-comparison.json)

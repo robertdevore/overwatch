@@ -1,0 +1,21 @@
+{
+  "date": "2026-12-03",
+  "report_commit": "a6f5366b49abc3909b5d37478d69636883e710d1",
+  "receiver_discovery_commit": "9a3cb5712c072605b19d8c1ffc16e59828b227a0",
+  "platform": "Intel macOS, Kujo 1.10.0",
+  "checks": {
+    "higher_lower_and_single_spike": "passed",
+    "reference_range_and_three_decibel_guard": "passed",
+    "sampling_gap_and_exclusive_cutoff": "passed",
+    "all_eleven_frame_timestamps_power_estimates_and_digests": "passed",
+    "chromium_report_preview_with_reference_and_recent_witnesses": "passed",
+    "authenticated_missing_native_adapter_response": "passed",
+    "installed_intel_cli_report_and_embedded_webkit_replay": "passed",
+    "strict_ad_hoc_bundle_signatures": "passed",
+    "local_preview_authenticated_synthetic_report": "passed",
+    "release_spec": "passed",
+    "full_intel_integration_with_chromium": "passed"
+  },
+  "scope": "Synthetic replay and a simulated RTL-SDR driver. Physical receiver calibration and field thresholds remain open.",
+  "integration_log_sha256": "5048ea6c832aedfb744ecdcb604f61ca34210da49bce6e2ef67990e9d65f3770"
+}
