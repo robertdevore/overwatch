@@ -280,7 +280,7 @@ $settings = @{
     OVERWATCH_WORKSTATION_REQUEST = $null
     KUJO_MODULE_PATH = $project
     KUJO_HTTP_SERVER_MAX_IN_FLIGHT = if ($env:OVERWATCH_DASHBOARD_MAX_IN_FLIGHT) { $env:OVERWATCH_DASHBOARD_MAX_IN_FLIGHT } else { '12' }
-    KUJO_HTTP_SERVER_READ_TIMEOUT_MS = '2500'
+    KUJO_HTTP_SERVER_READ_TIMEOUT_MS = '4000'
 }
 if ($desktopSession) { $settings['OVERWATCH_STOP_FILE'] = $null }
 if ($command -eq 'sensor-agent' -and !$env:KUJO_ALLOW_PRIVATE_NETWORK_DESTINATIONS) {

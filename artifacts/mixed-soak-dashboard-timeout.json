@@ -162,5 +162,57 @@
       "errors.log": "632d1ad2e16e80665fcbd6130b93139385bd2bbde2c0c5b4b53fdf1aa309c44a",
       "checkpoints.jsonl": "7d9e95255543477475f28aad478bef48fb4c3d6d1a8681463c1b5bdaef23422b"
     }
+  },
+  "persistent_workstation_timeout_3e74383": {
+    "source_commit": "3e74383547f5cb8da6923d2216b38accd5f0b43d",
+    "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "target_seconds": 172800,
+    "finished_at_utc": "2026-12-03T09:30:06.649315+00:00",
+    "last_checkpoint": {
+      "latest_observation_age_seconds": {
+        "local/bluetooth": 15.4,
+        "local/network": 12.4,
+        "local/wifi": 12.4,
+        "sensor/network": 8.4
+      },
+      "hourly_archived_observations": 0,
+      "retained_bluetooth_startup_recoveries": 0,
+      "workflow_completions": {
+        "mixed-report": 18,
+        "mixed-verify": 18,
+        "mixed-backup": 2
+      },
+      "elapsed_seconds": 5220.22,
+      "sqlite_bytes": 5099520,
+      "work_volume_free_bytes": 831320064,
+      "warning_codes": []
+    },
+    "terminal": {
+      "returncode": 1,
+      "failure": {
+        "schema": "overwatch.soak-dashboard-failure/v1",
+        "route": "/api/v1/modules",
+        "error_type": "UnexpectedHTTPStatus",
+        "elapsed_seconds": 5235.0,
+        "request_ms": 2725.939,
+        "tick_lag_ms": 0.113,
+        "http_status": 408,
+        "http_content_length": 0
+      },
+      "final_restore_completed": false
+    },
+    "evidence_sha256": {
+      "progress.jsonl": "c57189bfeaf24bd976d0d406941386ea66dd9997a18458c6ec75e59046fbe3f3",
+      "result.log": "3111b041db39b513cc600401261bdd3e6ef376052b7c8ca4715f655873e35f61",
+      "status.json": "26b7b54f2d13eb4d0486e590a3ca6e116b3c2f48d54fe0db6fb3f74d381823d3"
+    },
+    "runtime_attribution": {
+      "runtime_source_commit": "d10dcac0a6d54dbef78c562fd548fe9d13ed639d",
+      "empty_408_path": "vendor/tiny_http-0.12.0/src/client.rs request-head timeout",
+      "cause_of_delay": "undetermined",
+      "power_log_sleep_seconds_after_exit": 10
+    },
+    "next_dashboard_read_budget_ms": 4000,
+    "soak_failure_criteria_changed": false
   }
 }

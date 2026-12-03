@@ -462,6 +462,8 @@ The replacement on persistent storage published a managed backup. An isolated co
 
 The replacement passed its first hour with zero recorded warnings and fresh observations in all four series. At the 61-minute checkpoint, 13 reports, 13 verification jobs and two backups had completed. The second backup's isolated restore verified 3,064 observation digests and matched 17 completed workflow result digests. Free space briefly fell to 182 MiB at the 49-minute checkpoint and recovered to 798 MiB at 61 minutes. [First-hour endurance and restore proof](../artifacts/mixed-soak.json)
 
+The persistent trial stopped after 87 minutes when the dashboard returned an empty HTTP 408 for `GET /api/v1/modules`. The workstation had 793 MiB free at the last checkpoint, and its power log recorded sleep ten seconds after the workload exited. The pinned HTTP implementation emits an empty 408 when request-head reading times out. The reason this local request reached that deadline remains unknown. The dashboard request-read budget is now four seconds, within the soak client's five-second read timeout. The soak still stops on a failed dashboard request. [Terminal dashboard timeout](../artifacts/mixed-soak-dashboard-timeout.json)
+
 ## Observation activity checkpoint
 
 Chromium rendered the rings with data, opened measurement evidence from the keyboard and inspected a linked registry asset. It also checked source isolation, playback, module selection, the five-minute window, the mobile layout and clearing data on lock. The full integration run took 35.31 seconds. A separate Chromium DevTools probe counted 53 canvas paints with motion enabled and 1 paint with reduced motion. The animated view stopped repainting after the pulse.

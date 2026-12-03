@@ -172,7 +172,7 @@ run_dashboard() {
     spool="$OVERWATCH_STATE/request-spool"
     [ ! -L "$spool" ] || { echo "Request spool must not be a symlink" >&2; exit 1; }
     mkdir -p -m 700 "$spool"
-    KUJO_HTTP_SERVER_MAX_IN_FLIGHT="${OVERWATCH_DASHBOARD_MAX_IN_FLIGHT:-12}" KUJO_HTTP_SERVER_READ_TIMEOUT_MS=2500 \
+    KUJO_HTTP_SERVER_MAX_IN_FLIGHT="${OVERWATCH_DASHBOARD_MAX_IN_FLIGHT:-12}" KUJO_HTTP_SERVER_READ_TIMEOUT_MS=4000 \
         exec kujo run --scheduler-no-timeout --untrusted --allow-clock --allow-env-read --allow-database --allow-fs-read --allow-fs-write --allow-fs-delete --allow-process-exec --allow-net-server src/server.kujo -- "$@"
 }
 
