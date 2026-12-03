@@ -584,7 +584,7 @@
       "Developer ID signing and notarization"
     ]
   },
-  "current_intel_archive": {
+  "intel_archive_171da81": {
     "date": "2026-12-03",
     "application_commit": "171da811f1716776fdb4ea8bfc661d440477810e",
     "platform": "x86_64 macOS 26.6.2",
@@ -616,6 +616,42 @@
       "event-feed.log": "277219dd3c320bedecb11b35baea7a3a593e8497f19e9fca4c176335f5ccfac5"
     },
     "open": [
+      "Physical USB SDR calibration",
+      "Packaged hardware permissions and Bluetooth positive matching",
+      "Developer ID signing and notarization"
+    ]
+  },
+  "current_intel_archive": {
+    "date": "2026-12-03",
+    "application_commit": "c842421d9d21868f4995f0c5a1fa8dfc2d1b3b1e",
+    "platform": "x86_64 macOS 26.6.2",
+    "archive": {
+      "file": "Overwatch-macos-x86_64-stream-c842421.zip",
+      "bytes": 24332330,
+      "sha256": "47ae7ddf8a4854b351d251c4316058eed9ece39a24a48aa2543ef741e5ecc009",
+      "signing": "local ad hoc",
+      "storage": "persistent local filesystem"
+    },
+    "matched_files_and_modes": 115,
+    "desktop_host_sha256": "80589b0142669633d586594a7495bc8a0899d9d43d2f5ac7c848d6f7ad4f7db8",
+    "bundled_runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "bundled_adapter_sha256": "b0720aa7d3d1a2268effe340cc8c19482e08bd5c500f0be45ffbbda87985f479",
+    "evidence_ui_sha256": "f86b4b9ee6013ff8123fdea5e0d82680b53410afc4329a84114579d834a49d60",
+    "verification": {
+      "strict_extracted_signature": "passed",
+      "desktop_install_upgrade_rollback_and_replay": "passed",
+      "visible_installed_webkit_authenticated_persistent_event_page": "passed",
+      "visible_installed_webkit_verified_evidence_matches_raw_record": "passed",
+      "launch_services_fresh_workstation": "passed",
+      "bundled_chromium_demo": "passed"
+    },
+    "verification_command": "python3 tests/desktop.py EXTRACTED_APP --install --stream --launch-services",
+    "qualification_log_sha256": {
+      "desktop-stream.log": "f3d88d45435d6c772c27a74de4a450118e140535b2d120fad5d527dcab050cf8",
+      "demo.log": "7702bb620088a2aefa351ef05035cde4d930571d316c93dc12fd98890b6e6d36"
+    },
+    "open": [
+      "Manual VoiceOver review",
       "Physical USB SDR calibration",
       "Packaged hardware permissions and Bluetooth positive matching",
       "Developer ID signing and notarization"
