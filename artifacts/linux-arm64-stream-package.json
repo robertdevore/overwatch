@@ -386,5 +386,50 @@
       "Physical ARM64 hardware and desktop permissions",
       "Separate physical sensor hosts"
     ]
+  },
+  "debian_guest_arm64_gtk_e68bbe4": {
+    "date_utc": "2026-12-03",
+    "application_commit": "e68bbe46325bc94d83c4785c695378be3c49a3c7",
+    "platform": "Debian GNU/Linux 12 ARM64",
+    "environment": "Private Debian ARM64 full-system QEMU TCG guest with a RAM-backed overlay and unprivileged WebKitGTK under Xvfb",
+    "guest_image": {
+      "url": "https://cloud.debian.org/images/cloud/bookworm/latest/debian-12-genericcloud-arm64.qcow2",
+      "sha512": "6cc556b7227ef0b5f4025aef39789030d252ea919ff33e9187d6e3bb085f051a3c8fcef929bf80b8f8f8fdfe885d7c998d95326ab033e08d33e3213107c7be47",
+      "checksum_verified": true
+    },
+    "archive": {
+      "file": "Overwatch-linux-arm64-stream-e68bbe4.tar.gz",
+      "bytes": 10805894,
+      "sha256": "d54037ce722375bb3e9496dba59a9fcdafec58023bba4f9025f8ed9c51fd561f"
+    },
+    "bundled_runtime_sha256": "4b0b10d094415248c1529e18be9396ab1b943e21f0c42f35b924dbef140091d3",
+    "webkitgtk_packages": {
+      "gir1.2-gtk-3.0:arm64": "3.24.38-2~deb12u3",
+      "gir1.2-webkit2-4.1:arm64": "2.50.6-1~deb12u2",
+      "xvfb": "2:21.1.7-3+deb12u13"
+    },
+    "upgrade_base": "d5b76e4b1690f5624f5f5a2efc7ad38c8a0e9643",
+    "report_download_wall_time_seconds": 57.67,
+    "checks": {
+      "archive_and_extracted_manifest": "passed",
+      "installed_gtk_launcher_matches_source": "passed",
+      "installed_upgrade_and_rollback_with_space_in_path": "passed",
+      "installed_headless_authenticated_event_after_rollback": "passed",
+      "installed_webkitgtk_report_bundle_saved_after_delayed_destination_selection": "passed",
+      "saved_report_digest_and_36_synthetic_measurements": "passed",
+      "desktop_stopped_private_service": "passed",
+      "rollback_verified_observations": 36
+    },
+    "qualification_log_sha256": {
+      "guest-qualification.log": "2d13d6ee728ed917e45568f842d32deeb034913049fff5b3ec3694b9e86cde6c",
+      "headless.log": "f59b0a1d5e350600afeb3f4ec9ed88351e982234ebd1fb93c5d5a42e7f8d8a9a",
+      "native-report-download.log": "cb854cd362acc8cf1067fb6ab97eed7510e7f768bfbb04c37057f495ad04dc53",
+      "native-report-wall.txt": "ccf4bf474536aa5d27acf1b6fbfcdd1b8e68dc8a9e332423867c2538c31f5641",
+      "rollback-verify.json": "eb8daee5796dd87637b92ba5b49a1b99180be9c233d784c170f4417d2bc9161c"
+    },
+    "unverified_for_this_archive": [
+      "Hands-on GTK Save dialog and physical ARM64 desktop hardware and permissions",
+      "Separate physical sensor hosts"
+    ]
   }
 }
