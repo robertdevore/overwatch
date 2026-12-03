@@ -43,15 +43,16 @@ remove_managed() {
         [ -e "$child" ] || [ -L "$child" ] || continue
         case "${child##*/}" in
             database.sqlite|receipt.json) ;;
-            database.sqlite-journal)
-                # SQLite may leave a rollback journal if snapshot creation is interrupted.
+            database.sqlite-journal|radio-capture.json|radio-history.sqlite|radio-history.sqlite-journal|radio-history.sqlite-wal|radio-history.sqlite-shm)
+                # Interrupted writes may leave private working copies and journals.
                 case "${directory##*/}" in .pending-*) ;; *) return 1 ;; esac
                 ;;
             *) return 1 ;;
         esac
         [ -f "$child" ] && [ ! -L "$child" ] && [ -O "$child" ] || return 1
     done
-    for child in "$directory/database.sqlite" "$directory/receipt.json" "$directory/database.sqlite-journal"; do
+    for name in database.sqlite receipt.json database.sqlite-journal radio-capture.json radio-history.sqlite radio-history.sqlite-journal radio-history.sqlite-wal radio-history.sqlite-shm; do
+        child="$directory/$name"
         if [ -f "$child" ]; then
             unlink "$child" || return 1
         fi
@@ -110,6 +111,7 @@ case "$operation" in
         ./overwatch backup-limited "$stage/database.sqlite" "$bytes" >/dev/null
         probe=$(sqlite3 -readonly "$stage/database.sqlite" 'PRAGMA quick_check;')
         [ "$probe" = ok ] || exit 1
+        ./scripts/backup-radio embed "$OVERWATCH_STATE" "$stage" "$bytes"
         ./overwatch backup-receipt "$stage/database.sqlite" "$run_id" > "$stage/receipt.json"
         mv "$stage" "$final"
         trap - EXIT HUP INT TERM

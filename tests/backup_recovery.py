@@ -14,6 +14,9 @@ import time
 
 from check import APP, ROOT, run
 from maintenance import make_due, snapshot_paths
+from radio_monitor import recording, retained_frames
+from radio_receiver import DRIVER, SELECTION
+from recovery import wait_until
 
 WORKER = ROOT / "scripts/managed-backup"
 
@@ -79,6 +82,54 @@ def interrupted(root):
     print("Managed backup recovered after an interrupted writer left a SQLite rollback journal")
 
 
+def receiver_evidence(root):
+    state, env = seed(root)
+    run(env, APP, "radio-capture", DRIVER, *SELECTION)
+    capture = (state / "radio-capture.json").read_bytes()
+    capture_snapshot = take_snapshot(env, state)
+    capture_restore = root / "snapshot only"
+    run(dict(env, OVERWATCH_STATE=str(capture_restore)), APP, "restore", capture_snapshot)
+    assert (capture_restore / "radio-capture.json").read_bytes() == capture
+    assert not (capture_restore / "radio-history.sqlite").exists()
+    with recording(env):
+        first, = wait_until(lambda: retained_frames(state))
+        snapshot = take_snapshot(env, state)
+        assert json.loads(run(env, APP, "radio-monitor-status"))["status"] == "recording"
+    assert {path.name for path in snapshot.iterdir()} == {"database.sqlite", "receipt.json"}
+
+    restored = root / "restored evidence"
+    restore_env = dict(env, OVERWATCH_STATE=str(restored))
+    assert json.loads(run(restore_env, APP, "restore", snapshot)) == {"verified": 36}
+    assert (restored / "radio-capture.json").read_bytes() == capture
+    assert retained_frames(restored) == [first]
+    assert json.loads(run(restore_env, APP, "radio-monitor-status"))["status"] == "idle"
+    with sqlite3.connect(restored / "overwatch.sqlite") as db:
+        assert not db.execute("SELECT 1 FROM sqlite_schema WHERE name='overwatch_backup_radio'").fetchone()
+    with sqlite3.connect(state / "radio-history.sqlite") as live, sqlite3.connect(restored / "radio-history.sqlite") as copy:
+        query = "SELECT sha256,capture_json FROM radio_frames WHERE captured_at=?"
+        assert live.execute(query, (first,)).fetchone() == copy.execute(query, (first,)).fetchone()
+    assert all((restored / name).stat().st_mode & 0o777 == 0o600
+               for name in ("overwatch.sqlite", "radio-capture.json", "radio-history.sqlite"))
+    run(env, APP, "radio-capture-clear")
+    history_snapshot = take_snapshot(env, state)
+    history_restore = root / "history only"
+    run(dict(env, OVERWATCH_STATE=str(history_restore)), APP, "restore", history_snapshot)
+    assert not (history_restore / "radio-capture.json").exists()
+    assert retained_frames(history_restore) == [first]
+
+    corrupt = root / "corrupted backup"
+    corrupt.mkdir()
+    database = corrupt / "database.sqlite"
+    database.write_bytes((snapshot / database.name).read_bytes())
+    with sqlite3.connect(database) as db:
+        db.execute("UPDATE overwatch_backup_radio SET content=? WHERE name='radio-capture.json'", (b"{}",))
+    (corrupt / "receipt.json").write_text(run(env, APP, "backup-receipt", database, "9999"))
+    rejected = root / "rejected restore"
+    run(dict(env, OVERWATCH_STATE=str(rejected)), APP, "restore", corrupt, ok=False)
+    assert not rejected.exists() and not list(root.glob(".overwatch-restore.*"))
+    print("Managed backup restored exact receiver evidence while leaving the live lease behind")
+
+
 def hold_journal(database):
     with sqlite3.connect(database) as db:
         db.execute("PRAGMA journal_mode=DELETE")
@@ -139,4 +190,11 @@ if __name__ == "__main__":
         hold_journal(args.hold_journal)
     else:
         with tempfile.TemporaryDirectory(prefix="overwatch-backup-recovery-") as directory:
-            (full_volume if args.full_volume else interrupted)(Path(directory))
+            if args.full_volume:
+                full_volume(Path(directory))
+            else:
+                root = Path(directory)
+                for case in (interrupted, receiver_evidence):
+                    fixture = root / case.__name__
+                    fixture.mkdir()
+                    case(fixture)

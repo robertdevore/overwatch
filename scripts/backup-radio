@@ -1,0 +1,92 @@
+#!/bin/sh
+set -eu
+umask 077
+project=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)
+
+snapshot_sqlite() {
+    sqlite3 -batch -bail -init /dev/null "$@"
+}
+
+regular_if_present() {
+    [ ! -L "$1" ] && { [ ! -e "$1" ] || { [ -f "$1" ] && [ -O "$1" ]; }; }
+}
+
+bounded_file() {
+    size=$(wc -c <"$1")
+    [ "$size" -gt 0 ] && [ "$size" -le "$2" ]
+}
+
+verify_radio() {
+    if [ -f "$stage/radio-history.sqlite" ]; then
+        [ "$(snapshot_sqlite -readonly "$stage/radio-history.sqlite" 'PRAGMA quick_check;')" = ok ] || return 1
+    fi
+    if [ -f "$stage/radio-history.sqlite" ] || [ -f "$stage/radio-capture.json" ]; then
+        (
+            cd "$project"
+            export OVERWATCH_STATE="$stage" KUJO_MODULE_PATH="$project"
+            kujo run --untrusted --allow-env-read --allow-clock --allow-fs-read --allow-database src/workstation_backup_radio.kujo
+        )
+    fi
+}
+
+case "$1" in
+    embed)
+        source=$2
+        stage=$3
+        limit=$4
+        capture="$source/radio-capture.json"
+        history="$source/radio-history.sqlite"
+        regular_if_present "$capture"
+        regular_if_present "$history"
+        if [ -f "$capture" ]; then
+            bounded_file "$capture" 16384
+            cp "$capture" "$stage/radio-capture.json"
+            bounded_file "$stage/radio-capture.json" 16384
+        fi
+        if [ -f "$history" ]; then
+            bounded_file "$history" 2097152
+            (cd "$stage" && snapshot_sqlite -readonly "$history" "VACUUM INTO 'radio-history.sqlite';")
+            bounded_file "$stage/radio-history.sqlite" 2097152
+            # A restored copy cannot own the original monitor's process lease.
+            snapshot_sqlite "$stage/radio-history.sqlite" 'DELETE FROM radio_recording;'
+        fi
+        verify_radio
+        if [ -f "$stage/radio-capture.json" ] || [ -f "$stage/radio-history.sqlite" ]; then
+            (cd "$stage" && snapshot_sqlite database.sqlite "
+                BEGIN IMMEDIATE;
+                CREATE TABLE overwatch_backup_radio(name TEXT PRIMARY KEY, content BLOB NOT NULL);
+                INSERT INTO overwatch_backup_radio SELECT 'radio-capture.json', content
+                    FROM (SELECT readfile('radio-capture.json') AS content) WHERE content IS NOT NULL;
+                INSERT INTO overwatch_backup_radio SELECT 'radio-history.sqlite', content
+                    FROM (SELECT readfile('radio-history.sqlite') AS content) WHERE content IS NOT NULL;
+                COMMIT;")
+            bounded_file "$stage/database.sqlite" "$limit"
+        fi
+        for file in "$stage/radio-capture.json" "$stage/radio-history.sqlite"; do
+            if [ -f "$file" ]; then unlink "$file"; fi
+        done
+        ;;
+    extract)
+        stage=$2
+        db="$stage/overwatch.sqlite"
+        table=$(snapshot_sqlite -readonly "$db" "SELECT count(*) FROM sqlite_schema WHERE type='table' AND name='overwatch_backup_radio';")
+        if [ "$table" = 0 ]; then exit 0; fi
+        [ "$table" = 1 ]
+        counts=$(snapshot_sqlite -readonly "$db" "SELECT count(*)||':'||count(DISTINCT name)||':'||sum(CASE
+            WHEN typeof(content)='blob' AND ((name='radio-capture.json' AND length(content) BETWEEN 1 AND 16384)
+                OR (name='radio-history.sqlite' AND length(content) BETWEEN 1 AND 2097152))
+            THEN 1 ELSE 0 END) FROM overwatch_backup_radio;")
+        case "$counts" in 1:1:1|2:2:2) ;; *) exit 1 ;; esac
+        (cd "$stage" && snapshot_sqlite -readonly overwatch.sqlite "SELECT writefile('radio-capture.json',content,33152)
+            FROM overwatch_backup_radio WHERE name='radio-capture.json';
+            SELECT writefile('radio-history.sqlite',content,33152)
+            FROM overwatch_backup_radio WHERE name='radio-history.sqlite';" >/dev/null)
+        for name in radio-capture.json radio-history.sqlite; do
+            bytes=$(snapshot_sqlite -readonly "$db" "SELECT length(content) FROM overwatch_backup_radio WHERE name='$name';")
+            if [ -n "$bytes" ]; then [ "$(wc -c <"$stage/$name" | tr -d ' ')" = "$bytes" ]; fi
+        done
+        verify_radio
+        snapshot_sqlite "$db" 'PRAGMA secure_delete=ON; DROP TABLE overwatch_backup_radio;' >/dev/null
+        ;;
+    *) exit 64 ;;
+esac

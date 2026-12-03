@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Managed workstation backups preserve validated receiver snapshots and radio history. Restored history starts idle.
 - The Radio view shows the requested band, maximum bin width, and tuner gain for the selected receiver frame alongside the driver’s reported bin width.
 - The current writable Radio view can stop an active spectrum recording while preserving its retained frames.
 - The Radio view can check macOS and Linux workstations for RTL-SDR and Airspy USB receiver candidates.

@@ -93,10 +93,17 @@ if [ "${1:-}" = restore ]; then
     stage=$(mktemp -d "${destination%/*}/.overwatch-restore.XXXXXXXX")
     reserved=""
     clean_restore() {
+        if [ -n "$reserved" ] && ! [ "$stage/overwatch.sqlite" -ef "$reserved/overwatch.sqlite" ]; then
+            for name in radio-capture.json radio-history.sqlite; do
+                if [ "$stage/$name" -ef "$reserved/$name" ]; then unlink "$reserved/$name"; fi
+            done
+            rmdir "$reserved" 2>/dev/null || :
+        fi
         rm -f "$stage/overwatch.sqlite" "$stage/overwatch.sqlite-wal" \
-            "$stage/overwatch.sqlite-shm" "$stage/overwatch.sqlite-journal"
+            "$stage/overwatch.sqlite-shm" "$stage/overwatch.sqlite-journal" \
+            "$stage/radio-capture.json" "$stage/radio-history.sqlite" "$stage/radio-history.sqlite-wal" \
+            "$stage/radio-history.sqlite-shm" "$stage/radio-history.sqlite-journal"
         rmdir "$stage"
-        if [ -n "$reserved" ]; then rmdir "$reserved" 2>/dev/null || :; fi
     }
     trap clean_restore EXIT
     trap 'exit 1' HUP INT TERM
@@ -113,6 +120,9 @@ if [ "${1:-}" = restore ]; then
             echo "Backup is corrupt or has an incompatible schema" >&2
             return 1
         fi
+        if [ -n "$receipt" ]; then
+            "$project/scripts/backup-radio" extract "$stage" || return 1
+        fi
         OVERWATCH_STATE="$stage" kujo run --untrusted --allow-clock --allow-env-read --allow-database --allow-fs-read --allow-process-exec src/cli.kujo -- verify
     }
     if ! result=$(verify_restore); then
@@ -123,6 +133,9 @@ if [ "${1:-}" = restore ]; then
     [ "$(sqlite3 "$restored" 'PRAGMA journal_mode=DELETE;')" = delete ] || exit 1
     mkdir -m 700 "$destination" || { echo "Restore requires a new state directory" >&2; exit 1; }
     reserved="$destination"
+    for name in radio-capture.json radio-history.sqlite; do
+        if [ -f "$stage/$name" ]; then ln "$stage/$name" "$destination"; fi
+    done
     # A competing initializer may already have claimed the database filename.
     ln "$restored" "$destination"
     reserved=""

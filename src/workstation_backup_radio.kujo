@@ -1,0 +1,15 @@
+from src.radio_receiver import latest_radio_capture
+from src.radio_history import recent_radio_history, radio_monitor_status
+
+capture := latest_radio_capture()
+if capture!=null && has_key(capture,"error") {
+    print("Invalid receiver capture in workstation snapshot")
+    exit(1)
+}
+history := recent_radio_history(0,253402300799)
+status := radio_monitor_status()
+if has_key(history,"error") || has_key(status,"error") ||
+    status["status"]!="idle" || status["retained_frames"]!=len(history["captures"]) {
+    print("Invalid receiver history in workstation snapshot")
+    exit(1)
+}
