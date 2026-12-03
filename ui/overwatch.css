@@ -60,6 +60,9 @@ dialog { width: min(680px, 94vw); border: 1px solid var(--line); color: var(--fg
 dialog form { float: right }
 dialog::backdrop { background: #000b }
 pre { white-space: pre-wrap; overflow-wrap: anywhere }
+#evidence-summary:empty { display: none }
+#evidence-summary dt { color: var(--muted) }
+#evidence-summary dd { margin: .25rem 0 .65rem; overflow-wrap: anywhere }
 [hidden] { display: none !important }
 [data-dashboard-access="read-only"] [data-dashboard-write] { display: none !important }
 @media (max-width: 760px) {

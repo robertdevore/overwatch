@@ -416,11 +416,16 @@
   <p id="asset-status" class="note" role="status"></p>
   <div id="asset-content"></div>
 </dialog>
-<dialog id="evidence" aria-labelledby="evidence-title">
+<dialog id="evidence" aria-labelledby="evidence-title" aria-describedby="evidence-integrity">
   <form method="dialog"><button class="secondary">Close</button></form>
   <h2 id="evidence-title">Evidence record</h2>
+  <p id="evidence-integrity"></p>
+  <dl id="evidence-summary"></dl>
   <p id="evidence-asset" hidden></p>
-  <pre id="evidence-body"></pre>
+  <details id="evidence-json">
+    <summary>Evidence JSON</summary>
+    <pre id="evidence-body"></pre>
+  </details>
 </dialog>
 </body>
 </html>

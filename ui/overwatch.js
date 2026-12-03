@@ -4,6 +4,7 @@ const byId = id => document.getElementById(id);
 const dashboardWritable = document.documentElement.dataset.dashboardAccess === "read-write";
 byId("read-only-dashboard").hidden = dashboardWritable;
 const names = { wifi: "Wi-Fi", bluetooth: "Bluetooth", network: "Network", radio: "Radio" };
+const sourceNames = { local: "Workstation", synthetic: "Synthetic replay", sensor: "Enrolled sensor", router: "Router telemetry" };
 let key = "";
 let rows = [];
 let activeRefresh;
@@ -100,11 +101,24 @@ async function viewEvidence(digest, includeEarlier = false, source) {
     if (includeEarlier) params.delete("since");
     if (source) params.set("source", source);
     params.set("digest", digest);
-    const record = await api("evidence?" + params);
+    const evidence = await api("evidence?" + params);
     if (!key || generation !== requestedView) return;
     const dialog = byId("evidence");
+    const summary = byId("evidence-summary");
+    byId("evidence-integrity").textContent = evidence.verified ? "Stored digest verified." : "Stored digest verification failed.";
+    summary.replaceChildren();
+    if (evidence.verified) {
+      const record = evidence.record;
+      const fields = [
+        ["Observation", `${names[record.module]} · ${record.metric} · ${time(record.ts)}`],
+        ["Measurement", `${record.value} ${record.unit} · ${record.quality} quality`],
+        ["Source", `${sourceNames[record.source]} · ${record.sensor} / ${record.subject}`],
+      ];
+      if (record.provenance) fields.push(["Collection method", record.provenance.collection_method]);
+      for (const [label, value] of fields) summary.append(element("dt", label), element("dd", value));
+    }
     const asset = byId("evidence-asset");
-    const linked = record.verified && record.linked_asset;
+    const linked = evidence.verified && evidence.linked_asset;
     asset.hidden = !linked;
     asset.replaceChildren();
     if (linked) {
@@ -117,7 +131,8 @@ async function viewEvidence(digest, includeEarlier = false, source) {
       action.setAttribute("aria-label", `Inspect linked equipment ${linked.label}`);
       asset.append(`${linked.label} · Operational importance ${linked.importance} `, action);
     }
-    byId("evidence-body").textContent = JSON.stringify(record, null, 2);
+    byId("evidence-json").open = false;
+    byId("evidence-body").textContent = JSON.stringify(evidence, null, 2);
     dialog.showModal();
   } catch (error) {
     if (key && generation === requestedView) showError(error.message);
@@ -1481,10 +1496,9 @@ const findingAssessments = {
 
 function renderFindingAssessment(finding, evidence) {
   const description = findingAssessments[finding.method];
-  const sources = { local: "Workstation", synthetic: "Synthetic replay", sensor: "Enrolled sensor", router: "Router telemetry" };
   const fields = [
     ["Recorded observation", `${names[finding.module]} · ${finding.metric} · ${time(finding.ts)}`],
-    ["Source", `${sources[finding.source]} · ${finding.sensor} / ${finding.subject}`],
+    ["Source", `${sourceNames[finding.source]} · ${finding.sensor} / ${finding.subject}`],
   ];
   if (finding.measurement) {
     fields.push(["Measurement", `${finding.measurement.value} ${finding.measurement.unit} · ${finding.measurement.quality} quality`]);
@@ -2338,6 +2352,9 @@ byId("lock").addEventListener("click", () => {
   byId("review-entries").replaceChildren();
   byId("replay-output").replaceChildren();
   byId("replay-status").replaceChildren();
+  byId("evidence-integrity").replaceChildren();
+  byId("evidence-summary").replaceChildren();
+  byId("evidence-json").open = false;
   byId("evidence-body").replaceChildren();
   byId("evidence-asset").replaceChildren();
   byId("evidence-asset").hidden = true;

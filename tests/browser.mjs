@@ -727,9 +727,40 @@ dashboard: try {
   const evidence = await accessibleNode("#evidence");
   assert.equal(evidence.role.value, "dialog");
   assert.equal(evidence.name.value, "Evidence record");
+  assert.equal(evidence.description.value, "Stored digest verified.");
+  const evidencePayload = await evaluate('JSON.parse(document.getElementById("evidence-body").textContent)');
+  const summary = await evaluate(`Object.fromEntries(Array.from(document.querySelectorAll("#evidence-summary dt"),
+    term => [term.textContent, term.nextElementSibling.textContent]))`);
+  assert.equal(summary.Measurement, `${evidencePayload.record.value} ${evidencePayload.record.unit} · ${evidencePayload.record.quality} quality`);
+  assert.match(summary.Source, /^Workstation ·/);
+  assert.equal(await evaluate('document.getElementById("evidence-json").open'), false);
+  await evaluate('document.querySelector("#evidence-json summary").focus()');
+  await call("Input.dispatchKeyEvent", { type: "keyDown", key: " ", code: "Space", windowsVirtualKeyCode: 32 });
+  await call("Input.dispatchKeyEvent", { type: "keyUp", key: " ", code: "Space", windowsVirtualKeyCode: 32 });
+  assert.equal(await evaluate('document.getElementById("evidence-json").open'), true);
   await call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
   await call("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
   await until(() => evaluate('!document.getElementById("evidence").open && document.getElementById("activity-rows").contains(document.activeElement)'));
+  await evaluate(`(async () => {
+    const original = window.fetch;
+    try {
+      window.fetch = async (input, options) => {
+        const response = await original(input, options);
+        if (new URL(input, location.href).pathname !== "/api/v1/evidence") return response;
+        return Response.json({ ...await response.json(), verified: false,
+          linked_asset: { id: "activity-host", label: "Unverified fixture link", importance: "routine" } });
+      };
+      await viewEvidence(${JSON.stringify(evidencePayload.digest)}, true);
+    } finally {
+      window.fetch = original;
+    }
+  })()`, true);
+  assert.equal((await accessibleNode("#evidence")).description.value, "Stored digest verification failed.");
+  assert.equal(await evaluate('document.getElementById("evidence-summary").children.length'), 0);
+  assert.equal(await evaluate('document.getElementById("evidence-asset").hidden'), true);
+  assert.equal(await evaluate('document.getElementById("evidence-json").open'), false);
+  assert.equal(await evaluate('JSON.parse(document.getElementById("evidence-body").textContent).verified'), false);
+  await evaluate('document.getElementById("evidence").close()');
   async function openLinkedFixtureEvidence() {
     await evaluate('document.querySelector("#activity-asset-list button").click()');
     await until(() => evaluate('document.getElementById("asset-content").textContent.includes("Activity view fixture")'));
@@ -1422,6 +1453,8 @@ dashboard: try {
   assert.equal(await evaluate('document.getElementById("workspace").hidden'), true);
   assert.equal(await evaluate('document.getElementById("retention-module").options.length'), 0);
   assert.equal(await evaluate('document.getElementById("evidence-body").textContent'), "");
+  assert.equal(await evaluate('document.getElementById("evidence-summary").children.length'), 0);
+  assert.equal(await evaluate('document.getElementById("evidence-integrity").textContent'), "");
   assert.equal(await evaluate('document.getElementById("activity-rows").textContent'), "");
   assert.equal(await evaluate('document.getElementById("activity-chart").width'), 0);
   assert.equal(await evaluate('document.getElementById("finding-baseline-rows").children.length'), 0);
