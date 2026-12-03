@@ -547,7 +547,7 @@
       "Developer ID signing and notarization"
     ]
   },
-  "current_intel_archive": {
+  "intel_archive_55c5e01": {
     "date": "2026-12-03",
     "application_commit": "55c5e01ca605cbb6ef16860cf30b08c00ec3360c",
     "platform": "x86_64 macOS 26.6.2",
@@ -577,6 +577,43 @@
       "desktop-stream.log": "f3d88d45435d6c772c27a74de4a450118e140535b2d120fad5d527dcab050cf8",
       "event-feed.log": "277219dd3c320bedecb11b35baea7a3a593e8497f19e9fca4c176335f5ccfac5",
       "finding-detail.log": "2e4f2d392bd5c34c88a0c3ef7817c89a9bb1d653a0c5f20c2fe27ece17027cb1"
+    },
+    "open": [
+      "Physical USB SDR calibration",
+      "Packaged hardware permissions and Bluetooth positive matching",
+      "Developer ID signing and notarization"
+    ]
+  },
+  "current_intel_archive": {
+    "date": "2026-12-03",
+    "application_commit": "171da811f1716776fdb4ea8bfc661d440477810e",
+    "platform": "x86_64 macOS 26.6.2",
+    "archive": {
+      "file": "Overwatch-macos-x86_64-stream-171da81.zip",
+      "bytes": 24331134,
+      "sha256": "e8ca497eba5c37289ba0e953d0ac0b0c41f3d12a3606cd3a1634393ff241a08d",
+      "signing": "local ad hoc",
+      "storage": "persistent local filesystem"
+    },
+    "matched_files_and_modes": 115,
+    "desktop_host_sha256": "0fbb99359e50e500b19d294decbf6650d5398dbef0f2d135f71c3ee0f22bf9cf",
+    "bundled_runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "bundled_adapter_sha256": "b0720aa7d3d1a2268effe340cc8c19482e08bd5c500f0be45ffbbda87985f479",
+    "radio_ui_sha256": "373e7ed259d85013416a18ef28dad7e5f4ca0c84245126756b623d67e44bff43",
+    "verification": {
+      "strict_extracted_signature": "passed",
+      "desktop_install_upgrade_rollback_and_replay": "passed",
+      "visible_installed_webkit_authenticated_persistent_event_page": "passed",
+      "launch_services_fresh_workstation": "passed",
+      "bundled_chromium_demo": "passed",
+      "bundled_authenticated_event_feed": "passed",
+      "radio_playback_ui_matches_qualified_source": "passed"
+    },
+    "verification_command": "python3 tests/desktop.py EXTRACTED_APP --install --stream --launch-services",
+    "qualification_log_sha256": {
+      "desktop-stream.log": "f3d88d45435d6c772c27a74de4a450118e140535b2d120fad5d527dcab050cf8",
+      "demo.log": "7702bb620088a2aefa351ef05035cde4d930571d316c93dc12fd98890b6e6d36",
+      "event-feed.log": "277219dd3c320bedecb11b35baea7a3a593e8497f19e9fca4c176335f5ccfac5"
     },
     "open": [
       "Physical USB SDR calibration",
