@@ -280,5 +280,25 @@
       }
     ],
     "physical_receiver_qualification": "open"
+  },
+  "dashboard_stop": {
+    "application_commit": "96fdff37903eb68cc4e69725b89302550fd2000e",
+    "date_utc": "2026-12-03",
+    "platform": "Intel macOS with Kujo 1.10.0",
+    "driver": "simulated rtl_power subprocess",
+    "checks": {
+      "authenticated_stop_from_current_workstation_view": "passed",
+      "anonymous_historical_synthetic_and_invalid_action_requests": "rejected",
+      "read_only_dashboard_mode_on_intel_macos": "rejected",
+      "cooperative_process_exit_and_prior_frames_preserved": "passed",
+      "chromium_stop_action_and_keyboard_focus": "passed",
+      "empty_monitor_stop_creates_no_history": "passed",
+      "existing_local_preview_authenticated_after_graceful_restart": "passed",
+      "existing_preview_observations_verified": 36
+    },
+    "unverified": [
+      "Physical receiver stop behavior",
+      "Native Windows dashboard runtime"
+    ]
   }
 }
