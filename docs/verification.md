@@ -910,3 +910,7 @@ The Intel macOS and Linux x64 tests filled separate 16 MiB memory-backed filesys
 The collector reopens its own SQLite connection after failed writes. A separate Kujo 1.10.0 probe verified that SQLite may roll back automatically on `SQLITE_FULL` while the runtime still tracks an open transaction on that handle. The fixture accepts a dedicated 8–32 MiB mounted volume. [Storage pressure receipt](../artifacts/workstation-storage-pressure.json)
 
 The longer Intel macOS run held a dedicated 16 MiB volume at capacity for 300.32 seconds. All 558 authenticated probe pairs returned module status and verified earlier evidence. After releasing space, the same workstation collected again and completed the due verification job once. SQLite integrity and all 38 observation digests passed. Run the longer fixture with `python3 tests/storage_pressure.py /path/to/dedicated-volume --seconds 300`. [Sustained storage pressure receipt](../artifacts/workstation-storage-pressure.json)
+
+## Radio threshold crossing inspection
+
+The authenticated Chromium flow exercised the keyboard filter, exact rising and falling bin power, equality at the threshold, and the previous frame timestamp while the overlay used the first frame. The table reported when a selected frame had no crossing or no comparison, and cleared the filter on lock. The replay validation and simulated receiver monitor tests passed. [Radio bin verification receipt](../artifacts/radio-bin-accessibility.json)

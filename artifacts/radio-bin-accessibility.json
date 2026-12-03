@@ -27,5 +27,26 @@
   "remaining_qualification": [
     "manual screen-reader use",
     "receiver display and measurement accuracy with a physical RTL-SDR device"
-  ]
+  ],
+  "threshold_crossing_inspection": {
+    "application_commit": "a8e5d44736c317ba619bf0c395dcbab3d6f121aa",
+    "verified_at": "2026-12-03T19:24:04+00:00",
+    "platform": "Intel macOS 26.6.2, Chromium 158.0.8127.38 headless, Kujo 1.10.0",
+    "checks": {
+      "keyboard_filter_activation": "passed",
+      "upward_crossing_downward_crossing_and_threshold_equality": "passed",
+      "exact_bin_frequency_and_before_after_power": "passed",
+      "previous_timestamp_independent_of_overlay_reference": "passed",
+      "empty_first_frame_and_clear_on_lock": "passed",
+      "chromium_workstation_integration": "passed",
+      "radio_replay_validation_and_simulated_receiver_monitor": "passed",
+      "overwatch_spec_validation": "passed"
+    },
+    "log_sha256": {
+      "integration": "7220b04b12d4a1ec90c7655ce0a644ecf6a0581f759414e7c9c9952a01929e96",
+      "replay": "c55006a7cb5b1d6fc136bc3f67863c246fa08e3b28e029c0fb43eb69bc5bd37e",
+      "receiver": "19e4eb57c66797522d938c321419da5b04585373ea3848d8f088d92ab2659c68"
+    },
+    "scope": "Synthetic spectrum playback and a simulated receiver. Physical RF qualification remains open."
+  }
 }
