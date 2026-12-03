@@ -85,5 +85,46 @@
       "Physical desktop display and hardware permissions",
       "Installed WebKitGTK on ARM64"
     ]
+  },
+  "debian_guest_gtk_545a878": {
+    "date_utc": "2026-12-03",
+    "application_commit": "545a878d02eb9f4df9438eebb9f9d850ffc0fc6a",
+    "environment": "Private Debian 12 x86-64 guest under QEMU/HVF with unprivileged WebKitGTK on Xvfb",
+    "archive": {
+      "file": "Overwatch-linux-x64-stream-545a878.tar.gz",
+      "bytes": 11479462,
+      "sha256": "f9793896e00d403cd6b6e2ae402a3e9bf8c6c8703ae10238fc906c19adffbc09"
+    },
+    "bundled_runtime_sha256": "f89f02f7447f60793b3898a1fd043d5454b66e1415cdfdc60e0e5d96ddc62de2",
+    "guest_image": {
+      "url": "https://cloud.debian.org/images/cloud/bookworm/latest/debian-12-genericcloud-amd64.qcow2",
+      "sha512": "2fc43c1c977c4e1d81aef0789b410e3d2b663aec32bc6b9340e102669b822311608aa93aa5fb9d98b585902134fb850a09e5aeaadfaf43be271d462b938c9397",
+      "checksum_verified": true
+    },
+    "packages": {
+      "gir1.2-gtk-3.0:amd64": "3.24.38-2~deb12u3",
+      "gir1.2-webkit2-4.1:amd64": "2.50.6-1~deb12u2",
+      "xvfb": "2:21.1.7-3+deb12u13"
+    },
+    "upgrade_base": "ea0d9d0c46cf5fd4c0bf08ce01fdfbae49de4047",
+    "checks": {
+      "archive_and_extracted_manifest": "passed",
+      "diagnostics_and_spectrum_assets_match_source": "passed",
+      "installed_upgrade_and_rollback_with_space_in_path": "passed",
+      "rollback_verified_observations": 36,
+      "visible_webkitgtk_authentication_focus_and_replay": "passed",
+      "persistent_authenticated_event_page_in_webkitgtk": "passed",
+      "private_collector_listener_and_key_cleanup": "passed",
+      "desktop_menu_registration_literal_exec_and_removal": "passed"
+    },
+    "qualification_log_sha256": {
+      "guest-qualification.log": "a6c4d924425b8a65969804fffcb4c65e578125f6fef99e16ad6b7b43d4478514",
+      "gtk.log": "d3682a50cf981d9e4cfa6b5d5c5e63650d741ffcbcaf9aac8a5d8722a16a9d24",
+      "menu.log": "3a5e5ab3b91018df8fe5d01dc7e9133813032d1fd5ef257bd05a095484cf63da",
+      "rollback-verify.json": "eb8daee5796dd87637b92ba5b49a1b99180be9c233d784c170f4417d2bc9161c"
+    },
+    "unverified": [
+      "Physical desktop display and hardware permissions"
+    ]
   }
 }
