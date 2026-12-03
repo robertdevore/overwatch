@@ -37,6 +37,36 @@
     ],
     "modified_daily_value_sum_rejected": true
   },
+  "concurrent_storage_growth": {
+    "application_commit": "47299cf3377f84b92d52126aad686109b5c25e83",
+    "verified_date": "2026-12-03",
+    "platform": "Intel macOS 26.6.2 with Kujo 1.10.0 on APFS",
+    "sample_days": 6,
+    "wall_seconds": 17.43,
+    "ingested_observations": 1800,
+    "authenticated_observation_reads": 236,
+    "slowest_observation_read_ms": 22.0,
+    "logical_page_limit": 1024,
+    "raw_sequence_limit": 1000,
+    "verified_raw_observations": 1000,
+    "archived_observations_per_tier": 800,
+    "peak_database_bytes": 1617920,
+    "peak_wal_bytes_before_pinning": 4190072,
+    "held_reader": {"database_bytes": 1347584, "wal_bytes": 16756072, "shared_memory_bytes": 65536,
+                    "total_bytes": 18169192},
+    "after_compaction": {"database_bytes": 1363968, "wal_bytes": 0, "shared_memory_bytes": 65536,
+                         "total_bytes": 1429504},
+    "checks": {
+      "simultaneous_ingestion_retention_and_authenticated_reads": "passed",
+      "held_snapshot_visibility_and_wal_recovery": "passed",
+      "sqlite_integrity_foreign_keys_and_exact_archives": "passed",
+      "live_diagnostics_match_file_sizes_without_paths": "passed",
+      "installed_cli_and_authenticated_api": "passed",
+      "full_integration_and_chromium": "passed",
+      "persistent_preview": "passed",
+      "spec_validation": "passed"
+    }
+  },
   "retention_writer_recovery": {
     "test_commit": "bf8d2eb950179d73d2a58d3f1652f804429ea7f2",
     "verified_date": "2026-12-03",
