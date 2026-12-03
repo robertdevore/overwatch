@@ -1,0 +1,231 @@
+{
+  "schema": "overwatch.package-dependencies/v1",
+  "date_utc": "2026-12-03",
+  "scope": "Direct binary imports and packaged notice files. Platform components loaded at runtime and statically linked transitive components have separate provenance.",
+  "intel_and_linux_stream_runtime": {
+    "source_commit": "d10dcac0a6d54dbef78c562fd548fe9d13ed639d",
+    "cargo_lock_sha256": "6c5da50a96cf1753b9962f2b92424b171be24683e9ea0bf533991a8933e37997"
+  },
+  "packages": [
+    {
+      "platform": "macos",
+      "architecture": "x86_64",
+      "archive": "Overwatch-macos-x86_64-stream-c842421.zip",
+      "archive_sha256": "47ae7ddf8a4854b351d251c4316058eed9ece39a24a48aa2543ef741e5ecc009",
+      "binaries": [
+        {
+          "file": "Overwatch.app/Contents/MacOS/Overwatch",
+          "sha256": "80589b0142669633d586594a7495bc8a0899d9d43d2f5ac7c848d6f7ad4f7db8",
+          "architecture": "x86_64",
+          "native_imports": [
+            "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+            "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+            "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+            "/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit",
+            "/usr/lib/libSystem.B.dylib",
+            "/usr/lib/libobjc.A.dylib"
+          ],
+          "embedded_search_paths": []
+        },
+        {
+          "file": "Overwatch.app/Contents/MacOS/kujo",
+          "sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+          "architecture": "x86_64",
+          "native_imports": [
+            "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+            "/System/Library/Frameworks/SystemConfiguration.framework/Versions/A/SystemConfiguration",
+            "/usr/lib/libSystem.B.dylib",
+            "/usr/lib/libiconv.2.dylib",
+            "/usr/lib/libz.1.dylib"
+          ],
+          "embedded_search_paths": []
+        },
+        {
+          "file": "Overwatch.app/Contents/Resources/Overwatch/.build/workstation",
+          "sha256": "b0720aa7d3d1a2268effe340cc8c19482e08bd5c500f0be45ffbbda87985f479",
+          "architecture": "x86_64",
+          "native_imports": [
+            "/System/Library/Frameworks/CoreBluetooth.framework/Versions/A/CoreBluetooth",
+            "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "/System/Library/Frameworks/CoreWLAN.framework/Versions/A/CoreWLAN",
+            "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+            "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit",
+            "/System/Library/Frameworks/SystemConfiguration.framework/Versions/A/SystemConfiguration",
+            "/usr/lib/libSystem.B.dylib",
+            "/usr/lib/libobjc.A.dylib"
+          ],
+          "embedded_search_paths": []
+        }
+      ],
+      "notice_sha256_by_file": {
+        "Overwatch.app/Contents/Resources/Overwatch/kujo-runtime-notices/LICENSE": "4b6449939f8dce26dc5fb87756740a5977da9085517af127d9e634e6a6492506",
+        "Overwatch.app/Contents/Resources/Overwatch/kujo-runtime-notices/THIRD_PARTY_NOTICES.md": "97afedb750f58673baad3b2c45b5c64a3858019291d9b20f2557d863b6b8b788",
+        "Overwatch.app/Contents/Resources/Overwatch/kujo-runtime-notices/OPENSSL-LICENSE": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a"
+      },
+      "application_commit": "c842421d9d21868f4995f0c5a1fa8dfc2d1b3b1e"
+    },
+    {
+      "platform": "linux",
+      "architecture": "x86_64",
+      "archive": "Overwatch-linux-x64-stream-545a878.tar.gz",
+      "archive_sha256": "f9793896e00d403cd6b6e2ae402a3e9bf8c6c8703ae10238fc906c19adffbc09",
+      "binaries": [
+        {
+          "file": "overwatch-linux/bin/kujo",
+          "sha256": "f89f02f7447f60793b3898a1fd043d5454b66e1415cdfdc60e0e5d96ddc62de2",
+          "architecture": "x86_64",
+          "native_imports": [
+            "ld-linux-x86-64.so.2",
+            "libc.so.6",
+            "libcrypto.so.3",
+            "libgcc_s.so.1",
+            "libm.so.6",
+            "libssl.so.3",
+            "libz.so.1"
+          ],
+          "embedded_search_paths": [],
+          "elf_interpreter": "/lib64/ld-linux-x86-64.so.2"
+        },
+        {
+          "file": "overwatch-linux/lib/overwatch/.build/workstation",
+          "sha256": "0ada6160edfc92766b8c7f703cda8103aa2ca69cae64eced99dc0ba71857ac12",
+          "architecture": "x86_64",
+          "native_imports": [
+            "libc.so.6"
+          ],
+          "embedded_search_paths": [],
+          "elf_interpreter": "/lib64/ld-linux-x86-64.so.2"
+        }
+      ],
+      "notice_sha256_by_file": {
+        "overwatch-linux/lib/overwatch/kujo-runtime-notices/THIRD_PARTY_NOTICES.md": "a5cc8d5340a38e3dcc9a238fac66e2167ecd0c356e1b359d7774cebc452f5d37",
+        "overwatch-linux/lib/overwatch/kujo-runtime-notices/DBUS-LICENSE": "e61807cd1c32ff4e7bd5b4b61dd21997c6dc5642cf19316124fe38d50e1f9fa3",
+        "overwatch-linux/lib/overwatch/kujo-runtime-notices/OPENSSL-LICENSE": "4550df49d90ca4b7d5a4a165332cf4e87118bf61a80023a73c105275443d8617",
+        "overwatch-linux/lib/overwatch/kujo-runtime-notices/LICENSE": "4b6449939f8dce26dc5fb87756740a5977da9085517af127d9e634e6a6492506"
+      },
+      "application_commit": "545a878d02eb9f4df9438eebb9f9d850ffc0fc6a"
+    },
+    {
+      "platform": "linux",
+      "architecture": "arm64",
+      "archive": "Overwatch-linux-arm64-stream-d5b76e4.tar.gz",
+      "archive_sha256": "e4ee3752c98bcb785dc3f28aeed158f20b8f6afd592016882343fa281c8cf358",
+      "binaries": [
+        {
+          "file": "overwatch-linux/bin/kujo",
+          "sha256": "4b0b10d094415248c1529e18be9396ab1b943e21f0c42f35b924dbef140091d3",
+          "architecture": "arm64",
+          "native_imports": [
+            "libc.so.6",
+            "libcrypto.so.3",
+            "libgcc_s.so.1",
+            "libm.so.6",
+            "libssl.so.3"
+          ],
+          "embedded_search_paths": [],
+          "elf_interpreter": "/lib/ld-linux-aarch64.so.1"
+        },
+        {
+          "file": "overwatch-linux/lib/overwatch/.build/workstation",
+          "sha256": "525f4d5337cf359ef6fe75a81d66dc5d0c439fba504db37e52ab33ae50206e8c",
+          "architecture": "arm64",
+          "native_imports": [
+            "libc.so.6"
+          ],
+          "embedded_search_paths": [],
+          "elf_interpreter": "/lib/ld-linux-aarch64.so.1"
+        }
+      ],
+      "notice_sha256_by_file": {
+        "overwatch-linux/lib/overwatch/kujo-runtime-notices/LICENSE": "4b6449939f8dce26dc5fb87756740a5977da9085517af127d9e634e6a6492506",
+        "overwatch-linux/lib/overwatch/kujo-runtime-notices/DBUS-LICENSE": "e61807cd1c32ff4e7bd5b4b61dd21997c6dc5642cf19316124fe38d50e1f9fa3",
+        "overwatch-linux/lib/overwatch/kujo-runtime-notices/OPENSSL-LICENSE": "6a7da622fe0637a334d2a8fc470852d2ffb77d9a2b2f930f854e32a41ad6ef35",
+        "overwatch-linux/lib/overwatch/kujo-runtime-notices/THIRD_PARTY_NOTICES.md": "2b349935c65d1427fb1f7ade10be3245237b319039e742feaa315de322cb23fd"
+      },
+      "application_commit": "d5b76e4b1690f5624f5f5a2efc7ad38c8a0e9643"
+    },
+    {
+      "platform": "windows",
+      "architecture": "x86_64",
+      "archive": "Overwatch-windows-x64-desktop.zip",
+      "archive_sha256": "ee499d003906b27dc581255da07ab5c50b0cbdb29229737daceb55a7ac17076d",
+      "binaries": [
+        {
+          "file": "overwatch-windows/kujo.exe",
+          "sha256": "fec66ee3da1137836fd3a0cd5149a60d7e6d64a52d56d1457edf8a3781cd63b6",
+          "architecture": "x86_64",
+          "native_imports": [
+            "advapi32.dll",
+            "api-ms-win-core-synch-l1-2-0.dll",
+            "api-ms-win-crt-convert-l1-1-0.dll",
+            "api-ms-win-crt-environment-l1-1-0.dll",
+            "api-ms-win-crt-filesystem-l1-1-0.dll",
+            "api-ms-win-crt-heap-l1-1-0.dll",
+            "api-ms-win-crt-locale-l1-1-0.dll",
+            "api-ms-win-crt-math-l1-1-0.dll",
+            "api-ms-win-crt-runtime-l1-1-0.dll",
+            "api-ms-win-crt-stdio-l1-1-0.dll",
+            "api-ms-win-crt-string-l1-1-0.dll",
+            "api-ms-win-crt-time-l1-1-0.dll",
+            "api-ms-win-crt-utility-l1-1-0.dll",
+            "bcrypt.dll",
+            "bcryptprimitives.dll",
+            "crypt32.dll",
+            "iphlpapi.dll",
+            "kernel32.dll",
+            "ntdll.dll",
+            "oleaut32.dll",
+            "secur32.dll",
+            "user32.dll",
+            "vcruntime140.dll",
+            "ws2_32.dll"
+          ]
+        },
+        {
+          "file": "overwatch-windows/Overwatch.exe",
+          "sha256": "8d9c19c1c4e6dd83b6e7bb349fdc77b57ced8cbbafd9ce8d02ccafa1cfb48576",
+          "architecture": "x86_64",
+          "native_imports": [
+            "advapi32.dll",
+            "bcrypt.dll",
+            "gdi32.dll",
+            "kernel32.dll",
+            "ole32.dll",
+            "shell32.dll",
+            "user32.dll",
+            "winhttp.dll",
+            "ws2_32.dll"
+          ]
+        },
+        {
+          "file": "overwatch-windows/.build/workstation.exe",
+          "sha256": "6ff030c063520c6a4afdabef35676fe56fd44103ff85e1e2afc1448354c4edf9",
+          "architecture": "x86_64",
+          "native_imports": [
+            "dnsapi.dll",
+            "iphlpapi.dll",
+            "kernel32.dll",
+            "ws2_32.dll"
+          ]
+        },
+        {
+          "file": "overwatch-windows/.build/supervisor.exe",
+          "sha256": "094cce14adc6c9db07465eb1c32911341150a99adcb3fdfecec0dd6c6bc98b95",
+          "architecture": "x86_64",
+          "native_imports": [
+            "kernel32.dll"
+          ]
+        }
+      ],
+      "notice_sha256_by_file": {
+        "overwatch-windows/kujo-runtime-notices/LICENSE": "4b6449939f8dce26dc5fb87756740a5977da9085517af127d9e634e6a6492506",
+        "overwatch-windows/kujo-runtime-notices/THIRD_PARTY_NOTICES.md": "2b349935c65d1427fb1f7ade10be3245237b319039e742feaa315de322cb23fd",
+        "overwatch-windows/webview2-notices/LICENSE.txt": "0af8f1b807512aae39c2ac1aa4d0cae65cabecb6fd554b8439a5162a0d6eca55",
+        "overwatch-windows/webview2-notices/NOTICE.txt": "106423785c5b7eba0a8e61d1837f2132e9c828e20ad530f565d981c1df60dd90"
+      },
+      "qualification_commit": "db644cf9a43960d7c58985bad1dce8afa3ee31d5"
+    }
+  ]
+}
