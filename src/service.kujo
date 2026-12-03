@@ -100,7 +100,13 @@ func find_page(db, source, filter, format, id) {
             "CASE WHEN json_valid(f.evidence) THEN json_array_length(f.evidence,'$.related_deviations') END AS related_deviation_count"
         json_evidence = "'sample_count',sample_count,'related_deviation_count',related_deviation_count"
     }
-    sql := "SELECT f.id,f.title,f.severity,f.confidence,f.method," + evidence + "," + projection + ",o.digest,o.module,o.sensor,o.subject,o.metric,o.ts,o.ingested,o.source FROM findings f JOIN observations o ON o.seq=f.id WHERE o.source=? AND (?='' OR o.module=? OR (? AND o.module='bluetooth')) AND (?='' OR o.sensor=?) AND (?='' OR o.subject=?) AND (?='' OR f.severity=?) AND (?='' OR f.confidence=?) AND o.ts BETWEEN ? AND ? AND (o.source='synthetic' OR CAST(o.ingested AS INTEGER)<=?) AND f.id>?"
+    measurement := ""
+    json_measurement := ""
+    if id>0 && format=="json" {
+        measurement = ",json_object('value',json(printf('%!.26g',o.value)),'unit',o.unit,'quality',o.quality) AS measurement"
+        json_measurement = ",'measurement',json(measurement)"
+    }
+    sql := "SELECT f.id,f.title,f.severity,f.confidence,f.method," + evidence + "," + projection + ",o.digest,o.module,o.sensor,o.subject,o.metric,o.ts,o.ingested,o.source" + measurement + " FROM findings f JOIN observations o ON o.seq=f.id WHERE o.source=? AND (?='' OR o.module=? OR (? AND o.module='bluetooth')) AND (?='' OR o.sensor=?) AND (?='' OR o.subject=?) AND (?='' OR f.severity=?) AND (?='' OR f.confidence=?) AND o.ts BETWEEN ? AND ? AND (o.source='synthetic' OR CAST(o.ingested AS INTEGER)<=?) AND f.id>?"
     params := [filter["until"],filter["until"],source,filter["module"],filter["module"],filter["wireless"],filter["sensor"],filter["sensor"],filter["subject"],filter["subject"],filter["severity"],filter["severity"],filter["confidence"],filter["confidence"],filter["since"],filter["until"],filter["until"],filter["after"]]
     if id>0 {
         sql = sql + " AND f.id=?"
@@ -118,7 +124,7 @@ func find_page(db, source, filter, format, id) {
         sql = "SELECT json_group_array(json_object(" +
             "'id',id,'title',title,'severity',severity,'confidence',confidence,'method',method," + json_evidence + "," +
             "'state',state,'later_review',later_review,'digest',digest,'module',module,'sensor',sensor,'subject',subject," +
-            "'metric',metric,'ts',ts,'ingested',ingested,'source',source)) AS payload FROM (" + sql + ")"
+            "'metric',metric,'ts',ts,'ingested',ingested,'source',source" + json_measurement + ")) AS payload FROM (" + sql + ")"
     }
     return db_query(db, sql, params)
 }

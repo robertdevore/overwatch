@@ -1470,10 +1470,18 @@ const findingAssessments = {
 
 function renderFindingAssessment(finding, evidence) {
   const description = findingAssessments[finding.method];
+  const sources = { local: "Workstation", synthetic: "Synthetic replay", sensor: "Enrolled sensor", router: "Router telemetry" };
   const fields = [
+    ["Recorded observation", `${names[finding.module]} · ${finding.metric} · ${time(finding.ts)}`],
+    ["Source", `${sources[finding.source]} · ${finding.sensor} / ${finding.subject}`],
+  ];
+  if (finding.measurement) {
+    fields.push(["Measurement", `${finding.measurement.value} ${finding.measurement.unit} · ${finding.measurement.quality} quality`]);
+  }
+  fields.push(
     ["Operational severity", finding.severity, description?.severity],
     ["Analytical confidence", finding.confidence, finding.confidence === "limited" ? description?.confidence : undefined],
-  ];
+  );
   if (evidence?.verify) fields.push(["Suggested next check", evidence.verify]);
   const assessment = byId("review-assessment");
   assessment.replaceChildren();
@@ -1723,6 +1731,8 @@ async function openReview(finding, evidence) {
   clearHypotheses();
   byId("review-title").textContent = finding.title;
   renderFindingAssessment(finding, evidence);
+  const inspect = byId("review-observation");
+  inspect.onclick = () => viewEvidence(finding.digest, false, finding.source);
   byId("review-status").textContent = `Disposition: ${finding.state}`;
   byId("review-entries").replaceChildren();
   byId("replay-output").hidden = true;
@@ -2313,6 +2323,7 @@ byId("lock").addEventListener("click", () => {
   clearHypotheses();
   findingVisuals.clearBaseline();
   byId("review-assessment").replaceChildren();
+  byId("review-observation").onclick = null;
   byId("review-entries").replaceChildren();
   byId("replay-output").replaceChildren();
   byId("replay-status").replaceChildren();

@@ -1093,6 +1093,16 @@ dashboard: try {
   await evaluate('Array.from(document.querySelectorAll("#findings .row")).find(row => row.textContent.includes("signal departed from its baseline")).querySelector("button:last-child").click()');
   await until(() => evaluate('document.getElementById("review").open'));
   const assessment = await evaluate('document.getElementById("review-assessment").textContent');
+  assert.match(assessment, /Recorded observationWi-Fi · signal · /);
+  assert.match(assessment, /SourceSynthetic replay · local \/ lab-gateway/);
+  assert.match(assessment, /Measurement-7[02] dBm · good quality/);
+  await evaluate('document.getElementById("review-observation").click()');
+  await until(() => evaluate('document.getElementById("evidence").open && JSON.parse(document.getElementById("evidence-body").textContent).verified'));
+  const { record: reviewObservation } = await evaluate('JSON.parse(document.getElementById("evidence-body").textContent)');
+  assert.equal(reviewObservation.subject, "lab-gateway");
+  assert.equal(reviewObservation.source, "synthetic");
+  assert.equal(reviewObservation.quality, "good");
+  await evaluate('document.getElementById("evidence").close()');
   assert.match(assessment, /assigns advisory severity/);
   assert.match(assessment, /leaves the cause open/);
   assert.match(assessment, /compare with an independent measurement/);
@@ -1136,6 +1146,10 @@ dashboard: try {
   await evaluate('Array.from(document.querySelectorAll("#findings .row")).find(row => row.textContent.includes("signal departed from its baseline")).querySelector("button:last-child").click()');
   await until(() => evaluate('document.getElementById("review-entries").textContent.includes("No review activity")'));
   assert.equal(await evaluate('document.getElementById("add-review").hidden'), true);
+  await evaluate('document.getElementById("review-observation").click()');
+  await until(() => evaluate('document.getElementById("evidence").open && JSON.parse(document.getElementById("evidence-body").textContent).verified'));
+  assert.deepEqual(await evaluate('JSON.parse(document.getElementById("evidence-body").textContent).record'), reviewObservation);
+  await evaluate('document.getElementById("evidence").close()');
   await evaluate('document.querySelector("#finding-hypotheses summary").click()');
   await until(() => evaluate('document.getElementById("hypothesis-list").textContent.includes("shared-change")'));
   assert.match(await evaluate('document.getElementById("finding-correlation-legend").textContent'), /Synthetic replay playback/);

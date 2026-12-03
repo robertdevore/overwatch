@@ -1099,7 +1099,10 @@ def main():
                 scoped = f"source=synthetic&id={selected}"
                 detail = f"/api/v1/findings?{scoped}"
                 expect(base, detail, 401)
-                assert expect(base, detail, 200, key) == [{**findings[0], "state": "resolved"}]
+                observed = next(row for row in rows if row["seq"] == selected)
+                measurement = {name: observed[name] for name in ("value", "unit", "quality")}
+                assert expect(base, detail, 200, key) == [{**findings[0], "state": "resolved", "measurement": measurement}]
+                assert expect(base, detail + "&summary=1", 200, key) == [{**summaries[0], "state": "resolved"}]
                 assert expect(base, f"/api/v1/findings?id={selected}", 200, key) == []
                 assert expect(base, detail + "&until=1780000300", 200, key) == []
                 expect(base, "/api/v1/findings?id=0", 400, key)
