@@ -14,6 +14,7 @@ import threading
 import time
 
 from check import APP, ROOT, run
+from recovery import wait_until
 
 
 MODEL = "fixture:small"
@@ -258,7 +259,8 @@ def main(app):
                                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                         start_new_session=True)
                 try:
-                    assert started.wait(4)
+                    wait_until(lambda: started.is_set() or proc.poll() is not None)
+                    assert started.is_set(), "Provider request must start before testing cancellation"
                     os.killpg(proc.pid, signal.SIGINT)
                     assert proc.wait(timeout=5) != 0
                     assert closed.wait(3)
