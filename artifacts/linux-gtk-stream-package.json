@@ -126,5 +126,49 @@
     "unverified": [
       "Physical desktop display and hardware permissions"
     ]
+  },
+  "debian_guest_gtk_5656e6e": {
+    "date_utc": "2026-12-03",
+    "application_commit": "5656e6e2865589b71b5fe1bc1766e7fea95e2793",
+    "environment": "Private Debian 12 x86-64 QEMU/HVF guest; unprivileged WebKitGTK on Xvfb; host Chromium through an SSH loopback tunnel to the installed guest dashboard",
+    "archive": {
+      "file": "Overwatch-linux-x64-stream-5656e6e.tar.gz",
+      "bytes": 11480907,
+      "sha256": "5293ab812869d97f59ddd422eb7fb5382b1edf6c4054945e08bccbb0747cc1b7"
+    },
+    "bundled_runtime_sha256": "f89f02f7447f60793b3898a1fd043d5454b66e1415cdfdc60e0e5d96ddc62de2",
+    "guest_image": {
+      "url": "https://cloud.debian.org/images/cloud/bookworm/latest/debian-12-genericcloud-amd64.qcow2",
+      "sha512": "2fc43c1c977c4e1d81aef0789b410e3d2b663aec32bc6b9340e102669b822311608aa93aa5fb9d98b585902134fb850a09e5aeaadfaf43be271d462b938c9397",
+      "checksum_verified": true
+    },
+    "packages": {
+      "gir1.2-gtk-3.0:amd64": "3.24.38-2~deb12u3",
+      "gir1.2-webkit2-4.1:amd64": "2.50.6-1~deb12u2",
+      "xvfb": "2:21.1.7-3+deb12u13"
+    },
+    "upgrade_base": "545a878d02eb9f4df9438eebb9f9d850ffc0fc6a",
+    "checks": {
+      "archive_and_extracted_manifest": "passed",
+      "installed_report_code_matches_source": "passed",
+      "headless_installer_and_authenticated_stream_after_rollback": "passed",
+      "installed_upgrade_and_rollback_with_space_in_path": "passed",
+      "rollback_verified_observations": 36,
+      "visible_webkitgtk_authenticated_persistent_event_page": "passed",
+      "private_collector_listener_and_key_cleanup": "passed",
+      "installed_report_bundle_matches_preview_bytes_and_rejects_mismatched_token": "passed",
+      "installed_guest_manual_saved_packwrite_and_observation_exports_in_host_chromium": "passed"
+    },
+    "qualification_log_sha256": {
+      "headless.log": "f59b0a1d5e350600afeb3f4ec9ed88351e982234ebd1fb93c5d5a42e7f8d8a9a",
+      "gtk.log": "d3682a50cf981d9e4cfa6b5d5c5e63650d741ffcbcaf9aac8a5d8722a16a9d24",
+      "report-exports.log": "017059aeb0bb66a2ec3c001836a167d84b15715571b35110dea5ed65f489e3c9",
+      "rollback.log": "c31d4047fa57f0ef25404d37f29d024715f24f2e128d7f8c8e0405c8c42d4787",
+      "guest-qualification.log": "3557dc6f3a7cf78d54126c5fc155d9574ca69617ce5d3a09f50e7e3cf6628efa"
+    },
+    "unverified": [
+      "Physical desktop display and hardware permissions",
+      "Report export from the embedded GTK window"
+    ]
   }
 }
