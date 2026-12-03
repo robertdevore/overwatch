@@ -1,0 +1,87 @@
+from src.store import failed
+from src.radio_receiver import decode_radio_capture, radio_selection_error, same_radio_grid
+from src.radio_history import radio_history_open, claim_radio_recording, radio_recording_open, release_radio_recording, retain_radio_frame, capture_receiver_once
+
+func record_frames(db,token,driver,settings,finite) {
+    interval := settings["interval_seconds"]
+    limit := settings["frames"]
+    grid := null
+    previous := 0
+    recorded := 0
+    while radio_recording_open(db,token,to_int(now())) {
+        frame := capture_receiver_once(driver,to_string(settings["device"]),to_string(settings["low_hz"]),
+            to_string(settings["high_hz"]),to_string(settings["max_bin_hz"]),settings["gain"],true)
+        if has_key(frame,"error") { return frame["error"] }
+        sample := decode_radio_capture(frame)
+        if sample==null || sample["captured_at"]<=previous || (grid!=null && !same_radio_grid(grid,sample["frame"])) {
+            return "receiver-clock-or-grid-changed"
+        }
+        if !retain_radio_frame(db,token,frame,sample["captured_at"],interval,limit,grid==null) {
+            if radio_recording_open(db,token,to_int(now())) { return "storage-error" }
+            return "stopped"
+        }
+        grid = sample["frame"]
+        previous = sample["captured_at"]
+        recorded = recorded+1
+        if finite && recorded>=limit { return "completed" }
+        deadline := to_int(now())+interval
+        while to_int(now())<deadline && radio_recording_open(db,token,to_int(now())) { sleep(1000) }
+    }
+    return "stopped"
+}
+
+export func run_radio_recording(db,token,driver,settings,finite) {
+    status := "storage-error"
+    try {
+        status = record_frames(db,token,driver,settings,finite)
+    } except err {
+        # Finalize the lease even if a runtime operation throws.
+    }
+    if !release_radio_recording(db,token,status,to_int(now())) && contains(["stopped","completed"],status) {
+        return "storage-error"
+    }
+    return status
+}
+
+func dashboard_selection_error(data) {
+    if len(data)!=7 || has_key(data,"gain")==0 || type(data["gain"])!="string" {
+        return "invalid-radio-recording"
+    }
+    for field in ["device","low_hz","high_hz","max_bin_hz","interval_seconds","frames"] {
+        if has_key(data,field)==0 || type(data[field])!="int" { return "invalid-radio-recording" }
+    }
+    if data["interval_seconds"]<10 || data["interval_seconds"]>120 || data["frames"]<2 || data["frames"]>60 {
+        return "invalid-radio-recording"
+    }
+    if data["gain"]=="auto" { return "invalid-receiver-gain" }
+    return radio_selection_error(to_string(data["device"]),data["low_hz"],data["high_hz"],data["max_bin_hz"],data["gain"])
+}
+
+export func start_dashboard_radio_recording(driver,data) {
+    invalid := dashboard_selection_error(data)
+    if invalid!="" { return {"error":invalid} }
+    db := radio_history_open(true)
+    if failed(db) { return {"error":"receiver-history-unavailable"} }
+    claim := claim_radio_recording(db,to_int(now()),data["interval_seconds"])
+    if failed(claim) || len(claim)==0 {
+        db_close(db)
+        if failed(claim) { return {"error":"receiver-history-unavailable"} }
+        return {"error":"receiver-recording-active"}
+    }
+    token := claim[0]["token"]
+    try {
+        spawn_task(func() {
+            worker := radio_history_open(false)
+            if worker==null || failed(worker) { return false }
+            run_radio_recording(worker,token,driver,data,true)
+            db_close(worker)
+            return true
+        })
+    } except err {
+        release_radio_recording(db,token,"storage-error",to_int(now()))
+        db_close(db)
+        return {"error":"receiver-recording-unavailable"}
+    }
+    db_close(db)
+    return {"status":"recording"}
+}

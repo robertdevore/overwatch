@@ -700,6 +700,29 @@ with sqlite3.connect(Path(sys.argv[1]) / "overwatch.sqlite") as database:
     console.log("Chromium displayed repeated radio appearances and their retained evidence references");
     break dashboard;
   }
+  if (dashboardMode === "start-radio-recording") {
+    await evaluate('document.getElementById("module").value = "radio"; document.getElementById("module").dispatchEvent(new Event("change"))');
+    await until(() => evaluate('!document.getElementById("radio-record-controls").hidden && !document.querySelector("#radio-record-form button").disabled'));
+    await evaluate(`(() => {
+      document.getElementById("radio-preview-controls").open = true;
+      const receiver = document.getElementById("radio-preview-form");
+      receiver.elements.low_hz.value = "100000000";
+      receiver.elements.high_hz.value = "100100000";
+      receiver.elements.max_bin_hz.value = "25000";
+      const recording = document.getElementById("radio-record-form");
+      recording.elements.interval_seconds.value = "10";
+      recording.elements.frames.value = "2";
+      recording.querySelector("button").click();
+    })()`);
+    assert.equal(await evaluate('document.getElementById("radio-record-result").textContent'), "Enter a fixed tuner gain to start a recording.");
+    await evaluate('document.getElementById("radio-preview-form").elements.gain.value = "12.5"; document.querySelector("#radio-record-form button").click()');
+    await until(() => evaluate('document.getElementById("radio-record-result").textContent === "Spectrum recording started."'));
+    await until(() => evaluate('document.getElementById("radio-monitor-status").textContent.includes("Recording spectrum")'));
+    assert.equal(await evaluate('!document.getElementById("radio-stop-monitor").hidden'), true);
+    assert.deepEqual(faults, []);
+    console.log("Chromium started an opted-in finite spectrum recording from the current Radio view");
+    break dashboard;
+  }
   if (dashboardMode === "clear-radio-history") {
     await evaluate('document.getElementById("module").value = "radio"; document.getElementById("module").dispatchEvent(new Event("change"))');
     await until(() => evaluate('!document.getElementById("radio-clear-history").hidden'));

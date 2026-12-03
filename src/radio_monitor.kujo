@@ -1,6 +1,6 @@
 from src.store import failed
-from src.radio_receiver import decode_radio_capture, same_radio_grid
-from src.radio_history import radio_history_open, claim_radio_recording, radio_recording_open, release_radio_recording, retain_radio_frame, stop_radio_recording, clear_radio_history, radio_monitor_status, capture_receiver_once
+from src.radio_history import radio_history_open, claim_radio_recording, stop_radio_recording, clear_radio_history, radio_monitor_status
+from src.radio_recording import run_radio_recording
 
 func finish(status) {
     print(to_json({"status":status}))
@@ -32,33 +32,6 @@ if failed(db) { finish("storage-error") }
 claim := claim_radio_recording(db,to_int(now()),interval)
 if failed(claim) { finish("storage-error") }
 if len(claim)==0 { finish("receiver-recording-active") }
-token := claim[0]["token"]
-grid := null
-previous := 0
-status := "stopped"
-while radio_recording_open(db,token,to_int(now())) {
-    frame := capture_receiver_once(argv[0],argv[1],argv[2],argv[3],argv[4],argv[5],true)
-    if has_key(frame,"error") {
-        status = frame["error"]
-        break
-    }
-    sample := decode_radio_capture(frame)
-    if sample==null || sample["captured_at"]<=previous || (grid!=null && !same_radio_grid(grid,sample["frame"])) {
-        status = "receiver-clock-or-grid-changed"
-        break
-    }
-    if !retain_radio_frame(db,token,frame,sample["captured_at"],interval,limit,grid==null) {
-        if radio_recording_open(db,token,to_int(now())) { status = "storage-error" }
-        break
-    }
-    grid = sample["frame"]
-    previous = sample["captured_at"]
-    deadline := to_int(now())+interval
-    while to_int(now())<deadline && radio_recording_open(db,token,to_int(now())) {
-        sleep(1000)
-    }
-}
-if !release_radio_recording(db,token,status,to_int(now())) && status=="stopped" {
-    status = "storage-error"
-}
-finish(status)
+settings := {"device":argv[1],"low_hz":argv[2],"high_hz":argv[3],"max_bin_hz":argv[4],"gain":argv[5],
+    "interval_seconds":interval,"frames":limit}
+finish(run_radio_recording(db,claim[0]["token"],argv[0],settings,false))

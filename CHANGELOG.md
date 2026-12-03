@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- An explicitly enabled Radio dashboard can start a finite RTL-SDR power recording with a fixed gain and frame count.
 - The writable Radio dashboard can delete retained spectrum history after confirmation and a check for concurrent changes.
 - Radio reports compare the latest noise-floor estimates with eight preceding frames and cite the supporting measurements.
 - Keyboard users can inspect a waterfall frequency and follow its measured power across retained frames.

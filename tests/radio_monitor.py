@@ -19,6 +19,70 @@ def arguments(driver=DRIVER):
     return ["radio-monitor", driver, *SELECTION, "12.5", "10", "2"]
 
 
+RECORD_SELECTION = {"device": 0, "low_hz": 100000000, "high_hz": 100100000, "max_bin_hz": 25000,
+                    "gain": "12.5", "interval_seconds": 10, "frames": 2}
+
+
+def verify_dashboard_recording(root):
+    state = root / "dashboard-recording"
+    with socket.socket() as reservation:
+        reservation.bind(("127.0.0.1", 0))
+        port = reservation.getsockname()[1]
+    env = dict(os.environ, OVERWATCH_STATE=str(state), OVERWATCH_PORT=str(port),
+               OVERWATCH_RTL_POWER=str(DRIVER), OVERWATCH_RADIO_RECORDING="1")
+    run(env, APP, "auth-init")
+    key_file = state / "dashboard-key"
+    key = key_file.read_text().strip()
+    base = f"http://127.0.0.1:{port}"
+    start = "/api/v1/radio/monitor/start"
+    monitor = "/api/v1/radio/monitor"
+    status = "/api/v1/radio/status"
+    selection = json.dumps(RECORD_SELECTION).encode()
+    with subprocess.Popen([APP, "dashboard"], cwd=ROOT, env=env,
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as server:
+        try:
+            assert wait_until(lambda: expect(base, monitor, 200, key)) == {"enabled": True}
+            expect(base, start, 401, data=selection)
+            for query in ("source=synthetic", "since=10", "until=100"):
+                expect(base, f"{start}?{query}", 400, key, selection)
+            for invalid in (dict(RECORD_SELECTION, driver="/tmp/rtl_power"), dict(RECORD_SELECTION, frames=61),
+                            dict(RECORD_SELECTION, interval_seconds=9), dict(RECORD_SELECTION, gain="auto")):
+                expect(base, start, 400, key, json.dumps(invalid).encode())
+            assert expect(base, status, 200, key)["status"] == "idle"
+            assert not (state / "radio-history.sqlite").exists()
+            if env.get("OVERWATCH_BROWSER"):
+                print(run(env, "node", "tests/browser.mjs", base, key_file, "start-radio-recording", timeout=30).strip())
+            else:
+                assert expect(base, start, 202, key, selection) == {"status": "recording"}
+            assert expect(base, start, 409, key, selection)["error"] == "receiver-recording-active"
+
+            def completed():
+                state_now = expect(base, status, 200, key)
+                if state_now["last_exit"] and state_now["last_exit"]["code"] == "completed":
+                    return state_now
+                return None
+
+            final = wait_until(completed, timeout=20)
+            assert final["status"] == "idle" and final["retained_frames"] == 2
+            history = expect(base, "/api/v1/radio/history", 200, key)["captures"]
+            assert len(history) == 2
+            samples = [json.loads(frame["capture_json"]) for frame in history]
+            assert samples[1]["captured_at"] - samples[0]["captured_at"] >= 10
+            assert all(frame["requested_gain"] == "12.5" and frame["unit"] == "relative-dB" for frame in samples)
+            assert expect(base, "/api/v1/radio/capture", 404, key)["error"] == "receiver-capture-unavailable"
+            assert expect(base, start, 202, key, selection) == {"status": "recording"}
+            assert expect(base, monitor, 200, key, b'{"action":"stop"}') == {"status": "stopping"}
+
+            def stopped():
+                state_now = expect(base, status, 200, key)
+                return state_now["status"] == "idle" and state_now["last_exit"]["code"] == "stopped"
+
+            wait_until(stopped, timeout=10)
+        finally:
+            server.terminate()
+            server.wait(timeout=10)
+
+
 def retained_frames(state):
     database = state / "radio-history.sqlite"
     if not database.exists():
@@ -258,6 +322,7 @@ def verify(root):
         reservation.bind(("127.0.0.1", 0))
         port = reservation.getsockname()[1]
     env = dict(os.environ, OVERWATCH_STATE=str(state), OVERWATCH_PORT=str(port))
+    env.pop("OVERWATCH_RADIO_RECORDING", None)
     run(env, APP, "auth-init")
     key = (state / "dashboard-key").read_text().strip()
     base = f"http://127.0.0.1:{port}"
@@ -283,6 +348,10 @@ def verify(root):
             assert expect(base, monitor_path, 200, key) == empty
             assert json.loads(run(env, APP, "radio-monitor-status")) == empty
             assert expect(base, stop_path, 200, key, stop_action) == {"status": "stopped"}
+            assert expect(base, stop_path, 200, key) == {"enabled": False}
+            assert expect(base, stop_path + "/start", 409, key, json.dumps(RECORD_SELECTION).encode()) == {
+                "error": "receiver-recording-disabled",
+            }
             assert not (state / "radio-history.sqlite").exists()
             with recording(env) as worker:
                 first, = wait_until(lambda: retained_frames(state))
@@ -398,4 +467,5 @@ def verify(root):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="overwatch-radio-monitor-") as directory:
         verify(Path(directory))
+        verify_dashboard_recording(Path(directory))
     print("Radio monitor collected paced local frames, limited retention, filtered playback and stopped cooperatively")

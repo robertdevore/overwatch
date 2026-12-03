@@ -38,6 +38,7 @@ from src.radio_replay import load_radio_replay
 from src.radio_receiver import latest_radio_capture, read_radio_receivers
 from src.radio_preview import start_radio_preview, poll_radio_preview
 from src.radio_history import recent_radio_history, radio_monitor_status, stop_radio_recording, clear_radio_history_checked
+from src.radio_recording import start_dashboard_radio_recording
 from src.radio_evidence import export_radio_evidence
 from src.wifi import wifi_overview, wifi_ap_overview
 from src.wifi_survey import read_wifi_survey
@@ -331,6 +332,7 @@ server := server.route("GET", "/api/v1/radio/replay", func(req) {
 # Only the local launcher can opt in and choose the driver executable.
 dashboard_radio_driver := env("OVERWATCH_RTL_POWER")
 dashboard_radio_preview := dashboard_writable && regex_match(dashboard_radio_driver,"^/[^\r\n]*/rtl_power$") && file_exists(dashboard_radio_driver)
+dashboard_radio_recording := dashboard_radio_preview && env("OVERWATCH_RADIO_RECORDING")=="1"
 func send_radio_preview(result) {
     if has_key(result,"ticket") { return respond(202,result) }
     if has_key(result,"error")==0 { return deliver(result) }
@@ -406,6 +408,23 @@ server := server.route("GET", "/api/v1/radio/evidence", func(req) {
         return respond(status,result)
     }
     return set_header(respond(200,result),"Content-Disposition","attachment; filename=overwatch-"+source+"-radio-evidence.json")
+})
+server := server.route("GET", "/api/v1/radio/monitor", func(req) {
+    if !authorized(req) { return denied() }
+    if !current_local_probe_view(req) { return respond(400,{"error":"Receiver recording requires the current workstation view"}) }
+    return deliver({"enabled":dashboard_radio_recording})
+})
+server := server.route_upload("POST", "/api/v1/radio/monitor/start", spool, 1024, authorize_write, func(req) {
+    if !current_local_probe_view(req) { return respond(400,{"error":"Receiver recording requires the current workstation view"}) }
+    if !dashboard_radio_recording { return respond(409,{"error":"receiver-recording-disabled"}) }
+    result := start_dashboard_radio_recording(dashboard_radio_driver,body(req))
+    if has_key(result,"error")==0 { return respond(202,result) }
+    code := result["error"]
+    if code=="receiver-recording-active" { return respond(409,result) }
+    if contains(["invalid-radio-recording","invalid-receiver-selection","invalid-receiver-gain"],code) {
+        return respond(400,result)
+    }
+    return respond(503,result)
 })
 server := server.route_upload("POST", "/api/v1/radio/monitor", spool, 1024, authorize_write, func(req) {
     if !current_local_probe_view(req) {
