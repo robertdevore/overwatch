@@ -2190,7 +2190,7 @@ async function refresh() {
     availabilityMatrix.load(params, module);
     bluetoothHealth = modules.find(module => module.id === "bluetooth");
     bluetoothPanel.load(params, bluetoothHealth, readings);
-    wifiPanel.load(rows, params);
+    wifiPanel.load(rows, params, events);
     for (const id of ["alert-summary","alert-panel","module-panel"]) byId(id).hidden = historical;
     webhookPanel.hidden = !currentWebhookView();
     retentionPanel.hidden = observationPanel.hidden = historical || source !== "local";

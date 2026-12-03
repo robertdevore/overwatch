@@ -330,6 +330,29 @@ dashboard: try {
     console.log("Chromium surfaced a shared authorized Wi-Fi name and opened the peer signal evidence");
     break dashboard;
   }
+  if (dashboardMode === "wifi-repeated-interruptions") {
+    await evaluate(`(() => {
+      const source = document.getElementById("source");
+      source.value = "local";
+      source.dispatchEvent(new Event("change"));
+      document.querySelector("#wifi-tools summary").click();
+    })()`);
+    await until(() => evaluate('document.getElementById("wifi-diagnostics").textContent.includes("2 observed signal interruptions")'));
+    assert.equal(await evaluate('document.getElementById("wifi-repeated-interruptions")'), null);
+    execFileSync("python3", ["-c", `
+import sqlite3, sys, time
+from pathlib import Path
+with sqlite3.connect(Path(sys.argv[1]) / "overwatch.sqlite") as database:
+    database.execute("INSERT INTO audit(ts,action,subject) VALUES(?,'module-health:associated-signal-unavailable','wifi')", (int(time.time()),))
+`, process.env.OVERWATCH_STATE], { stdio: "ignore", timeout: 10000 });
+    await until(() => evaluate('document.querySelector("#wifi-repeated-interruptions summary")?.textContent === "3 observed interruptions within 15 minutes"'), 260);
+    await evaluate('document.querySelector("#wifi-repeated-interruptions summary").click()');
+    assert.equal(await evaluate('document.getElementById("wifi-repeated-interruptions").open'), true);
+    assert.equal(await evaluate('document.querySelectorAll("#wifi-repeated-interruptions li").length'), 3);
+    assert.deepEqual(faults, []);
+    console.log("Chromium displayed the repeated Wi-Fi interruption window and its three recorded timestamps");
+    break dashboard;
+  }
   if (dashboardMode === "bluetooth-detection-history") {
     await evaluate(`(() => {
       const source = document.getElementById("source");

@@ -32,4 +32,21 @@ association := wifi_association_events(db,100,160)
 assert(association["observed_interruptions"]==2 && association["events"][0]["ts"]==150,"count observed transitions only")
 assert(wifi_association_events(db,100,140)["observed_interruptions"]==1,"respect playback cutoff")
 assert(wifi_association_events(db,106,109)["observed_interruptions"]==0,"exclude prewindow interruption")
+for event in [[1000,"module-health:ready"],[1010,"module-health:associated-signal-unavailable"],
+    [1490,"module-health:ready"],[1500,"module-health:associated-signal-unavailable"],
+    [1900,"module-health:ready"],[1910,"module-health:associated-signal-unavailable"],
+    [1920,"module-interface"],[1930,"module-health:associated-signal-unavailable"],
+    [1940,"module-health:ready"],[1950,"module-health:associated-signal-unavailable"],
+    [1960,"module-health:adapter-unavailable"],[1970,"module-health:ready"],[1980,"module-health:associated-signal-unavailable"]] {
+    assert(!failed(db_execute(db,"INSERT INTO audit(ts,action,subject) VALUES(?,?,'wifi')",event)),"seed repeated interruption evidence")
+}
+repeat := wifi_association_events(db,1000,1980)["repeated_interruptions"]
+assert(repeat["window_seconds"]==900 && repeat["minimum_interruptions"]==3 && len(repeat["events"])==3,"recognize a repeated cluster")
+assert(repeat["events"][0]["ts"]==1010 && repeat["events"][2]["ts"]==1910,"include both fifteen-minute boundaries")
+assert(repeat["events"][0]["id"]==db_query(db,"SELECT id FROM audit WHERE ts=1010 AND subject='wifi'",[])[0]["id"],"preserve the original audit reference")
+assert(len(wifi_association_events(db,1000,1900)["repeated_interruptions"]["events"])==0,"respect playback cutoff before the third interruption")
+later := wifi_association_events(db,1900,1980)
+assert(later["observed_interruptions"]==3 && len(later["repeated_interruptions"]["events"])==0,"break the chain after interface changes and adapter failures")
+assert(!failed(db_execute(db,"UPDATE audit SET ts=1009 WHERE ts=1010 AND subject='wifi'",[])),"spread three interruptions beyond the window")
+assert(len(wifi_association_events(db,1000,1910)["repeated_interruptions"]["events"])==0,"reject a cluster one second beyond the fifteen-minute boundary")
 print("Overwatch Wi-Fi quality checks passed")

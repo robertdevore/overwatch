@@ -115,25 +115,52 @@ export func wifi_channel_review(samples,binding) {
     return result
 }
 
+func repeated_wifi_interruptions(events) {
+    window_s := 900
+    threshold := 3
+    active := []
+    best := []
+    start := 0
+    for row in reverse(events) {
+        if !contains(["module-health:ready","module-health:associated-signal-unavailable"],row["action"]) {
+            active = []
+            start = 0
+            continue
+        }
+        if row["event"]!="signal-unavailable" { continue }
+        active = append(active,{"id":row["id"],"ts":row["ts"]})
+        while row["ts"]-active[start]["ts"]>window_s {
+            start = start+1
+        }
+        count := len(active)-start
+        if count>=threshold && count>=len(best) {
+            best = slice(active,start,len(active))
+        }
+    }
+    return {"window_seconds":window_s,"minimum_interruptions":threshold,"events":best}
+}
+
 export func wifi_association_events(db,since,until) {
     # A missing RSSI after a ready poll marks an observed transition. Adapter
     # failures and a powered-off interface do not establish association loss.
-    sql := "WITH earlier AS (SELECT id,ts,action FROM audit WHERE subject='wifi' AND ts<? AND action GLOB 'module*:*' ORDER BY ts DESC,id DESC LIMIT 1), wanted AS (SELECT id,ts,action FROM audit WHERE subject='wifi' AND ts BETWEEN ? AND ? AND action GLOB 'module*:*' ORDER BY ts DESC,id DESC LIMIT 202), relevant AS (SELECT * FROM earlier UNION ALL SELECT * FROM wanted), compared AS (SELECT id,ts,action,LAG(action) OVER(ORDER BY ts,id) AS prior FROM relevant) SELECT id,ts,CASE WHEN action='module-health:associated-signal-unavailable' AND prior='module-health:ready' THEN 'signal-unavailable' WHEN action='module-health:ready' AND prior='module-health:associated-signal-unavailable' THEN 'signal-restored' END AS event FROM compared WHERE ts BETWEEN ? AND ? ORDER BY ts DESC,id DESC"
+    sql := "WITH earlier AS (SELECT id,ts,action FROM audit WHERE subject='wifi' AND ts<? AND (action GLOB 'module*:*' OR action='module-interface') ORDER BY ts DESC,id DESC LIMIT 1), wanted AS (SELECT id,ts,action FROM audit WHERE subject='wifi' AND ts BETWEEN ? AND ? AND (action GLOB 'module*:*' OR action='module-interface') ORDER BY ts DESC,id DESC LIMIT 202), relevant AS (SELECT * FROM earlier UNION ALL SELECT * FROM wanted), compared AS (SELECT id,ts,action,LAG(action) OVER(ORDER BY ts,id) AS prior FROM relevant) SELECT id,ts,action,CASE WHEN action='module-health:associated-signal-unavailable' AND prior='module-health:ready' THEN 'signal-unavailable' WHEN action='module-health:ready' AND prior='module-health:associated-signal-unavailable' THEN 'signal-restored' END AS event FROM compared WHERE ts BETWEEN ? AND ? ORDER BY ts DESC,id DESC"
     events := db_query(db,sql,[since,since,until,since,until])
     if failed(events) {
         return events
     }
     shown := []
     interruptions := 0
-    for event in slice(events,0,to_int(min(200,len(events)))) {
+    recent := slice(events,0,to_int(min(200,len(events))))
+    for event in recent {
         if type(event["event"])=="null" {
             continue
         }
         if event["event"]=="signal-unavailable" {
             interruptions = interruptions+1
         }
-        shown = append(shown,event)
+        shown = append(shown,{"id":event["id"],"ts":event["ts"],"event":event["event"]})
     }
     return {"method":"workstation-association-transitions-v1","scope":"local-workstation-all-bands",
-        "observed_interruptions":interruptions,"events":shown,"truncated":len(events)>200}
+        "observed_interruptions":interruptions,"events":shown,"truncated":len(events)>200,
+        "repeated_interruptions":repeated_wifi_interruptions(recent)}
 }

@@ -257,6 +257,17 @@ function wifiAssociation(association) {
   section.append(element("h3", "Workstation association history"));
   const cap = association.truncated ? " · latest 200 collection status changes" : "";
   section.append(element("p", `${association.observed_interruptions} observed signal interruptions across all bands${cap}`));
+  const repeated = association.repeated_interruptions;
+  if (repeated?.events.length) {
+    const details = element("details");
+    details.id = "wifi-repeated-interruptions";
+    const minutes = repeated.window_seconds / 60;
+    details.append(element("summary", `${repeated.events.length} observed interruptions within ${minutes} minutes`));
+    const list = element("ol");
+    for (const event of repeated.events) list.append(element("li", time(event.ts)));
+    details.append(list);
+    section.append(details);
+  }
   if (association.events.length) {
     const list = element("ul");
     for (const event of association.events) {
@@ -288,10 +299,12 @@ function wifiSharedNetworkName(matches) {
 function createWifiPanel() {
   let generation = 0;
   let lastQuery = "";
+  let associationRevision;
 
   function clear() {
     generation++;
     lastQuery = "";
+    associationRevision = undefined;
     byId("wifi-status").textContent = "";
     byId("wifi-identity-status").hidden = true;
     byId("wifi-compare-label").hidden = true;
@@ -357,13 +370,18 @@ function createWifiPanel() {
     content.append(timeline);
   }
 
-  async function load(readings, filters) {
+  async function load(readings, filters, events) {
     if (!byId("wifi-tools").open) {
       clear();
       return;
     }
     const ticket = ++generation;
     const source = filters.get("source");
+    if (events) {
+      associationRevision = events.find(event => event.module === "wifi" && event.kind === "operational" &&
+        (event.detail === "module-interface" || event.detail.startsWith("module-health:") ||
+         event.detail.startsWith("module:")))?.event_id;
+    }
     const request = new URLSearchParams();
     for (const field of ["source", "since", "until"]) {
       if (filters.has(field)) request.set(field, filters.get(field));
@@ -434,7 +452,9 @@ function createWifiPanel() {
       request.set("band", byId("wifi-band").value);
       const registryState = point ? accessPoints.map(({ id, label, authorization, created_at, revoked_at, last_sample }) =>
         [id, label, authorization, created_at, revoked_at, last_sample]) : [];
-      const fingerprint = JSON.stringify([request.toString(), chosen?.seq, comparison?.id, registryState]);
+      const association = !point && source === "local" && chosen?.sensor === "local" &&
+        chosen.subject === "workstation" ? associationRevision : null;
+      const fingerprint = JSON.stringify([request.toString(), chosen?.seq, comparison?.id, registryState, association]);
       if (lastQuery === fingerprint) return;
       byId("wifi-diagnostics").replaceChildren();
       if (!chosen) {
