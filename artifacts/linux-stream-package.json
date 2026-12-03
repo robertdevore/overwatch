@@ -118,5 +118,47 @@
       "Physical hardware and separate sensor hosts"
     ],
     "gtk_qualification": "artifacts/linux-gtk-stream-package.json#debian_guest_current_gtk"
+  },
+  "debian_x64_radio_discovery_49d6c00": {
+    "date_utc": "2026-12-03",
+    "source_commit": "49d6c00a1ea3cce9ecf017a4a89b89ed751b5b6d",
+    "guest_platform": [
+      "12.15",
+      "x86_64"
+    ],
+    "environment": "Private Debian 12 QEMU/HVF guest",
+    "guest_image_sha512": "2fc43c1c977c4e1d81aef0789b410e3d2b663aec32bc6b9340e102669b822311608aa93aa5fb9d98b585902134fb850a09e5aeaadfaf43be271d462b938c9397",
+    "bundled_runtime_sha256": "f89f02f7447f60793b3898a1fd043d5454b66e1415cdfdc60e0e5d96ddc62de2",
+    "archive": {
+      "file": "Overwatch-linux-x64-radio-discovery-49d6c00.tar.gz",
+      "bytes": 11482881,
+      "sha256": "622d6088a50637347356986685ba76959252eb2f620725298c63fab6c4423f44"
+    },
+    "checks": [
+      "archive manifest and installation",
+      "upgrade and rollback",
+      "authenticated persistent events after rollback",
+      "Linux headless network and diagnostics",
+      "installed adapter in unprivileged private sysfs fixture",
+      "RTL-SDR and Airspy candidates, malformed IDs, removal and bounded enumeration"
+    ],
+    "guest_native_radio_probe": {
+      "airspy_candidates": 0,
+      "live_sampling": false,
+      "rtl_candidates": 0,
+      "status": "usb-query-unavailable"
+    },
+    "qualification_log_sha256": {
+      "package.log": "30fb0f61e8851de62e68532e8b4e2eeb168eb466a3ae9163951dd83f7eb4c4e7",
+      "fixture.log": "b0da66366518267cf9abeb15fed20947afe0b21adfd9569f73d0ca648e1cb316",
+      "installed-native-probe.json": "0ce9a784bd9a47ba3b3abe8fa87d787bfdaf8c8256cc339956242865bd6f197d",
+      "source-files.sha256": "f6c241e4b14d327cb3fee5596e66b485f878b035500db3d06569c7b83579951c",
+      "check-radio-sysfs.py": "1714501fe645c8c708492f81240530e2fba2ab59c4f57109f5d816966473a0ee"
+    },
+    "unverified": [
+      "USB registers on physical Linux hardware",
+      "ARM64 radio discovery",
+      "New archive's GTK host"
+    ]
   }
 }
