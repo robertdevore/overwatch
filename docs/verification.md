@@ -992,3 +992,7 @@ The receiver fixture tested sustained increases and decreases, an isolated spike
 ## Dashboard deletion of retained spectrum history
 
 Chromium opened the Radio confirmation dialog, canceled it with Escape, and then confirmed deletion in isolated state using a simulated receiver. The API rejected unauthenticated, historical, synthetic, active-recording, malformed, and stale-selection requests. After confirmation, the retained frame count reached zero and the independent standalone capture still verified. [Radio history deletion receipt](../artifacts/radio-history-deletion.json)
+
+## Finite dashboard recording
+
+With the launcher opt-in set, Chromium selected a fixed tuner gain and started a two-frame recording from Radio. The authenticated loopback dashboard reported the active recording, rejected a concurrent start and recorded completion after exactly two frames. A second request was stopped cooperatively. The CLI rolling monitor and the receiver-history deletion checks also passed with a simulated driver. [Finite recording receipt](../artifacts/radio-dashboard-recording.json)

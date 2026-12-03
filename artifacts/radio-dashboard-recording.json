@@ -1,0 +1,31 @@
+{
+  "date": "2026-12-03",
+  "recording_commit": "e5ab61256e4ac862b4c332a97231acaa3b4a8e07",
+  "archive_commit": "c4cf7472d3370cbf4289b34c7d36270e56cfa288",
+  "platform": "Intel macOS, Kujo 1.10.0",
+  "scope": "Isolated workstation with a simulated RTL-SDR driver",
+  "checks": [
+    "Default dashboard settings disable starting a recording. The live preview serves the capability as disabled.",
+    "The endpoint rejects unauthorized, historical, synthetic, malformed and concurrent start requests.",
+    "Chromium requires a fixed gain and starts the requested finite recording in the current Radio view.",
+    "The responsive authenticated API reports an exact two-frame completion, with validated frame digests and at least ten seconds between timestamps.",
+    "A second dashboard recording stops cooperatively. Rolling CLI recording and history deletion continue to pass their fixtures.",
+    "The installed archive passes the dashboard recording fixture via its bundled CLI and passes embedded WebKit replay.",
+    "Full Chromium integration passed on the third attempt, and Release Spec validation passed."
+  ],
+  "archive": {
+    "file": "Overwatch-macos-x86_64-c4cf747.zip",
+    "bytes": 24379402,
+    "sha256": "20f546d2f987cfb72aaaa1faa108c3a2192f7e1f5093a5be1d862e46f189385e",
+    "signing": "ad hoc",
+    "verification": "ZIP integrity, extracted deep strict signature, and matching Radio source files"
+  },
+  "integration_limit": "The first two full runs timed out waiting for the unseen sensor empty state. Three isolated runs and the third full run passed. No cause was established. The browser fixture now reports disclosure and request state on timeout.",
+  "diagnostics_commit": "4bf01121d1287b7f125c29740421aaf625bcf242",
+  "log_sha256": {
+    "radio-monitor.log": "235b38064f8efed27f7381864ba4d238e293d7ab0e876b25ad33e4c62bee996d",
+    "integration.log": "74699caf451bfa0189ccb63e0000445cc0a107a5b7a0635505c7faeada64b620",
+    "retry-integration.log": "e188fd944ede558b60301ed712458a8222b59a079d41f9e1a641ffb5fafd1e78",
+    "diagnostic-integration.log": "5048ea6c832aedfb744ecdcb604f61ca34210da49bce6e2ef67990e9d65f3770"
+  }
+}
