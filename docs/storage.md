@@ -4,6 +4,8 @@
 
 The collector applies retention at startup and about hourly. Run `overwatch retain DAYS` for an immediate pass. Raw retention uses ingestion time. The raw sequence-span limit also bounds retained detail when records arrive faster than the age policy removes them. During deletion, SQLite adds each expiring observation to both enabled aggregate tiers in the same transaction. A retry after interruption either sees the original rows or the committed aggregate, so the same observation is counted once.
 
+The [retention writer termination check](verification.md#retention-writer-termination-checkpoint) verifies both sides of the WAL commit and a retry after the writer stops before returning a receipt.
+
 | Settings | Default | Allowed range |
 |---|---:|---:|
 | `OVERWATCH_RETENTION_DAYS` | 30 days | 1–365 days |

@@ -903,6 +903,12 @@ The installed Linux x86-64 bundle passed capture-only, history-only and combined
 
 The installed Linux ARM64 bundle passed those recovery checks on Debian 12 in QEMU. It also upgraded from the previous archive with existing receiver evidence, restored the exact capture bytes and all 36 observation digests, then rolled back and verified the original state. [ARM64 receiver evidence backup receipt](../artifacts/managed-backup-recovery.json)
 
+## Retention writer termination checkpoint
+
+Run `python3 tests/retention_recovery.py` to exercise the retention transaction with two controlled process interruptions. It also runs as part of `tests/maintenance.py`. The test instruments a disposable source copy and reduces the writer’s SQLite page cache so updates reach the write-ahead log before commit. It pauses once after the raw deletions and archive updates have been staged, and again in a separate attempt after SQLite has committed, before the command returns its receipt. A separate reader checks visible state while the writer is paused. [SQLite WAL file format](https://www.sqlite.org/fileformat.html#walformat)
+
+On Intel macOS APFS, killing the first writer left uncommitted WAL frames. Reopening recovered all 160 original observation digests and left both archive tiers empty. Killing the second writer left a commit marker in the WAL. Reopening preserved one raw observation and exactly 159 observations per archive tier. Both reopenings passed SQLite integrity and foreign-key checks. Running normal retention again left the aggregates unchanged. Host power-loss behavior and storage-controller durability still require separate qualification. [Verification receipt](../artifacts/storage-maintenance.json)
+
 ## Workstation storage pressure checkpoint
 
 The Intel macOS and Linux x64 tests filled separate 16 MiB memory-backed filesystems to `ENOSPC` for 65 seconds while the normal workstation launcher was serving authenticated requests. The dashboard continued to serve module status and verify previously committed evidence. After space returned, the collector recorded a fresh native Network observation and the due verification job completed once. On both platforms the same workstation stayed running and all 38 observations passed digest verification and SQLite integrity checks. The Linux test ran in a network-disabled container.

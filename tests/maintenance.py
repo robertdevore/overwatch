@@ -13,6 +13,7 @@ import time
 
 from check import drop_event_schema, APP, ROOT, run
 from mixed_soak import verified_restored_rollups
+from retention_recovery import check_retention_crash_recovery
 
 
 # The scheduler gives its maintenance subprocess 35 seconds. Allow time for the
@@ -297,6 +298,7 @@ def main():
         run(module_tiers, APP, "init")
         assert "Tiered retention checks passed" in run(module_tiers, "kujo", "run", "tests/retention.kujo", "--", "module-policies")
         check_retention_preview(root, env)
+        check_retention_crash_recovery(root, env)
     print("Overwatch backup and compaction checks passed")
 
 
