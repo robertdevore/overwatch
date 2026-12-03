@@ -773,5 +773,53 @@
       "Hands-on Save dialog and VoiceOver review",
       "Developer ID signing and notarization"
     ]
+  },
+  "intel_archive_e3656af": {
+    "date_utc": "2026-12-03",
+    "source_commit": "e3656afae0d650404a3703e7ac79571e205fbef9",
+    "platform": "Intel macOS 26.6.2",
+    "archive": {
+      "file": "Overwatch-macos-x86_64-stream-e3656af.zip",
+      "bytes": 24337926,
+      "sha256": "8fafbb14d9eddcbd22cdf06a6428b71844052813be2af8834f00ee9a5e481bb8",
+      "signing": "local ad hoc"
+    },
+    "bundled_runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "archive_contents": {
+      "matched_files_and_modes": 115,
+      "receiver_source_files_matched": [
+        "src/radio_receiver.kujo",
+        "src/server.kujo",
+        "src/cli.kujo",
+        "ui/index.html",
+        "ui/overwatch.js"
+      ]
+    },
+    "verification": {
+      "strict_extracted_signature": "passed",
+      "installed_in_path_with_spaces": "passed",
+      "installed_native_webkit_report_download_and_authenticated_stream": "passed",
+      "fresh_state_launch_services": "passed",
+      "installed_cli_and_dashboard_radio_discovery": {
+        "packaged_radio_controls_served": true,
+        "authentication_required": true,
+        "historical_and_synthetic_rejected": true,
+        "cli_and_api_probe": {
+          "airspy_candidates": 0,
+          "live_sampling": false,
+          "rtl_candidates": 0,
+          "status": "no-known-rtl-usb-id"
+        }
+      }
+    },
+    "qualification_log_sha256": {
+      "archive-comparison.json": "824ecb8820f6d1ac8defb5fe389b258e1bdce2d36d98fdc89a7613cb652c1295",
+      "native-desktop.log": "f3d88d45435d6c772c27a74de4a450118e140535b2d120fad5d527dcab050cf8",
+      "installed-radio-discovery.json": "a9d3de43a3877d4ac1d2426aefc597739db8c9bbb775d17c96cf50f83211bf77"
+    },
+    "unverified": [
+      "Positive USB receiver attachment and calibration",
+      "Developer ID production distribution"
+    ]
   }
 }

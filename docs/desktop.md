@@ -112,6 +112,8 @@ The Intel archive from `96e7d56` passed the installer, Launch Services, visible 
 
 The Intel archive from `237497f` passed installation, strict signature verification, fresh-state Launch Services and the native report download and streaming checks. Its installed CLI passed the scoped router HTTPS fixture. A scheduled monthly network health report matched the retained measurements in the manual report, and its saved bundle verified offline. Production router hardware qualification remains open. [Intel package receipt at 237497f](../artifacts/macos-stream-package.json)
 
+The Intel archive from `e3656af` passed strict signature verification, installation, native report download, authenticated streaming and fresh-state Launch Services. The installed dashboard served receiver discovery with authentication and current-source checks. Its probe matched the installed CLI result and found zero known receiver USB identifiers. [Intel radio discovery archive receipt](../artifacts/macos-stream-package.json)
+
 To qualify streaming on the hosted Apple Silicon runner, choose **Run workflow** in **Apple Silicon desktop qualification** and enable **stream**. That mode builds the pinned Kujo source with the locked dependencies and requires persistent event delivery in the API and in the installed WebKit app. A successful run produces `Overwatch-macos-arm64-stream.zip`.
 
 After the native window unlocks, focus starts at the command center’s destination selector. The skip link moves focus to the observation filters. These focus targets work in the macOS WebKit and Windows WebView2 previews. [Desktop focus verification](verification.md#native-desktop-focus-checkpoint)
