@@ -1,6 +1,6 @@
 {
   "name": "overwatch-deterministic-qualification",
-  "description": "Kujo analytics, observation security, local API and storage acceptance checks",
+  "description": "Kujo analytics, observation security, local API, storage, AI approval and receiver acceptance checks",
   "version": "1.0.0",
   "tests": [
     {
@@ -59,10 +59,27 @@
       }
     },
     {
-      "name": "opt-in local AI evidence policy and cancellation",
+      "name": "local AI cancellation and explicit external request approval",
+      "timeout_seconds": 60,
       "check": "command_succeeds",
       "params": {
         "command": "python3 tests/local_ai.py"
+      }
+    },
+    {
+      "name": "bounded receiver capture and one-off no-store privacy",
+      "timeout_seconds": 60,
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/radio_receiver.py"
+      }
+    },
+    {
+      "name": "bounded receiver history, retention and cooperative stop",
+      "timeout_seconds": 90,
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/radio_monitor.py"
       }
     },
     {
