@@ -3104,5 +3104,99 @@
       "work_volume_free_bytes": 476729344,
       "warning_codes": []
     }
+  },
+  "endurance_host_reboots_and_persistent_replacement": {
+    "interrupted_runs": [
+      {
+        "source_commit": "5a296e59a1be44d3b6db060d32c319baf203a11b",
+        "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+        "adapter_sha256": "34a42a560068370dfb98b60b0ca6a0293f51da76f846ef9be6fc6fa4264744f9",
+        "seconds": 172800,
+        "status": "interrupted",
+        "host_reboot_at_utc": "2026-12-03T03:19:04+00:00",
+        "progress_sha256": "b730a68cedf13a63a12462b1c5a3379ae798f782cb53faed7d761feaa30e94ae",
+        "checkpoints": 383,
+        "last_checkpoint": {
+          "latest_observation_age_seconds": {
+            "local/bluetooth": 11.06,
+            "local/network": 7.06,
+            "local/wifi": 7.06,
+            "sensor/network": 4.06
+          },
+          "hourly_archived_observations": 10013,
+          "retained_bluetooth_startup_recoveries": 0,
+          "workflow_completions": {
+            "mixed-report": 77,
+            "mixed-verify": 76,
+            "mixed-backup": 7
+          },
+          "elapsed_seconds": 22920.45,
+          "sqlite_bytes": 12324864,
+          "work_volume_free_bytes": 476438528,
+          "warning_codes": []
+        },
+        "terminal_status_available": false,
+        "terminal_result_bytes": 0
+      },
+      {
+        "source_commit": "3e74383547f5cb8da6923d2216b38accd5f0b43d",
+        "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+        "adapter_sha256": "34a42a560068370dfb98b60b0ca6a0293f51da76f846ef9be6fc6fa4264744f9",
+        "seconds": 172800,
+        "status": "interrupted",
+        "host_reboot_at_utc": "2026-12-03T03:24:35+00:00",
+        "progress_sha256": "2e15f1fcac0b9519f875a982fc8e1eb4fff76079289d0eda9fea0f8bcfd548e7",
+        "checkpoints": 2,
+        "last_checkpoint": {
+          "latest_observation_age_seconds": {
+            "local/bluetooth": 11.97,
+            "local/network": 8.97,
+            "local/wifi": 8.97,
+            "sensor/network": 13.97
+          },
+          "hourly_archived_observations": 0,
+          "retained_bluetooth_startup_recoveries": 0,
+          "workflow_completions": {
+            "mixed-report": 1,
+            "mixed-verify": 1,
+            "mixed-backup": 1
+          },
+          "elapsed_seconds": 60.11,
+          "sqlite_bytes": 438272,
+          "work_volume_free_bytes": 2268344320,
+          "warning_codes": []
+        },
+        "terminal_status_available": false,
+        "terminal_result_bytes": 0
+      }
+    ],
+    "reboot_cause_established": false,
+    "active_replacement": {
+      "source_commit": "3e74383547f5cb8da6923d2216b38accd5f0b43d",
+      "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+      "adapter_sha256": "34a42a560068370dfb98b60b0ca6a0293f51da76f846ef9be6fc6fa4264744f9",
+      "seconds": 172800,
+      "status": "running",
+      "work_and_receipt_filesystem": "persistent host data volume",
+      "first_checkpoint_with_all_series": {
+        "latest_observation_age_seconds": {
+          "local/bluetooth": 11.22,
+          "local/network": 9.22,
+          "local/wifi": 9.22,
+          "sensor/network": 13.22
+        },
+        "hourly_archived_observations": 0,
+        "retained_bluetooth_startup_recoveries": 0,
+        "workflow_completions": {
+          "mixed-report": 1,
+          "mixed-verify": 1,
+          "mixed-backup": 1
+        },
+        "elapsed_seconds": 60.09,
+        "sqlite_bytes": 438272,
+        "work_volume_free_bytes": 857427968,
+        "warning_codes": []
+      }
+    }
   }
 }
