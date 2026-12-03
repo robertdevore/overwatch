@@ -1,0 +1,308 @@
+{
+  "schema": "overwatch.retained-page-size-qualification/v1",
+  "platform": "Intel macOS",
+  "native_snapshot_source_commit": "5a296e59a1be44d3b6db060d32c319baf203a11b",
+  "benchmark_commit": "c07431a61814cafce5c6237347ba7c992d8c2443",
+  "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+  "native_local_profile": {
+    "schema": "overwatch.retained-refresh/v1",
+    "retained_observations_by_source": {
+      "local": 8757,
+      "sensor": 745
+    },
+    "refresh_source": "local",
+    "synthetic_observations_seeded": 0,
+    "synthetic_observations_written": 59,
+    "retained_findings_per_refresh": 162,
+    "retained_observations_per_refresh": 250,
+    "verified_observations_after_test": 9561,
+    "refresh_rate_seconds": 1.0,
+    "routes": {
+      "full": {
+        "modules": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 13.832,
+            "p95_ms": 17.356,
+            "max_ms": 17.546
+          },
+          "failures": {}
+        },
+        "observations": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 26.291,
+            "p95_ms": 29.493,
+            "max_ms": 31.361
+          },
+          "failures": {}
+        },
+        "findings": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 48.933,
+            "p95_ms": 52.901,
+            "max_ms": 53.997
+          },
+          "failures": {}
+        },
+        "alerts": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 14.553,
+            "p95_ms": 16.659,
+            "max_ms": 18.221
+          },
+          "failures": {}
+        },
+        "timeline": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 27.386,
+            "p95_ms": 29.69,
+            "max_ms": 31.356
+          },
+          "failures": {}
+        },
+        "assets": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 15.384,
+            "p95_ms": 16.851,
+            "max_ms": 18.407
+          },
+          "failures": {}
+        },
+        "refresh": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 49.827,
+            "p95_ms": 53.609,
+            "max_ms": 55.042
+          },
+          "failures": {}
+        }
+      },
+      "summary": {
+        "modules": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 14.842,
+            "p95_ms": 18.379,
+            "max_ms": 18.659
+          },
+          "failures": {}
+        },
+        "observations": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 27.453,
+            "p95_ms": 29.825,
+            "max_ms": 136.987
+          },
+          "failures": {}
+        },
+        "findings": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 44.262,
+            "p95_ms": 47.101,
+            "max_ms": 153.335
+          },
+          "failures": {}
+        },
+        "alerts": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 15.093,
+            "p95_ms": 16.784,
+            "max_ms": 17.189
+          },
+          "failures": {}
+        },
+        "timeline": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 27.876,
+            "p95_ms": 30.567,
+            "max_ms": 137.008
+          },
+          "failures": {}
+        },
+        "assets": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 15.814,
+            "p95_ms": 17.732,
+            "max_ms": 18.676
+          },
+          "failures": {}
+        },
+        "refresh": {
+          "attempts": 30,
+          "latency": {
+            "requests": 30,
+            "median_ms": 45.151,
+            "p95_ms": 47.914,
+            "max_ms": 154.367
+          },
+          "failures": {}
+        }
+      }
+    }
+  },
+  "saturated_synthetic_profile": {
+    "schema": "overwatch.retained-refresh/v1",
+    "retained_observations_by_source": {
+      "local": 8818,
+      "sensor": 751
+    },
+    "refresh_source": "synthetic",
+    "synthetic_observations_seeded": 560,
+    "synthetic_observations_written": 10,
+    "retained_findings_per_refresh": 250,
+    "retained_observations_per_refresh": 250,
+    "verified_observations_after_test": 10139,
+    "refresh_rate_seconds": 0.5,
+    "routes": {
+      "full": {
+        "modules": {
+          "attempts": 10,
+          "latency": {
+            "requests": 10,
+            "median_ms": 11.249,
+            "p95_ms": 12.589,
+            "max_ms": 12.589
+          },
+          "failures": {}
+        },
+        "observations": {
+          "attempts": 10,
+          "latency": {
+            "requests": 10,
+            "median_ms": 20.498,
+            "p95_ms": 21.84,
+            "max_ms": 21.84
+          },
+          "failures": {}
+        },
+        "findings": {
+          "attempts": 10,
+          "latency": {
+            "requests": 10,
+            "median_ms": 25.334,
+            "p95_ms": 26.933,
+            "max_ms": 26.933
+          },
+          "failures": {}
+        },
+        "alerts": {
+          "attempts": 10,
+          "latency": {
+            "requests": 10,
+            "median_ms": 10.771,
+            "p95_ms": 12.24,
+            "max_ms": 12.24
+          },
+          "failures": {}
+        },
+        "timeline": {
+          "attempts": 10,
+          "latency": {
+            "requests": 10,
+            "median_ms": 23.781,
+            "p95_ms": 28.362,
+            "max_ms": 28.362
+          },
+          "failures": {}
+        },
+        "refresh": {
+          "attempts": 10,
+          "latency": {
+            "requests": 10,
+            "median_ms": 26.278,
+            "p95_ms": 30.109,
+            "max_ms": 30.109
+          },
+          "failures": {}
+        }
+      },
+      "summary": {
+        "modules": {
+          "attempts": 10,
+          "latency": {
+            "requests": 10,
+            "median_ms": 10.805,
+            "p95_ms": 11.956,
+            "max_ms": 11.956
+          },
+          "failures": {}
+        },
+        "observations": {
+          "attempts": 10,
+          "latency": {
+            "requests": 10,
+            "median_ms": 21.433,
+            "p95_ms": 22.406,
+            "max_ms": 22.406
+          },
+          "failures": {}
+        },
+        "findings": {
+          "attempts": 10,
+          "latency": {
+            "requests": 10,
+            "median_ms": 26.692,
+            "p95_ms": 29.264,
+            "max_ms": 29.264
+          },
+          "failures": {}
+        },
+        "alerts": {
+          "attempts": 10,
+          "latency": {
+            "requests": 10,
+            "median_ms": 10.742,
+            "p95_ms": 11.89,
+            "max_ms": 11.89
+          },
+          "failures": {}
+        },
+        "timeline": {
+          "attempts": 10,
+          "latency": {
+            "requests": 10,
+            "median_ms": 25.279,
+            "p95_ms": 27.729,
+            "max_ms": 27.729
+          },
+          "failures": {}
+        },
+        "refresh": {
+          "attempts": 10,
+          "latency": {
+            "requests": 10,
+            "median_ms": 27.595,
+            "p95_ms": 29.821,
+            "max_ms": 29.821
+          },
+          "failures": {}
+        }
+      }
+    }
+  },
+  "truncated_http_200_rejected": true
+}
