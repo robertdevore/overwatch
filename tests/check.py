@@ -543,6 +543,7 @@ def main():
         assert any(row["id"] == "storage" and row["pages"] > 0 and row["write_headroom_pages"] > 0 for row in diagnostic["operational_records"])
         html = run(env, APP, "brief", "equipment", "local", recent, end, "html")
         assert "&lt;img src=x&gt;" in html and "<img" not in html
+        assert "@page{margin:" in html and "default-src 'none'" in html
         assert "# Radio Activity Assessment" in run(env, APP, "brief", "radio", "synthetic", "1780000000", "1780000700", "markdown")
         radio = json.loads(run(env, APP, "brief", "radio", "synthetic", "1780000000", "1780000001"))
         spectrum, = radio["operational_records"]

@@ -532,17 +532,18 @@ with sqlite3.connect(Path(sys.argv[1]) / "overwatch.sqlite") as database:
   if (dashboardMode === "packwrite") {
     async function download(format, folder) {
       const path = join(directory, folder);
+      const extension = format === "html" ? "html" : "json";
       await call("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: path });
       await evaluate(`document.getElementById("report-format").value = ${JSON.stringify(format)}; document.getElementById("export-report").click()`);
       const contents = await until(async () => {
         try {
-          return await readFile(join(path, `overwatch-${format}.json`), "utf8");
+          return await readFile(join(path, `overwatch-${format}.${extension}`), "utf8");
         } catch (error) {
           if (error.code !== "ENOENT") throw error;
           return null;
         }
       });
-      return JSON.parse(contents);
+      return format === "html" ? contents : JSON.parse(contents);
     }
 
     await evaluate('const source = document.getElementById("source"); source.value = "synthetic"; source.dispatchEvent(new Event("change"))');
@@ -553,6 +554,10 @@ with sqlite3.connect(Path(sys.argv[1]) / "overwatch.sqlite") as database:
     await until(() => evaluate('document.getElementById("report-preview").textContent.includes("36 measurements")'));
     const manualBundle = await download("bundle", "manual-bundle");
     const manual = await download("packwrite", "manual");
+    const printable = await download("html", "manual-printable");
+    assert.match(printable, /<h1>Daily Environmental Briefing<\/h1>/);
+    assert.match(printable, /@media print/);
+    assert.ok(printable.includes(`Report SHA-256 ${manualBundle.digest}</small>`));
     assert.equal(manual.files.length, 8);
     assert.match(manual.files.find(file => file.path === "agent/MASTER.md").content, /- Source synthetic/);
     assert.ok(manual.files.find(file => file.path === "agent/MASTER.md").content.includes(`- Report SHA-256 ${manualBundle.digest}\n`));
@@ -584,6 +589,8 @@ with sqlite3.connect(Path(sys.argv[1]) / "overwatch.sqlite") as database:
     assert.equal(await evaluate('document.querySelector(\'#report-format option[value="bundle-observations"]\').disabled'), true);
     const bundle = await download("bundle", "saved");
     const saved = await download("packwrite", "saved");
+    const savedPrintable = await download("html", "saved-printable");
+    assert.ok(savedPrintable.includes(`Report SHA-256 ${bundle.digest}</small>`));
     assert.equal(saved.files.length, 8);
     assert.match(saved.files.find(file => file.path === "agent/MASTER.md").content,
       new RegExp(`- Report SHA-256 ${bundle.digest}\n`));

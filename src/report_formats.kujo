@@ -1,5 +1,21 @@
 from src.report_evidence import verify_report_observations, replay_report_findings
 
+const report_html_styles = "<style>\n"+
+    ":root{color-scheme:light;font:15px/1.5 system-ui,sans-serif;color:#18221f;background:#f1f4f2}\n"+
+    "body{margin:0}main{max-width:60rem;margin:auto;padding:2.75rem clamp(1rem,5vw,3.25rem);background:#fff}\n"+
+    "h1{font-size:2.25rem;line-height:1.12;margin:0 0 1.75rem;letter-spacing:-.025em}\n"+
+    "section{border-top:1px solid #b4c4bd;padding-top:1rem;margin:0 0 1.75rem}\n"+
+    "h2{font-size:1.25rem;line-height:1.25;margin:0 0 .7rem;color:#25453a}\n"+
+    "dl{margin:0 0 .65rem;padding:.55rem 0;border-bottom:1px solid #dce5e0}"+
+    "dl>div{display:grid;grid-template-columns:minmax(0,12rem) minmax(0,1fr);column-gap:1.25rem;margin-bottom:.15rem}\n"+
+    "dt{font-weight:600;color:#344941}dd{margin:0;min-width:0;white-space:pre-wrap}dt,dd,footer{overflow-wrap:anywhere}\n"+
+    "footer{border-top:1px solid #b4c4bd;padding-top:.65rem}small{color:#344941}\n"+
+    "@media screen and (max-width:38rem){dl>div{grid-template-columns:minmax(0,1fr)}dd{margin-bottom:.25rem}}\n"+
+    "@page{margin:14mm}@media print{:root{font-size:10pt;line-height:1.36;color:#111;background:#fff}main{max-width:none;padding:0}"+
+    "h1{font-size:23pt}h2{color:inherit;break-after:avoid-page}section{margin-bottom:1.3rem}"+
+    "dl>div{grid-template-columns:minmax(0,10rem) minmax(0,1fr);margin-bottom:.1rem;break-inside:avoid-page}footer{break-inside:avoid-page}}\n"+
+    "</style>"
+
 export func report_format(format) {
     return contains(["json","csv","markdown","html","bundle","packwrite"],format)
 }
@@ -151,7 +167,10 @@ export func render_report(report, format) {
     markdown := format == "markdown"
     output := "section,record,field,value\r\n"
     if html {
-        output = "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><title>"+safe_html(report["title"])+"</title><body><main><h1>"+safe_html(report["title"])+"</h1>\n"
+        title := safe_html(report["title"])
+        output = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"+
+            "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\">"+
+            "<title>"+title+"</title>"+report_html_styles+"</head><body><main><h1>"+title+"</h1>\n"
     }
     if markdown {
         output = "# "+safe_markdown(report["title"])+"\n"
@@ -178,7 +197,7 @@ export func render_report(report, format) {
             parts := []
             for key in keys(record) {
                 if html {
-                    parts = append(parts,"<dt>"+safe_html(key)+"</dt><dd>"+safe_html(record[key])+"</dd>")
+                    parts = append(parts,"<div><dt>"+safe_html(key)+"</dt><dd>"+safe_html(record[key])+"</dd></div>")
                 } else if markdown {
                     parts = append(parts,safe_markdown(key)+" = "+safe_markdown(record[key]))
                 } else {
@@ -197,7 +216,7 @@ export func render_report(report, format) {
         }
     }
     if html {
-        output = output+"</main></body></html>"
+        output = output+"<footer><small>Report SHA-256 "+sha256(to_json(report))+"</small></footer></main></body></html>"
     }
     return output
 }

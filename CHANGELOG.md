@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Standalone HTML reports include a print layout and a digest that matches the evidence bundle.
 - The retention preview counts expiring raw observations and primary findings by source and module.
 - The dashboard and CLI show effective per-module retention limits, including inherited workstation ceilings and disabled archives.
 - DNS health shows the last successful result and its evidence when the configured probe fails to resolve an address.
