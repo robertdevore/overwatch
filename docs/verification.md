@@ -259,6 +259,8 @@ The configurable budget checks preserved the default payload bytes and approval 
 
 The offline external AI fixtures checked exact payload and destination review, synthetic and local aggregate policies, redaction, approval mismatch handling, and idempotent audit recording. Both commands completed with network and process execution permissions disabled. [External AI review receipt](../artifacts/local-ai.json)
 
+External AI execution fixtures checked the default-off gate, credential permissions, one dispatch per approval under concurrent attempts, and rejection of invalid or unavailable responses. A local HTTP fixture received the exact reviewed payload and fixture bearer header from curl over standard input. Live OpenAI execution remains unqualified. [External AI execution receipt](../artifacts/local-ai.json)
+
 ## Radio replay and receiver probe checkpoint
 
 The validated fixture remained labeled synthetic through the authenticated API, CLI, canvases and PNG download. Chromium exercised frequency cropping, pan, intensity controls, noise-floor and occupancy reference values, historical bounds, playback, PNG encoding and narrow-screen layout. The full integration run took 29.70 seconds.

@@ -87,5 +87,27 @@
     "unverified": [
       "External provider execution and Windows runtime qualification"
     ]
+  },
+  "external_request_execution": {
+    "application_commit": "04fd27b87326893252d93de898cf7740833e70fa",
+    "date_utc": "2026-12-03",
+    "platform": "Intel macOS with Kujo 1.10.0 and system curl",
+    "checks": {
+      "default_off_and_owner_only_credential_guard": "passed",
+      "exact_approval_required_before_dispatch": "passed",
+      "one_dispatch_per_approval_under_concurrent_attempts": "passed",
+      "failed_dispatch_requires_new_approval": "passed",
+      "response_reference_refusal_tool_call_and_output_limit_checks": "passed",
+      "curl_stdin_wire_format_and_exact_payload_on_loopback": "passed",
+      "existing_local_ai_regression_and_spec": "passed"
+    },
+    "qualification_log_sha256": {
+      "local-ai.log": "0d47c75985d596eb8d8b0d29b24f66c6fd6844e08450a23d3c61d94cfb1ddf8a",
+      "spec.log": "58be44934eb39a298f315945a93981bfefe90f7130855efb16bcd03d2b6619fb"
+    },
+    "unverified": [
+      "Live authorized HTTPS execution against the OpenAI Responses API",
+      "Linux production runtime"
+    ]
   }
 }
