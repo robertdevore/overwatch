@@ -914,3 +914,7 @@ The longer Intel macOS run held a dedicated 16 MiB volume at capacity for 300.32
 ## Radio threshold crossing inspection
 
 The authenticated Chromium flow exercised the keyboard filter, exact rising and falling bin power, equality at the threshold, and the previous frame timestamp while the overlay used the first frame. The table reported when a selected frame had no crossing or no comparison, and cleared the filter on lock. The replay validation and simulated receiver monitor tests passed. [Radio bin verification receipt](../artifacts/radio-bin-accessibility.json)
+
+## One-off radio capture privacy
+
+The source launcher and installed Intel macOS CLI returned validated simulated receiver power on standard output with `radio-capture --no-store`. No snapshot, staging file, dashboard capture, or report record appeared for the one-off result. Successful and failed one-off attempts preserved a previously retained snapshot byte for byte. The ad hoc bundle passed package signature, install, upgrade, rollback and WebKit smoke checks. [Receiver capture verification receipt](../artifacts/rtl-sdr-receiver-capture.json)

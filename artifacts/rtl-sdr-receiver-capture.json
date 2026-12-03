@@ -25,5 +25,23 @@
   "remaining_qualification": [
     "physical RTL-SDR receiver and calibration",
     "continuous capture and live waterfall"
-  ]
+  ],
+  "one_off_no_store": {
+    "application_commit": "a2d11506f85b48cc595149a62804783cda88099d",
+    "verified_at": "2026-12-03T19:27:23+00:00",
+    "platform": "Intel macOS 26.6.2, Kujo 1.10.0, simulated rtl_power",
+    "checks": {
+      "validated_capture_json_and_exact_power_bins_on_stdout": "passed",
+      "no_new_snapshot_staging_file_dashboard_capture_or_report_record": "passed",
+      "successful_and_failed_one_off_attempts_preserve_existing_snapshot": "passed",
+      "source_and_installed_launcher": "passed",
+      "ad_hoc_package_signature_install_upgrade_rollback_and_webkit_smoke": "passed",
+      "overwatch_spec_validation": "passed"
+    },
+    "log_sha256": {
+      "source_receiver": "dbfd068f4d14d5848ee9db3ae40e5b7753e039dfa372dd8f98d05cb23ddb02cb",
+      "installed_receiver": "dbfd068f4d14d5848ee9db3ae40e5b7753e039dfa372dd8f98d05cb23ddb02cb",
+      "desktop_installer": "f3d88d45435d6c772c27a74de4a450118e140535b2d120fad5d527dcab050cf8"
+    }
+  }
 }
