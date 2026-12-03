@@ -2246,7 +2246,14 @@ async function refresh() {
           const samples = captures.map(capture => JSON.parse(capture.capture_json));
           receiverScenario = { source: "local", recorded: !single, capture_sha256: digest,
             start_mhz: samples[0].frame.start_hz / 1e6, step_mhz: samples[0].frame.step_hz / 1e6,
-            frames: samples.map(sample => ({ ts: sample.captured_at, bins: sample.frame.bins })) };
+            frames: samples.map(sample => ({
+              ts: sample.captured_at, bins: sample.frame.bins,
+              request: {
+                lowHz: sample.requested_low_hz, highHz: sample.requested_high_hz,
+                maxBinHz: sample.requested_max_bin_hz, gain: sample.requested_gain,
+                actualBinHz: sample.frame.step_hz,
+              },
+            })) };
         }
         radioReplay.show(receiverScenario, 0, Infinity);
       } else {

@@ -75,19 +75,28 @@ export func parse_rtl_power(raw,low,high,maximum_step) {
     return {"start_hz":first,"end_hz":end,"step_hz":step,"samples":samples,"bins":bins}
 }
 
+func valid_radio_band(low,high,step) {
+    if type(low)!="int" || type(high)!="int" || type(step)!="int" { return false }
+    if low<24000000 || high>1700000000 || high<=low { return false }
+    width := high-low
+    return width>=100000 && width<=2800000 && step>=1000 && step<=width/2 && step*256>=width
+}
+
+func valid_radio_gain(gain) {
+    return type(gain)=="string" && (gain=="auto" ||
+        (regex_match(gain,"^[0-9]{1,2}([.][0-9])?$") && csv_number(gain)<=49.6))
+}
+
 export func capture_radio(tool,device,low_text,high_text,step_text,gain) {
     low := csv_integer(low_text)
     high := csv_integer(high_text)
     step := csv_integer(step_text)
-    width := high-low
-    if !regex_match(device,"^([0-9]|1[0-5])$") || low<24000000 || high>1700000000 || width<100000 || width>2800000 || step<1000 || step*256<width || step*2>width {
+    if !regex_match(device,"^([0-9]|1[0-5])$") || !valid_radio_band(low,high,step) {
         return {"error":"invalid-receiver-selection"}
     }
+    if !valid_radio_gain(gain) { return {"error":"invalid-receiver-gain"} }
     command := [tool,"-d",device,"-f",to_string(low)+":"+to_string(high)+":"+to_string(step),"-i","1","-1","-"]
     if gain!="auto" {
-        if !regex_match(gain,"^[0-9]{1,2}([.][0-9])?$") || csv_number(gain)>49.6 {
-            return {"error":"invalid-receiver-gain"}
-        }
         command = concat(slice(command,0,len(command)-1),["-g",gain,"-"])
     }
     try {
@@ -119,6 +128,10 @@ func complete_capture(value) {
     if value["schema"]!=schema || value["source"]!="local" || value["receiver"]!="rtl-sdr" || value["unit"]!="relative-dB" || value["calibrated"]!=false || type(value["captured_at"])!="int" || value["captured_at"]<1 || value["captured_at"]>253402300799 {
         return false
     }
+    if !valid_radio_band(value["requested_low_hz"],value["requested_high_hz"],value["requested_max_bin_hz"]) ||
+        !valid_radio_gain(value["requested_gain"]) {
+        return false
+    }
     frame := value["frame"]
     if type(frame)!="dict" || len(frame)!=5 {
         return false
@@ -129,7 +142,9 @@ func complete_capture(value) {
     if type(frame["start_hz"])!="int" || type(frame["end_hz"])!="int" || (type(frame["step_hz"])!="int" && type(frame["step_hz"])!="float") || type(frame["samples"])!="int" || type(frame["bins"])!="array" {
         return false
     }
-    if frame["start_hz"]<24000000 || frame["end_hz"]>1700000000 || frame["end_hz"]<=frame["start_hz"] || frame["step_hz"]<=0 || frame["samples"]<=0 || len(frame["bins"])<2 || len(frame["bins"])>512 || abs(frame["end_hz"]-frame["start_hz"]-len(frame["bins"])*frame["step_hz"])>5 {
+    if frame["start_hz"]<value["requested_low_hz"] || frame["end_hz"]>value["requested_high_hz"] ||
+        frame["end_hz"]<=frame["start_hz"] || frame["step_hz"]<=0 || frame["step_hz"]>value["requested_max_bin_hz"]+0.01 ||
+        frame["samples"]<=0 || len(frame["bins"])<2 || len(frame["bins"])>512 || abs(frame["end_hz"]-frame["start_hz"]-len(frame["bins"])*frame["step_hz"])>5 {
         return false
     }
     for reading in frame["bins"] {

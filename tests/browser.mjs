@@ -320,11 +320,26 @@ dashboard: try {
     const monitorStatus = await evaluate('document.getElementById("radio-monitor-status").textContent');
     if (dashboardMode === "active-radio-monitor") {
       await until(() => evaluate('!document.getElementById("radio-stop-monitor").hidden'));
+      const frameRequest = 'document.getElementById("radio-frame-request").textContent';
+      const expectedRequest = "Requested 100–100.1 MHz · Maximum bin width 25000 Hz · Requested gain 12.5 dB · Reported bin width 25000 Hz";
+      assert.equal(await evaluate(frameRequest), expectedRequest);
       assert.equal((await accessibleNode("#radio-stop-monitor")).name.value, "Stop spectrum recording");
       await evaluate('document.getElementById("radio-stop-monitor").focus(); document.getElementById("radio-stop-monitor").click()');
       await until(() => evaluate('document.getElementById("radio-stop-result").textContent === "Stop requested."'));
       await until(() => evaluate('document.getElementById("radio-stop-monitor").hidden'));
       assert.equal(await evaluate("document.activeElement.id"), "radio-monitor-status");
+      await evaluate(`(() => {
+        const frameTime = document.getElementById("radio-frame").getAttribute("aria-valuetext").split(", ").at(-1);
+        const stamp = new Date(frameTime);
+        const cutoff = document.getElementById("until");
+        cutoff.value = new Date(stamp.getTime() - stamp.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+        cutoff.dispatchEvent(new Event("change"));
+      })()`);
+      await until(() => evaluate('document.getElementById("radio-monitor-status").hidden && !document.getElementById("radio-frame-request").hidden'));
+      assert.equal(await evaluate(frameRequest), expectedRequest);
+      await evaluate('document.getElementById("until").value = ""; const filter = document.getElementById("source"); filter.value = "synthetic"; filter.dispatchEvent(new Event("change"));');
+      await until(() => evaluate('document.getElementById("radio-title").textContent === "Synthetic spectrum replay"'));
+      assert.equal(await evaluate(frameRequest), "");
       assert.deepEqual(faults, []);
       console.log("Chromium requested a cooperative stop from the active Radio view");
       break dashboard;

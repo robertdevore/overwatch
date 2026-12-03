@@ -168,7 +168,7 @@
       <p id="radio-stop-result" class="note" role="status" hidden></p>
       <div class="plot" id="radio-plot">
         <div class="inline radio-controls">
-          <label data-replay-only>Frame <input id="radio-frame" type="range" min="1" value="1" aria-describedby="radio-summary"></label>
+          <label data-replay-only>Frame <input id="radio-frame" type="range" min="1" value="1" aria-describedby="radio-summary radio-frame-request"></label>
           <label>Band <select id="radio-band"><option value="all">Full band</option><option value="low">Lower half</option><option value="high">Upper half</option><option value="custom">Custom range</option></select></label>
           <label data-replay-only>Compare <select id="radio-compare"><option value="off">Off</option><option value="previous">Previous frame</option><option value="first">First visible frame</option></select></label>
           <label>Occupancy threshold <input id="radio-threshold" type="number" min="-160" max="0" value="-65" aria-label="Occupancy threshold in dBFS"></label>
@@ -188,6 +188,7 @@
         </form>
         <p id="radio-feedback" role="status"></p>
         <p id="radio-summary"></p>
+        <p id="radio-frame-request" class="note" hidden></p>
         <details id="radio-bin-values">
           <summary>Spectrum bin values</summary>
           <div class="scroll" tabindex="0" role="region" aria-label="Spectrum bin values">

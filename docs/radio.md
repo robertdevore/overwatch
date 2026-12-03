@@ -36,6 +36,8 @@ Use `rtl_power` from `PATH` or its absolute executable path. Select an index fro
 
 Choose **Local measurements → Radio** to display the latest capture with its timestamp, range, peak power and lower-quartile noise-floor estimate. Axis labels and PNG exports identify uncalibrated relative dB. A single capture shows the proportion of bins above the chosen threshold. The API and UI keep receiver snapshots separate from the synthetic replay.
 
+The selected receiver frame shows its requested band, maximum bin width and tuner gain alongside the bin width reported by the driver. These settings come from the saved capture, including during historical playback. A requested gain describes the command sent to the driver.
+
 ## Record rolling RTL-SDR power history
 
 Run the monitor in a terminal to retain recent spectrum frames. Use the same device and frequency arguments as a snapshot, specify a fixed tuner gain, then choose the interval in seconds (10–120) and the number of frames to retain (2–60). This example requests 12.5 dB gain every 15 seconds and retains the latest 40 frames.

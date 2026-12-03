@@ -9,6 +9,7 @@ const radioReplay = (() => {
   const preset = get("radio-band");
   const play = get("radio-play");
   const summary = get("radio-summary");
+  const frameRequest = get("radio-frame-request");
   const feedback = get("radio-feedback");
   const legend = get("radio-legend");
   const waterfall = get("waterfall");
@@ -283,6 +284,11 @@ const radioReplay = (() => {
     const referenceTimestamp = compare ? frameTime(frames[otherIndex].ts) : "";
     if (compare) label += ` · Compared with ${referenceTimestamp} (dashed) · Occupancy change ${(occupied - activeFraction(compare) * 100).toFixed(1)} percentage points · Noise change ${(floor - estimateNoise(compare)).toFixed(1)} dB`;
     summary.textContent = timeline ? `Frame ${index + 1} of ${frames.length} · ${label}` : label;
+    const request = receiver ? frames[index].request : null;
+    frameRequest.hidden = !request;
+    frameRequest.textContent = request ?
+      `Requested ${request.lowHz / 1e6}–${request.highHz / 1e6} MHz · Maximum bin width ${request.maxBinHz} Hz · ` +
+      `Requested gain ${request.gain === "auto" ? "Auto" : request.gain + " dB"} · Reported bin width ${request.actualBinHz} Hz` : "";
     updateBinTable(from, timestamp, values, compare, referenceTimestamp, occupancy, selection.length);
     if (receiver) {
       legend.textContent = `Uncalibrated receiver power · Scale ${displayScale[0]} to ${displayScale[1]} relative dB · Threshold ${activeThreshold} relative dB`;
@@ -509,6 +515,8 @@ const radioReplay = (() => {
       binValues.open = false;
       clearBinTable();
       pause();
+      frameRequest.hidden = true;
+      frameRequest.textContent = "";
       if (clear) {
         data = undefined;
         frames = [];

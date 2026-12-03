@@ -54,6 +54,21 @@ def verify(root):
             expect(base, route + "?since=1", 400, key)
             assert expect(base, "/api/v1/radio/replay", 200, key)["source"] == "synthetic"
 
+            automatic = json.loads(run(env, APP, "radio-capture", DRIVER, *SELECTION))
+            assert json.loads(automatic["capture_json"])["requested_gain"] == "auto"
+            assert expect(base, route, 200, key) == automatic
+            for override in (
+                {"requested_gain": 12.5}, {"requested_gain": "50"},
+                {"requested_low_hz": 100025000, "requested_high_hz": 100125000},
+                {"requested_max_bin_hz": 20000},
+            ):
+                encoded = json.dumps(dict(payload, **override))
+                target.write_text(json.dumps(dict(output, capture_json=encoded,
+                                                   sha256=hashlib.sha256(encoded.encode()).hexdigest())))
+                expect(base, route, 503, key)
+            target.write_text(json.dumps(output))
+            assert expect(base, route, 200, key) == output
+
             invalid_driver = root / "rtl_power"
             for line in (
                 "2026-12-01, 07:00:00, 99975000, 100100000, 25000.00, 8, -90, -80, -92, -88, -88",
