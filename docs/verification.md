@@ -279,6 +279,8 @@ Schema 16 fixtures tested exact owner-registered bindings, isolated histories fo
 
 Three live Intel adapter probes collected eight general associated-link metrics and returned `identifier-unavailable`. The probes establish that generic sampling continues under this condition. Positive live attribution remains unqualified. The Intel desktop installation and WebKit suite took 13.39 seconds. The extracted archive matched the signed bundle in 61 files and registered a fixture access point through the bundled CLI. See the [access point qualification receipt](../artifacts/wifi-access-points.json).
 
+The shared-name fixture matched the latest eligible polls for two authorized bindings and linked the original signal readings. It excluded different capitalization, missing names, stale names, post-cutoff ingestion and revoked peers. Chromium opened the peer signal evidence and cleared the match after unbinding. A separate native Intel sample reported eight associated-link metrics on 5 GHz. [Shared-name evidence receipt](../artifacts/wifi-access-points.json)
+
 ## Wi-Fi quality and channel advice checkpoint
 
 Fixtures verified score clipping and evidence coverage, abstention when either channel lacks three pairs, and comparison within the same owned binding, band and 20 MHz width. Workstation health tests verified that only observed association signal interruptions contribute to the event count. Chromium displayed the score and a prior-channel validation candidate for an owned fixture. All eight Eval checks passed.

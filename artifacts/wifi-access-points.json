@@ -47,5 +47,43 @@
     "failed": 0,
     "verdict": "pass"
   },
-  "runledger": "2026-11-30-codex-overwatch-authorized-wi-fi-access-point-qualification-001"
+  "runledger": "2026-11-30-codex-overwatch-authorized-wi-fi-access-point-qualification-001",
+  "shared_network_name": {
+    "application_commit": "595086332aac4a25a20563ac5f26323fd0f40674",
+    "date_utc": "2026-12-03",
+    "platform": "Intel macOS with Kujo 1.10.0 and Chromium",
+    "checks": {
+      "latest_authorized_exact_names_in_window_and_original_evidence_digests": "passed",
+      "missing_stale_different_case_post_cutoff_and_revoked_names": "excluded",
+      "anonymous_and_synthetic_views": "excluded",
+      "chromium_peer_evidence_and_removal_on_unbinding": "passed",
+      "related_wifi_diagnostics_and_quality_suites": "passed",
+      "local_preview_existing_key_and_36_digests": "passed"
+    },
+    "native_associated_link": {
+      "status": "ready",
+      "metrics": [
+        "channel",
+        "channel_band",
+        "channel_width",
+        "link_rate",
+        "noise",
+        "phy_mode",
+        "security_mode",
+        "signal"
+      ],
+      "bands": [
+        5
+      ]
+    },
+    "qualification_log_sha256": {
+      "suites.log": "47551c243839d8a7ef279aab483c0c315cf7f5428cd133531326648de6d6dd61",
+      "browser.log": "ddf7254e482b166e779e6f1ae9a010f699bd8f4628739977d8caa44becc7f241",
+      "native-summary.json": "44f87f8968d932f4362b31b6d0f1a0178cd5617259dd315527eb5b9e6750f951",
+      "preview.log": "9f1437d8203ba7713457a6c67de7121346adbf0ddc8cccb544c4d4cee7139693"
+    },
+    "unverified": [
+      "Positive live shared-name attribution on multiple authorized access points"
+    ]
+  }
 }
