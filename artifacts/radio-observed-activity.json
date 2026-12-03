@@ -1,0 +1,35 @@
+{
+  "application_commit": "df876e3e0339c96825ac132c18be3c7c06519e0c",
+  "verified_date": "2026-12-03",
+  "platform": "Intel macOS 26.6.2 with Kujo 1.10.0",
+  "method": "observed-threshold-transitions-v1",
+  "retained_receiver_fixture": {
+    "frequency_hz": 100000000,
+    "frame_count": 8,
+    "threshold_relative_db": -90,
+    "compared_pairs": 6,
+    "excluded_gaps": 1,
+    "appearance_count": 4,
+    "disappearance_count": 3,
+    "appearances_in_repeating_bin": 3,
+    "retained_witness_pairs": 2
+  },
+  "bounded_analysis_benchmark": {
+    "frames": 240,
+    "bins_per_frame": 512,
+    "power_values": 122880,
+    "witnessed_bins": 8,
+    "elapsed_seconds": 0.8138
+  },
+  "checks": {
+    "cutoff_and_sampling_gap_exclusion": "passed",
+    "repeated_bin_witnesses_and_eight_bin_limit": "passed",
+    "latest_repeated_appearance_network_context": "passed",
+    "read_only_analysis_and_invalid_frame_rejection": "passed",
+    "installed_intel_radio_report_and_chromium": "passed",
+    "full_integration_and_chromium": "passed",
+    "authenticated_synthetic_report_in_persistent_preview": "passed",
+    "spec_validation": "passed"
+  },
+  "remaining_qualification": "Physical receiver operation, interference interpretation and calibration against authorized field measurements."
+}

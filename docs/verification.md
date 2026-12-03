@@ -968,3 +968,7 @@ Chromium downloaded manual and saved HTML reports and matched each footer digest
 ## Temporary dashboard receiver preview checkpoint
 
 An installed Intel package used a simulated `rtl_power` driver to render a temporary spectrum from the authenticated radio view. The fixture held the driver open while the dashboard served another authenticated request. It verified single-use result retrieval, rejection of cross-source and unauthorized requests, CLI and monitor exclusion, and the absence of saved power frames or exported evidence. Chromium inspected the tuner settings, discarded the preview and switched to synthetic replay. Live receiver capability and calibration remain open. [Radio preview receipt](../artifacts/radio-dashboard-preview.json)
+
+## Repeated radio activity checkpoint
+
+The retained-spectrum fixture demonstrated witness pairs with activity returning at the same frequency, a sampling gap that contributed no transition, and a cutoff that hid later appearances. A corrupted frame failed before analysis. A ten-bin fixture verified the eight-bin witness cap and the latest repeated appearance used for preceding Network context. Chromium opened the Radio Activity Assessment and displayed the supporting frame references. The maximum synthetic analysis fixture processed 122,880 power values in 0.814 seconds, including the Kujo invocation. [Radio activity receipt](../artifacts/radio-observed-activity.json)
