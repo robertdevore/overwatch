@@ -1,6 +1,6 @@
 # Event correlation and hypotheses
 
-A finding's **Review** dialog lists the module, metric, observation time, source, sensor and subject. The measurement value and quality appear alongside the detector's severity, confidence and suggested check. **Inspect finding observation** opens the original evidence in the selected view.
+A finding's **Review** dialog lists the module, metric, observation time, source, sensor and subject. The measurement value and quality appear alongside the detector's severity, confidence and suggested check. **Inspect finding observation** opens the original evidence in the selected view. [Finding review verification](../artifacts/finding-visuals.json)
 
 Open a finding's **Review** dialog and expand **Correlated findings and hypotheses**. The panel plots the finding, linked detections and counterevidence on separate lanes across the recorded lookback, with the finding at zero seconds. Related evidence rows show the stored relationship and weight. Hollow markers and an unavailable label indicate observations that cannot be inspected at the selected cutoff. Use the evidence buttons to open the retained observations. The panel also shows alternative explanations and analyst revisions at the selected cutoff. Timeline events identify analyst revisions. Reports cite observation digests and count related findings and recorded counterevidence.
 

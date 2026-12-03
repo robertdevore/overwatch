@@ -24,5 +24,21 @@
     "passed": 9,
     "failed": 0,
     "verdict": "pass"
+  },
+  "finding_review_measurement_context": {
+    "application_commit": "8bd2bf3d0878e6d10253ee248514bd74e3cf8031",
+    "platform": "Intel macOS 26.6.2",
+    "chromium": "158.0.8127.38 headless",
+    "cache_scope": "Full detail by finding ID, within the original source and cutoff filters",
+    "verified": [
+      "Recorded value, unit and quality agree with the observation",
+      "Default and summary collection shapes remain stable",
+      "Wrong source and earlier cutoff omit the detailed finding",
+      "Review shows observation time, source, subject and sensor",
+      "Observation inspection reproduces the same verified record in current and historical views",
+      "Local preview reload preserved the existing key and served detailed measurements"
+    ],
+    "full_workstation_flow_elapsed_seconds": 118.836,
+    "qualification_log_sha256": "7220b04b12d4a1ec90c7655ce0a644ecf6a0581f759414e7c9c9952a01929e96"
   }
 }
