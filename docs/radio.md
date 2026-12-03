@@ -15,7 +15,7 @@ Open **Spectrum bin values** to read the plotted power at each frequency in the 
 ./overwatch radio
 ```
 
-The first command verifies and returns the bundled fixture. The second runs the native IOKit USB candidate probe. Only counts for recognized RTL-SDR and Airspy vendor/product pairs are shown. A USB match leaves frequency range, gain controls, bandwidth, sample rate, calibration and usable measurements unqualified until the receiver and driver can be checked together. This host had zero matching receivers and no RTL-SDR, Airspy or SoapySDR command tools on PATH. The application makes no live RF measurements on this setup.
+The first command verifies and returns the bundled fixture. The second runs the native USB candidate probe through IOKit on macOS and sysfs on Linux. Only counts for recognized RTL-SDR and Airspy vendor/product pairs are shown. A USB match leaves frequency range, gain controls, bandwidth, sample rate, calibration and usable measurements unqualified until the receiver and driver can be checked together. This host had zero matching receivers and no RTL-SDR, Airspy or SoapySDR command tools on PATH. The application makes no live RF measurements on this setup.
 
 The candidate probe is receive-oriented discovery through OS metadata. RTL-SDR has a dedicated measurement library, Airspy publishes the checked USB identifiers in its receive library, and SoapySDR provides a driver-dependent abstraction. See the [RTL-SDR source](https://github.com/osmocom/rtl-sdr), [Airspy receiver library](https://github.com/airspy/airspyone_host/blob/master/libairspy/src/airspy.c), and [SoapySDR library](https://github.com/pothosware/SoapySDR).
 

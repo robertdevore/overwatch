@@ -2,7 +2,9 @@
 
 #include "linux_network.h"
 #include <ctype.h>
+#include <dirent.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <ifaddrs.h>
 #include <inttypes.h>
 #include <limits.h>
@@ -12,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <unistd.h>
 
 bool write_linux_resources(void);
 
@@ -252,6 +255,58 @@ static void write_dns_configuration(void) {
     puts("}");
 }
 
+static int usb_id(int device, const char *attribute) {
+    int fd = openat(device, attribute, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+    if (fd < 0) return -1;
+    char value[6] = {0};
+    ssize_t length = read(fd, value, sizeof(value));
+    close(fd);
+    if ((length != 4 && length != 5) || (length == 5 && value[4] != '\n') ||
+        strspn(value, "0123456789abcdefABCDEF") != 4) return -1;
+    return (int)strtol(value, NULL, 16);
+}
+
+static void write_radio_candidates(void) {
+    DIR *devices = opendir("/sys/bus/usb/devices");
+    unsigned int rtl = 0;
+    unsigned int airspy = 0;
+    unsigned int seen = 0;
+    bool available = devices != NULL;
+    if (devices) {
+        for (;;) {
+            errno = 0;
+            const struct dirent *entry = readdir(devices);
+            if (!entry) {
+                available = errno == 0;
+                break;
+            }
+            if (entry->d_name[0] == '.') continue;
+            if (++seen > 512) {
+                available = false;
+                break;
+            }
+            int device = openat(dirfd(devices), entry->d_name, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+            if (device < 0) continue;
+            int vendor = usb_id(device, "idVendor");
+            int product = usb_id(device, "idProduct");
+            close(device);
+            if (vendor == 0x0bda && (product == 0x2832 || product == 0x2838)) rtl++;
+            if (vendor == 0x1d50 && product == 0x60a1) airspy++;
+        }
+        closedir(devices);
+    }
+    if (!available) {
+        rtl = 0;
+        airspy = 0;
+    }
+    const char *status = "no-known-rtl-usb-id";
+    if (!available) status = "usb-query-unavailable";
+    else if (rtl) status = "possible-rtl-receiver";
+    else if (airspy) status = "possible-airspy-receiver";
+    printf("{\"status\":\"%s\",\"rtl_candidates\":%u,\"airspy_candidates\":%u,\"live_sampling\":false}\n",
+        status, rtl, airspy);
+}
+
 int main(int argc, char **argv) {
     if (argc < 2 || argc > 3) return 64;
     const char *mode = argv[1];
@@ -269,6 +324,10 @@ int main(int argc, char **argv) {
         const char *arch = "other";
 #endif
         printf("{\"version\":1,\"status\":\"ready\",\"rows\":[],\"platform\":\"linux\",\"architecture\":\"%s\"}\n", arch);
+        return ferror(stdout) ? 1 : 0;
+    }
+    if (strcmp(mode, "radio") == 0) {
+        write_radio_candidates();
         return ferror(stdout) ? 1 : 0;
     }
     if (strcmp(mode, "resources") == 0) return write_linux_resources() ? 0 : 1;

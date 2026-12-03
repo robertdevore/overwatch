@@ -30,7 +30,7 @@ The collector takes an SQLite claim for each scheduled sample, calls the fixed a
 | `doctor` | Check the existing SQLite database, including committed WAL pages, without migrating it |
 | `config-validate` | Check workstation port, dashboard concurrency, storage, retention and logging settings without opening state |
 | `module ID enable\|disable SECONDS` | Configure a writable module and interval of 15–3,600 seconds |
-| `radio` | Inspect known RTL USB candidates without opening a receiver |
+| `radio` | Inspect RTL-SDR and Airspy USB candidate counts on macOS and Linux |
 | `inventory AUTHORIZED_PRIVATE_IPV4_CIDR` | Read OS-cached neighbors on macOS or Linux in the supplied RFC 1918 prefix, with prefix lengths 16–32. This command sends no discovery packets and does not retain entries. |
 | `assets`, `register ID LABEL CATEGORY SCOPE` | List or record operator-authorized equipment |
 | `observations [MODULE]` | Show the first 250 retained local readings |

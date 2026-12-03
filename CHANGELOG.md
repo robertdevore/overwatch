@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- The Radio view can check the workstation for RTL-SDR and Airspy USB receiver candidates.
+- The Radio view can check macOS and Linux workstations for RTL-SDR and Airspy USB receiver candidates.
 - Scheduled reports can use retained router telemetry, including monthly network health assessments.
 - Manual report downloads preserve the preview's contents and generation time. If the underlying data changes, the dashboard asks the operator to generate a new preview.
 - macOS and Linux desktop windows open a system Save dialog for authenticated report exports.

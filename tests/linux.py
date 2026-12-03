@@ -28,7 +28,8 @@ def verify(root, launcher, native, env):
     assert caps["platform"] == "linux" and caps["architecture"] == architecture and caps["native_adapter"] == "ready"
     experimental = {row["label"] for row in caps["features"] if row["status"] == "experimental"}
     assert experimental == {"Passive interface state and throughput", "Local routing table", "Configured gateways and system DNS", "Resource sampling",
-                            "Authorized ICMP echo checks", "Authorized DNS resolution checks", "RTL-SDR spectrum capture"}
+                            "Authorized ICMP echo checks", "Authorized DNS resolution checks", "RTL-SDR spectrum capture",
+                            "USB radio candidate identification"}
     assert all(row["status"] == "unsupported" for row in caps["features"] if row["label"] not in experimental)
     state = Path(env["OVERWATCH_STATE"])
     assert not (state / "overwatch.sqlite").exists()
@@ -76,7 +77,12 @@ def verify(root, launcher, native, env):
     adapter("network", "../bad", expected=64)
     adapter("wifi", expected=64)
     adapter("bluetooth", expected=64)
-    adapter("radio", expected=64)
+    usb = adapter("radio")
+    assert usb["status"] in {"no-known-rtl-usb-id", "possible-rtl-receiver", "possible-airspy-receiver", "usb-query-unavailable"}
+    assert usb["live_sampling"] is False
+    assert all(isinstance(usb[name], int) and usb[name] >= 0 for name in ("rtl_candidates", "airspy_candidates"))
+    assert cli("radio") == usb
+    adapter("radio", "unexpected", expected=64)
     cli("module", "network", "enable", "15")
     cli("module-interface", "network", name)
     for attempt in range(2):
