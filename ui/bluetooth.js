@@ -22,6 +22,19 @@ const bluetoothConnectionLabels = {
   "bluetooth-initialization-timeout": "Bluetooth did not become ready before the deadline.",
 };
 
+const bluetoothSignalLabels = {
+  "collection-disabled": "Bluetooth collection is disabled.",
+  "signal-disabled": "Bluetooth signal measurements are disabled by the observation policy.",
+  "not-detected": "No matching advertisement during this scan. Equipment may be asleep or out of range.",
+  "signal-unavailable": "The equipment advertised without a usable signal reading.",
+  "bluetooth-unsupported": "One-shot signal measurements are unavailable on this platform.",
+};
+
+function bluetoothSignalChange(latest, previous) {
+  const change = latest - previous;
+  return change === 0 ? "No change" : `${Math.abs(change)} dB ${change > 0 ? "stronger" : "weaker"}`;
+}
+
 function bluetoothDetectionHistory(history, truncated) {
   const section = element("section");
   section.id = "bluetooth-detection-history";
@@ -53,11 +66,14 @@ function createBluetoothPanel() {
   const connection = byId("bluetooth-connection-check");
   const connectionButton = byId("bluetooth-check-connection");
   const connectionResult = byId("bluetooth-connection-result");
+  const signalButton = byId("bluetooth-check-signal");
+  const signalResult = byId("bluetooth-signal-result");
   let generation = 0;
   let lastQuery = "";
   let latestObservation;
   let connectionTarget;
   let connectionGeneration = 0;
+  let previousSignal;
 
   function setConnectionTarget(id) {
     if (id === connectionTarget) return;
@@ -66,6 +82,10 @@ function createBluetoothPanel() {
     connection.hidden = !id;
     connectionButton.disabled = false;
     connectionResult.textContent = "";
+    signalButton.hidden = !dashboardWritable;
+    signalButton.disabled = false;
+    signalResult.textContent = "";
+    previousSignal = undefined;
   }
 
   connectionButton.addEventListener("click", async () => {
@@ -83,6 +103,32 @@ function createBluetoothPanel() {
       if (ticket === connectionGeneration) connectionResult.textContent = error.message;
     } finally {
       if (ticket === connectionGeneration) connectionButton.disabled = false;
+    }
+  });
+
+  signalButton.addEventListener("click", async () => {
+    if (!connectionTarget || signalButton.disabled) return;
+    const ticket = connectionGeneration;
+    signalButton.disabled = true;
+    signalResult.textContent = "Listening for a registered advertisement…";
+    try {
+      const result = await api("bluetooth-signal", { id: connectionTarget }, undefined, 12000);
+      if (ticket !== connectionGeneration) return;
+      if (result.status !== "ready") {
+        signalResult.textContent = bluetoothSignalLabels[result.status] ?? bluetoothConnectionLabels[result.status] ??
+          `Bluetooth signal unavailable (${result.status}).`;
+        return;
+      }
+      const latest = result.sample;
+      const comparison = previousSignal ?
+        ` ${bluetoothSignalChange(latest.rssi_dbm, previousSignal.rssi_dbm)} compared with the check at ${time(previousSignal.ts)}.` :
+        " Measure again to compare readings.";
+      signalResult.textContent = `Signal ${latest.rssi_dbm} dBm at ${time(latest.ts)}.${comparison} Orientation and surroundings affect signal strength.`;
+      previousSignal = latest;
+    } catch (error) {
+      if (ticket === connectionGeneration) signalResult.textContent = error.message;
+    } finally {
+      if (ticket === connectionGeneration) signalButton.disabled = false;
     }
   });
 
@@ -108,8 +154,7 @@ function createBluetoothPanel() {
     const signals = history.observations.filter(row => row.metric === "ble_rssi");
     const assist = button("Compare recent signal", () => {
       const [latest, previous] = signals;
-      const change = latest.value - previous.value;
-      const text = change === 0 ? "No change" : `${Math.abs(change)} dB ${change > 0 ? "stronger" : "weaker"}`;
+      const text = bluetoothSignalChange(latest.value, previous.value);
       guidance.textContent = `${text} between ${time(previous.ts)} and ${time(latest.ts)}. Signal varies with position, orientation and conditions.`;
     });
     const guidance = element("p");

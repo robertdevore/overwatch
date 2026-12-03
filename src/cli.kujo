@@ -44,7 +44,7 @@ from src.hypotheses import inspect_hypotheses, revise_hypothesis
 from src.topology import registry_topology, router_topology
 from src.wifi import wifi_overview, wifi_ap_overview
 from src.wifi_identity import bind_wifi_ap, unbind_wifi_ap, list_wifi_aps, wifi_ap_status
-from src.bluetooth import register_equipment, revoke_equipment, valid_equipment_id, equipment_list, equipment_history, equipment_connection
+from src.bluetooth import register_equipment, revoke_equipment, valid_equipment_id, equipment_list, equipment_history, equipment_connection, equipment_signal
 from src.metric_fields import numeric_metric_sql
 
 argv := args()
@@ -101,6 +101,7 @@ if command == "help" {
     print("baseline-approve SOURCE MODULE SENSOR SUBJECT METRIC EXPECTED_VERSION HOURS MIN_SAMPLES all|hour|weekday")
     print("baseline-freeze|baseline-reset SOURCE MODULE SENSOR SUBJECT METRIC EXPECTED_VERSION")
     print("bluetooth-equipment | bluetooth-register ID LABEL CATEGORY PERIPHERAL_UUID | bluetooth-revoke ID | bluetooth-history ID | bluetooth-connection ID")
+    print("bluetooth-signal ID")
     print("wifi SOURCE SENSOR SUBJECT [SINCE UNTIL [BAND]]")
     print("wifi-survey [cache|scan [INTERFACE]]")
     print("wifi-aps | wifi-ap-bind ASSET ADDRESS_FILE | wifi-ap-unbind ASSET | wifi-ap ASSET [SINCE UNTIL [BAND]]")
@@ -470,6 +471,10 @@ if command == "init" {
     mutation(revoke_equipment(db,argv[1]),"updated")
 } else if command=="bluetooth-connection" && len(argv)==2 {
     result := equipment_connection(db,argv[1],read_platform_capabilities()["platform"])
+    if has_key(result,"error") { abort(result["error"]) }
+    output(result)
+} else if command=="bluetooth-signal" && len(argv)==2 {
+    result := equipment_signal(db,argv[1],read_platform_capabilities()["platform"])
     if has_key(result,"error") { abort(result["error"]) }
     output(result)
 } else if command=="bluetooth-history" && len(argv)==2 && valid_equipment_id(argv[1]) {

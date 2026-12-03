@@ -38,9 +38,12 @@ def main():
         assert uuid not in run(env, APP, "bluetooth-equipment")
         connection = json.loads(run(env, APP, "bluetooth-connection", "native-fixture"))
         assert connection == {"status": "ready", "connection": "peripheral-not-known"}
+        signal = json.loads(run(env, APP, "bluetooth-signal", "native-fixture"))
+        assert signal == {"schema": "overwatch.bluetooth-signal/v1", "status": "not-detected", "sample": None}
+        assert json.loads(run(env, APP, "observations")) == rows
         assert json.loads(run(env, APP, "verify"))["verified"] == len(rows)
         receipt = {"live_metrics": metrics, "wifi_band_ghz": reading["band"], "health": health,
-                   "bluetooth_connection": connection, "radio": json.loads(run(env, APP, "radio"))}
+                   "bluetooth_connection": connection, "bluetooth_signal": signal, "radio": json.loads(run(env, APP, "radio"))}
         print(json.dumps(receipt))
 
 

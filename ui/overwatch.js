@@ -52,9 +52,9 @@ function waitForRetry(milliseconds, signal) {
   });
 }
 
-async function apiResponse(path, data, pendingRefresh) {
+async function apiResponse(path, data, pendingRefresh, timeoutMs = 8000) {
   const headers = { "X-Overwatch-Key": key };
-  const deadline = AbortSignal.timeout(8000);
+  const deadline = AbortSignal.timeout(timeoutMs);
   const signal = pendingRefresh ? AbortSignal.any([pendingRefresh, deadline]) : deadline;
   const options = { headers, signal };
   if (data) {
@@ -81,8 +81,8 @@ async function apiResponse(path, data, pendingRefresh) {
   return response;
 }
 
-async function api(path, data, pendingRefresh) {
-  return (await apiResponse(path, data, pendingRefresh)).json();
+async function api(path, data, pendingRefresh, timeoutMs) {
+  return (await apiResponse(path, data, pendingRefresh, timeoutMs)).json();
 }
 
 function query() {

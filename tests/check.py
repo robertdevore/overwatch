@@ -1000,6 +1000,13 @@ def main():
                 assert expect(base, "/api/v1/bluetooth-equipment?until=1780000700", 200, key) == []
                 assert expect(base, "/api/v1/bluetooth-equipment?id=desk", 200, key)["observations"] == []
                 expect(base, "/api/v1/wifi", 401)
+                signal = b'{"id":"no-such-equipment"}'
+                signal_path = "/api/v1/bluetooth-signal"
+                expect(base, signal_path, 401, data=signal)
+                expect(base, signal_path + "?until=0", 400, key, signal)
+                expect(base, signal_path + "?source=sensor", 400, key, signal)
+                expect(base, signal_path, 400, key, b'{"id":"speaker","peripheral":"hidden"}')
+                expect(base, signal_path, 404, key, signal)
                 survey_path = "/api/v1/wifi-survey"
                 expect(base, survey_path, 401)
                 for rejected in ("source=synthetic", "since=0", "until=0", "mode=scan", "interface=en0"):

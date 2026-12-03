@@ -371,12 +371,31 @@ with sqlite3.connect(Path(sys.argv[1]) / "overwatch.sqlite") as database:
     await until(() => evaluate('!document.getElementById("bluetooth-check-connection").disabled && document.getElementById("bluetooth-connection-result").textContent.length > 0'), 180);
     const connectionLabel = await evaluate('document.getElementById("bluetooth-connection-result").textContent');
     assert.equal(connectionLabel, "CoreBluetooth does not recognize this registered identifier.");
+    await evaluate('document.getElementById("bluetooth-check-signal").click()');
+    const signalText = 'document.getElementById("bluetooth-signal-result").textContent';
+    await until(() => evaluate(`!document.getElementById("bluetooth-check-signal").disabled && !!${signalText}`), 230);
+    assert.match(await evaluate(signalText), /^No matching advertisement during this scan/);
+    await evaluate(`(() => {
+      const originalFetch = window.fetch;
+      let count = 0;
+      window.fetch = (path, options) => {
+        if (path !== "/api/v1/bluetooth-signal") return originalFetch(path, options);
+        if (options.method !== "POST" || options.body !== '{"id":"speaker"}') throw new Error("Unscoped Bluetooth request");
+        const sample = {ts: 1700000000 + count++, rssi_dbm: count === 1 ? -71 : -65};
+        if (count === 2) window.fetch = originalFetch;
+        return Promise.resolve(Response.json({schema:"overwatch.bluetooth-signal/v1", status:"ready", sample}));
+      };
+      document.getElementById("bluetooth-check-signal").click();
+    })()`);
+    await until(() => evaluate(`${signalText}.includes("Signal -71 dBm")`));
+    await evaluate('document.getElementById("bluetooth-check-signal").click()');
+    await until(() => evaluate(`${signalText}.includes("Signal -65 dBm") && ${signalText}.includes("6 dB stronger")`));
     await evaluate('document.querySelector("#bluetooth-detection-history li button:last-child").click()');
     await until(() => evaluate('document.getElementById("evidence").open && document.getElementById("evidence-body").textContent.includes("ble_seen")'));
     const reading = await evaluate('JSON.parse(document.getElementById("evidence-body").textContent)');
     assert.match(JSON.stringify(reading), /"value":0[,}]/);
     assert.deepEqual(faults, []);
-    console.log("Chromium checked the registered connection state and opened the original no-match scan evidence");
+    console.log("Chromium checked the registered connection and one-shot signal, compared fixture readings, and opened retained scan evidence");
     break dashboard;
   }
   if (["empty-radio-monitor", "failed-radio-monitor", "active-radio-monitor"].includes(dashboardMode)) {

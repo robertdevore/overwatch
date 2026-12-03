@@ -1,6 +1,6 @@
 from src.store import connection, migrate, failed
 from src.service import configure_module, configure_module_identity_policy
-from src.bluetooth import register_equipment, revoke_equipment, poll_allowlist, ingest_bluetooth_poll, equipment_list, equipment_history, equipment_connection, bluetooth_connection_result
+from src.bluetooth import register_equipment, revoke_equipment, poll_allowlist, ingest_bluetooth_poll, equipment_list, equipment_history, equipment_connection, bluetooth_connection_result, equipment_signal, bluetooth_signal_result
 from src.availability import configure_availability, list_availability
 from src.observations import ingest, valid_record
 from src.timeline import timeline
@@ -37,6 +37,8 @@ assert(len(poll_allowlist(db))==1,"future allowlist excludes revoked equipment")
 events := timeline(db,"local","bluetooth",clock-10,to_int(now()))
 assert(contains(to_json(events),"bluetooth-equipment-revoked")!=0 && contains(to_json(events),"00000000")==0,"audit revocation without UUIDs")
 assert(configure_module(db,"bluetooth",0,15)=="updated","disable module")
+assert(equipment_signal(db,"speaker","macos")["status"]=="collection-disabled","one-shot checks respect the module switch")
+assert(equipment_signal(db,"keyboard","macos")["error"]=="missing","revoked equipment cannot start a signal check")
 assert(ingest_bluetooth_poll(db,aggregate(clock+2),[],allowed)=="disabled","disable rejects entire poll")
 assert(db_query(db,"SELECT count(*) AS total FROM observations",[])[0]["total"]==7,"preserve committed observation count")
 new := {"module":"bluetooth","sensor":"local","subject":"bt-keyboard","metric":"ble_rssi","unit":"dBm","quality":"good","value":-55,"ts":clock}
@@ -47,6 +49,7 @@ allowed = poll_allowlist(db)
 assert(configure_availability(db,"bluetooth","speaker","",2,2)=="updated","monitor authorized equipment")
 assert(configure_module_identity_policy(db,"bluetooth","aggregate-only")=="updated","pause authorized equipment capture")
 assert(equipment_connection(db,"speaker","macos")["status"]=="identity-paused","pause connection queries before invoking the adapter")
+assert(equipment_signal(db,"speaker","macos")["status"]=="identity-paused","pause signal checks before invoking the adapter")
 assert(equipment_connection(db,"keyboard","macos")["error"]=="missing","reject revoked equipment before invoking the adapter")
 assert(len(poll_allowlist(db))==0,"no identifiers are passed to new scans")
 assert(list_availability(db)[0]["status"]=="paused-by-policy","monitor reflects deliberate pause")
@@ -55,11 +58,26 @@ assert(len(equipment_history(db,"speaker",0,to_int(now())+2)["observations"])==2
 assert(db_query(db,"SELECT count(*) AS total FROM observations",[])[0]["total"]==8,"store only the aggregate")
 assert(configure_module_identity_policy(db,"bluetooth","authorized")=="updated" && len(poll_allowlist(db))==1,"resume the existing equipment allowlist")
 assert(equipment_connection(db,"speaker","linux")["status"]=="bluetooth-unsupported","report unsupported connection diagnostic")
+assert(equipment_signal(db,"speaker","linux")["status"]=="bluetooth-unsupported","report unsupported signal diagnostic")
+assert(!failed(db_execute(db,"UPDATE modules SET observation_metrics='[\"advertisements\"]' WHERE id='bluetooth'",[])),"exclude RSSI from allowed measurements")
+assert(equipment_signal(db,"speaker","macos")["status"]=="signal-disabled","respect the observation allowlist before invoking the adapter")
+assert(!failed(db_execute(db,"UPDATE modules SET observation_metrics=NULL WHERE id='bluetooth'",[])),"restore the Bluetooth observation defaults")
 known := bluetooth_connection_result({"status":"ready","envelope":{"status":"ready","rows":[],"connection":"connected","peripheral":"private"}})
 assert(known["connection"]=="connected" && len(known)==2,"project connection state without peripheral identifiers")
 assert(bluetooth_connection_result({"status":"ready","envelope":{"status":"ready","rows":[]}})["status"]=="invalid-adapter-reading","reject a missing state")
 assert(bluetooth_connection_result({"status":"ready","envelope":{"status":"bluetooth-permission-required","rows":[]}})["status"]=="bluetooth-permission-required","preserve the permission diagnostic")
 allowed = poll_allowlist(db)
+signal := {"status":"ready","envelope":{"status":"ready","rows":aggregate(clock+3),"matches":[{"id":"speaker","ts":clock+1,"rssi":-71,"connectable":true}]}}
+sample := bluetooth_signal_result(signal,allowed,clock)
+assert(sample["status"]=="ready" && sample["sample"]["rssi_dbm"]==-71 && sample["sample"]["ts"]==clock+1 && len(sample["sample"])==2,"project only RSSI and timestamp")
+assert(bluetooth_signal_result(signal,allowed,clock+2)["status"]=="invalid-adapter-reading","reject an RSSI from before the request")
+signal["envelope"]["matches"] = [{"id":"keyboard","ts":clock+1,"rssi":-71}]
+assert(bluetooth_signal_result(signal,allowed,clock)["status"]=="invalid-adapter-reading","discard out-of-scope matches")
+signal["envelope"]["matches"] = [{"id":"speaker","ts":clock+1}]
+assert(bluetooth_signal_result(signal,allowed,clock)["status"]=="signal-unavailable","distinguish a match with no valid signal")
+signal["envelope"]["matches"] = []
+assert(bluetooth_signal_result(signal,allowed,clock)["status"]=="not-detected","distinguish a complete window with no match")
+assert(db_query(db,"SELECT count(*) AS total FROM observations",[])[0]["total"]==8,"one-shot projection does not write observations")
 assert(ingest_bluetooth_poll(db,aggregate(clock+3),[{"id":"speaker","ts":clock+3,"rssi":-71}],allowed)=="ready","record a detection after earlier misses")
 assert(ingest_bluetooth_poll(db,aggregate(clock+4),[],allowed)=="ready","record a later successful scan without a match")
 loaded := equipment_history(db,"speaker",0,clock+4)

@@ -1,4 +1,4 @@
-from src.adapter_poll import run_native_poll, run_timed_native_poll
+from src.adapter_poll import adapter_poll_options, run_native_poll, run_timed_native_poll
 from src.store import failed
 from src.operational_log import record_operational_event
 from src.observations import valid_record, ingest_poll, store_measurement
@@ -43,8 +43,8 @@ export func poll_allowlist(db) {
     return db_query(db,"SELECT id,peripheral FROM bluetooth_equipment WHERE revoked_at IS NULL AND EXISTS(SELECT 1 FROM modules WHERE id='bluetooth' AND identity_policy='authorized') ORDER BY id LIMIT 16",[])
 }
 
-func connection_target(db,id) {
-    rows := db_query(db,"SELECT b.id,b.peripheral,m.identity_policy FROM bluetooth_equipment b JOIN modules m ON m.id='bluetooth' WHERE b.id=? AND b.revoked_at IS NULL",[id])
+func equipment_target(db,id) {
+    rows := db_query(db,"SELECT b.id,b.peripheral,m.identity_policy,m.enabled,m.poll_timeout_ms,m.poll_output_bytes,CASE WHEN m.observation_metrics IS NULL OR EXISTS(SELECT 1 FROM json_each(m.observation_metrics) WHERE value='ble_rssi') THEN 1 ELSE 0 END AS signal_enabled FROM bluetooth_equipment b JOIN modules m ON m.id='bluetooth' WHERE b.id=? AND b.revoked_at IS NULL",[id])
     if failed(rows) { return {"error":"storage-error"} }
     if len(rows)==0 { return {"error":"missing"} }
     return rows[0]
@@ -68,7 +68,7 @@ export func bluetooth_connection_result(result) {
 
 export func equipment_connection(db,id,platform) {
     if !valid_equipment_id(id) { return {"error":"invalid"} }
-    target := connection_target(db,id)
+    target := equipment_target(db,id)
     if has_key(target,"error") { return target }
     if target["identity_policy"]!="authorized" { return {"status":"identity-paused","connection":null} }
     if platform!="macos" {
@@ -78,7 +78,7 @@ export func equipment_connection(db,id,platform) {
     }
     input := to_json([{"id":target["id"],"peripheral":target["peripheral"]}])
     probe := run_native_poll("bluetooth-connection",{"timeout_ms":6500,"max_output_bytes":512,"inherit_env":false,"stdin":input})
-    current := connection_target(db,id)
+    current := equipment_target(db,id)
     if has_key(current,"error") { return current }
     if current["identity_policy"]!="authorized" { return {"status":"identity-paused","connection":null} }
     return bluetooth_connection_result(probe)
@@ -151,25 +151,29 @@ func save_poll(db,aggregate,requested) {
     return "ready"
 }
 
+func matched_bluetooth_records(rows,matches,allowed) {
+    if type(rows)!="array" || len(rows)!=1 || type(matches)!="array" || len(matches)>len(allowed) {
+        return null
+    }
+    aggregate := rows[0]
+    if !valid_record(aggregate,"local") || aggregate["module"]!="bluetooth" || aggregate["metric"]!="advertisements" || aggregate["subject"]!="workstation" || aggregate["ts"]>to_int(now())+120 {
+        return null
+    }
+    return requested_records(aggregate,matches,allowed)
+}
+
 export func ingest_bluetooth_poll(db,rows,matches,allowed) {
     if len(allowed)==0 {
         return ingest_poll(db,"bluetooth",rows)
     }
-    if type(rows)!="array" || len(rows)!=1 || type(matches)!="array" || len(matches)>len(allowed) {
-        return "invalid-adapter-reading"
-    }
-    aggregate := rows[0]
-    if !valid_record(aggregate,"local") || aggregate["module"]!="bluetooth" || aggregate["metric"]!="advertisements" || aggregate["subject"]!="workstation" || aggregate["ts"]>to_int(now())+120 {
-        return "invalid-adapter-reading"
-    }
-    requested := requested_records(aggregate,matches,allowed)
+    requested := matched_bluetooth_records(rows,matches,allowed)
     if type(requested)=="null" {
         return "invalid-adapter-reading"
     }
     if failed(db_begin_immediate(db)) {
         return "storage-error"
     }
-    result := save_poll(db,aggregate,requested)
+    result := save_poll(db,rows[0],requested)
     if result!="ready" {
         db_rollback(db)
         return result
@@ -195,7 +199,7 @@ export func bluetooth_poll(db,options) {
     return {"health":finish_bluetooth_poll(db,result,allowed),"adapter_call_ms":result["adapter_call_ms"]}
 }
 
-func finish_bluetooth_poll(db,result,allowed) {
+func bluetooth_scan_status(result) {
     if result["status"]!="ready" {
         return result["status"]
     }
@@ -207,6 +211,13 @@ func finish_bluetooth_poll(db,result,allowed) {
         }
         return "invalid-adapter-reading"
     }
+    return "ready"
+}
+
+func finish_bluetooth_poll(db,result,allowed) {
+    status := bluetooth_scan_status(result)
+    if status!="ready" { return status }
+    envelope := result["envelope"]
     matches := []
     if len(allowed)>0 {
         if has_key(envelope,"matches")==0 {
@@ -219,6 +230,54 @@ func finish_bluetooth_poll(db,result,allowed) {
         record_operational_event(db,"OW-BLUETOOTH-STARTUP-RECOVERED","bluetooth")
     }
     return health
+}
+
+func signal_status(status) {
+    return {"schema":"overwatch.bluetooth-signal/v1","status":status,"sample":null}
+}
+
+export func bluetooth_signal_result(result,allowed,started) {
+    if len(allowed)!=1 { return signal_status("invalid-adapter-reading") }
+    status := bluetooth_scan_status(result)
+    if status!="ready" { return signal_status(status) }
+    envelope := result["envelope"]
+    records := matched_bluetooth_records(envelope["rows"],envelope["matches"],allowed)
+    if type(records)=="null" || envelope["rows"][0]["ts"]<started { return signal_status("invalid-adapter-reading") }
+    for reading in records[allowed[0]["id"]] {
+        if reading["metric"]=="ble_rssi" {
+            if reading["ts"]<started { return signal_status("invalid-adapter-reading") }
+            return {"schema":"overwatch.bluetooth-signal/v1","status":"ready","sample":{"ts":reading["ts"],"rssi_dbm":reading["value"]}}
+        }
+    }
+    if len(envelope["matches"])!=0 { return signal_status("signal-unavailable") }
+    return signal_status("not-detected")
+}
+
+func signal_target_status(target) {
+    if target["enabled"]!=1 { return "collection-disabled" }
+    if target["identity_policy"]!="authorized" { return "identity-paused" }
+    if target["signal_enabled"]!=1 { return "signal-disabled" }
+    return "ready"
+}
+
+export func equipment_signal(db,id,platform) {
+    if !valid_equipment_id(id) { return {"error":"invalid"} }
+    target := equipment_target(db,id)
+    if has_key(target,"error") { return target }
+    status := signal_target_status(target)
+    if status!="ready" { return signal_status(status) }
+    if platform=="unknown" { return signal_status("adapter-unavailable") }
+    if platform!="macos" { return signal_status("bluetooth-unsupported") }
+    allowed := [{"id":target["id"],"peripheral":target["peripheral"]}]
+    options := adapter_poll_options("bluetooth",target)
+    options["stdin"] = to_json(allowed)
+    started := to_int(now())
+    result := run_native_poll("bluetooth-registered",options)
+    current := equipment_target(db,id)
+    if has_key(current,"error") { return current }
+    status = signal_target_status(current)
+    if status!="ready" { return signal_status(status) }
+    return bluetooth_signal_result(result,allowed,started)
 }
 
 export func equipment_list(db,until) {

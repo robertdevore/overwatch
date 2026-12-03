@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- macOS can measure signal strength for one registered Bluetooth device on demand without adding the check to retained history.
 - macOS can summarize nearby Wi-Fi channels from CoreWLAN’s cache in the dashboard and CLI, with an explicit one-shot scan available from the CLI.
 - Standalone HTML reports include a print layout and a digest that matches the evidence bundle.
 - The retention preview counts expiring raw observations and primary findings by source and module.

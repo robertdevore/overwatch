@@ -175,6 +175,47 @@ printf '%s\n' '{"version":1,"platform":"macos","architecture":"x86_64","status":
                 dashboard.terminate()
                 dashboard.wait(timeout=10)
 
+        native.write_text(f'''#!/bin/sh
+case "$1" in
+    capabilities) printf '%s\\n' {shlex.quote(json.dumps(capabilities))} ;;
+    bluetooth-registered)
+        /bin/cat > .build/signal-target.json
+        : > .build/signal-started
+        until test -e .build/signal-release; do /bin/sleep 0.05; done
+        ts=$(/bin/date +%s)
+        printf '{{"status":"ready","rows":[{{"module":"bluetooth","subject":"workstation","metric":"advertisements","unit":"count","quality":"good","value":8,"ts":%d}}],"matches":[{{"id":"speaker","ts":%d,"rssi":-62}}]}}\\n' "$ts" "$ts"
+        ;;
+    *) exit 1 ;;
+esac
+''')
+        run("module-poll-limits", "bluetooth", "inherit", "inherit")
+        peripheral = "00000000-0000-4000-8000-0000000000aa"
+        run("bluetooth-register", "speaker", "Fixture speaker", "speaker", peripheral)
+        run("bluetooth-register", "other", "Other fixture", "keyboard", "00000000-0000-4000-8000-0000000000bb")
+        baseline = run("observations")
+        release = native.parent / "signal-release"
+        started = native.parent / "signal-started"
+        release.touch()
+        assert json.loads(run("bluetooth-signal", "speaker"))["sample"]["rssi_dbm"] == -62
+        assert json.loads((native.parent / "signal-target.json").read_text()) == [{"id": "speaker", "peripheral": peripheral}]
+        for change, expected in ((["module-observations", "bluetooth", "advertisements"], "signal-disabled"),
+                                 (["bluetooth-revoke", "speaker"], "missing")):
+            release.unlink()
+            started.unlink()
+            with subprocess.Popen([project / "overwatch", "bluetooth-signal", "speaker"], cwd=project,
+                                  env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as request:
+                try:
+                    ready(request, started.stat)
+                    run(*change)
+                finally:
+                    release.touch()
+                stdout, stderr = request.communicate(timeout=15)
+                result = json.loads(stdout)
+                assert (result.get("status") or result.get("error")) == expected and "rssi_dbm" not in stdout, (result, stderr)
+            run("module-observations", "bluetooth", "all")
+        assert run("observations") == baseline
+        run("bluetooth-revoke", "other")
+
         native.write_text("""#!/bin/sh
 case "$1" in
     bluetooth)
