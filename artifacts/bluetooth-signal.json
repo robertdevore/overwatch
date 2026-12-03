@@ -1,0 +1,29 @@
+{
+  "application_commit": "33f9512dda85e9870c9fe5ff1576372f92b47885",
+  "date": "2026-12-03",
+  "platform": "Intel macOS 26.6.2 with Kujo 1.10.0",
+  "installed_core_bluetooth": {
+    "target": "Registered, deliberately unmatched test UUID",
+    "status": "not-detected",
+    "sample": null,
+    "observations_after_check": 0
+  },
+  "positive_fixture": {
+    "rssi_dbm": -62,
+    "identifiers_passed_to_adapter": 1,
+    "observations_changed": false,
+    "in_flight_observation_policy_change": "signal-disabled",
+    "in_flight_revocation": "missing",
+    "in_flight_private_readings_released": false
+  },
+  "checks": {
+    "native_collector_regression_and_non_detection": "passed",
+    "isolated_adapter_policy_and_revocation": "passed",
+    "authenticated_api_integration": "passed",
+    "chromium_native_non_detection_and_fixture_comparison": "passed",
+    "isolated_install_and_adhoc_signatures": "passed",
+    "persistent_preview_control_and_endpoint": "passed",
+    "spec_validation": "passed"
+  },
+  "remaining_field_qualification": "Positive RSSI from a physically present, authorized BLE peripheral"
+}
