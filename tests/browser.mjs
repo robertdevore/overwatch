@@ -681,7 +681,18 @@ with sqlite3.connect(Path(sys.argv[1]) / "overwatch.sqlite") as database:
       await toggled;
       panel.hidden = false;
     })()`, true);
-    await until(() => evaluate(`document.querySelector(${JSON.stringify(row + " [role=status]")}).textContent === "No retained observations for this sensor."`));
+    try {
+      await until(() => evaluate(`document.querySelector(${JSON.stringify(row + " [role=status]")})?.textContent === "No retained observations for this sensor."`));
+    } catch (error) {
+      const detail = await evaluate(`({
+        open: document.querySelector(${JSON.stringify(row)})?.open,
+        status: document.querySelector(${JSON.stringify(row + " [role=status]")})?.textContent,
+        source: document.getElementById("source").value,
+        requests: performance.getEntriesByType("resource").filter(entry => entry.name.includes("never-contacted"))
+          .map(entry => ({ status: entry.responseStatus, durationMs: Math.round(entry.duration) })),
+      })`);
+      throw new Error(`Unseen sensor disclosure failed: ${JSON.stringify({ ...detail, faults })}`, { cause: error });
+    }
     assert.deepEqual(faults, []);
     console.log("Chromium loaded an opened sensor's empty state across a presentation change");
     break dashboard;
