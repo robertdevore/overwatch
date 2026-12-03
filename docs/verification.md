@@ -123,6 +123,8 @@ The Intel Eval at `67a4755` passed all 14 workstation checks in 398.883 seconds,
 
 The Intel qualification at `295b2cb` passed all 14 workstation checks in 388.980 seconds and all five intelligence checks in 27.896 seconds. The workstation run included the complete Chromium flow and required persistent event delivery. Both SHA-256 manifests verified all eight artifacts in persistent storage. [Workstation Eval receipt](../artifacts/workstation-phased-eval.json) · [Intelligence Eval receipt](../artifacts/intelligence-evaluation.json)
 
+The Intel qualification at `af83fc6` passed all 14 workstation checks in 333.352 seconds and all five intelligence checks in 28.688 seconds. The workstation run included the complete Chromium flow and required persistent event delivery with cursor resumption. The release Spec validated, and both SHA-256 manifests verified their eight artifacts. The separate 48-hour native soak continued on its pinned source. [Workstation Eval receipt](../artifacts/workstation-phased-eval.json) · [Intelligence Eval receipt](../artifacts/intelligence-evaluation.json)
+
 | Area | Preview result | Outstanding production evidence |
 |---|---|---|
 | Core, storage and CLI | Local and synthetic suites pass | Extended retention, corruption, multi-day soak, resource and upgrade coverage |

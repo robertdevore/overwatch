@@ -346,5 +346,66 @@
       "verified_count": 8,
       "persistent_copy_verified": true
     }
+  },
+  "current_release_af83fc6": {
+    "run_id": "eval-e34418da-c95d-4378-928f-a85b083379e5",
+    "total": 5,
+    "passed": 5,
+    "failed": 0,
+    "duration_ms": 28688,
+    "definition_sha256": "b19ab0373826c1ec24f4e1b44335f346b9acba68a5e9daae093276a4c17e9ba8",
+    "gate": {
+      "mode": "standard",
+      "reason": "assessment completed",
+      "verdict": "pass"
+    },
+    "outcomes": {
+      "blocked": 0,
+      "cancelled": 0,
+      "evaluator_error": 0,
+      "failed": 0,
+      "inconclusive": 0,
+      "invalid_input": 0,
+      "not_executed": 0,
+      "passed": 5,
+      "skipped": 0,
+      "timed_out": 0
+    },
+    "test_results": [
+      {
+        "name": "Labeled classification, abstention and replay parity",
+        "passed": true,
+        "outcome": "passed"
+      },
+      {
+        "name": "Evidence lineage, alert deduplication and analytical review",
+        "passed": true,
+        "outcome": "passed"
+      },
+      {
+        "name": "Baseline policy stability and expired evidence",
+        "passed": true,
+        "outcome": "passed"
+      },
+      {
+        "name": "Dependency correlation, competing hypotheses and contradictory evidence",
+        "passed": true,
+        "outcome": "passed"
+      },
+      {
+        "name": "Bounded intelligence workload and history-query measurements",
+        "passed": true,
+        "outcome": "passed"
+      }
+    ],
+    "source_commit": "af83fc67cac648e152eabad881dca2875e270309",
+    "eval_commit": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "manifest": {
+      "sha256": "75a14b512dd51c1fadfac5706d7c6e414b9dc950416fd6744a0dfb5f159dd2b7",
+      "algorithm": "sha256",
+      "verified_count": 8,
+      "verified_on_persistent_storage": true
+    }
   }
 }
