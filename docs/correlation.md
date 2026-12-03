@@ -26,6 +26,12 @@ Each link receives a base weight of four for a direct dependency, three for shar
 
 When a network or Wi-Fi degradation follows an adverse gateway measurement at its registered upstream asset, it can be counted under the existing upstream alert. A good zero-loss reading from the same upstream source and sensor during the interval is counterevidence for ongoing loss. It preserves a separate downstream alert and cannot rule out a brief outage. Findings retain their own evidence in either case.
 
+## Verified registry relationships in finding review
+
+Finding review can relate differently named observations when operators have linked their exact digests to authorized registry assets. It looks for earlier findings in the same observation source and asset scope. Each match must verify against its stored digest. Direct upstream, shared upstream, and same-asset matches use the asset authorization, active evidence links, and dependency history at the selected cutoff. The review uses the recorded detector lookback, or 120 seconds when the finding has no recorded correlation.
+
+The dashboard links each match to its retained observation. The same evidence appears in the `registry_relationships` field of `overwatch hypotheses SOURCE ID [UNTIL]` and the authenticated hypotheses API. The response includes up to eight matches and indicates when additional candidates were omitted. Synthetic sources have no registry relationships. Registry evidence is evaluated at review time. The recorded detector result and alert history remain historical records.
+
 ## Managing explanations
 
 The detector proposes a shared change and an independent change or measurement artifact for linked findings. Each remains open for review. Confidence shows whether supporting measurements are insufficient, from one stream, from multiple distinct module/sensor/subject streams, or contested by retained observations. Independent confirmation of cause requires separate validation.

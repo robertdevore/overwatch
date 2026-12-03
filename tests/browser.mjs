@@ -302,6 +302,36 @@ dashboard: try {
     await evaluate('document.getElementById("evidence").close(); document.getElementById("timeline-filter-form").reset(); document.getElementById("timeline-filters").open = false');
     await until(() => evaluate('document.getElementById("timeline-filter-status").hidden && document.querySelectorAll("#timeline .row").length > 2'));
   }
+  if (dashboardMode === "registry-relationships") {
+    const cutoff = Number(process.env.OVERWATCH_REGISTRY_CUTOFF);
+    assert.ok(Number.isSafeInteger(cutoff) && cutoff > 0);
+    await evaluate(`(() => {
+      const source = document.getElementById("source");
+      const stamp = new Date(${cutoff} * 1000);
+      document.getElementById("until").value =
+        new Date(stamp.getTime() - stamp.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+      source.value = "router";
+      source.dispatchEvent(new Event("change"));
+    })()`);
+    const review = 'button[aria-label^="Review "][aria-label*="left-wan"]';
+    await until(() => evaluate(`document.querySelector(${JSON.stringify(review)}) !== null`));
+    assert.equal(await evaluate('document.getElementById("source-status").textContent'), "Historical playback");
+    await evaluate(`document.querySelector(${JSON.stringify(review)}).click()`);
+    await until(() => evaluate('document.getElementById("review").open'));
+    await evaluate('document.getElementById("finding-hypotheses").open = true');
+    const selector = "#registry-relationships-list li";
+    await until(() => evaluate(`document.querySelectorAll("${selector}").length === 3`));
+    const rows = await evaluate(`Array.from(document.querySelectorAll("${selector}"), item => item.textContent)`);
+    assert.match(rows[0], /verified-up.*Direct upstream dependency.*4s earlier/);
+    assert.match(rows[1], /verified-peer.*Shared upstream/);
+    assert.match(rows[2], /verified-leaf.*Same asset/);
+    await evaluate(`document.querySelector("${selector} button").click()`);
+    await until(() => evaluate('document.getElementById("evidence").open && document.getElementById("evidence-integrity").textContent === "Stored digest verified."'));
+    assert.match(await evaluate('document.getElementById("evidence-summary").textContent'), /uplink-wan/);
+    assert.deepEqual(faults, []);
+    console.log("Chromium reviewed authorized historical dependencies and verified the linked observation");
+    break dashboard;
+  }
   if (dashboardMode === "timeline-filters") {
     await evaluate('const source = document.getElementById("source"); source.value = "synthetic"; source.dispatchEvent(new Event("change"))');
     await until(() => evaluate('document.getElementById("source-status").textContent === "Synthetic replay"'));

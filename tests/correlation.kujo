@@ -4,6 +4,8 @@ from src.observations import store_measurement
 from src.correlation import configure_dependency, configure_correlation, dependencies
 from src.hypotheses import inspect_hypotheses, revise_hypothesis
 from src.alerts import alert_list
+from src.routers import register_router
+from src.registry import asset_detail, revise_asset, change_asset_evidence
 
 db := connection()
 assert(!failed(db) && migrate(db),"initialize correlation fixture")
@@ -106,4 +108,54 @@ assert(has_key(aged,"hypotheses")==1,"aged snapshot: "+to_json(aged))
 assert(!aged["hypotheses"][0]["current"]["contradicting"][0]["available"],"show when retention removed linked evidence")
 assert(configure_dependency(db,"branch-a","gateway","remove")=="updated","revoke relationship")
 assert(len(inspect_hypotheses(db,left["id"],"router",to_int(now()))["correlation"]["links"])==1,"historical correlation survives topology changes")
+
+assert(register_router(db,"linked-router","opnsense","127.0.0.1",8443,"192.168.100.0/24")=="updated","register a simulated receiver profile")
+for asset_scope in [["verified-up","verified-lab"],["verified-leaf","verified-lab"],["verified-peer","verified-lab"],["verified-outside","other-lab"]] {
+    id := asset_scope[0]
+    assert(register_asset(db,id,id,"router",asset_scope[1])=="registered","record authorized fixture assets")
+    current := asset_detail(db,id,to_int(now()))
+    assert(revise_asset(db,id,{"revision":current["revision"],"reason":"Approve scope and association","profile":{"routers":["linked-router"]}})=="updated","associate each asset explicitly")
+}
+assert(configure_dependency(db,"verified-leaf","verified-up","add")=="updated","record an explicit upstream asset")
+assert(configure_dependency(db,"verified-peer","verified-up","add")=="updated","record a shared upstream asset")
+assert(configure_correlation(db,"router",20)=="updated","use a bounded approved lookback")
+assert(!failed(db_execute(db,"UPDATE assets SET created=? WHERE id LIKE 'verified-%'",[clock-120])),"assign asset registration time")
+assert(!failed(db_execute(db,"UPDATE asset_revisions SET recorded_at=? WHERE asset LIKE 'verified-%'",[clock-120])),"assign asset revision time")
+assert(!failed(db_execute(db,"UPDATE topology_history SET started=?",[clock-120])),"establish the topology coverage boundary")
+assert(!failed(db_execute(db,"UPDATE asset_dependency_events SET recorded_at=? WHERE dependent LIKE 'verified-%'",[clock-60])),"assign dependency history cutoff")
+
+alias_start := clock-600
+aliases := [["uplink-wan","verified-up"],["peer-wan","verified-peer"],["inside-wan","verified-leaf"],["outside-wan","verified-outside"],["left-wan","verified-leaf"]]
+for item in aliases {
+    for index in range(0,5) { sample(db,item[0],"gateway_latency",10,alias_start+index,"router","linked-router") }
+}
+for index in range(0,len(aliases)) {
+    sample(db,aliases[index][0],"gateway_latency",106,alias_start+50+index,"router","linked-router")
+}
+anchor := finding(db,"left-wan",alias_start+54)
+assert(type(inspect_hypotheses(db,anchor["id"],"router",clock)["registry_relationships"])=="null","leave unlinked aliases unattributed")
+for index in range(0,len(aliases)) {
+    entry := finding(db,aliases[index][0],alias_start+50+index)
+    assert(change_asset_evidence(db,aliases[index][1],"link",entry["digest"],"Explicit fixture evidence")=="updated","link actual evidence regardless of its subject label")
+}
+assert(!failed(db_execute(db,"UPDATE asset_evidence SET linked_at=? WHERE asset LIKE 'verified-%'",[clock-45])),"assign a deterministic evidence-link cutoff")
+assert(type(inspect_hypotheses(db,anchor["id"],"router",clock-46)["registry_relationships"])=="null","prevent future evidence links from leaking into playback")
+context := inspect_hypotheses(db,anchor["id"],"router",clock-30)["registry_relationships"]
+matches := context["matches"]
+assert(context["asset"]=="verified-leaf" && context["window_seconds"]==20 && len(matches)==3,"use exact authorized matches within source, scope and window")
+assert(matches[0]["relationship"]=="direct-dependency" && matches[0]["asset"]=="verified-up" && matches[0]["lag_seconds"]==4,"find the verified upstream despite unlike identifiers")
+assert(matches[1]["relationship"]=="shared-upstream" && matches[1]["upstream"]=="verified-up" && matches[2]["relationship"]=="same-asset","rank verified shared infrastructure and same-asset evidence")
+assert(finding(db,"left-wan",alias_start+54)["evidence"]==anchor["evidence"],"inspection preserves the original detector evidence")
+assert(!failed(db_execute(db,"UPDATE observations SET payload=payload||' ' WHERE digest=?",[matches[1]["digest"]])),"simulate corrupted associated evidence")
+assert(len(inspect_hypotheses(db,anchor["id"],"router",clock-30)["registry_relationships"]["matches"])==2,"omit associated evidence that fails digest verification")
+assert(!failed(db_execute(db,"UPDATE observations SET payload=rtrim(payload) WHERE digest=?",[matches[1]["digest"]])),"restore exact stored fixture payload")
+assert(configure_dependency(db,"verified-leaf","verified-up","remove")=="updated","remove current dependency")
+assert(!failed(db_execute(db,"UPDATE asset_dependency_events SET recorded_at=? WHERE dependent='verified-leaf' AND active=0",[clock-10])),"assign edge revocation cutoff")
+assert(len(inspect_hypotheses(db,anchor["id"],"router",clock-30)["registry_relationships"]["matches"])==3,"preserve the earlier authorized dependency")
+later := inspect_hypotheses(db,anchor["id"],"router",clock)["registry_relationships"]["matches"]
+assert(len(later)==1 && later[0]["relationship"]=="same-asset","exclude revoked edges at the later cutoff")
+current := asset_detail(db,"verified-leaf",to_int(now()))
+assert(revise_asset(db,"verified-leaf",{"revision":current["revision"],"reason":"Withdraw fixture authorization","authorization":"revoked"})=="updated","revoke the anchor asset")
+assert(type(inspect_hypotheses(db,anchor["id"],"router",to_int(now()))["registry_relationships"])=="null","honor current asset revocation")
+assert(len(inspect_hypotheses(db,anchor["id"],"router",clock-30)["registry_relationships"]["matches"])==3,"retain historical attribution while evidence remains available")
 print("Overwatch dependency correlation and hypothesis checks passed")

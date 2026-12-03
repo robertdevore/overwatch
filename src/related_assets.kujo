@@ -1,0 +1,53 @@
+from src.store import failed
+from src.registry import linked_asset_context
+from src.observations import verify_record
+
+export func verified_asset_relationships(db,target,until,window_seconds) {
+    if target["source"]=="synthetic" { return null }
+    linked := linked_asset_context(db,target["digest"],target["source"],until)
+    if failed(linked) { return linked }
+    if len(linked)==0 { return null }
+    anchor := db_query(db,"SELECT * FROM observations WHERE digest=? AND source=?",[target["digest"],target["source"]])
+    if failed(anchor) { return anchor }
+    if len(anchor)!=1 || anchor[0]["quality"]!="good" || !verify_record(anchor[0]) { return null }
+
+    asset := linked[0]
+    # Only use the registry and dependency state known at the selected cutoff.
+    # Join by exact approved evidence digests, independently of sensor subject labels.
+    sql := "WITH bounds(asset,source,cutoff,first,last,anchor_seq) AS (VALUES (?,?,?,?,?,?)), "+
+        "roster AS MATERIALIZED (SELECT a.id,r.label FROM bounds b JOIN assets selected ON selected.id=b.asset "+
+        "JOIN assets a ON a.scope=selected.scope JOIN asset_revisions r ON r.id=(SELECT id FROM asset_revisions "+
+        "WHERE asset=a.id AND recorded_at<=b.cutoff ORDER BY recorded_at DESC,id DESC LIMIT 1) "+
+        "WHERE a.created<b.cutoff+1 AND r.authorization IN ('authorized','owned')), "+
+        "edges AS MATERIALIZED (SELECT e.dependent,e.upstream FROM asset_dependency_events e CROSS JOIN bounds b "+
+        "JOIN roster d ON d.id=e.dependent JOIN roster u ON u.id=e.upstream WHERE e.active=1 "+
+        "AND b.cutoff>=(SELECT started FROM topology_history) AND e.id=(SELECT p.id FROM asset_dependency_events p "+
+        "WHERE p.dependent=e.dependent AND p.upstream=e.upstream AND p.recorded_at<=b.cutoff ORDER BY p.recorded_at DESC,p.id DESC LIMIT 1)), "+
+        "relationships(asset,kind,upstream,priority) AS (SELECT asset,'same-asset',NULL,2 FROM bounds "+
+        "UNION ALL SELECT e.upstream,'direct-dependency',e.upstream,4 FROM edges e JOIN bounds b ON b.asset=e.dependent "+
+        "UNION ALL SELECT peer.dependent,'shared-upstream',own.upstream,3 FROM edges own JOIN bounds b ON b.asset=own.dependent "+
+        "JOIN edges peer ON peer.upstream=own.upstream AND peer.dependent!=b.asset), "+
+        "ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY asset ORDER BY priority DESC,upstream) AS preference FROM relationships) "+
+        "SELECT o.*,n.asset AS linked_asset,a.label AS linked_label,n.kind,n.upstream FROM ranked n CROSS JOIN bounds b "+
+        "JOIN roster a ON a.id=n.asset JOIN asset_evidence e ON e.asset=n.asset AND e.source=b.source "+
+        "JOIN observations o ON o.digest=e.digest JOIN findings f ON f.id=o.seq WHERE n.preference=1 "+
+        "AND e.linked_at<=b.cutoff AND (e.unlinked_at IS NULL OR e.unlinked_at>b.cutoff) AND o.source=b.source "+
+        "AND o.quality='good' AND o.seq<b.anchor_seq AND o.ts BETWEEN b.first AND b.last AND CAST(o.ingested AS INTEGER)<=b.cutoff "+
+        "ORDER BY n.priority DESC,o.ts DESC,o.seq DESC LIMIT 17"
+    rows := db_query(db,sql,[asset["id"],target["source"],until,target["ts"]-window_seconds,target["ts"],target["seq"]])
+    if failed(rows) { return rows }
+    matches := []
+    more := len(rows)>16
+    for row in rows {
+        if !verify_record(row) { continue }
+        if len(matches)==8 {
+            more = true
+            break
+        }
+        matches = append(matches,{"finding_id":row["seq"],"digest":row["digest"],"asset":row["linked_asset"],
+            "label":row["linked_label"],"relationship":row["kind"],"upstream":row["upstream"],"module":row["module"],
+            "metric":row["metric"],"ts":row["ts"],"lag_seconds":target["ts"]-row["ts"]})
+    }
+    return {"as_of":until,"window_seconds":window_seconds,"asset":asset["id"],"label":asset["label"],
+        "matches":matches,"more_candidates":more}
+}

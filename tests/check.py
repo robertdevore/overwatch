@@ -481,7 +481,48 @@ def main():
         run(correlation_env, APP, "init")
         checked = run(correlation_env, "kujo", "run", "tests/correlation.kujo")
         assert "Overwatch dependency correlation and hypothesis checks passed" in checked
-        assert len(json.loads(run(correlation_env, APP, "dependencies"))) == 2
+        active_dependencies = json.loads(run(correlation_env, APP, "dependencies"))
+        assert {edge["dependent"] for edge in active_dependencies} == {"branch-b", "branch-c", "verified-peer"}
+        with sqlite3.connect(Path(correlation_env["OVERWATCH_STATE"]) / "overwatch.sqlite") as db:
+            anchor, cutoff = db.execute(
+                "SELECT o.seq,e.linked_at+15 FROM observations o JOIN asset_evidence e ON e.digest=o.digest "
+                "WHERE o.subject='left-wan'"
+            ).fetchone()
+        result = json.loads(run(correlation_env, APP, "hypotheses", "router", str(anchor), str(cutoff)))
+        assert [row["relationship"] for row in result["registry_relationships"]["matches"]] == [
+            "direct-dependency", "shared-upstream", "same-asset"
+        ]
+        run(correlation_env, APP, "auth-init")
+        correlation_key = Path(correlation_env["OVERWATCH_STATE"]) / "dashboard-key"
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
+        correlation_base = f"http://127.0.0.1:{port}"
+        correlation_env["OVERWATCH_PORT"] = str(port)
+        with subprocess.Popen([APP, "dashboard"], cwd=ROOT, env=correlation_env,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as server:
+            try:
+                for _ in range(60):
+                    try:
+                        expect(correlation_base, "/", 200)
+                        break
+                    except urllib.error.URLError:
+                        time.sleep(0.05)
+                else:
+                    raise RuntimeError("correlation dashboard did not start")
+                key = correlation_key.read_text().strip()
+                query = f"/api/v1/hypotheses?source=router&id={anchor}"
+                expect(correlation_base, f"{query}&until={cutoff}", 401)
+                assert expect(correlation_base, f"{query}&until={cutoff}", 200, key) == result
+                assert expect(correlation_base, query, 200, key)["registry_relationships"] is None
+                expect(correlation_base, query.replace("source=router", "source=synthetic"), 404, key)
+                if correlation_env.get("OVERWATCH_BROWSER"):
+                    print(run(dict(correlation_env, OVERWATCH_REGISTRY_CUTOFF=str(cutoff)), "node",
+                              "tests/browser.mjs", correlation_base, str(correlation_key),
+                              "registry-relationships", timeout=30).strip())
+            finally:
+                server.terminate()
+
 
         run(env, APP, "init")
         record_progress(progress, "cli-and-workflow-fixtures", started_at)

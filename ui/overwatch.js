@@ -1687,9 +1687,10 @@ const findingVisuals = createFindingVisuals({ time, inspect: viewEvidence });
 
 function clearHypotheses() {
   findingVisuals.clearCorrelation();
+  byId("finding-registry-relationships").hidden = true;
   editableHypothesis = undefined;
   byId("finding-hypotheses").open = false;
-  for (const id of ["hypothesis-list", "hypothesis-status"]) byId(id).replaceChildren();
+  for (const id of ["hypothesis-list", "hypothesis-status", "registry-relationships-list", "registry-relationships-status"]) byId(id).replaceChildren();
   byId("new-hypothesis").hidden = true;
   byId("hypothesis-form").reset();
   byId("hypothesis-form").hidden = true;
@@ -1738,9 +1739,24 @@ async function reviewHypotheses(context) {
   const correlation = result.correlation;
   const links = correlation?.links ?? [];
   const counterevidence = correlation?.contradictions ?? [];
+  const registry = result.registry_relationships;
+  byId("finding-registry-relationships").hidden = !registry;
+  if (registry) {
+    const limited = registry.more_candidates ? " · Additional candidates were omitted" : "";
+    byId("registry-relationships-status").textContent = `${registry.label} · ${registry.window_seconds}s lookback · Registry as of ${time(registry.as_of)}${limited}`;
+    list(byId("registry-relationships-list"), registry.matches, match => {
+      const relationship = match.relationship === "same-asset" ? "Same asset" :
+        match.relationship === "direct-dependency" ? "Direct upstream dependency" : `Shared upstream · ${match.upstream}`;
+      const result = element("li", `${match.label} · ${relationship} · ${names[match.module]} ${match.metric} · ${match.lag_seconds}s earlier `);
+      const inspect = button("Inspect evidence", () => viewEvidence(match.digest, true, context.params.get("source")));
+      inspect.setAttribute("aria-label", `Inspect ${match.label} ${match.metric} at ${time(match.ts)}`);
+      result.append(inspect);
+      return result;
+    }, "No retained findings match the authorized registry relationships in this window.");
+  }
   findingVisuals.setCorrelation(correlation, historical);
   byId("hypothesis-status").textContent = links.length || counterevidence.length ?
-    `Related events within ${correlation.window_seconds}s. Shared timing can support several explanations.` : "No linked evidence for this finding.";
+    `Related events within ${correlation.window_seconds}s. Shared timing can support several explanations.` : "No relationships were recorded by the detector.";
   list(byId("hypothesis-list"), result.hypotheses, hypothesis => {
     const block = element("section", "", "row");
     const contents = element("div");

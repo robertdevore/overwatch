@@ -1,4 +1,5 @@
 from src.store import failed
+from src.related_assets import verified_asset_relationships
 
 func finding_at(db,id,source,until) {
     return db_query(db,"SELECT f.evidence,o.digest,o.source,o.ts,o.ingested,o.module,o.sensor,o.subject,o.metric FROM findings f JOIN observations o ON o.seq=f.id WHERE f.id=? AND (?='' OR o.source=?) AND o.ts<=? AND (o.source='synthetic' OR CAST(o.ingested AS INTEGER)<=?)",[id,source,source,until,until])
@@ -151,7 +152,11 @@ func hypothesis_snapshot(db,id,source,until) {
     if failed(correlation) {
         return {"error":"storage-error"}
     }
-    return {"finding_id":id,"hypotheses":threads,"correlation":correlation}
+    window := 120
+    if correlation!=null { window = correlation["window_seconds"] }
+    registry := verified_asset_relationships(db,{"seq":id,"digest":target["digest"],"source":target["source"],"ts":target["ts"]},until,window)
+    if failed(registry) { return {"error":"storage-error"} }
+    return {"finding_id":id,"hypotheses":threads,"correlation":correlation,"registry_relationships":registry}
 }
 
 export func inspect_hypotheses(db,id,source,until) {
