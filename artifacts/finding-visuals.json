@@ -40,5 +40,21 @@
     ],
     "full_workstation_flow_elapsed_seconds": 118.836,
     "qualification_log_sha256": "7220b04b12d4a1ec90c7655ce0a644ecf6a0581f759414e7c9c9952a01929e96"
+  },
+  "evidence_relationship_graph": {
+    "application_commit": "385c78d62faa84113e1994e18b99a9c1a81d718f",
+    "verified_at": "2026-12-03T19:07:04+00:00",
+    "platform": "Intel macOS 26.6.2",
+    "chromium": "158.0.8127.38 headless",
+    "checks": {
+      "chromium_authenticated_integration_flow": "pass",
+      "graph_anchor_and_related_weight_label": "pass",
+      "keyboard_opens_verified_related_evidence": "pass",
+      "playback_opens_same_verified_record_and_lock_clears_graph": "pass",
+      "correlation_counterevidence_and_expiration_backend_fixture": "pass",
+      "overwatch_spec_validation": "pass"
+    },
+    "integration_log_sha256": "7220b04b12d4a1ec90c7655ce0a644ecf6a0581f759414e7c9c9952a01929e96",
+    "correlation_log_sha256": "32acb17e6fe93473eeb660f34031ccde8f981e34168e5f0a010daf497804804d"
   }
 }

@@ -516,6 +516,8 @@ The replay test checked that the authenticated sample response carries the same 
 
 Chromium checked rendered baseline and correlation marks, playback labels, keyboard evidence inspection and clearing the plots on lock. The integration suite took 29.15 seconds. All nine Eval checks passed. Intel installation and embedded WebKit exercised both plots with synthetic replay in 13.41 seconds. The extracted signed archive matched 73 files. See the [finding evidence plots receipt](../artifacts/finding-visuals.json).
 
+The relationship graph passed the authenticated Chromium integration on Intel macOS. The test inspected a related record by keyboard, compared the verified record in historical playback, and confirmed the graph cleared on lock. The Kujo correlation fixture covered counterevidence and evidence expiration. [Relationship graph receipt](../artifacts/finding-visuals.json)
+
 ## Module retention checkpoint
 
 The schema 19 upgrade preserved 36 fixture observations and initialized all four modules to inherit workstation limits. The retention fixtures exercised independent age and row caps, disabled archive tiers, workspace ceilings and rollback after an injected delete error. Repeated retention counted each expiring sample once. Backup and restore preserved the configured policy, and restore rejected a future schema. Chromium saved and reloaded settings and checked that replay hides the editor.
