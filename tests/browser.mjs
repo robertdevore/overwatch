@@ -667,10 +667,28 @@ with sqlite3.connect(Path(sys.argv[1]) / "overwatch.sqlite") as database:
     console.log("Chromium retained availability evidence during a failed findings request");
     break dashboard;
   }
-  if (dashboardMode === "sensor-empty-state") {
+  if (["sensor-empty-state", "sensor-empty-state-overload"].includes(dashboardMode)) {
     await evaluate('const source = document.getElementById("source"); source.value = "sensor"; source.dispatchEvent(new Event("change"));');
     const row = '#sensor-list [data-sensor-id="never-contacted"]';
     await until(() => evaluate(`document.querySelector(${JSON.stringify(row)}) && document.getElementById("source-status").textContent === "Enrolled sensors"`));
+    const overload = dashboardMode === "sensor-empty-state-overload";
+    if (overload) {
+      await evaluate(`(() => {
+        const original = window.fetch;
+        window.sensorDisclosureAttempts = 0;
+        window.fetch = (path, options) => {
+          const url = new URL(path, location.href);
+          if (url.pathname === "/api/v1/observations" && url.searchParams.get("sensor") === "never-contacted") {
+            window.sensorDisclosureAttempts++;
+            if (window.sensorDisclosureAttempts === 1) {
+              return Promise.resolve(new Response(null, { status: 503, headers: { "Retry-After": "6" } }));
+            }
+            window.fetch = original;
+          }
+          return original(path, options);
+        };
+      })()`);
+    }
     await evaluate(`(async () => {
       const details = document.querySelector(${JSON.stringify(row)});
       const panel = document.getElementById("sensor-panel");
@@ -682,19 +700,26 @@ with sqlite3.connect(Path(sys.argv[1]) / "overwatch.sqlite") as database:
       panel.hidden = false;
     })()`, true);
     try {
-      await until(() => evaluate(`document.querySelector(${JSON.stringify(row + " [role=status]")})?.textContent === "No retained observations for this sensor."`));
+      // The dashboard gives this read eight seconds, including any Retry-After delay.
+      await until(() => evaluate(`document.querySelector(${JSON.stringify(row + " [role=status]")})?.textContent === "No retained observations for this sensor."`), 200);
     } catch (error) {
       const detail = await evaluate(`({
         open: document.querySelector(${JSON.stringify(row)})?.open,
         status: document.querySelector(${JSON.stringify(row + " [role=status]")})?.textContent,
         source: document.getElementById("source").value,
+        attemptsDuringOverload: window.sensorDisclosureAttempts,
         requests: performance.getEntriesByType("resource").filter(entry => entry.name.includes("never-contacted"))
           .map(entry => ({ status: entry.responseStatus, durationMs: Math.round(entry.duration) })),
       })`);
       throw new Error(`Unseen sensor disclosure failed: ${JSON.stringify({ ...detail, faults })}`, { cause: error });
     }
     assert.deepEqual(faults, []);
-    console.log("Chromium loaded an opened sensor's empty state across a presentation change");
+    if (overload) {
+      assert.equal(await evaluate("window.sensorDisclosureAttempts"), 2);
+      console.log("Chromium loaded an opened sensor's empty state after a bounded overload retry");
+    } else {
+      console.log("Chromium loaded an opened sensor's empty state across a presentation change");
+    }
     break dashboard;
   }
   if (dashboardMode === "radio-activity-report") {
