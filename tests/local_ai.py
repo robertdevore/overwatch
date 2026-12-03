@@ -115,7 +115,7 @@ def check_external_execution(env, app, root):
 def main(app):
     with tempfile.TemporaryDirectory(prefix="overwatch-ai-") as folder:
         root = Path(folder)
-        env = dict(os.environ, OVERWATCH_STATE=str(root / "state"),
+        env = dict(os.environ, OVERWATCH_STATE=str(root / "state"), KUJO_MODULE_PATH=str(ROOT),
                    HTTP_PROXY="http://127.0.0.1:1", ALL_PROXY="http://127.0.0.1:1")
         question = root / "question"
         question.write_text("Explain a retained observation.\n")
