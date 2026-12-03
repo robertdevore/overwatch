@@ -36,5 +36,35 @@
       "daily"
     ],
     "modified_daily_value_sum_rejected": true
+  },
+  "retention_preview": {
+    "application_commit": "5cbdc0e74f71082ec2336c630c38da85330f03ee",
+    "verified_at": "2026-12-03T20:23:10+00:00",
+    "platform": "Intel macOS 26.6.2 with Kujo 1.10.0",
+    "checks": {
+      "committed_wal_and_module_policy_included": "passed",
+      "preview_matches_applied_raw_expiry_and_primary_findings": "passed",
+      "database_and_committed_wal_unchanged_by_preview": "passed",
+      "missing_state_and_incompatible_schema_left_untouched": "passed",
+      "installed_mac_cli_and_database_sha256": "passed",
+      "storage_maintenance_and_spec_regression": "passed"
+    },
+    "installed_fixture": {
+      "expiring_observations": 8,
+      "expiring_primary_findings": 2,
+      "groups": [
+        {
+          "module": "wifi",
+          "observations": 8,
+          "primary_findings": 2,
+          "source": "synthetic"
+        }
+      ]
+    },
+    "log_sha256": {
+      "maintenance.log": "2f5e560c12aed0e9e05aec2340a95ccae4389408cb29580c697ef8b9c4949d39",
+      "installed-verification.log": "408dc78a559c34467e9c5256bb00e400dc2836ce2b6b8896ada45c4f3089a938",
+      "spec.log": "58be44934eb39a298f315945a93981bfefe90f7130855efb16bcd03d2b6619fb"
+    }
   }
 }

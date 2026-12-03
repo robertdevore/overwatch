@@ -934,3 +934,7 @@ The archive built from `8cbd226` passed manifest verification, install, upgrade,
 ## Effective module retention inspection
 
 The CLI and authenticated dashboard showed inherited and stricter module limits, a shared workstation sequence window, and disabled archive tiers. Chromium verified that the summary refreshed after saving. The maintenance suite verified retention rollback and restore, and the installed Intel Mac CLI returned the inherited limits. The desktop bundle and Spec passed. [Retention verification receipt](../artifacts/module-retention.json)
+
+## Read-only retention preview
+
+The preview counted a committed WAL observation and a stricter module row limit, matched the next pass's raw observation and primary finding expiry, and preserved the database and WAL bytes. Missing and older-schema state stayed untouched. The installed Intel Mac CLI returned the same preview shape and preserved the database hash. The maintenance suite and Spec passed. [Storage verification receipt](../artifacts/storage-maintenance.json)
