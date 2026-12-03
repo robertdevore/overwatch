@@ -3070,5 +3070,39 @@
       "scope": "Cumulative CPU and sampled RSS for six long-lived processes; RSS may count shared pages more than once",
       "sampling_excludes": "Short-lived adapters, workload driver, WebKit and browser rendering"
     }
+  },
+  "current_endurance_six_hour_checkpoint": {
+    "recorded_at_utc": "2026-12-03T02:56:58.707322+00:00",
+    "status": "running",
+    "source_commit": "5a296e59a1be44d3b6db060d32c319baf203a11b",
+    "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "adapter_sha256": "34a42a560068370dfb98b60b0ca6a0293f51da76f846ef9be6fc6fa4264744f9",
+    "target_seconds": 172800,
+    "completed_checkpoints": 361,
+    "first_elapsed_seconds": 0.08,
+    "max_checkpoint_gap_seconds": 60.27,
+    "max_observation_age_after_first_minute_seconds": 18.97,
+    "minimum_sampled_work_volume_free_bytes": 476729344,
+    "warning_codes": [],
+    "progress_prefix_sha256": "b376fbaf5da6e2c1423a5a75a503dfcee2a5353ff3ca3d33682b8abf811a8741",
+    "six_hour_checkpoint": {
+      "latest_observation_age_seconds": {
+        "local/bluetooth": 16.0,
+        "local/network": 10.0,
+        "local/wifi": 14.0,
+        "sensor/network": 5.0
+      },
+      "hourly_archived_observations": 7016,
+      "retained_bluetooth_startup_recoveries": 0,
+      "workflow_completions": {
+        "mixed-report": 72,
+        "mixed-verify": 72,
+        "mixed-backup": 6
+      },
+      "elapsed_seconds": 21600.34,
+      "sqlite_bytes": 12324864,
+      "work_volume_free_bytes": 476729344,
+      "warning_codes": []
+    }
   }
 }

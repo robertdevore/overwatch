@@ -452,6 +452,8 @@ The managed backup published by the same live trial restored in 12.509 seconds. 
 
 The trial passed four hours with 241 checkpoints and zero warnings. The longest checkpoint gap was 60.27 seconds. After the first minute, the oldest sampled observation across the four series was 17 seconds. The four-hour checkpoint recorded 48 reports, 48 verifications and four backups. In a separate five-minute process sample around that checkpoint, the six long-lived processes used 7.06% of one core and peaked at 187.36 MiB summed RSS. The collector used 1.45% of one core. One report, one verification and one scheduled backup completed during the sample. These counters exclude short-lived adapters and browser rendering, and shared pages can contribute to RSS for multiple processes. [Four-hour endurance and process sample](../artifacts/mixed-soak.json)
 
+The pinned trial reached six hours with 361 checkpoints, zero warnings, 72 completed reports, 72 verification jobs and 6 backups. The longest checkpoint gap was 60.27 seconds. After the first minute, the oldest sampled observation across the four series was 18.97 seconds. The workload was still running. [Six-hour checkpoint](../artifacts/mixed-soak.json)
+
 The running trial is pinned to `5a296e5`. The later `af83fc6` Intel release checks cover the revised observation response and dashboard worker default. Long-duration evidence from this trial applies to its pinned source and binaries. [Current Intel release checks](../artifacts/workstation-phased-eval.json)
 
 ## Observation activity checkpoint
