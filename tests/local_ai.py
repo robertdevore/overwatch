@@ -127,6 +127,7 @@ def main(app):
         mode = ["good"]
         started = threading.Event()
         closed = threading.Event()
+        connection_seconds = []
 
         class Provider(http.server.BaseHTTPRequestHandler):
             def log_message(self, *args):
@@ -162,10 +163,12 @@ def main(app):
                     self.send_error(404)
                     return
                 if mode[0] in ("cancel", "timeout"):
+                    request_arrived = time.monotonic()
                     started.set()
                     self.connection.settimeout(8)
                     try:
                         if self.connection.recv(1) == b"":
+                            connection_seconds.append(time.monotonic() - request_arrived)
                             closed.set()
                     except (TimeoutError, ConnectionError):
                         pass
@@ -247,10 +250,11 @@ def main(app):
                 run(env, app, "ai-run", approval, *args, ok=False)
                 assert [path for path, _ in calls[before:]] == ["/api/tags", "/api/show"]
                 mode[0] = "timeout"
-                start = time.monotonic()
                 run(env, app, "ai-run", approval, *args, ok=False)
-                assert 2 <= time.monotonic() - start < 8
                 assert closed.wait(2)
+                # Exclude runtime startup and model discovery from the request deadline.
+                elapsed, = connection_seconds
+                assert 1.75 <= elapsed < 4, elapsed
 
                 started.clear()
                 closed.clear()
