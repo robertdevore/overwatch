@@ -135,6 +135,16 @@
         "installed_ai": "32f7a630d4eacc72a5d046c208e593d7ca6695623791a4291dd9febf1e859678",
         "package_and_native": "7bd7fdb70ccd3a461e3eee5d0be5cc06c843d5e16b19c809aed24ba5575ab805"
       }
+    },
+    "linux_arm64_qualification": {
+      "application_commit": "8cbd22631d6766f2d9fb06fdf6cb3aeb16f0669e",
+      "qualification_commit": "b95db78205553b7cc5b347b23b4f4b445895b7f8",
+      "platform": "Debian 12 ARM64 in a full-system QEMU TCG guest on Intel macOS",
+      "checks": {
+        "installed_ai_approval_and_exact_wire_formatting": "passed"
+      },
+      "network_scope": "Loopback only. The namespace had no IPv4 or IPv6 routes.",
+      "installed_fixture_log_sha256": "1f2118e38f25ed41030a2182f0e4de2994a0dc93f7ec1c1f35eca85c7d02807d"
     }
   }
 }

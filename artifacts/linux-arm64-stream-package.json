@@ -481,5 +481,53 @@
       "Physical ARM64 receiver attachment and calibration",
       "Hands-on GTK Save dialog"
     ]
+  },
+  "debian_arm64_headless_package_8cbd226": {
+    "verified_at": "2026-12-03T20:12:34+00:00",
+    "package_source_commit": "8cbd22631d6766f2d9fb06fdf6cb3aeb16f0669e",
+    "qualification_commit": "b95db78205553b7cc5b347b23b4f4b445895b7f8",
+    "environment": "Debian 12 ARM64 in a full-system QEMU TCG guest on Intel macOS",
+    "guest_image": {
+      "url": "https://cloud.debian.org/images/cloud/bookworm/latest/debian-12-genericcloud-arm64.qcow2",
+      "sha512": "6cc556b7227ef0b5f4025aef39789030d252ea919ff33e9187d6e3bb085f051a3c8fcef929bf80b8f8f8fdfe885d7c998d95326ab033e08d33e3213107c7be47",
+      "checksum_verified": true
+    },
+    "kujo_runtime": {
+      "version": "1.10.0",
+      "commit": "d10dcac0a6d54dbef78c562fd548fe9d13ed639d",
+      "sha256": "4b0b10d094415248c1529e18be9396ab1b943e21f0c42f35b924dbef140091d3"
+    },
+    "archive": {
+      "file": "Overwatch-linux-arm64-stream-8cbd226.tar.gz",
+      "bytes": 10817048,
+      "sha256": "9a28cfe92aafc5bce8cdb4aea271ddc449a4291aa58cdd94a355723283703b35",
+      "manifest_files": 121
+    },
+    "checks": {
+      "headless_manifest_install_upgrade_rollback_and_authenticated_stream": "passed",
+      "installed_ai_approval_and_exact_curl_wire_fixture_on_loopback_only": "passed",
+      "installed_receiver_no_store_with_simulated_driver": "passed",
+      "installed_authorized_dns_outage_and_same_series_recovery": "passed",
+      "installed_network_and_native_resource_interval_checks": "passed",
+      "intel_ai_regression_and_overwatch_spec": "passed"
+    },
+    "fixture_corrections": [
+      "3d96799 waits for the provider request or process exit before timing cancellation.",
+      "56dbfb5 disables periodic Network collection before asserting that settings requests leave observation count unchanged.",
+      "b95db78 measures the inference timeout from receipt at the local provider through socket closure."
+    ],
+    "log_sha256": {
+      "package.log": "3d8eb355274a7f625a3ea76a70fce04a4c905bfd7204ac424febe120a615f051",
+      "installed-qualification.log": "a8d558ae5ac8068f241ff1f6550a8ec20fab184f988c9350487ced65bc83b4f3",
+      "installed-qualification-rerun.log": "2e4aa144589d549261ff47593c1aaf52d8c4adc676a1cb082869147c48c25f98",
+      "installed-ai-final.log": "1f2118e38f25ed41030a2182f0e4de2994a0dc93f7ec1c1f35eca85c7d02807d",
+      "intel-ai-timeout-regression.log": "0d47c75985d596eb8d8b0d29b24f66c6fd6844e08450a23d3c61d94cfb1ddf8a",
+      "spec.log": "58be44934eb39a298f315945a93981bfefe90f7130855efb16bcd03d2b6619fb"
+    },
+    "unverified": [
+      "Physical ARM64 hosts and live receivers",
+      "Live authorized OpenAI HTTPS",
+      "GTK desktop on this archive"
+    ]
   }
 }

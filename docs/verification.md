@@ -926,3 +926,7 @@ At `8878e5b`, all 16 workstation cases and five intelligence cases passed on Int
 ## DNS resolver outage and recovery
 
 In an isolated Intel workstation, the configured loopback resolver went silent for three consecutive due polls. Native interface observations continued, the supervisor stayed up, and the authenticated DNS API preserved the previous successful digest. Restoring replies recovered the same series and advanced its verified success record. Changing the target started a separate series. Chromium verified the failure label and previous-evidence action. [DNS outage receipt](../artifacts/dns-health.json)
+
+## Current Debian ARM64 headless qualification
+
+The archive built from `8cbd226` passed manifest verification, install, upgrade, rollback and authenticated persistent events on an emulated Debian 12 ARM64 host. The installed launcher passed loopback-only AI approval, simulated receiver no-store, DNS outage recovery and native Network and resource checks. The fixtures now time the inference deadline from the provider request, start cancellation after the provider receives it, and isolate read-only settings checks from scheduled collection. Physical ARM64 and GTK on this archive remain separate qualifications. [ARM64 package receipt](../artifacts/linux-arm64-stream-package.json)
