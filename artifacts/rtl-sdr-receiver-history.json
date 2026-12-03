@@ -300,5 +300,27 @@
       "Physical receiver stop behavior",
       "Native Windows dashboard runtime"
     ]
+  },
+  "selected_frame_settings": {
+    "application_commit": "11094100a2c863cdb6060bf5a9946c10afab820e",
+    "date_utc": "2026-12-03",
+    "platform": "Intel macOS with Kujo 1.10.0 and Chromium",
+    "driver": "simulated rtl_power subprocess",
+    "checks": {
+      "fixed_and_automatic_gain_in_unchanged_v1_capture_shape": "passed",
+      "retained_capture_keeps_exact_payload_and_digest": "passed",
+      "invalid_gain_and_inconsistent_request_bounds_or_bin_width": "rejected",
+      "settings_rendered_in_current_and_historical_radio_views": "passed",
+      "settings_cleared_on_switch_to_synthetic_view": "passed",
+      "existing_preview_key_and_36_observation_digests_after_refresh": "passed"
+    },
+    "qualification_log_sha256": {
+      "receiver.log": "dbfd068f4d14d5848ee9db3ae40e5b7753e039dfa372dd8f98d05cb23ddb02cb",
+      "monitor-browser.log": "8185cede514f99efee42cb540551cb60571327fd7901dff82fe7968d1c3ee371",
+      "preview.log": "20c249df1e7fc9d0934ccc8c19f34db77e81307c25e27d3f1ffdad3801404ee5"
+    },
+    "unverified": [
+      "Physical receiver gain, effective bandwidth and calibration"
+    ]
   }
 }
