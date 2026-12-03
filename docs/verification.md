@@ -964,3 +964,7 @@ The preview counted a committed WAL observation and a stricter module row limit,
 ## Printable HTML report export
 
 Chromium downloaded manual and saved HTML reports and matched each footer digest to its evidence bundle. The synthetic Daily Environmental Briefing printed to seven US Letter pages with content inside the print margins. The extracted PDF footer matched the source HTML digest, and all seven page renders were reviewed. [Report verification receipt](../artifacts/reporting-workflows.json)
+
+## Temporary dashboard receiver preview checkpoint
+
+An installed Intel package used a simulated `rtl_power` driver to render a temporary spectrum from the authenticated radio view. The fixture held the driver open while the dashboard served another authenticated request. It verified single-use result retrieval, rejection of cross-source and unauthorized requests, CLI and monitor exclusion, and the absence of saved power frames or exported evidence. Chromium inspected the tuner settings, discarded the preview and switched to synthetic replay. Live receiver capability and calibration remain open. [Radio preview receipt](../artifacts/radio-dashboard-preview.json)

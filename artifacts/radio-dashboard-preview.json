@@ -1,0 +1,34 @@
+{
+  "application_commit": "a2b277fa5062dbe4f277d419706b4e1d965a93b8",
+  "verified_date": "2026-12-03",
+  "platform": "Intel macOS 26.6.2 with Kujo 1.10.0",
+  "fixture": {
+    "driver": "simulated rtl_power",
+    "device": 0,
+    "frequency_hz": [
+      100000000,
+      100100000
+    ],
+    "maximum_bin_hz": 25000,
+    "gain_db": 12.5,
+    "relative_db_bins": [
+      -90,
+      -80,
+      -92,
+      -88
+    ]
+  },
+  "checks": {
+    "default_disabled_and_local_authorization": "passed",
+    "asynchronous_preview_and_responsive_authenticated_reads": "passed",
+    "single_use_result_and_no_saved_receiver_evidence": "passed",
+    "mutual_exclusion_with_cli_capture_and_monitor": "passed",
+    "chromium_measure_discard_and_replay_isolation": "passed",
+    "installed_intel_bundle_and_simulated_driver": "passed",
+    "installed_intel_native_webkit_regression": "passed",
+    "existing_receiver_monitor_and_backup_recovery": "passed",
+    "spec_validation": "passed",
+    "full_integration_and_chromium": "passed"
+  },
+  "remaining_qualification": "Physical RTL-SDR tuning, receiver performance, and calibration."
+}
