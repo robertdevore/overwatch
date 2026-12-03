@@ -54,7 +54,7 @@
       "package.log": "5b4ead7ec8f32f90f19ec12064b660269bf744a7353452fbcc336791572adc78"
     },
     "unverified": [
-      "Current Linux ARM64 and Apple Silicon packaging",
+      "Current Apple Silicon packaging",
       "Physical receiver recording during restore qualification"
     ],
     "linux_x86_64": {
@@ -89,6 +89,40 @@
         "image-verify.log": "9d32592d55e35d8e9252e5ca560357a3649e6bd08b9802843118cbbee15afee1",
         "prior-manifest.log": "e0f49bc9803d2212b2a760440b9b76f9b9e0344e81b942622ae752a4c3ada74e",
         "installed-manifest.log": "452b7db2247b0dd343d5d4be0f614819db3aeb533e7edee9634e6fba2cb8d0c0"
+      }
+    },
+    "linux_arm64": {
+      "date_utc": "2026-12-03",
+      "application_commit": "be5657171be20ea7a3eb275e8fbe56467e306f9d",
+      "test_commit": "ac0eeaeded593ae75cee19502e0325c9319ff0e6",
+      "environment": "Private Debian 12 ARM64 full-system QEMU TCG guest",
+      "debian_version": "12.15",
+      "sqlite_version": "3.40.1",
+      "guest_image": {
+        "url": "https://cloud.debian.org/images/cloud/bookworm/latest/debian-12-genericcloud-arm64.qcow2",
+        "sha512": "6cc556b7227ef0b5f4025aef39789030d252ea919ff33e9187d6e3bb085f051a3c8fcef929bf80b8f8f8fdfe885d7c998d95326ab033e08d33e3213107c7be47",
+        "checksum_verified": true
+      },
+      "bundled_runtime_sha256": "4b0b10d094415248c1529e18be9396ab1b943e21f0c42f35b924dbef140091d3",
+      "archive": {
+        "file": "Overwatch-linux-arm64-radio-backup-be56571.tar.gz",
+        "bytes": 10809544,
+        "sha256": "cc5a2fcb1fc7f6a7b1f3460e915dda0b583dcab70732a3214c2b95a8e16d0dd5"
+      },
+      "upgrade_base": "6cc2f7a6dcd706625db59811c12c9bf499244c99",
+      "checks": {
+        "package_manifest_and_backup_helper_provenance": "passed",
+        "upgraded_app_backed_up_and_restored_prior_capture_and_36_observations": "passed",
+        "installed_capture_only_history_only_and_combined_restores": "passed",
+        "source_monitor_leases_remain_on_source_and_restored_history_is_idle": "passed",
+        "private_ENOSPC_failure_and_retry_restore_exact_capture_and_36_observations": "passed",
+        "install_upgrade_rollback_and_authenticated_stream": "passed"
+      },
+      "qualification_log_sha256": {
+        "guest-qualification.log": "076252a6f27428bda2fa62ec7a945adfae34837b73734aec17573c161f354192",
+        "image-verify.log": "810a00710b3e60b217e7523748f6f8ed2ddcbadd947005b19292d2f7e28fc684",
+        "prior-manifest.log": "bdec7f86771dac1fe0a563528726f9067c2ad34c93099b1e63b0496db452e57c",
+        "installed-manifest.log": "fac5fab648ee943634e545fa678cc1e349527f1ae62058a31a1c57c7a116ac3d"
       }
     }
   }
