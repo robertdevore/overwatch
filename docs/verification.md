@@ -464,6 +464,8 @@ The replacement passed its first hour with zero recorded warnings and fresh obse
 
 The persistent trial stopped after 87 minutes when the dashboard returned an empty HTTP 408 for `GET /api/v1/modules`. The workstation had 793 MiB free at the last checkpoint, and its power log recorded sleep ten seconds after the workload exited. The pinned HTTP implementation emits an empty 408 when request-head reading times out. The reason this local request reached that deadline remains unknown. The dashboard request-read budget is now four seconds, within the soak client's five-second read timeout. The soak still stops on a failed dashboard request. [Terminal dashboard timeout](../artifacts/mixed-soak-dashboard-timeout.json)
 
+The four-second read budget passed authenticated event delivery with cursor resumption and a native 90.072-second smoke. The smoke completed with zero warnings and restored 76 verified observations. A new 48-hour trial started with the same pinned source and binaries. [Replacement trial preflight](../artifacts/mixed-soak-dashboard-timeout.json)
+
 ## Observation activity checkpoint
 
 Chromium rendered the rings with data, opened measurement evidence from the keyboard and inspected a linked registry asset. It also checked source isolation, playback, module selection, the five-minute window, the mobile layout and clearing data on lock. The full integration run took 35.31 seconds. A separate Chromium DevTools probe counted 53 canvas paints with motion enabled and 1 paint with reduced motion. The animated view stopped repainting after the pulse.

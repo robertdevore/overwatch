@@ -214,5 +214,32 @@
     },
     "next_dashboard_read_budget_ms": 4000,
     "soak_failure_criteria_changed": false
+  },
+  "read_budget_smoke_and_replacement_3b0a62f": {
+    "four_second_read_budget_preflight": {
+      "source_commit": "3b0a62f217a5dacde593952b7fde185295794bd6",
+      "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+      "adapter_sha256": "34a42a560068370dfb98b60b0ca6a0293f51da76f846ef9be6fc6fa4264744f9",
+      "seconds": 90,
+      "verdict": "passed",
+      "duration_seconds": 90.072,
+      "verified_restored_observations": 76,
+      "verified_restored_rollup_rows": {
+        "hourly": 0,
+        "daily": 0
+      },
+      "result_sha256": "2c4a26f4d164612e53e581f7863fe94900f77bf7b2e08885e92f7c5e7d55fa83",
+      "status_sha256": "14761ed223118500171a0211913f5ea3a51448da5b42c9a68cd963b0952ccd31",
+      "authenticated_resumable_events": "passed",
+      "event_test_log_sha256": "277219dd3c320bedecb11b35baea7a3a593e8497f19e9fca4c176335f5ccfac5"
+    },
+    "replacement": {
+      "source_commit": "3b0a62f217a5dacde593952b7fde185295794bd6",
+      "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+      "adapter_sha256": "34a42a560068370dfb98b60b0ca6a0293f51da76f846ef9be6fc6fa4264744f9",
+      "target_seconds": 172800,
+      "working_state": "persistent host data volume",
+      "state_at_launch": "running"
+    }
   }
 }
