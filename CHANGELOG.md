@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Local AI requests can use smaller context and output budgets. The approval digest binds both values.
 - Workstation Wi-Fi history highlights repeated observed interruptions and lists the recorded times.
 - macOS can check the CoreBluetooth connection state of an explicitly registered peripheral on request.
 - Registered Bluetooth equipment shows recorded detection changes with evidence links to the scans on both sides.

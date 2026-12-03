@@ -88,7 +88,9 @@ def main():
                 message = {"role": "assistant", "content": json.dumps(answer)}
                 if mode[0] == "tool":
                     message["tool_calls"] = [{"function": {"name": "change_policy"}}]
-                self.reply({"model": MODEL, "done": True, "message": message, "eval_count": 17,
+                self.reply({"model": MODEL, "done": True, "message": message,
+                            "done_reason": "length" if mode[0] == "output-length" else "stop",
+                            "eval_count": body["options"]["num_predict"] + 1 if mode[0] == "output-over-budget" else 17,
                             "prompt_eval_count": 128, "total_duration": 30000000})
 
         with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Provider) as provider:
@@ -112,6 +114,18 @@ def main():
                                        separators=(",", ":"))
                 approval = hashlib.sha256(canonical.encode()).hexdigest()
                 assert approval == preview["approval_sha256"]
+                budget_args = [*args[:-1], "2", "2048", "128"]
+                budget = json.loads(run(env, APP, "ai-preview", *budget_args))
+                assert json.loads(budget["payload_json"])["options"] == {
+                    "temperature": 0, "num_ctx": 2048, "num_predict": 128,
+                }
+                context_only = json.loads(run(env, APP, "ai-preview", *budget_args[:-1]))
+                assert json.loads(context_only["payload_json"])["options"]["num_predict"] == 512
+                for bad_budget in (["1023", "128"], ["4097", "128"], ["2048", "63"], ["2048", "513"]):
+                    run(env, APP, "ai-preview", *budget_args[:-2], *bad_budget, ok=False)
+                run(env, APP, "ai-preview", *args[:-1], "16", "1024", "512", ok=False)
+                run(env, APP, "ai-run", budget["approval_sha256"], *budget_args[:-1], "129", ok=False)
+                run(env, APP, "ai-run", budget["approval_sha256"], *budget_args[:-2], "3072", "128", ok=False)
                 run(env, APP, "ai-run", "0" * 64, *args, ok=False)
                 question.write_text("Changed question.\n")
                 run(env, APP, "ai-run", approval, *args, ok=False)
@@ -122,6 +136,12 @@ def main():
                 assert output["diagnostics"]["eval_count"] == 17 and output["model_digest"] == "a" * 64
                 assert [item["ref"] for item in output["evidence"]] == output["answer"]["claims"][0]["refs"]
                 assert calls[-1] == ("/api/chat", encoded)
+                approved_budget = budget["approval_sha256"]
+                assert json.loads(run(env, APP, "ai-run", approved_budget, *budget_args))["diagnostics"]["eval_count"] == 17
+                assert calls[-1] == ("/api/chat", budget["payload_json"])
+                for exhausted in ("output-length", "output-over-budget"):
+                    mode[0] = exhausted
+                    run(env, APP, "ai-run", approved_budget, *budget_args, ok=False)
 
                 for fault in ("bad-ref", "tool", "redirect"):
                     mode[0] = fault
@@ -153,7 +173,7 @@ def main():
                         proc.wait(timeout=5)
                 with sqlite3.connect(root / "state/overwatch.sqlite") as db:
                     audited = db.execute("SELECT DISTINCT subject FROM audit WHERE action='local-ai-approved'").fetchall()
-                    assert audited == [(approval,)]
+                    assert {row[0] for row in audited} == {approval, approved_budget}
                     assert db.execute("SELECT SUM(enabled) FROM modules").fetchone()[0] == 0
             finally:
                 provider.shutdown()

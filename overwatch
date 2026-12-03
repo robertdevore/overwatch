@@ -525,7 +525,7 @@ case "${1:-}" in
             ai_approval=$1
             shift
         fi
-        [ "$#" -ge 6 ] && [ "$#" -le 9 ] || { echo "Run overwatch help for local AI arguments" >&2; exit 1; }
+        [ "$#" -ge 6 ] && [ "$#" -le 11 ] || { echo "Run overwatch help for local AI arguments" >&2; exit 1; }
         ai_model=$1
         ai_task=$2
         ai_source=$3
