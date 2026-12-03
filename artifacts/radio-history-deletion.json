@@ -1,0 +1,25 @@
+{
+  "date": "2026-12-03",
+  "application_commit": "8d0ff82ff9cd1221344feccee88e5c7a40f13f7f",
+  "platform": "Intel macOS, Kujo 1.10.0",
+  "scope": "Isolated workstation with simulated RTL-SDR recordings",
+  "checks": [
+    "The confirmation dialog starts on Cancel, can be dismissed by Escape, and requires a separate confirmation to delete frames.",
+    "The endpoint rejects unauthorized, malformed, synthetic, historical, active-recording, and stale-selection requests.",
+    "Successful deletion empties retained radio history and preserves the digest-verified standalone snapshot.",
+    "The local preview serves the dialog and denies an unauthenticated write.",
+    "The source and installed CLI both completed the Radio browser and API fixture.",
+    "Full integration with Chromium, embedded WebKit replay, and Release Spec validation passed."
+  ],
+  "archive": {
+    "file": "Overwatch-macos-x86_64-8d0ff82.zip",
+    "bytes": 24377216,
+    "sha256": "7d109d8da5da23b6465b7ed857631e842f622668ddab7ff7b037af3960126da0",
+    "signing": "ad hoc",
+    "verification": "ZIP integrity, extracted deep strict signature, and matching Radio UI and server source"
+  },
+  "log_sha256": {
+    "radio_monitor": "06f2602ce4ce4ee38de5c21f884dd281be08b1116dfb552b88f44862d65af43f",
+    "integration": "5048ea6c832aedfb744ecdcb604f61ca34210da49bce6e2ef67990e9d65f3770"
+  }
+}

@@ -988,3 +988,7 @@ The **Waterfall frequency** slider exposes the selected bin and power to the acc
 ## Retained noise-floor comparison
 
 The receiver fixture tested sustained increases and decreases, an isolated spike, a sampling gap and historical cutoffs. Each accepted comparison returned eight reference frames and three recent frames with matching timestamps, power estimates and digests. Chromium displayed the comparison and its evidence. A fresh checkout with no native adapter returned the authenticated `adapter-unavailable` result without starting collection. [Noise-floor and receiver discovery receipt](../artifacts/radio-noise-floor-comparison.json)
+
+## Dashboard deletion of retained spectrum history
+
+Chromium opened the Radio confirmation dialog, canceled it with Escape, and then confirmed deletion in isolated state using a simulated receiver. The API rejected unauthenticated, historical, synthetic, active-recording, malformed, and stale-selection requests. After confirmation, the retained frame count reached zero and the independent standalone capture still verified. [Radio history deletion receipt](../artifacts/radio-history-deletion.json)
