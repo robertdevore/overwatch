@@ -1399,5 +1399,68 @@
         "elapsed_seconds": 123.388
       }
     ]
+  },
+  "current_source_integration_43c0727": {
+    "date_utc": "2026-12-03",
+    "source_commit": "43c072752b94e506823b1d12164d2243bdff0939",
+    "platform": "Intel macOS 26.6.2",
+    "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "browser": "Google Chrome 158.0.8127.38",
+    "node": "26.12.1",
+    "checks": [
+      {
+        "command": "OVERWATCH_BROWSER=CHROMIUM python3 tests/check.py",
+        "outcome": "passed",
+        "wall_seconds": 110.38
+      },
+      {
+        "command": "OVERWATCH_REQUIRE_LIVE_EVENTS=1 python3 tests/event_feed.py",
+        "outcome": "passed",
+        "wall_seconds": 13.31
+      }
+    ],
+    "workstation_check_phases": [
+      {
+        "phase": "schema-and-policy-fixtures",
+        "elapsed_seconds": 0.0
+      },
+      {
+        "phase": "cli-and-workflow-fixtures",
+        "elapsed_seconds": 29.994
+      },
+      {
+        "phase": "authenticated-dashboard-api",
+        "elapsed_seconds": 70.047
+      },
+      {
+        "phase": "browser-fixtures",
+        "elapsed_seconds": 74.05
+      },
+      {
+        "phase": "browser-radio-refresh",
+        "elapsed_seconds": 87.626
+      },
+      {
+        "phase": "browser-radio-overload-retry",
+        "elapsed_seconds": 89.233
+      },
+      {
+        "phase": "browser-report-downloads",
+        "elapsed_seconds": 91.697
+      },
+      {
+        "phase": "browser-full-flow",
+        "elapsed_seconds": 94.204
+      },
+      {
+        "phase": "complete",
+        "elapsed_seconds": 110.24
+      }
+    ],
+    "log_sha256": {
+      "integration.log": "7220b04b12d4a1ec90c7655ce0a644ecf6a0581f759414e7c9c9952a01929e96",
+      "integration-event-feed.log": "277219dd3c320bedecb11b35baea7a3a593e8497f19e9fca4c176335f5ccfac5",
+      "integration-progress.jsonl": "1a23bab8e7f34ed1dd9b6539c9d41f92370a9f78461324224fe72637d837951a"
+    }
   }
 }

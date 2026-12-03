@@ -125,6 +125,8 @@ The Intel qualification at `295b2cb` passed all 14 workstation checks in 388.980
 
 The Intel qualification at `af83fc6` passed all 14 workstation checks in 333.352 seconds and all five intelligence checks in 28.688 seconds. The workstation run included the complete Chromium flow and required persistent event delivery with cursor resumption. The release Spec validated, and both SHA-256 manifests verified their eight artifacts. The separate 48-hour native soak continued on its pinned source. [Workstation Eval receipt](../artifacts/workstation-phased-eval.json) · [Intelligence Eval receipt](../artifacts/intelligence-evaluation.json)
 
+The Intel source checkout at `43c0727` passed the full workstation integration test with Chromium in 110.38 seconds. The test exercised manual and saved report downloads and the authenticated dashboard flow. The separate event test required persistent delivery, verified cursor resumption and passed in 13.31 seconds. [Current integration and event receipt](../artifacts/workstation-phased-eval.json)
+
 | Area | Preview result | Outstanding production evidence |
 |---|---|---|
 | Core, storage and CLI | Local and synthetic suites pass | Extended retention, corruption, multi-day soak, resource and upgrade coverage |
