@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Authorized Wi-Fi access point views show peers with the same reported network name and link to each signal observation.
 - Managed workstation backups preserve validated receiver snapshots and radio history. Restored history starts idle.
 - The Radio view shows the requested band, maximum bin width, and tuner gain for the selected receiver frame alongside the driver’s reported bin width.
 - The current writable Radio view can stop an active spectrum recording while preserving its retained frames.

@@ -267,6 +267,24 @@ function wifiAssociation(association) {
   return section;
 }
 
+function wifiSharedNetworkName(matches) {
+  const first = matches[0];
+  const section = element("section");
+  section.id = "wifi-shared-network-name";
+  section.append(element("h3", "Shared network name"),
+    element("p", `${first.network_name} · Latest authorized observations across bands`));
+  section.append(button(`Inspect selected access point at ${time(first.selected_ts)}`,
+    () => viewEvidence(first.selected_signal_digest, true, "local")));
+  const peers = element("ul");
+  for (const match of matches) {
+    const row = element("li", `${match.label} · ${time(match.ts)}`);
+    row.append(button(`Inspect ${match.label} signal`, () => viewEvidence(match.signal_digest, true, "local")));
+    peers.append(row);
+  }
+  section.append(peers);
+  return section;
+}
+
 function createWifiPanel() {
   let generation = 0;
   let lastQuery = "";
@@ -291,6 +309,7 @@ function createWifiPanel() {
     content.append(wifiQuality(result, comparisonResult, comparisonLabel));
     if (result.channel_review) content.append(wifiChannelReview(result.channel_review));
     if (result.association) content.append(wifiAssociation(result.association));
+    if (result.shared_network_name?.length) content.append(wifiSharedNetworkName(result.shared_network_name));
     if (!samples.length) return;
 
     const latest = samples.at(-1);
@@ -314,9 +333,6 @@ function createWifiPanel() {
       const other = comparisonResult.samples.at(-1);
       const value = other ? `${comparisonResult.mean_signal.toFixed(1)} dBm mean · ${comparisonResult.samples.length} samples` : "No samples in this window";
       comparison.append(element("p", `${comparisonLabel} · ${value}`));
-      if (other?.network_name && other.network_name === latest.network_name) {
-        comparison.append(element("p", "Both authorized access points reported the same network name."));
-      }
     }
     const sourceLabel = { local: "Workstation", synthetic: "Synthetic replay", sensor: "Enrolled sensor", router: "Router telemetry" }[result.source];
     const guide = element("p", `${sourceLabel} · Good-quality reading at ${time(latest.ts)}. Longer arcs indicate stronger received signal. The scale clips at −90 and −40 dBm and shows signal strength only.`);
@@ -416,7 +432,9 @@ function createWifiPanel() {
         request.set("subject", chosen.subject);
       }
       request.set("band", byId("wifi-band").value);
-      const fingerprint = JSON.stringify([request.toString(), chosen?.seq ?? point?.last_sample, point?.label, comparison?.id, comparison?.label, comparison?.last_sample]);
+      const registryState = point ? accessPoints.map(({ id, label, authorization, created_at, revoked_at, last_sample }) =>
+        [id, label, authorization, created_at, revoked_at, last_sample]) : [];
+      const fingerprint = JSON.stringify([request.toString(), chosen?.seq, comparison?.id, registryState]);
       if (lastQuery === fingerprint) return;
       byId("wifi-diagnostics").replaceChildren();
       if (!chosen) {

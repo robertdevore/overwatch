@@ -308,6 +308,28 @@ dashboard: try {
     console.log("Chromium restored a saved layout after reload and unlock");
     break dashboard;
   }
+  if (dashboardMode === "wifi-shared-name") {
+    await evaluate(`(() => {
+      const source = document.getElementById("source");
+      source.value = "local";
+      source.dispatchEvent(new Event("change"));
+      document.querySelector("#wifi-tools summary").click();
+    })()`);
+    await until(() => evaluate('Array.from(document.getElementById("wifi-link").options).some(option => option.value === "asset:wifi-east")'));
+    await evaluate('const selected = document.getElementById("wifi-link"); selected.value = "asset:wifi-east"; selected.dispatchEvent(new Event("change"))');
+    await until(() => evaluate('document.getElementById("wifi-shared-network-name")?.textContent.includes("West access point")'));
+    assert.match(await evaluate('document.querySelector("#wifi-shared-network-name p").textContent'), /^Authorized fixture · Latest authorized observations across bands$/);
+    assert.equal((await accessibleNode("#wifi-shared-network-name li button")).name.value, "Inspect West access point signal");
+    await evaluate('document.querySelector("#wifi-shared-network-name li button").click()');
+    await until(() => evaluate('document.getElementById("evidence").open && document.getElementById("evidence-body").textContent.includes("-59")'));
+    await evaluate('document.getElementById("evidence").close()');
+    execFileSync("./overwatch", ["wifi-ap-unbind", "wifi-west"], { stdio: "ignore", timeout: 15000, killSignal: "SIGKILL" });
+    await evaluate('document.getElementById("wifi-link").dispatchEvent(new Event("change"))');
+    await until(() => evaluate('!document.getElementById("wifi-shared-network-name") && document.getElementById("wifi-diagnostics").textContent.includes("East access point")'));
+    assert.deepEqual(faults, []);
+    console.log("Chromium surfaced a shared authorized Wi-Fi name and opened the peer signal evidence");
+    break dashboard;
+  }
   if (["empty-radio-monitor", "failed-radio-monitor", "active-radio-monitor"].includes(dashboardMode)) {
     await evaluate(`(() => {
       const source = document.getElementById("source");
@@ -969,6 +991,7 @@ dashboard: try {
   await until(() => evaluate('Array.from(document.getElementById("wifi-link").options).some(option => option.value === "asset:wifi-east")'));
   await evaluate('const link = document.getElementById("wifi-link"); link.value = "asset:wifi-east"; link.dispatchEvent(new Event("change"))');
   await until(() => evaluate('document.querySelector("#wifi-diagnostics canvas")?.getAttribute("aria-label")?.includes("6 plotted readings")'));
+  assert.match(await evaluate('document.getElementById("wifi-shared-network-name").textContent'), /Authorized fixture.*West access point/);
   assert.match(await evaluate('document.querySelector(".wifi-signal-figure figcaption").textContent'), / to .*Local associated Wi-Fi · 6 good signal readings in dBm/);
   const recordedReading = await accessibleNode(".wifi-signal-controls select");
   assert.equal(recordedReading.role.value, "combobox");
@@ -998,7 +1021,7 @@ dashboard: try {
   const primaryChannels = await evaluate('Array.from(document.querySelectorAll("#wifi-diagnostics .wifi-overlap-rows li > span:first-child"), label => label.textContent)');
   assert.deepEqual(primaryChannels, ["Ch 36 · 5180 MHz", "Ch 40 · 5200 MHz"]);
   await evaluate('const peer = document.getElementById("wifi-compare"); peer.value = "wifi-west"; peer.dispatchEvent(new Event("change"))');
-  await until(() => evaluate('document.getElementById("wifi-diagnostics").textContent.includes("Both authorized access points reported the same network name")')).catch(async error => {
+  await until(() => evaluate('document.getElementById("wifi-diagnostics").textContent.includes("West access point · -59.0 dBm mean")')).catch(async error => {
     const state = await evaluate('({ status: document.getElementById("wifi-status").textContent, comparison: document.getElementById("wifi-compare").value, diagnostics: document.getElementById("wifi-diagnostics").textContent.slice(0, 280) })');
     throw new Error(`${error.message} ${JSON.stringify(state)}`);
   });

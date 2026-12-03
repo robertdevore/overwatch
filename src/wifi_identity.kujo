@@ -91,3 +91,17 @@ export func list_wifi_aps(db,until) {
     sql := "WITH bindings AS (SELECT b.*,r.label,r.authorization FROM wifi_ap_bindings b JOIN asset_revisions r ON r.id=(SELECT id FROM asset_revisions WHERE asset=b.asset AND recorded_at<=? ORDER BY recorded_at DESC,id DESC LIMIT 1) WHERE b.created_at<=?), shown AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY asset ORDER BY id DESC) AS latest FROM bindings) SELECT a.asset AS id,a.label,a.authorization,a.created_at,CASE WHEN a.revoked_at<=? THEN a.revoked_at END AS revoked_at,(SELECT p.ts FROM wifi_ap_polls p JOIN bindings b ON b.id=p.binding JOIN observations o ON o.seq=p.signal_seq WHERE b.asset=a.asset AND p.ts<=? AND CAST(o.ingested AS INTEGER)<=? ORDER BY p.ts DESC,p.signal_seq DESC LIMIT 1) AS last_sample FROM shown a WHERE a.latest=1 ORDER BY a.label,a.asset"
     return db_query(db,sql,[until,until,until,until,until])
 }
+
+export func wifi_shared_network_name(db,asset,since,until) {
+    sql := "WITH latest AS MATERIALIZED ("+
+        "SELECT b.asset,r.label,p.network_name,p.ts,s.digest AS signal_digest "+
+        "FROM wifi_ap_bindings b JOIN asset_revisions r ON r.id=(SELECT id FROM asset_revisions WHERE asset=b.asset AND recorded_at<=? ORDER BY recorded_at DESC,id DESC LIMIT 1) "+
+        "JOIN wifi_ap_polls p ON p.signal_seq=(SELECT q.signal_seq FROM wifi_ap_polls q JOIN observations o ON o.seq=q.signal_seq "+
+        "WHERE q.binding=b.id AND q.ts BETWEEN ? AND ? AND CAST(o.ingested AS INTEGER)<=? ORDER BY q.ts DESC,q.signal_seq DESC LIMIT 1) "+
+        "JOIN observations s ON s.seq=p.signal_seq "+
+        "WHERE b.created_at<=? AND (b.revoked_at IS NULL OR b.revoked_at>?) AND r.authorization!='revoked'"+
+        ") SELECT peer.asset,peer.label,peer.network_name,peer.ts,peer.signal_digest,chosen.ts AS selected_ts,chosen.signal_digest AS selected_signal_digest "+
+        "FROM latest chosen JOIN latest peer ON chosen.network_name=peer.network_name COLLATE BINARY AND chosen.asset!=peer.asset "+
+        "WHERE chosen.asset=? AND chosen.network_name!='' ORDER BY peer.label,peer.asset"
+    return db_query(db,sql,[until,since,until,until,until,until,asset])
+}

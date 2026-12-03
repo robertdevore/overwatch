@@ -1,5 +1,6 @@
 from src.store import failed
 from src.wifi_quality import wifi_link_quality, wifi_channel_review, wifi_association_events
+from src.wifi_identity import wifi_shared_network_name
 
 export func primary_frequency(band,channel) {
     if type(band)=="null" || type(channel)=="null" {
@@ -139,8 +140,9 @@ func wifi_snapshot(db,source,sensor,subject,since,until,band,asset) {
     result["quality"] = wifi_link_quality(selected["samples"])
     result["previous_quality"] = wifi_link_quality(before["samples"])
     if asset!="" {
+        shared := wifi_shared_network_name(db,asset,since,until)
         owned := db_query(db,"SELECT b.id FROM wifi_ap_bindings b JOIN asset_revisions r ON r.id=(SELECT id FROM asset_revisions WHERE asset=b.asset AND recorded_at<=? ORDER BY recorded_at DESC,id DESC LIMIT 1) WHERE b.asset=? AND b.created_at<=? AND (b.revoked_at IS NULL OR b.revoked_at>?) AND r.authorization='owned' ORDER BY b.id DESC LIMIT 1",[until,asset,until,until])
-        if failed(owned) {
+        if failed(shared) || failed(owned) {
             return {"error":"storage-error"}
         }
         binding := null
@@ -148,6 +150,7 @@ func wifi_snapshot(db,source,sensor,subject,since,until,band,asset) {
             binding = owned[0]["id"]
         }
         result["channel_review"] = wifi_channel_review(selected["samples"],binding)
+        result["shared_network_name"] = shared
     } else if source=="local" && sensor=="local" && subject=="workstation" {
         events := wifi_association_events(db,since,until)
         if failed(events) {
