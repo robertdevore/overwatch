@@ -821,5 +821,33 @@
       "Positive USB receiver attachment and calibration",
       "Developer ID production distribution"
     ]
+  },
+  "intel_archive_b2bc1c1": {
+    "date_utc": "2026-12-03",
+    "source_commit": "b2bc1c15ebccb03e25f99eb949d8680143010737",
+    "platform": "Intel macOS, ad-hoc signed local archive",
+    "bundled_runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "archive": {
+      "file": "Overwatch-macos-x86_64-b2bc1c1.zip",
+      "bytes": 24345052,
+      "sha256": "a86db768257cc2a9eff5b99dc9968f7275e59bc6de2a7dbecaa3066a57da9fc6"
+    },
+    "verification": {
+      "install_upgrade_rollback_and_fresh_state_launch_services": "passed",
+      "strict_archive_signature_and_extracted_bundle_comparison": "passed",
+      "packaged_cli_persistent_event_stream_and_cursor_resumption": "passed",
+      "hidden_webkit_stream_exits_and_stops_private_service": "passed",
+      "visible_webkit_stream_and_native_report_download": "blocked by hidden test window"
+    },
+    "qualification_log_sha256": {
+      "desktop-standard.log": "f3d88d45435d6c772c27a74de4a450118e140535b2d120fad5d527dcab050cf8",
+      "desktop-hidden.log": "27e77fd1f5a3fd6761ec18aad5bd34fcba146de651bd5e4133e7b5b32ecd1d98",
+      "desktop-installed-events.log": "277219dd3c320bedecb11b35baea7a3a593e8497f19e9fca4c176335f5ccfac5",
+      "desktop.log": "d5e63b4b2c4071f18d5dd9b5b4c609d78c951beee5137fe86bedcd7a97589876"
+    },
+    "unverified": [
+      "Current archive visible WebKit streaming and native report download",
+      "Developer ID signing and notarization"
+    ]
   }
 }
