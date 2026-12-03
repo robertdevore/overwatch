@@ -1,5 +1,5 @@
 {
-  "source_commit": "9461a30bf4f33d0cd31b4c4ac8947de3af31f185",
+  "source_commit": "6bcf8f02468174cacb8f6a2d9082b1381f76caa3",
   "units": "physical lines, including blank lines and comments",
   "file_counts": {
     "production": 137,
@@ -9,19 +9,19 @@
     "C": 2090,
     "C++": 433,
     "CSS": 257,
-    "HTML": 479,
+    "HTML": 482,
     "JavaScript": 5709,
-    "Kujo": 13553,
+    "Kujo": 13591,
     "Objective-C": 1292,
     "POSIX shell": 1447,
     "PowerShell": 756,
     "Python": 608
   },
   "verification": {
-    "JavaScript": 1895,
-    "Kujo": 1618,
+    "JavaScript": 1913,
+    "Kujo": 1665,
     "Objective-C": 161,
     "POSIX shell": 110,
-    "Python": 9817
+    "Python": 9827
   }
 }

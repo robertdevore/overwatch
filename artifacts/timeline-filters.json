@@ -20,5 +20,20 @@
     "chromium_repeated_historical_request_cancellation": "10 passed",
     "full_integration_and_chromium": "passed",
     "spec_validation": "passed"
+  },
+  "registry_filters": {
+    "application_commit": "6bcf8f02468174cacb8f6a2d9082b1381f76caa3",
+    "verified_date": "2026-12-03",
+    "platform": "Intel macOS 26.6.2 with Kujo 1.10.0",
+    "checks": {
+      "tag_revision_and_evidence_link_cutoffs": "passed",
+      "revocation_hides_active_attribution_and_preserves_audit": "passed",
+      "sensor_scope_and_explicit_router_and_sensor_associations": "passed",
+      "same_asset_and_source_boundaries": "passed",
+      "installed_cli_and_api_match_and_retain_eight_event_fields": "passed",
+      "persistent_preview_registry_filters_and_access_validation": "passed",
+      "full_authenticated_integration_and_chromium": "passed",
+      "spec_validation": "passed"
+    }
   }
 }
