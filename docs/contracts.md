@@ -95,7 +95,7 @@ Require the dashboard key on every route.
 | Method | Path | Details |
 |---|---|---|
 | GET | `/api/v1/report-types` | Report identifier, title, standard interval and coverage family |
-| GET | `/api/v1/reports` | `kind`, `source`, `since`, exclusive `until`, and optional `format` |
+| GET | `/api/v1/reports` | `kind`, `source`, `since`, exclusive `until`, and optional `format` and `snapshot`. Pass the JSON preview's `X-Overwatch-Report-Snapshot` value as `snapshot` to export the same base report and generation time. If report data changed, the service returns HTTP 412. Evidence bundles can add verified observations to the matched base report. |
 | GET | `/api/v1/jobs` | Workflow definitions, execution scope and status. An inventory schedule includes its authorized `scan_scope`. Supply `name` for recent run history. |
 | GET | `/api/v1/job-result` | Completed run `id` and optional `format`. Verification, backup, compaction, retention, sensor diagnostic, baseline evaluation, asset availability, notification digest, and inventory scan results use JSON only. |
 

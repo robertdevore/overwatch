@@ -256,7 +256,7 @@ func report_snapshot(db, spec, source, since, until) {
     return report
 }
 
-func generate(db, kind, source, since, until, observations) {
+func generate(db, kind, source, since, until, observations, snapshot) {
     definition := report_definition(kind)
     if len(definition) == 0 || !contains(["local","synthetic","sensor","router"],source) || type(since) != "int" || type(until) != "int" || since < 0 || until <= since || until-since > 31622400 || until > to_int(now())+1 {
         return {"error":"invalid-report-query"}
@@ -265,6 +265,13 @@ func generate(db, kind, source, since, until, observations) {
         return {"error":"report-snapshot-unavailable"}
     }
     report := report_snapshot(db,definition,source,since,until)
+    if len(snapshot)>0 && has_key(report,"error")==0 {
+        report["generated_at"] = snapshot[0]
+        if sha256(to_json(report))!=snapshot[1] {
+            db_rollback(db)
+            return {"error":"report-changed"}
+        }
+    }
     if observations && has_key(report,"error")==0 {
         report = attach_report_observations(db,report,until)
     }
@@ -280,9 +287,13 @@ func generate(db, kind, source, since, until, observations) {
 }
 
 export func generate_report(db,kind,source,since,until) {
-    return generate(db,kind,source,since,until,false)
+    return generate(db,kind,source,since,until,false,[])
 }
 
 export func generate_evidence_report(db,source,since,until) {
-    return generate(db,"evidence",source,since,until,true)
+    return generate(db,"evidence",source,since,until,true,[])
+}
+
+export func generate_report_export(db,kind,source,since,until,observations,snapshot) {
+    return generate(db,kind,source,since,until,observations,snapshot)
 }

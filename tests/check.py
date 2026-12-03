@@ -1015,8 +1015,33 @@ def main():
                 assert len(expect(base, "/api/v1/report-types", 200, key)) == 12
                 expect(base, "/api/v1/reports?source=external&since=1780000000&until=1780000700", 400, key)
                 report_selector = "kind=daily&source=synthetic&since=1780000000&until=1780000700"
-                report = expect(base, "/api/v1/reports?" + report_selector, 200, key)
+                report_route = "/api/v1/reports?" + report_selector
+                request = urllib.request.Request(base + report_route, headers={"X-Overwatch-Key": key})
+                with urllib.request.urlopen(request, timeout=5) as response:
+                    original = response.read()
+                    snapshot_token = response.headers["X-Overwatch-Report-Snapshot"]
+                report = json.loads(original)
                 assert len(report["measurements"]) == 4
+                assert snapshot_token == f"{report['generated_at']}.{hashlib.sha256(original).hexdigest()}"
+                token_route = report_route + "&snapshot=" + snapshot_token
+                expect(base, token_route, 401)
+                assert expect(base, token_route, 200, key) == report
+                frozen = expect(base, token_route + "&format=bundle", 200, key)
+                assert frozen["payload_json"].encode() == original
+                expect(base, report_route + "&snapshot=invalid", 400, key)
+                expect(base, token_route.replace("kind=daily", "kind=weekly") + "&format=csv", 412, key)
+                with sqlite3.connect(state / "overwatch.sqlite") as database:
+                    seq, before = database.execute(
+                        "SELECT seq,value FROM observations WHERE source='synthetic' AND ts >= 1780000000 "
+                        "AND ts < 1780000700 ORDER BY seq LIMIT 1"
+                    ).fetchone()
+                    database.execute("UPDATE observations SET value=? WHERE seq=?", (before + 100, seq))
+                try:
+                    changed = expect(base, token_route + "&format=html", 412, key)
+                    assert "Generate the report again" in changed["error"]
+                finally:
+                    with sqlite3.connect(state / "overwatch.sqlite") as database:
+                        database.execute("UPDATE observations SET value=? WHERE seq=?", (before, seq))
                 assert b"section,record,field,value" in expect(base, "/api/v1/reports?" + report_selector + "&format=csv", 200, key)
                 expect(base, "/api/v1/reports?" + report_selector + "&format=bundle&observations=1", 400, key)
                 evidence_selector = report_selector.replace("kind=daily", "kind=evidence")

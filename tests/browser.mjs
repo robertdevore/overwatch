@@ -454,9 +454,23 @@ dashboard: try {
     await until(() => evaluate('document.getElementById("report-type").options.length === 12'));
     await evaluate('document.getElementById("report-type").value = "daily"; document.getElementById("generate-report").requestSubmit()');
     await until(() => evaluate('document.getElementById("report-preview").textContent.includes("36 measurements")'));
+    const manualBundle = await download("bundle", "manual-bundle");
     const manual = await download("packwrite", "manual");
     assert.equal(manual.files.length, 8);
     assert.match(manual.files.find(file => file.path === "agent/MASTER.md").content, /- Source synthetic/);
+    assert.ok(manual.files.find(file => file.path === "agent/MASTER.md").content.includes(`- Report SHA-256 ${manualBundle.digest}\n`));
+    await evaluate(`(() => {
+      const original = window.fetch;
+      window.fetch = (input, options) => {
+        const url = new URL(input, location.href);
+        if (url.pathname !== "/api/v1/reports" || !url.searchParams.has("format")) return original(input, options);
+        window.fetch = original;
+        return Promise.resolve(new Response(null, { status: 412 }));
+      };
+      document.getElementById("export-report").click();
+    })()`);
+    await until(() => evaluate('document.getElementById("report-status").textContent.includes("Generate the report again")'));
+    assert.equal(await evaluate('document.getElementById("export-report").disabled'), true);
     assert.equal(await evaluate('document.querySelector(\'#report-format option[value="bundle-observations"]\').disabled'), true);
     await evaluate('document.getElementById("report-type").value = "evidence"; document.getElementById("generate-report").requestSubmit()');
     await until(() => evaluate('document.querySelector("#report-preview h3")?.textContent === "Evidence Review"'));

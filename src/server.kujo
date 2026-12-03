@@ -26,7 +26,7 @@ from src.replay import replay_finding, replay_finding_with_samples
 from src.timeline import serialized_timeline
 from src.sensors import list_sensors
 from src.report_catalog import report_catalog
-from src.reporting import generate_report, generate_evidence_report
+from src.reporting import generate_report_export
 from src.report_formats import report_format, render_report, report_bundle_too_large
 from src.routers import list_routers, router_history, configure_router_neighbor_policy
 from src.baselines import baseline_series, baseline_comparison, change_baseline
@@ -970,6 +970,8 @@ func format_response(data,format) {
     response = set_header(response,"Content-Type",content[format]+"; charset=utf-8")
     if format!="json" {
         response = set_header(response,"Content-Disposition","attachment; filename=overwatch-report."+extension[format])
+    } else if data["schema"]=="overwatch.report/v1" {
+        response = set_header(response,"X-Overwatch-Report-Snapshot",to_string(data["generated_at"])+"."+sha256(rendered))
     }
     return safe_response(response)
 }
@@ -996,13 +998,24 @@ server := server.route("GET", "/api/v1/reports", func(req) {
     if !contains(["0","1"],observations) || (observations=="1" && (kind!="evidence" || format!="bundle")) {
         return respond(400,{"error":"Observation export requires an evidence report bundle"})
     }
-    report := {}
-    if observations=="1" {
-        report = generate_evidence_report(db,source,since,until)
-    } else {
-        report = generate_report(db,kind,source,since,until)
+    snapshot := []
+    if has_key(req["query"],"snapshot") {
+        value := param(req,"snapshot","")
+        if !regex_match(value,"^[0-9]{1,12}[.][a-f0-9]{64}$") {
+            return respond(400,{"error":"Invalid report snapshot"})
+        }
+        fields := split(value,".")
+        generated := to_int(fields[0])
+        if failed(generated) || generated < 1 || generated > to_int(now())+1 {
+            return respond(400,{"error":"Invalid report snapshot"})
+        }
+        snapshot = [generated,fields[1]]
     }
+    report := generate_report_export(db,kind,source,since,until,observations=="1",snapshot)
     if has_key(report,"error") {
+        if report["error"]=="report-changed" {
+            return respond(412,{"error":"Report data changed. Generate the report again before downloading."})
+        }
         status := 503
         if report["error"]=="invalid-report-query" {
             status = 400

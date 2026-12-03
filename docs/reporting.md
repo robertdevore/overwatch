@@ -46,6 +46,8 @@ When that comparison shows a change, the report cites up to three integrity-chec
 
 JSON preserves the full typed report. CSV is a section/record/field/value export and escapes spreadsheet formulas in text. Markdown and standalone HTML are rendered locally. Print the HTML from a browser to create a PDF. The evidence bundle contains the exact report JSON and its SHA-256 digest. Verifying a bundle checks the bytes and envelope schema. It supplies neither a signature nor copies of the underlying observations. A report can contain private infrastructure labels and evidence references. Review it before sharing.
 
+The dashboard downloads a manual report only when its base contents still match the preview. The download retains the preview's generation time. If report data changes before export, generate the report again and review the updated preview. For a scheduled report, select the stored workflow run to download that result.
+
 For a manual **Evidence Review**, choose **Evidence bundle with observations** to include exact retained observation payloads cited by the report. The export considers up to 48 unique references and includes an omitted count for unavailable, out-of-scope or excess references. Baseline evidence can predate the interval. The bundle can contain private infrastructure measurements. `brief-verify` verifies the report and each attached observation digest and schema. Exporting and verifying the bundle does not require the receiver or an AI model.
 
 The dashboard's **Evidence record** dialog gives the stored digest verification outcome. Verified records display the measurement, timestamp, source and collection method when recorded. Expand **Evidence JSON** with Enter or Space to inspect the complete API response, including the digest.

@@ -52,7 +52,7 @@ function waitForRetry(milliseconds, signal) {
   });
 }
 
-async function api(path, data, pendingRefresh) {
+async function apiResponse(path, data, pendingRefresh) {
   const headers = { "X-Overwatch-Key": key };
   const deadline = AbortSignal.timeout(8000);
   const signal = pendingRefresh ? AbortSignal.any([pendingRefresh, deadline]) : deadline;
@@ -78,7 +78,11 @@ async function api(path, data, pendingRefresh) {
     const problem = await response.json().catch(() => ({}));
     throw new Error(problem.error ?? `Request failed (${response.status})`);
   }
-  return response.json();
+  return response;
+}
+
+async function api(path, data, pendingRefresh) {
+  return (await apiResponse(path, data, pendingRefresh)).json();
 }
 
 function query() {
@@ -1094,8 +1098,11 @@ byId("generate-report").addEventListener("submit", async event => {
   byId("report-status").textContent = "Generating report…";
   try {
     const path = await reportQuery(kind);
-    const report = await api(path);
-    if (reportRequest === requested && key) showReport(report, path);
+    const response = await apiResponse(path);
+    const snapshot = response.headers.get("X-Overwatch-Report-Snapshot");
+    if (!snapshot) throw new Error("Report snapshot is unavailable.");
+    const report = await response.json();
+    if (reportRequest === requested && key) showReport(report, path + "&snapshot=" + encodeURIComponent(snapshot));
   } catch (error) {
     if (reportRequest === requested && key) byId("report-status").textContent = error.message;
   }
@@ -1103,14 +1110,23 @@ byId("generate-report").addEventListener("submit", async event => {
 byId("export-report").addEventListener("click", async () => {
   const selected = generatedReport;
   if (!selected) return;
+  const requested = reportRequest;
+  const current = () => key && reportRequest === requested && generatedReport === selected;
   const format = byId("report-format").value;
   const extension = {json:"json",csv:"csv",markdown:"md",html:"html",bundle:"json","bundle-observations":"json",packwrite:"json"};
   const requestedFormat = format === "bundle-observations" ? "bundle&observations=1" : format;
   try {
     const response = await fetch("/api/v1/" + selected + "&format=" + requestedFormat, { headers: { "X-Overwatch-Key":key }, signal:AbortSignal.timeout(8000) });
+    if (!current()) return;
+    if (response.status === 412) {
+      generatedReport = undefined;
+      byId("export-report").disabled = true;
+      byId("report-status").textContent = "Report data changed. Generate the report again before downloading.";
+      return;
+    }
     if (!response.ok) throw new Error(`Export failed (${response.status})`);
     const contents = await response.blob();
-    if (generatedReport !== selected || !key) return;
+    if (!current()) return;
     const url = URL.createObjectURL(contents);
     const link = document.createElement("a");
     link.href = url;
@@ -1118,7 +1134,7 @@ byId("export-report").addEventListener("click", async () => {
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   } catch (error) {
-    byId("report-status").textContent = error.message;
+    if (current()) byId("report-status").textContent = error.message;
   }
 });
 
