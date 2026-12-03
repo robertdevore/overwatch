@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- External AI request review shows the destination, redacted JSON, and exact approval digest. Approval is recorded locally.
 - Local AI requests can use smaller context and output budgets. The approval digest binds both values.
 - Workstation Wi-Fi history highlights repeated observed interruptions and lists the recorded times.
 - macOS can check the CoreBluetooth connection state of an explicitly registered peripheral on request.

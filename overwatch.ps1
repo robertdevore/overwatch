@@ -294,7 +294,10 @@ foreach ($name in $settings.Keys) {
 $workstationTicket = $null
 Push-Location -LiteralPath $project
 try {
-    $permissions = @('--untrusted', '--allow-clock', '--allow-env-read', '--allow-database', '--allow-fs-read', '--allow-process-exec')
+    $permissions = @('--untrusted', '--allow-clock', '--allow-env-read', '--allow-database', '--allow-fs-read')
+    if ($command -notin @('ai-external-preview', 'ai-external-approve')) {
+        $permissions += '--allow-process-exec'
+    }
     $dashboardArguments = @('run', '--scheduler-no-timeout') + $permissions +
         @('--allow-fs-write', '--allow-fs-delete', '--allow-net-server', 'src/server.kujo', '--')
     $collectorArguments = @('run', '--scheduler-no-timeout') + $permissions + @('src/collector.kujo', '--')

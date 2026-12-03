@@ -591,6 +591,9 @@ case "${1:-}:$#" in
         ;;
 esac
 case "${1:-}" in
+    ai-external-preview|ai-external-approve)
+        exec kujo run --untrusted --allow-clock --allow-env-read --allow-database --allow-fs-read src/cli.kujo -- "$@"
+        ;;
     schedule|job-enable)
         exec kujo run --untrusted --allow-clock --allow-env-read --allow-database --allow-fs-read src/workstation_schedule.kujo -- "$@"
         ;;

@@ -1,0 +1,97 @@
+from src.store import failed
+from src.local_ai import read_ai_evidence_context
+
+const destination = "https://api.openai.com/v1/responses"
+const policy_version = "overwatch.external-ai-policy/v1"
+
+func projected_groups(rows,window,minimum) {
+    groups := {}
+    ordered := []
+    for row in rows {
+        key := to_json([row["module"],row["metric"],row["unit"]])
+        if has_key(groups,key)==0 {
+            groups[key] = {"module":row["module"],"metric":row["metric"],"unit":row["unit"],"sum":0.0,"refs":[]}
+            ordered = append(ordered,key)
+        }
+        group := groups[key]
+        group["sum"] = group["sum"]+row["value"]
+        group["refs"] = append(group["refs"],row["ref"])
+        groups[key] = group
+    }
+    summaries := []
+    mapping := {}
+    for key in ordered {
+        group := groups[key]
+        count := len(group["refs"])
+        if count<minimum { continue }
+        ref := window+"-"+to_string(len(summaries)+1)
+        summaries = append(summaries,{"ref":ref,"module":group["module"],"metric":group["metric"],
+            "unit":group["unit"],"sample_count":count,"mean":round(group["sum"]*10/count)/10.0})
+        mapping[ref] = group["refs"]
+    }
+    return {"summaries":summaries,"mapping":mapping}
+}
+
+func response_format(refs) {
+    statement := {"type":"object","properties":{"text":{"type":"string"},
+        "refs":{"type":"array","items":{"type":"string","enum":refs}}},
+        "required":["text","refs"],"additionalProperties":false}
+    schema := {"type":"object","properties":{"claims":{"type":"array","items":statement},
+        "insufficient":{"type":"boolean"}},"required":["claims","insufficient"],"additionalProperties":false}
+    return {"format":{"type":"json_schema","name":"overwatch_evidence_summary","strict":true,"schema":schema}}
+}
+
+func external_ai_preview(db,policy,model,task,source,since,until,limit) {
+    if !(policy=="synthetic-only" && source=="synthetic") && !(policy=="local-aggregates" && source=="local") {
+        return {"error":"external-ai-source-policy-denied"}
+    }
+    if !regex_match(model,"^[A-Za-z0-9][A-Za-z0-9._:-]{0,95}$") || !contains(["summarize","compare"],task) ||
+        type(since)!="int" || type(until)!="int" || since<0 || until<=since || until-since>2678400 ||
+        until>to_int(now())+1 || type(limit)!="int" || limit<1 || limit>16 {
+        return {"error":"invalid-external-ai-selection"}
+    }
+    context := read_ai_evidence_context(db,source,since,until,limit,task)
+    if has_key(context,"error") {
+        if context["error"]=="local-ai-no-evidence" { return {"error":"external-ai-insufficient-evidence"} }
+        return context
+    }
+    minimum := 1
+    if source=="local" { minimum = 3 }
+    current := projected_groups(context["current"],"current",minimum)
+    previous := projected_groups(context["previous"],"previous",minimum)
+    if len(current["summaries"])==0 || (task=="compare" && len(previous["summaries"])==0) {
+        return {"error":"external-ai-insufficient-evidence"}
+    }
+    mapping := current["mapping"]
+    for ref in keys(previous["mapping"]) { mapping[ref] = previous["mapping"][ref] }
+    refs := []
+    for group in concat(current["summaries"],previous["summaries"]) { refs = append(refs,group["ref"]) }
+    selection := {"source":source,"since":since,"until":until,"max_records_per_window":limit,"task":task}
+    request := {"model":model,"store":false,"max_output_tokens":512,
+        "instructions":"Describe only supplied aggregate evidence and cite its refs with every claim. State when evidence is insufficient. Avoid causal claims.",
+        "input":to_json({"task":task,"current":current["summaries"],"previous":previous["summaries"]}),"text":response_format(refs)}
+    bytes := to_json(request)
+    digest := sha256(to_json([policy_version,destination,policy,selection,bytes,mapping]))
+    return {"schema":"overwatch.external-ai-preview/v1","provider":"openai","destination":destination,
+        "execution_enabled":false,"policy":policy,"policy_version":policy_version,"selection":selection,
+        "included_fields":["task","window","module","metric","unit","sample_count","mean","request_scoped_reference"],
+        "payload_json":bytes,"approval_sha256":digest,"local_evidence_refs":mapping}
+}
+
+export func external_ai_command(db,argv) {
+    approve := argv[0]=="ai-external-approve"
+    offset := 0
+    if approve { offset = 1 }
+    count := len(argv)-offset
+    if count!=7 && count!=8 { return {"error":"invalid-external-ai-arguments"} }
+    limit := 12
+    if count==8 { limit = to_int(argv[7+offset]) }
+    preview := external_ai_preview(db,argv[1+offset],argv[2+offset],argv[3+offset],argv[4+offset],
+        to_int(argv[5+offset]),to_int(argv[6+offset]),limit)
+    if !approve || has_key(preview,"error") { return preview }
+    digest := preview["approval_sha256"]
+    if argv[1]!=digest { return {"error":"external-ai-approval-mismatch"} }
+    saved := db_execute(db,"INSERT INTO audit(ts,action,subject) SELECT unixepoch(),'external-ai-approved',? WHERE NOT EXISTS(SELECT 1 FROM audit WHERE action='external-ai-approved' AND subject=?)",[digest,digest])
+    if failed(saved) { return {"error":"external-ai-authorization-record-failed"} }
+    return {"status":"approval-recorded","approval_sha256":digest,"destination":preview["destination"],"execution_enabled":false}
+}

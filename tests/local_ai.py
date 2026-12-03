@@ -17,6 +17,48 @@ from check import APP, ROOT, run
 MODEL = "fixture:small"
 
 
+def check_external_review(env, state):
+    args = ["synthetic-only", "gpt-4.1-mini", "compare", "synthetic", "1780000300", "1780000700", "6"]
+    preview = json.loads(run(env, APP, "ai-external-preview", *args))
+    assert preview == json.loads(run(env, APP, "ai-external-preview", *args))
+    assert preview["execution_enabled"] is False
+    assert preview["destination"] == "https://api.openai.com/v1/responses"
+    encoded = preview["payload_json"]
+    payload = json.loads(encoded)
+    assert payload["store"] is False and payload["max_output_tokens"] == 512
+    assert payload["text"]["format"]["strict"] is True
+    content = json.loads(payload["input"])
+    assert content["current"] and content["previous"]
+    for group in content["current"] + content["previous"]:
+        assert set(group) == {"ref", "module", "metric", "unit", "sample_count", "mean"}
+        assert group["ref"] in preview["local_evidence_refs"]
+    for fragment in ("lab-gateway", "Sensitive fixture note", "private-node", "Private equipment",
+                     "private-scope", "observation-", "finding-", "1780000300", "1780000700"):
+        assert fragment not in encoded
+    with sqlite3.connect(state / "overwatch.sqlite") as database:
+        assert not database.execute("SELECT 1 FROM audit WHERE action='external-ai-approved'").fetchone()
+    approved = preview["approval_sha256"]
+    run(env, APP, "ai-external-approve", "0" * 64, *args, ok=False)
+    run(env, APP, "ai-external-approve", approved, *args[:-1], "5", ok=False)
+    run(env, APP, "ai-external-preview", *args[:3], "local", *args[4:], ok=False)
+    run(env, APP, "ai-external-preview", "local-aggregates", *args[1:3], "sensor", *args[4:], ok=False)
+    for _ in range(2):
+        result = json.loads(run(env, APP, "ai-external-approve", approved, *args))
+        assert result["status"] == "approval-recorded" and result["execution_enabled"] is False
+    with sqlite3.connect(state / "overwatch.sqlite") as database:
+        assert database.execute("SELECT subject FROM audit WHERE action='external-ai-approved'").fetchall() == [(approved,)]
+
+    run(env, "kujo", "run", "tests/wifi_ap.kujo", "--", "browser-fixture")
+    cutoff = int(time.time()) + 1
+    local = ["local-aggregates", "gpt-4.1-mini", "summarize", "local", str(cutoff - 300), str(cutoff)]
+    run(env, APP, "ai-external-preview", *local, "1", ok=False)
+    local_preview = json.loads(run(env, APP, "ai-external-preview", *local))
+    inner = local_preview["payload_json"]
+    assert "Authorized fixture" not in inner and "wifi-east" not in inner
+    assert all(row["sample_count"] >= 3 for row in json.loads(json.loads(inner)["input"])["current"])
+    print("External AI preview and approval stayed offline and preserved aggregate-only redaction")
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix="overwatch-ai-") as folder:
         root = Path(folder)
@@ -178,6 +220,7 @@ def main():
             finally:
                 provider.shutdown()
                 thread.join(timeout=4)
+        check_external_review(env, root / "state")
     print("Overwatch opt-in local AI checks passed")
 
 
