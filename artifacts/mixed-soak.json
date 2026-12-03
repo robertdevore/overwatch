@@ -2963,5 +2963,112 @@
     "snapshot_kind": "Published managed backup from the running native endurance trial",
     "scope": "Read-only copy into a private temporary directory. Validated and restored through the ordinary CLI; compared all observation digests, complete archive rows and completed workflow results.",
     "verification_script_sha256": "b919529e3176db94ff56dcf2dac0c7ec91c39c224262d6298d4ee79836ff6910"
+  },
+  "current_endurance_four_hour_resources": {
+    "cadence": {
+      "checkpoints": 241,
+      "first_elapsed_seconds": 0.08,
+      "max_checkpoint_gap_seconds": 60.27,
+      "max_observation_age_after_first_minute_seconds": 17.0,
+      "warning_codes": [],
+      "four_hour_checkpoint": {
+        "latest_observation_age_seconds": {
+          "local/bluetooth": 1.9,
+          "local/network": 12.9,
+          "local/wifi": 10.9,
+          "sensor/network": 12.9
+        },
+        "hourly_archived_observations": 1038,
+        "retained_bluetooth_startup_recoveries": 0,
+        "workflow_completions": {
+          "mixed-report": 48,
+          "mixed-verify": 48,
+          "mixed-backup": 4
+        },
+        "elapsed_seconds": 14400.43,
+        "sqlite_bytes": 12165120,
+        "work_volume_free_bytes": 484851712,
+        "warning_codes": []
+      }
+    },
+    "process_sample": {
+      "date_utc": "2026-12-03",
+      "platform": "x86_64 macOS 26.6.2",
+      "source_commit": "5a296e59a1be44d3b6db060d32c319baf203a11b",
+      "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+      "adapter_sha256": "34a42a560068370dfb98b60b0ca6a0293f51da76f846ef9be6fc6fa4264744f9",
+      "duration_seconds": 300.013,
+      "rss_samples": 61,
+      "sample_interval_seconds": 5,
+      "peak_combined_rss_bytes": 196464640,
+      "all_processes_percent_of_one_core": 7.06,
+      "processes": {
+        "workstation_supervisor": {
+          "cpu_percent_of_one_core": 0.093,
+          "peak_rss_bytes": 1568768
+        },
+        "collector": {
+          "cpu_percent_of_one_core": 1.45,
+          "peak_rss_bytes": 52465664
+        },
+        "dashboard": {
+          "cpu_percent_of_one_core": 5.0,
+          "peak_rss_bytes": 84799488
+        },
+        "tls_receiver": {
+          "cpu_percent_of_one_core": 0.087,
+          "peak_rss_bytes": 27348992
+        },
+        "sensor_supervisor": {
+          "cpu_percent_of_one_core": 0.083,
+          "peak_rss_bytes": 1363968
+        },
+        "sensor_agent": {
+          "cpu_percent_of_one_core": 0.347,
+          "peak_rss_bytes": 28934144
+        }
+      },
+      "checkpoint_before": {
+        "latest_observation_age_seconds": {
+          "local/bluetooth": 1.99,
+          "local/network": 13.99,
+          "local/wifi": 13.99,
+          "sensor/network": 14.99
+        },
+        "hourly_archived_observations": 1038,
+        "retained_bluetooth_startup_recoveries": 0,
+        "workflow_completions": {
+          "mixed-report": 48,
+          "mixed-verify": 48,
+          "mixed-backup": 4
+        },
+        "elapsed_seconds": 14340.52,
+        "sqlite_bytes": 12165120,
+        "work_volume_free_bytes": 484851712,
+        "warning_codes": []
+      },
+      "checkpoint_after": {
+        "latest_observation_age_seconds": {
+          "local/bluetooth": 7.77,
+          "local/network": 3.77,
+          "local/wifi": 0.77,
+          "sensor/network": 6.77
+        },
+        "hourly_archived_observations": 4024,
+        "retained_bluetooth_startup_recoveries": 0,
+        "workflow_completions": {
+          "mixed-report": 49,
+          "mixed-verify": 49,
+          "mixed-backup": 5
+        },
+        "elapsed_seconds": 14640.31,
+        "sqlite_bytes": 12324864,
+        "work_volume_free_bytes": 480399360,
+        "warning_codes": []
+      },
+      "warning_codes_in_window": [],
+      "scope": "Cumulative CPU and sampled RSS for six long-lived processes; RSS may count shared pages more than once",
+      "sampling_excludes": "Short-lived adapters, workload driver, WebKit and browser rendering"
+    }
   }
 }
