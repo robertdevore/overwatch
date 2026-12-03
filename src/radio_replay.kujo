@@ -36,7 +36,7 @@ export func validate_spectrum(value) {
     return value["start_mhz"]+(width-1)*value["step_mhz"]<=100000
 }
 
-export func load_radio_replay() {
+export func read_radio_fixture() {
     size := file_size("fixtures/spectrum.json")
     if failed(size) || size<=0 || size>524288 {
         return {"error":"radio-fixture-unavailable"}
@@ -50,5 +50,11 @@ export func load_radio_replay() {
         return {"error":"invalid-synthetic-spectrum"}
     }
     data["fixture_sha256"] = sha256(raw)
-    return data
+    return {"replay":data,"fixture_json":raw}
+}
+
+export func load_radio_replay() {
+    result := read_radio_fixture()
+    if has_key(result,"error") { return result }
+    return result["replay"]
 }

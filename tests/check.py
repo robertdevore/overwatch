@@ -1042,6 +1042,25 @@ def main():
                 assert spectrum["source"] == "synthetic" and len(spectrum["frames"]) == 18
                 assert spectrum["fixture_sha256"] == hashlib.sha256((ROOT / "fixtures/spectrum.json").read_bytes()).hexdigest()
                 assert json.loads(run(env, APP, "radio-replay")) == spectrum
+                radio_evidence = "/api/v1/radio/evidence"
+                scope = "?source=synthetic&since=1780000030&until=1780000090"
+                expect(base, radio_evidence + scope, 401)
+                expect(base, radio_evidence + "?source=router", 400, key)
+                expect(base, radio_evidence + "?source=synthetic&until=0", 404, key)
+                bundle = expect(base, radio_evidence + scope, 200, key)
+                isolated = dict(env, OVERWATCH_STATE=str(root / "absent-radio-state"))
+                assert json.loads(run(isolated, APP, "radio-evidence", "synthetic", "1780000030", "1780000090")) == bundle
+                path = root / "synthetic-radio.json"
+                path.write_text(json.dumps(bundle))
+                assert json.loads(run(isolated, APP, "radio-evidence-verify", path))["matching_frames"] == 3
+                assert not Path(isolated["OVERWATCH_STATE"]).exists()
+                raw = json.loads(bundle["evidence_json"])
+                assert raw["fixture_json"].encode() == (ROOT / "fixtures/spectrum.json").read_bytes()
+                raw["fixture_json"] += " "
+                bundle["evidence_json"] = json.dumps(raw)
+                bundle["sha256"] = hashlib.sha256(bundle["evidence_json"].encode()).hexdigest()
+                path.write_text(json.dumps(bundle))
+                assert not json.loads(run(isolated, APP, "radio-evidence-verify", path, ok=False))["verified"]
                 expect(base, "/api/v1/topology", 401)
                 expect(base, "/api/v1/topology?scope=wrong%2Fscope", 400, key)
                 assert expect(base, "/api/v1/topology?scope=unregistered", 200, key)["nodes"] == []

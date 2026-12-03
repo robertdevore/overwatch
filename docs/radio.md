@@ -67,3 +67,17 @@ The monitor saves the most recent clean stop or application error code with its 
 Choose **Stop spectrum recording** in the current writable Radio view, or run `./overwatch radio-monitor-stop` from another terminal. The monitor stops cooperatively and its retained frames remain available. Use `./overwatch radio-monitor-clear` after the monitor stops to remove its frames. Only one monitor can write to the private history database. A new session replaces the existing history when it saves its first successful frame. A failed acquisition leaves prior data available. The monitor retains averaged power bins exclusively.
 
 The subprocess, parsing, storage, display and source boundaries were checked with a simulated driver. Physical receiver operating range, gain and bandwidth behavior, calibration, and signal accuracy still require qualification. See the [receiver history verification receipt](../artifacts/rtl-sdr-receiver-history.json).
+
+## Download and verify radio evidence
+
+Choose **Download evidence JSON** in the Radio panel. The dashboard’s **From** and **Playback through** fields define the inclusive time window. Evidence contains the original recorded frequency grid and power bins. Use **Export PNG** to save the displayed frequency range and chart settings.
+
+Local evidence includes up to 60 retained frames in timestamp order and the latest standalone snapshot if its timestamp falls in the window. The snapshot has its own entry and may use a different frequency grid. Each capture includes the exact JSON used to compute its original digest. For synthetic replay, the bundle includes the complete original fixture and identifies the requested time window. The verifier counts the synthetic frames in that window.
+
+```sh
+./overwatch radio-evidence local SINCE UNTIL > local-radio.json
+./overwatch radio-evidence synthetic 1780000030 1780000090 > replay-radio.json
+./overwatch radio-evidence-verify replay-radio.json
+```
+
+`SINCE` and `UNTIL` are inclusive Unix seconds and default to zero and the current time. The verifier reads the bundle without opening the workstation database. It checks the exact `evidence_json` bytes against the outer SHA-256 digest, then checks the attached digests, schemas, source, time bounds and history grid. The hashes check integrity. They carry no signature or claim about physical measurement accuracy. Verify a report’s radio evidence digest against the matching capture or fixture digest inside the bundle.

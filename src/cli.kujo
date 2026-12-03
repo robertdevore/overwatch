@@ -113,6 +113,7 @@ if command == "help" {
     print("timeline local|synthetic|sensor|router [SINCE UNTIL] | auth-init | radio | radio-replay | doctor | version")
     print("radio-capture [--no-store] RTL_POWER DEVICE LOW_HZ HIGH_HZ MAX_BIN_HZ [auto|GAIN_DB] | radio-capture-clear")
     print("radio-monitor RTL_POWER DEVICE LOW_HZ HIGH_HZ MAX_BIN_HZ GAIN_DB SECONDS FRAMES | radio-monitor-status | radio-monitor-stop | radio-monitor-clear")
+    print("radio-evidence local|synthetic [SINCE UNTIL] | radio-evidence-verify FILE")
     exit(0)
 }
 if command == "version" {

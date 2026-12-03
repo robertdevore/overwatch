@@ -125,6 +125,8 @@ def verify(root):
             expect(base, path + "?source=synthetic", 400, key)
             expect(base, path + "?since=10&until=9", 400, key)
             assert expect(base, path, 200, key)["captures"] == []
+            evidence_path = "/api/v1/radio/evidence?source=local"
+            expect(base, evidence_path, 404, key)
             empty = {"schema": "overwatch.radio-monitor-status/v1", "status": "idle",
                      "retained_frames": 0, "latest_frame_at": None, "last_exit": None}
             expect(base, monitor_path, 401)
@@ -169,6 +171,21 @@ def verify(root):
             past = expect(base, path + f"?until={recent[0]}", 200, key)
             assert past["captures"] == history["captures"][:1]
             assert expect(base, path + f"?since={recent[1]}", 200, key)["captures"] == history["captures"][1:]
+            evidence_file = root / "local-radio.json"
+            saved_bytes = (state / "radio-history.sqlite").read_bytes()
+            evidence = expect(base, evidence_path + f"&since={recent[0]}&until={recent[1]}", 200, key)
+            assert json.loads(run(env, APP, "radio-evidence", "local", str(recent[0]), str(recent[1]))) == evidence
+            records = json.loads(evidence["evidence_json"])
+            assert records["history"] == history["captures"] and records["snapshot"] is None
+            evidence_file.write_text(json.dumps(evidence))
+            result = json.loads(run(env, APP, "radio-evidence-verify", evidence_file))
+            assert result["verified"] and result["history_frames"] == 2 and not result["snapshot"]
+            assert (state / "radio-history.sqlite").read_bytes() == saved_bytes
+            for tampered in (dict(records, history=list(reversed(records["history"]))), dict(records, until=recent[0])):
+                payload = json.dumps(tampered)
+                evidence_file.write_text(json.dumps(dict(evidence, evidence_json=payload,
+                                                         sha256=hashlib.sha256(payload.encode()).hexdigest())))
+                assert not json.loads(run(env, APP, "radio-evidence-verify", evidence_file, ok=False))["verified"]
             briefing = f"/api/v1/reports?kind=radio&source=local&since={recent[0]}"
             summary, = expect(base, briefing + f"&until={recent[1]+1}", 200, key)["operational_records"]
             assert summary["id"] == "receiver-history" and summary["frame_count"] == 2

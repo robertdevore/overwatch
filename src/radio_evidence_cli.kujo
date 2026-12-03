@@ -1,0 +1,22 @@
+from src.radio_evidence import export_radio_evidence, verify_radio_evidence
+
+argv := args()
+if len(argv)==2 && argv[0]=="radio-evidence-verify" {
+    receipt := verify_radio_evidence(argv[1])
+    print(to_json(receipt))
+    if !receipt["verified"] { exit(1) }
+    exit(0)
+}
+if (len(argv)!=2 && len(argv)!=4) || argv[0]!="radio-evidence" {
+    print(to_json({"error":"use radio-evidence local|synthetic [SINCE UNTIL]"}))
+    exit(1)
+}
+since := 0
+until := to_int(now())
+if len(argv)==4 {
+    since = to_int(argv[2])
+    until = to_int(argv[3])
+}
+result := export_radio_evidence(argv[1],since,until)
+print(to_json(result))
+if has_key(result,"error") { exit(1) }

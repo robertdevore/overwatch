@@ -8,6 +8,8 @@ const radioReplay = (() => {
   const slider = get("radio-frame");
   const preset = get("radio-band");
   const play = get("radio-play");
+  const evidenceExport = get("radio-evidence-export");
+  const evidenceStatus = get("radio-evidence-status");
   const summary = get("radio-summary");
   const frameRequest = get("radio-frame-request");
   const feedback = get("radio-feedback");
@@ -404,6 +406,43 @@ const radioReplay = (() => {
     draw();
   });
 
+  function downloadRadioFile(blob, filename) {
+    const href = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = href;
+    link.download = filename;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(href), 1000);
+  }
+
+  evidenceExport.addEventListener("click", async () => {
+    if (!key || panel.hidden || !data || evidenceExport.disabled) return;
+    const filters = query();
+    filters.delete("latest");
+    const selection = filters.toString();
+    const source = filters.get("source");
+    const sessionKey = key;
+    const current = () => {
+      const view = query();
+      return sessionKey === key && !panel.hidden && ["source", "since", "until"].every(field => view.get(field) === filters.get(field));
+    };
+    evidenceExport.disabled = true;
+    evidenceStatus.textContent = "Preparing radio evidence…";
+    try {
+      const response = await apiResponse(`radio/evidence?${selection}`);
+      const blob = await response.blob();
+      if (!current()) return;
+      downloadRadioFile(blob, `overwatch-${source}-radio-evidence.json`);
+      evidenceStatus.textContent = "Radio evidence download started.";
+    } catch (error) {
+      if (current()) evidenceStatus.textContent = error.message === "radio-evidence-unavailable" ?
+        "No radio evidence is available in this time range." : error.message;
+    } finally {
+      evidenceExport.disabled = false;
+      if (!current()) evidenceStatus.textContent = "";
+    }
+  });
+
   get("radio-export").addEventListener("click", () => {
     pause();
     draw();
@@ -433,12 +472,7 @@ const radioReplay = (() => {
     const timestamp = frames[slider.valueAsNumber - 1].ts;
     snapshot.toBlob(blob => {
       if (!blob || panel.hidden) return;
-      const href = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = href;
-      link.download = `overwatch-${receiver ? "receiver" : "synthetic"}-spectrum-${timestamp}.png`;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(href), 1000);
+      downloadRadioFile(blob, `overwatch-${receiver ? "receiver" : "synthetic"}-spectrum-${timestamp}.png`);
     }, "image/png");
   });
 
@@ -513,6 +547,7 @@ const radioReplay = (() => {
       panel.hidden = false;
       plot.hidden = false;
       get("radio-export").hidden = false;
+      evidenceExport.hidden = false;
       play.hidden = !hasTimeline();
       draw();
     },
@@ -523,12 +558,14 @@ const radioReplay = (() => {
         get("radio-title").textContent = "RTL-SDR receiver";
         plot.hidden = true;
         get("radio-export").hidden = true;
+        evidenceExport.hidden = true;
         play.hidden = true;
         panel.hidden = false;
       }
     },
     hide(clear = false) {
       panel.hidden = true;
+      evidenceStatus.textContent = "";
       waterfallGrid = selectedCell = undefined;
       waterfallReading.textContent = "";
       binValues.open = false;

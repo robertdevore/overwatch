@@ -41,6 +41,18 @@ if [ "${1:-}" = wifi-survey ]; then
     exec kujo run --untrusted --allow-env-read --allow-fs-read --allow-process-exec src/platform_probe.kujo -- "$@"
 fi
 
+if [ "${1:-}" = radio-evidence-verify ]; then
+    [ "$#" -eq 2 ] || { echo 'Use radio-evidence-verify FILE' >&2; exit 1; }
+    radio_bundle=$2
+    case "$radio_bundle" in /*) ;; *) radio_bundle="$caller/$radio_bundle" ;; esac
+    [ -f "$radio_bundle" ] || { echo 'Specify a regular radio evidence file' >&2; exit 1; }
+    exec kujo run --untrusted --allow-fs-read src/radio_evidence_cli.kujo -- radio-evidence-verify "$radio_bundle"
+fi
+
+if [ "${1:-}" = radio-evidence ] && [ "${2:-}" = synthetic ]; then
+    exec kujo run --untrusted --allow-clock --allow-fs-read src/radio_evidence_cli.kujo -- "$@"
+fi
+
 if [ "${1:-}" = citadel-verify ]; then
     [ "$#" -eq 3 ] || { echo "Specify a Citadel key and bundle file" >&2; exit 1; }
     citadel_verify_key=$2
@@ -156,6 +168,10 @@ case "$(uname -s)" in
     *) mode=$(stat -c %a "$OVERWATCH_STATE") ;;
 esac
 [ "$mode" = 700 ] || { echo "State directory needs mode 700" >&2; exit 1; }
+
+if [ "${1:-}" = radio-evidence ]; then
+    exec kujo run --untrusted --allow-clock --allow-env-read --allow-fs-read --allow-database src/radio_evidence_cli.kujo -- "$@"
+fi
 
 if [ "${1:-}" = retain-preview ]; then
     database="$OVERWATCH_STATE/overwatch.sqlite"

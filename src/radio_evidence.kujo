@@ -1,0 +1,98 @@
+from src.radio_history import recent_radio_history
+from src.radio_receiver import latest_radio_capture, decode_radio_capture, same_radio_grid
+from src.radio_replay import read_radio_fixture, validate_spectrum
+from src.store import failed
+
+const schema = "overwatch.radio-evidence/v1"
+const max_document = 2500000
+
+func valid_period(since,until) {
+    return type(since)=="int" && type(until)=="int" && since>=0 && until>=since && until<=253402300799
+}
+
+func in_period(stamp,since,until) { return stamp>=since && stamp<=until }
+
+func fixture_count(replay,since,until) {
+    count := 0
+    for frame in replay["frames"] {
+        if in_period(frame["ts"],since,until) { count = count+1 }
+    }
+    return count
+}
+
+export func export_radio_evidence(source,since,until) {
+    if !contains(["local","synthetic"],source) || !valid_period(since,until) { return {"error":"invalid-radio-evidence-query"} }
+    data := {"source":source,"since":since,"until":until}
+    if source=="synthetic" {
+        fixture := read_radio_fixture()
+        if has_key(fixture,"error") { return fixture }
+        if fixture_count(fixture["replay"],since,until)==0 { return {"error":"radio-evidence-unavailable"} }
+        data["fixture_json"] = fixture["fixture_json"]
+        data["fixture_sha256"] = fixture["replay"]["fixture_sha256"]
+    } else {
+        history := recent_radio_history(since,until)
+        if has_key(history,"error") { return history }
+        snapshot := latest_radio_capture()
+        if snapshot!=null {
+            if has_key(snapshot,"error") { return snapshot }
+            if !in_period(parse_json(snapshot["capture_json"])["captured_at"],since,until) { snapshot = null }
+        }
+        if len(history["captures"])==0 && snapshot==null { return {"error":"radio-evidence-unavailable"} }
+        data["history"] = history["captures"]
+        data["snapshot"] = snapshot
+    }
+    raw := to_json(data)
+    return {"schema":schema,"sha256":sha256(raw),"evidence_json":raw}
+}
+
+func verify_local(data) {
+    history := data["history"]
+    snapshot := data["snapshot"]
+    if type(history)!="array" || len(history)>60 || has_key(data,"snapshot")==0 || (len(history)==0 && snapshot==null) { return false }
+    grid := null
+    previous := 0
+    for entry in history {
+        capture := decode_radio_capture(entry)
+        if capture==null || capture["captured_at"]<=previous || !in_period(capture["captured_at"],data["since"],data["until"]) ||
+            (grid!=null && !same_radio_grid(grid,capture["frame"])) { return false }
+        previous = capture["captured_at"]
+        grid = capture["frame"]
+    }
+    if snapshot!=null {
+        capture := decode_radio_capture(snapshot)
+        if capture==null || !in_period(capture["captured_at"],data["since"],data["until"]) { return false }
+    }
+    return true
+}
+
+export func verify_radio_evidence(path) {
+    invalid := {"verified":false,"error":"invalid-radio-evidence"}
+    size := file_size(path)
+    if failed(size) || size<1 || size>max_document { return invalid }
+    file := read_file(path)
+    if failed(file) || len(file)>max_document { return invalid }
+    bundle := parse_json(file)
+    if type(bundle)!="dict" || len(bundle)!=3 || bundle["schema"]!=schema || type(bundle["evidence_json"])!="string" ||
+        bundle["sha256"]!=sha256(bundle["evidence_json"]) { return invalid }
+    data := parse_json(bundle["evidence_json"])
+    if type(data)!="dict" || len(data)!=5 || !valid_period(data["since"],data["until"]) { return invalid }
+    result := {"verified":true,"sha256":bundle["sha256"],"source":data["source"],"since":data["since"],"until":data["until"]}
+    if data["source"]=="local" && verify_local(data) {
+        result["history_frames"] = len(data["history"])
+        result["snapshot"] = data["snapshot"]!=null
+        return result
+    }
+    if data["source"]=="synthetic" && type(data["fixture_json"])=="string" && len(data["fixture_json"])<=524288 &&
+        data["fixture_sha256"]==sha256(data["fixture_json"]) {
+        replay := parse_json(data["fixture_json"])
+        if validate_spectrum(replay) {
+            count := fixture_count(replay,data["since"],data["until"])
+            if count>0 {
+                result["fixture_sha256"] = data["fixture_sha256"]
+                result["matching_frames"] = count
+                return result
+            }
+        }
+    }
+    return invalid
+}

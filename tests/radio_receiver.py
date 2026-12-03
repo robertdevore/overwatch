@@ -40,6 +40,8 @@ def verify(root, launcher):
             assert ephemeral_sample["frame"]["bins"] == [-90, -80, -92, -88]
             assert not target.exists() and not list(state.glob(".radio-capture.*"))
             expect(base, route, 404, key)
+            evidence_route = "/api/v1/radio/evidence?source=local"
+            expect(base, evidence_route, 404, key)
             stamp = ephemeral_sample["captured_at"]
             report_route = f"/api/v1/reports?kind=radio&source=local&since={stamp}&until={stamp+1}"
             assert expect(base, report_route, 200, key)["operational_records"] == []
@@ -55,6 +57,13 @@ def verify(root, launcher):
             }
             assert expect(base, route, 200, key) == output
             stamp = payload["captured_at"]
+            bundle = expect(base, evidence_route + f"&since={stamp}&until={stamp}", 200, key)
+            evidence = json.loads(bundle["evidence_json"])
+            assert evidence["snapshot"] == output and evidence["history"] == []
+            sample = root / "snapshot-evidence.json"
+            sample.write_text(json.dumps(bundle))
+            receipt = json.loads(run(env, launcher, "radio-evidence-verify", sample))
+            assert receipt["verified"] and receipt["snapshot"] and receipt["history_frames"] == 0
             report_route = f"/api/v1/reports?kind=radio&source=local&since={stamp}&until={stamp+1}"
             single, = expect(base, report_route, 200, key)["operational_records"]
             assert single["id"] == "receiver-snapshot" and single["frame_count"] == 1
@@ -104,6 +113,7 @@ def verify(root, launcher):
             target.write_text(json.dumps(dict(output, capture_json=encoded,
                                                sha256=hashlib.sha256(encoded.encode()).hexdigest())))
             expect(base, route, 503, key)
+            expect(base, evidence_route, 503, key)
             assert expect(base, report_route, 200, key)["operational_records"] == [
                 {"id": "receiver-snapshot", "status": "invalid-receiver-capture"},
             ]

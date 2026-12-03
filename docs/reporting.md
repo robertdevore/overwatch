@@ -54,6 +54,8 @@ The dashboard's **Evidence record** dialog gives the stored digest verification 
 
 On macOS and Linux, `brief-verify` runs without opening a workstation database. For an observation-bearing bundle, it also recomputes rolling-baseline arithmetic where the whole recorded sample set is attached. Each result identifies the finding and reports whether it was reproduced or lacked inputs. The `arithmetic-only` scope covers the recorded target, baseline values and deviation math. Use the original workstation's finding replay to verify historical policy and sample eligibility.
 
+Use the [radio evidence download](radio.md#download-and-verify-radio-evidence) to preserve the original spectrum captures or synthetic fixture referenced by a radio report.
+
 The same verification checks recorded threshold crossings and availability rules from their attached observations. The `recorded-rule-only` scope covers threshold direction and bounds, and the retained availability sequence or sensor contact age. The original workstation provides the rule's activation and observation history.
 
 ```sh

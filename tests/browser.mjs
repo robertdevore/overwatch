@@ -1,5 +1,6 @@
 /* Chromium DevTools smoke test. Requires Node 22+ and a Chromium executable. */
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { once } from "node:events";
@@ -1570,6 +1571,20 @@ with sqlite3.connect(Path(sys.argv[1]) / "overwatch.sqlite") as database:
   await until(() => evaluate('Array.isArray(window.spectrumExportSignature) && !!window.spectrumExportName'));
   assert.deepEqual(await evaluate('window.spectrumExportSignature'), [137, 80, 78, 71, 13, 10, 26, 10]);
   assert.match(await evaluate('window.spectrumExportName'), /^overwatch-synthetic-spectrum-1780000[0-9]+\.png$/);
+  await evaluate('URL.createObjectURL = originalCreate; HTMLAnchorElement.prototype.click = originalAnchor');
+  await evaluate(`(() => {
+    URL.createObjectURL = blob => { blob.text().then(text => { window.radioEvidenceJSON = text; }); return originalCreate.call(URL, blob); };
+    HTMLAnchorElement.prototype.click = function () { window.radioEvidenceName = this.download; };
+    document.getElementById("radio-evidence-export").click();
+  })()`);
+  await until(() => evaluate('!!window.radioEvidenceJSON && !!window.radioEvidenceName'));
+  const radioEvidence = JSON.parse(await evaluate('window.radioEvidenceJSON'));
+  const radioEvidencePayload = JSON.parse(radioEvidence.evidence_json);
+  assert.equal(await evaluate('window.radioEvidenceName'), "overwatch-synthetic-radio-evidence.json");
+  assert.equal(radioEvidence.schema, "overwatch.radio-evidence/v1");
+  assert.equal(createHash("sha256").update(radioEvidence.evidence_json).digest("hex"), radioEvidence.sha256);
+  assert.equal(createHash("sha256").update(radioEvidencePayload.fixture_json).digest("hex"), radioEvidencePayload.fixture_sha256);
+  assert.deepEqual([radioEvidencePayload.source, radioEvidencePayload.since, radioEvidencePayload.until], ["synthetic", 1780000030, 1780000090]);
   await evaluate('URL.createObjectURL = originalCreate; HTMLAnchorElement.prototype.click = originalAnchor');
   await evaluate('(() => { for (const id of ["since", "until"]) document.getElementById(id).value = ""; const source = document.getElementById("source"); source.value = "local"; source.dispatchEvent(new Event("change")); })()');
   await until(() => evaluate('!document.getElementById("radio-replay").hidden && document.getElementById("radio-title").textContent === "RTL-SDR receiver history"'));
