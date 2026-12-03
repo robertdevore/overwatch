@@ -88,6 +88,31 @@ export func storage_diagnostics(db) {
     return db_query(db,sql,[])
 }
 
+func storage_file_bytes(path,optional) {
+    try {
+        size := file_size(path)
+        if type(size)=="int" && size>=0 { return size }
+    } except err {
+        # The file may have disappeared during a checkpoint.
+    }
+    if optional && !file_exists(path) { return 0 }
+    return null
+}
+
+func storage_footprint(db) {
+    rows := db_query(db,"SELECT file FROM pragma_database_list WHERE name='main'",[])
+    if failed(rows) || len(rows)!=1 || rows[0]["file"]=="" {
+        return {"database_bytes":null,"wal_bytes":null,"shared_memory_bytes":null,"total_bytes":null}
+    }
+    path := rows[0]["file"]
+    main := storage_file_bytes(path,false)
+    wal := storage_file_bytes(path+"-wal",true)
+    shm := storage_file_bytes(path+"-shm",true)
+    total := null
+    if main!=null && wal!=null && shm!=null { total = main+wal+shm }
+    return {"database_bytes":main,"wal_bytes":wal,"shared_memory_bytes":shm,"total_bytes":total}
+}
+
 func observation_diagnostics(db,source,module,stamp) {
     # Bound the scan to the recent ingestion window even when one source has a long history.
     sql := "SELECT module,count(*) AS accepted_last_five_minutes,sum(CASE WHEN ingested>? THEN 1 ELSE 0 END) AS accepted_last_minute,max(ingested) AS latest_ingested,avg(CASE WHEN ingested>=ts THEN ingested-ts END) AS mean_nonnegative_ingestion_lag_seconds,sum(CASE WHEN ts>ingested THEN 1 ELSE 0 END) AS future_timestamps FROM observations INDEXED BY retention_clock WHERE ingested>? AND ingested<=? AND source=? AND (?='' OR module=?) GROUP BY module ORDER BY module"
@@ -141,5 +166,5 @@ export func operational_diagnostics(db,source,module,stamp,platform) {
     }
     return {"schema":"overwatch.diagnostics/v1","as_of":stamp,"source":source,"module":module,
         "observations":activity,"resources":{"status":availability,"latest":current,"history":resources},
-        "storage":storage[0],"sensors":sensor_status[0],"workflows":workflows[0],"platform":platform}
+        "storage":storage[0],"storage_footprint":storage_footprint(db),"sensors":sensor_status[0],"workflows":workflows[0],"platform":platform}
 }

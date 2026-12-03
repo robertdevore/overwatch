@@ -59,6 +59,9 @@ assert(result["resources"]["status"]=="stale","label old resource samples")
 storage := result["storage"]
 assert(storage["pages"]>0 && storage["page_limit"]>=storage["pages"],"return database page budget")
 assert(storage["write_headroom_pages"]==storage["page_limit"]-storage["pages"]+storage["reusable_pages"],"include reusable pages in logical write headroom")
+files := result["storage_footprint"]
+assert(files["database_bytes"]>0 && files["wal_bytes"]>0 && files["shared_memory_bytes"]>0,"measure database and its active sidecars")
+assert(files["total_bytes"]==files["database_bytes"]+files["wal_bytes"]+files["shared_memory_bytes"] && len(files)==4,"report byte counts without database paths")
 counts := result["observations"]
 assert(counts["accepted_last_minute"]==2 && counts["accepted_last_five_minutes"]==4,"scope ingress and honor window edges")
 assert(counts["modules"][0]["mean_nonnegative_ingestion_lag_seconds"]==3 && counts["modules"][0]["future_timestamps"]==1,"separate lag from clock discrepancy")

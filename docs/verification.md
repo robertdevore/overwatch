@@ -909,6 +909,12 @@ Run `python3 tests/retention_recovery.py` to exercise the retention transaction 
 
 On Intel macOS APFS, killing the first writer left uncommitted WAL frames. Reopening recovered all 160 original observation digests and left both archive tiers empty. Killing the second writer left a commit marker in the WAL. Reopening preserved one raw observation and exactly 159 observations per archive tier. Both reopenings passed SQLite integrity and foreign-key checks. Running normal retention again left the aggregates unchanged. Host power-loss behavior and storage-controller durability still require separate qualification. [Verification receipt](../artifacts/storage-maintenance.json)
 
+## Concurrent storage growth checkpoint
+
+Run `python3 tests/storage_growth.py` with Kujo 1.10.0 on macOS or Linux. The check uses an isolated workstation with a 1,000-row raw sequence limit and 1,024-page ceiling. It ingests 1,800 synthetic observations with timestamps across six days, while authenticated dashboard reads and retention run concurrently. It holds a SQLite reader’s snapshot during the final 300 writes, then closes the reader and runs normal workstation compaction.
+
+On Intel macOS APFS, ingestion, retention, and 236 authenticated observation queries completed in 17.43 seconds. The slowest read was 22 ms in that run. The main database reached 1,617,920 bytes and the WAL reached 16,756,072 bytes during the held snapshot. Live diagnostics matched the file lengths. After compaction the WAL was empty and the database and sidecars totaled 1,429,504 bytes. The final state had 1,000 verified raw observations and exactly 800 archived in each tier. The accelerated timestamps exercise multi-day data without qualifying multi-day elapsed operation. [Verification receipt](../artifacts/storage-maintenance.json)
+
 ## Workstation storage pressure checkpoint
 
 The Intel macOS and Linux x64 tests filled separate 16 MiB memory-backed filesystems to `ENOSPC` for 65 seconds while the normal workstation launcher was serving authenticated requests. The dashboard continued to serve module status and verify previously committed evidence. After space returned, the collector recorded a fresh native Network observation and the due verification job completed once. On both platforms the same workstation stayed running and all 38 observations passed digest verification and SQLite integrity checks. The Linux test ran in a network-disabled container.

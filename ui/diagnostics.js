@@ -64,6 +64,7 @@ function createDiagnosticsPanel(api) {
   }
 
   const bytes = value => value == null ? "Unavailable" : `${(value / 1048576).toLocaleString(undefined, { maximumFractionDigits: 1 })} MiB`;
+  const fileBytes = value => value == null || value >= 1048576 ? bytes(value) : `${value.toLocaleString()} B`;
   const percent = value => value == null ? "Unavailable" : `${value.toFixed(1)}%`;
 
   function measurements(title, entries) {
@@ -145,6 +146,10 @@ function createDiagnosticsPanel(api) {
       ["SQLite reusable pages", storage.reusable_pages.toLocaleString()],
       ["SQLite page headroom", storage.write_headroom_pages == null ? "Unavailable" :
         `${storage.write_headroom_pages.toLocaleString()} pages including reusable pages`],
+      ["SQLite database file", fileBytes(data.storage_footprint?.database_bytes)],
+      ["SQLite write-ahead log", fileBytes(data.storage_footprint?.wal_bytes)],
+      ["SQLite shared-memory file", fileBytes(data.storage_footprint?.shared_memory_bytes)],
+      ["SQLite total file size", fileBytes(data.storage_footprint?.total_bytes)],
     ]));
   }
 

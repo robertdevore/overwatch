@@ -20,7 +20,7 @@ A desktop host starts a private dashboard session with a fresh key and an IPv4 l
 |---|---|---|
 | GET | `/api/v1/capabilities` | Versioned local API and event feed capabilities |
 | GET | `/api/v1/diagnostic-events` | Redacted workstation health history. Use `level=debug\|info\|warn\|error` for the minimum severity. |
-| GET | `/api/v1/diagnostics` | Current live `source` and optional `module`. Returns retained ingress windows and workstation resource, database (including `storage.write_headroom_pages`), sensor and workflow counters. Resource samples may include `metrics.module_poll_timing`, keyed by local module with `count`, `mean_ms` and `max_ms`. See [diagnostics](diagnostics.md). |
+| GET | `/api/v1/diagnostics` | Current live `source` and optional `module`. Returns retained ingress windows and workstation resource, database (including `storage.write_headroom_pages`), sensor and workflow counters. `storage_footprint` reports `database_bytes`, `wal_bytes`, `shared_memory_bytes`, and `total_bytes` for the main database and sidecars. Resource samples may include `metrics.module_poll_timing`, keyed by local module with `count`, `mean_ms` and `max_ms`. See [diagnostics](diagnostics.md). |
 | GET | `/api/v1/dashboard-layouts` | Current workstation layout revision and preferences. A new workspace has revision 0. |
 | POST | `/api/v1/dashboard-layouts` | Save `revision` and `preferences` for the [command center](dashboard-layouts.md). Stale revisions return HTTP 409. |
 | GET | `/api/v1/events` | Authenticated [resumable event feed](events.md). Use `source` and the `Last-Event-ID` header. |

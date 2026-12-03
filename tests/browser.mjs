@@ -829,6 +829,7 @@ with sqlite3.connect(Path(sys.argv[1]) / "overwatch.sqlite") as database:
   await evaluate('document.querySelector("#operational-diagnostics summary").click()');
   await until(() => evaluate('document.getElementById("diagnostics-content").textContent.includes("Collector resident memory") && document.getElementById("diagnostics-events").textContent.includes("receiving updates")'));
   assert.match(await evaluate('document.getElementById("diagnostics-content").textContent'), /SQLite page headroom[\d,]+ pages including reusable pages/);
+  assert.match(await evaluate('document.getElementById("diagnostics-content").textContent'), /SQLite database file[\d,.]+ (?:B|MiB).*SQLite write-ahead log[\d,.]+ (?:B|MiB).*SQLite total file size[\d,.]+ (?:B|MiB)/s);
   assert.match(await evaluate('document.getElementById("diagnostics-content").textContent'), /Network · 3 polls · mean 12\.5 ms · max 23\.4 ms · 2 adapter calls · mean 4\.5 ms · max 8\.2 ms/);
   const diagnosticsRefresh = await evaluate(`(async () => {
     const history = document.getElementById("diagnostics-resource-history");
