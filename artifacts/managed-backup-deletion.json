@@ -1,0 +1,21 @@
+{
+  "date": "2026-12-03",
+  "qualification_commit": "932d04940b5ba142caec58f43bfa37b5921fbdc5",
+  "platform": "Intel macOS",
+  "fixture": "Local synthetic state and isolated ad hoc signed installation",
+  "checks": [
+    "An absent ID returns absent without initializing workstation state.",
+    "The CLI rejects an unconfirmed request, path-like ID, snapshot symlink and unexpected snapshot file.",
+    "Concurrent deletion attempts report one deletion and one absent result.",
+    "Maintenance removes a private interrupted deletion remainder after the grace period.",
+    "The remaining managed backup and live observations pass verification, and the selected backup's workflow result and external copy are preserved.",
+    "The installed CLI creates two managed snapshots, deletes one by ID and verifies the other with an unchanged database digest.",
+    "The installed bundle passes deep signature verification and its launcher and worker match the qualified source."
+  ],
+  "suites_passed": [
+    "Storage maintenance and retention",
+    "Managed backup crash recovery and radio evidence restore",
+    "Full integration with Chromium",
+    "Release Spec validation"
+  ]
+}

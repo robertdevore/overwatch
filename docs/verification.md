@@ -972,3 +972,7 @@ An installed Intel package used a simulated `rtl_power` driver to render a tempo
 ## Repeated radio activity checkpoint
 
 The retained-spectrum fixture demonstrated witness pairs with activity returning at the same frequency, a sampling gap that contributed no transition, and a cutoff that hid later appearances. A corrupted frame failed before analysis. A ten-bin fixture verified the eight-bin witness cap and the latest repeated appearance used for preceding Network context. Chromium opened the Radio Activity Assessment and displayed the supporting frame references. The maximum synthetic analysis fixture processed 122,880 power values in 0.814 seconds, including the Kujo invocation. [Radio activity receipt](../artifacts/radio-observed-activity.json)
+
+## Managed backup deletion
+
+The Intel macOS fixture deleted a selected managed backup by its numeric ID. Concurrent requests produced one deletion and one absent result. Maintenance cleared a staged remainder representing an interrupted deletion. The source fixture verified the live observations, remaining managed backup, intact workflow result and digest of a copy outside the managed pool. The installed CLI repeated snapshot creation, deletion and verification from an ad hoc signed bundle. [Managed backup deletion receipt](../artifacts/managed-backup-deletion.json)
