@@ -344,12 +344,16 @@ dashboard: try {
     assert.match(changes[0], /No matching advertisement$/);
     assert.match(changes[1], /Advertisement detected$/);
     assert.equal(changes.length, 2);
+    await evaluate('document.getElementById("bluetooth-check-connection").click()');
+    await until(() => evaluate('!document.getElementById("bluetooth-check-connection").disabled && document.getElementById("bluetooth-connection-result").textContent.length > 0'), 180);
+    const connectionLabel = await evaluate('document.getElementById("bluetooth-connection-result").textContent');
+    assert.equal(connectionLabel, "CoreBluetooth does not recognize this registered identifier.");
     await evaluate('document.querySelector("#bluetooth-detection-history li button:last-child").click()');
     await until(() => evaluate('document.getElementById("evidence").open && document.getElementById("evidence-body").textContent.includes("ble_seen")'));
     const reading = await evaluate('JSON.parse(document.getElementById("evidence-body").textContent)');
     assert.match(JSON.stringify(reading), /"value":0[,}]/);
     assert.deepEqual(faults, []);
-    console.log("Chromium displayed registered Bluetooth detection changes and opened the original no-match evidence");
+    console.log("Chromium checked the registered connection state and opened the original no-match scan evidence");
     break dashboard;
   }
   if (["empty-radio-monitor", "failed-radio-monitor", "active-radio-monitor"].includes(dashboardMode)) {

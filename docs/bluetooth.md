@@ -7,6 +7,7 @@ Overwatch measures aggregate Bluetooth advertisement callbacks when its Bluetoot
 ./overwatch module bluetooth enable 60
 ./overwatch bluetooth-equipment
 ./overwatch bluetooth-history desk-keyboard
+./overwatch bluetooth-connection desk-keyboard
 ./overwatch bluetooth-revoke desk-keyboard
 ```
 
@@ -15,6 +16,8 @@ The identifier must come from an authorized provisioning or diagnostic workflow 
 The dashboard's **Bluetooth equipment** panel shows adapter health, authorized equipment, retained discoveries, last detected time, signal samples, and connectability advertised in a discovery response. If a scan finishes without a match, Overwatch records non-detection for that window. This can occur when a device sleeps, stops advertising, or is out of range. An unavailable adapter reports a health condition instead of recording non-detections. Connectability describes the advertisement, while actual pairing and connection require separate evidence.
 
 **Detection history** counts the retained scans with and without a match in the selected period. It lists changes between consecutive recorded outcomes, with the timestamp and evidence for both scans. Gaps represent time between recorded scans. The dashboard shows the latest 20 changes when there are more.
+
+On macOS, choose **Check connection state** in the current workstation view to look up the selected registered identifier in CoreBluetooth. The check reports the returned peripheral's state, an unrecognized identifier, or an adapter status. It uses a lookup only and stores no readings. The Bluetooth identity policy and active registration govern access. Pairing and connections belonging to other clients require separate evidence. [CoreBluetooth peripheral lookup](https://developer.apple.com/documentation/corebluetooth/cbcentralmanager/retrieveperipherals%28withidentifiers%3A%29) · [CoreBluetooth connection state](https://developer.apple.com/documentation/corebluetooth/cbperipheral/state)
 
 Use **Compare recent signal** to compare the last two retained RSSI measurements. Orientation and surroundings affect RSSI. It provides no distance estimate. Each observation links to its retained evidence. The main measurement history also graphs the aggregate advertisement count for the workstation. The playback cutoff limits the registry and observation history to data available at that time.
 

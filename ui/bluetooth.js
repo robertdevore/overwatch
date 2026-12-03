@@ -7,6 +7,21 @@ const bluetoothStatus = new Map([
   ["stale", "Collection overdue"],
 ]);
 
+const bluetoothConnectionLabels = {
+  "peripheral-not-known": "CoreBluetooth does not recognize this registered identifier.",
+  connected: "CoreBluetooth reports connected.",
+  connecting: "CoreBluetooth reports connecting.",
+  disconnected: "CoreBluetooth reports disconnected.",
+  disconnecting: "CoreBluetooth reports disconnecting.",
+  unknown: "CoreBluetooth connection state is unknown.",
+  "identity-paused": "Registered equipment checks are paused by the Bluetooth identity policy.",
+  "bluetooth-powered-off": "Bluetooth is powered off.",
+  "bluetooth-permission-required": "Bluetooth permission is required.",
+  "bluetooth-unsupported": "Connection checks are unavailable on this platform.",
+  "bluetooth-controller-resetting": "The Bluetooth controller is resetting.",
+  "bluetooth-initialization-timeout": "Bluetooth did not become ready before the deadline.",
+};
+
 function bluetoothDetectionHistory(history, truncated) {
   const section = element("section");
   section.id = "bluetooth-detection-history";
@@ -35,14 +50,47 @@ function createBluetoothPanel() {
   const select = byId("bluetooth-equipment");
   const status = byId("bluetooth-status");
   const detail = byId("bluetooth-detail");
+  const connection = byId("bluetooth-connection-check");
+  const connectionButton = byId("bluetooth-check-connection");
+  const connectionResult = byId("bluetooth-connection-result");
   let generation = 0;
   let lastQuery = "";
   let latestObservation;
+  let connectionTarget;
+  let connectionGeneration = 0;
+
+  function setConnectionTarget(id) {
+    if (id === connectionTarget) return;
+    connectionTarget = id;
+    connectionGeneration++;
+    connection.hidden = !id;
+    connectionButton.disabled = false;
+    connectionResult.textContent = "";
+  }
+
+  connectionButton.addEventListener("click", async () => {
+    if (!connectionTarget) return;
+    const ticket = connectionGeneration;
+    const query = new URLSearchParams({ id: connectionTarget });
+    connectionButton.disabled = true;
+    connectionResult.textContent = "Checking Bluetooth connection state…";
+    try {
+      const result = await api("bluetooth-connection?" + query);
+      if (ticket !== connectionGeneration) return;
+      const key = result.status === "ready" ? result.connection : result.status;
+      connectionResult.textContent = bluetoothConnectionLabels[key] ?? "Bluetooth connection state is unavailable.";
+    } catch (error) {
+      if (ticket === connectionGeneration) connectionResult.textContent = error.message;
+    } finally {
+      if (ticket === connectionGeneration) connectionButton.disabled = false;
+    }
+  });
 
   function clear() {
     generation++;
     lastQuery = "";
     latestObservation = undefined;
+    setConnectionTarget(undefined);
     status.textContent = "";
     detail.replaceChildren();
     select.replaceChildren();
@@ -110,6 +158,8 @@ function createBluetoothPanel() {
     for (const field of ["since", "until"]) {
       if (filters.has(field)) request.set(field, filters.get(field));
     }
+    const current = !request.has("since") && !request.has("until");
+    if (!current || connectionTarget !== select.value) setConnectionTarget(undefined);
     const live = request.has("until") ? "Historical readings" :
       health?.enabled ? bluetoothStatus.get(health.health) ?? health.health : "Collection disabled";
     status.textContent = live;
@@ -127,10 +177,12 @@ function createBluetoothPanel() {
         return option;
       }));
       if (!selected) {
+        setConnectionTarget(undefined);
         detail.replaceChildren(element("p", "No registered Bluetooth equipment in this view."));
         return;
       }
       select.value = selected.id;
+      setConnectionTarget(current && selected.revoked_at == null ? selected.id : undefined);
       lastQuery = request.toString() + "|" + select.value + "|" + (latestObservation ?? "");
       request.set("id", selected.id);
       const history = await api("bluetooth-equipment?" + request);

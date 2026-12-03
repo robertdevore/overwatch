@@ -43,12 +43,25 @@ static void appendWifi(NSMutableArray *rows, NSString *metric, NSString *unit, N
 @property NSUInteger count;
 @property NSDictionary<NSUUID *, NSString *> *allowed;
 @property NSMutableDictionary<NSString *, NSDictionary *> *matched;
+@property NSUUID *connectionIdentifier;
+@property NSString *connectionStatus;
 - (CBCentralManager *)newStartupManager;
 - (void)checkReadinessAt:(NSTimeInterval)now;
 @end
 
 static NSTimeInterval bluetoothUptime(void) {
     return (NSTimeInterval)clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) / NSEC_PER_SEC;
+}
+
+static NSString *bluetoothConnectionState(CBPeripheral *peripheral) {
+    if (!peripheral) return @"peripheral-not-known";
+    switch (peripheral.state) {
+        case CBPeripheralStateDisconnected: return @"disconnected";
+        case CBPeripheralStateConnecting: return @"connecting";
+        case CBPeripheralStateConnected: return @"connected";
+        case CBPeripheralStateDisconnecting: return @"disconnecting";
+    }
+    return @"unknown";
 }
 
 @implementation BluetoothCounter
@@ -76,7 +89,13 @@ static NSTimeInterval bluetoothUptime(void) {
     unused.delegate = nil;
     self.manager = selected;
     self.startupAlternate = nil;
-    [selected scanForPeripheralsWithServices:nil options:nil];
+    if (self.connectionIdentifier) {
+        CBPeripheral *peripheral = [selected retrievePeripheralsWithIdentifiers:@[self.connectionIdentifier]].firstObject;
+        if (peripheral && ![peripheral.identifier isEqual:self.connectionIdentifier]) peripheral = nil;
+        self.connectionStatus = bluetoothConnectionState(peripheral);
+    } else {
+        [selected scanForPeripheralsWithServices:nil options:nil];
+    }
 }
 - (void)centralManagerDidUpdateState:(CBCentralManager *)manager {
     if (manager == self.manager || manager == self.startupAlternate) [self checkReadinessAt:bluetoothUptime()];
@@ -510,9 +529,10 @@ static NSDictionary<NSUUID *, NSString *> *bluetoothAllowlist(void) {
     return allowed;
 }
 
-static NSDictionary *bluetooth(NSDictionary<NSUUID *, NSString *> *allowed) {
+static NSDictionary *bluetooth(NSDictionary<NSUUID *, NSString *> *allowed, NSUUID *connectionIdentifier) {
     BluetoothCounter *counter = [BluetoothCounter new];
     counter.allowed = allowed;
+    counter.connectionIdentifier = connectionIdentifier;
     counter.matched = [NSMutableDictionary dictionary];
     counter->window = bluetoothWindow(bluetoothUptime());
     counter.manager = [counter newStartupManager];
@@ -525,7 +545,7 @@ static NSDictionary *bluetooth(NSDictionary<NSUUID *, NSString *> *allowed) {
                 [counter checkReadinessAt:bluetoothUptime()];
             }
         }
-        if (counter->window.interrupted || counter->window.state == CBManagerStateUnsupported ||
+        if (counter.connectionStatus || counter->window.interrupted || counter->window.state == CBManagerStateUnsupported ||
             counter->window.state == CBManagerStateUnauthorized) break;
         NSTimeInterval remaining = counter->window.deadline - bluetoothUptime();
         if (remaining <= 0) break;
@@ -536,6 +556,12 @@ static NSDictionary *bluetooth(NSDictionary<NSUUID *, NSString *> *allowed) {
         }
     }
     NSString *status = bluetoothWindowStatus(counter->window, bluetoothUptime());
+    if (connectionIdentifier) {
+        if (counter.connectionStatus) {
+            return @{@"status": @"ready", @"rows": @[], @"connection": counter.connectionStatus};
+        }
+        return @{@"status": status, @"rows": @[]};
+    }
     if ([status isEqualToString:@"ready"] && !counter.manager.isScanning) {
         status = @"bluetooth-scan-incomplete";
     }
@@ -643,11 +669,16 @@ int main(int argc, const char **argv) {
             if (!allowed) return 65;
             result = wifi(allowed,selected);
         }
-        if ([module isEqualToString:@"bluetooth"]) result = bluetooth(nil);
+        if ([module isEqualToString:@"bluetooth"]) result = bluetooth(nil,nil);
         if ([module isEqualToString:@"bluetooth-registered"]) {
             NSDictionary *allowed = bluetoothAllowlist();
             if (!allowed) return 65;
-            result = bluetooth(allowed);
+            result = bluetooth(allowed,nil);
+        }
+        if ([module isEqualToString:@"bluetooth-connection"]) {
+            NSDictionary *allowed = bluetoothAllowlist();
+            if (allowed.count != 1) return 65;
+            result = bluetooth(nil,allowed.allKeys.firstObject);
         }
         if ([module isEqualToString:@"network"]) result = network(selected,NO);
         if ([module isEqualToString:@"network-interfaces"]) result = network(nil,YES);

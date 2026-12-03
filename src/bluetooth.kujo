@@ -1,7 +1,11 @@
-from src.adapter_poll import run_timed_native_poll
+from src.adapter_poll import run_native_poll, run_timed_native_poll
 from src.store import failed
 from src.operational_log import record_operational_event
 from src.observations import valid_record, ingest_poll, store_measurement
+
+const adapter_health = ["bluetooth-unavailable-or-permission-required","bluetooth-controller-resetting","bluetooth-unsupported",
+    "bluetooth-permission-required","bluetooth-powered-off","bluetooth-scan-incomplete",
+    "bluetooth-initialization-timeout","bluetooth-controller-state-unknown"]
 
 export func valid_equipment_id(id) {
     return type(id)=="string" && regex_match(id,"^[A-Za-z0-9_-]{1,32}$")
@@ -37,6 +41,47 @@ export func revoke_equipment(db,id) {
 
 export func poll_allowlist(db) {
     return db_query(db,"SELECT id,peripheral FROM bluetooth_equipment WHERE revoked_at IS NULL AND EXISTS(SELECT 1 FROM modules WHERE id='bluetooth' AND identity_policy='authorized') ORDER BY id LIMIT 16",[])
+}
+
+func connection_target(db,id) {
+    rows := db_query(db,"SELECT b.id,b.peripheral,m.identity_policy FROM bluetooth_equipment b JOIN modules m ON m.id='bluetooth' WHERE b.id=? AND b.revoked_at IS NULL",[id])
+    if failed(rows) { return {"error":"storage-error"} }
+    if len(rows)==0 { return {"error":"missing"} }
+    return rows[0]
+}
+
+export func bluetooth_connection_result(result) {
+    if result["status"]!="ready" { return {"status":result["status"],"connection":null} }
+    envelope := result["envelope"]
+    if type(envelope["rows"])!="array" || len(envelope["rows"])!=0 {
+        return {"status":"invalid-adapter-reading","connection":null}
+    }
+    if contains(adapter_health,envelope["status"]) {
+        return {"status":envelope["status"],"connection":null}
+    }
+    if envelope["status"]!="ready" || has_key(envelope,"connection")==0 ||
+        !contains(["peripheral-not-known","disconnected","connecting","connected","disconnecting","unknown"],envelope["connection"]) {
+        return {"status":"invalid-adapter-reading","connection":null}
+    }
+    return {"status":"ready","connection":envelope["connection"]}
+}
+
+export func equipment_connection(db,id,platform) {
+    if !valid_equipment_id(id) { return {"error":"invalid"} }
+    target := connection_target(db,id)
+    if has_key(target,"error") { return target }
+    if target["identity_policy"]!="authorized" { return {"status":"identity-paused","connection":null} }
+    if platform!="macos" {
+        status := "bluetooth-unsupported"
+        if platform=="unknown" { status = "adapter-unavailable" }
+        return {"status":status,"connection":null}
+    }
+    input := to_json([{"id":target["id"],"peripheral":target["peripheral"]}])
+    probe := run_native_poll("bluetooth-connection",{"timeout_ms":6500,"max_output_bytes":512,"inherit_env":false,"stdin":input})
+    current := connection_target(db,id)
+    if has_key(current,"error") { return current }
+    if current["identity_policy"]!="authorized" { return {"status":"identity-paused","connection":null} }
+    return bluetooth_connection_result(probe)
 }
 
 func observation(id,metric,unit,value,ts) {
@@ -156,9 +201,7 @@ func finish_bluetooth_poll(db,result,allowed) {
     }
     envelope := result["envelope"]
     if envelope["status"]!="ready" {
-        if contains(["bluetooth-unavailable-or-permission-required","bluetooth-controller-resetting","bluetooth-unsupported",
-                     "bluetooth-permission-required","bluetooth-powered-off","bluetooth-scan-incomplete",
-                     "bluetooth-initialization-timeout","bluetooth-controller-state-unknown"],envelope["status"]) && type(envelope["rows"])=="array" && len(envelope["rows"])==0 &&
+        if contains(adapter_health,envelope["status"]) && type(envelope["rows"])=="array" && len(envelope["rows"])==0 &&
             (has_key(envelope,"matches")==0 || (type(envelope["matches"])=="array" && len(envelope["matches"])==0)) {
             return envelope["status"]
         }

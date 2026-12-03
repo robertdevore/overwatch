@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- macOS can check the CoreBluetooth connection state of an explicitly registered peripheral on request.
 - Registered Bluetooth equipment shows recorded detection changes with evidence links to the scans on both sides.
 - Authorized Wi-Fi access point views show peers with the same reported network name and link to each signal observation.
 - Managed workstation backups preserve validated receiver snapshots and radio history. Restored history starts idle.

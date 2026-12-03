@@ -36,8 +36,11 @@ def main():
         equipment = json.loads(run(env, APP, "bluetooth-history", "native-fixture"))["observations"]
         assert [(row["metric"], row["value"]) for row in equipment] == [("ble_seen", 0)]
         assert uuid not in run(env, APP, "bluetooth-equipment")
+        connection = json.loads(run(env, APP, "bluetooth-connection", "native-fixture"))
+        assert connection == {"status": "ready", "connection": "peripheral-not-known"}
         assert json.loads(run(env, APP, "verify"))["verified"] == len(rows)
-        receipt = {"live_metrics": metrics, "wifi_band_ghz": reading["band"], "health": health, "radio": json.loads(run(env, APP, "radio"))}
+        receipt = {"live_metrics": metrics, "wifi_band_ghz": reading["band"], "health": health,
+                   "bluetooth_connection": connection, "radio": json.loads(run(env, APP, "radio"))}
         print(json.dumps(receipt))
 
 
