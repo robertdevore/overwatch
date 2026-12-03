@@ -1262,8 +1262,15 @@ with sqlite3.connect(Path(sys.argv[1]) / "overwatch.sqlite") as database:
     throw new Error(`${error.message} for the never-contacted fixture ${JSON.stringify(state)}`);
   });
   await until(() => evaluate('document.querySelector("#availability-table [data-state=contact-overdue]") !== null')).catch(async error => {
-    const status = await evaluate('document.getElementById("availability-status").textContent');
-    throw new Error(`${error.message} (${status})`);
+    const state = await evaluate(`(async () => {
+      const matrix = await api("availability-history?source=sensor&sensor=fixture-sensor");
+      return {
+        status: document.getElementById("availability-status").textContent,
+        rendered: [...document.querySelectorAll("#availability-table button[data-state]")].map(cell => cell.dataset.state),
+        returned: matrix.rows.flatMap(row => row.cells.map(cell => cell.state)),
+      };
+    })()`, true);
+    throw new Error(`${error.message} (${JSON.stringify(state)})`);
   });
   await evaluate('document.querySelector("#availability-table [data-state=contact-overdue]").focus()');
   await call("Input.dispatchKeyEvent", { type: "keyDown", key: " ", code: "Space", windowsVirtualKeyCode: 32 });

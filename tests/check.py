@@ -1433,6 +1433,9 @@ def main():
                             (int(time.time()) - 120, json.dumps(["network"])),
                         )
                     run(env, APP, "collect", "once")
+                    sensor_matrix = expect(base, "/api/v1/availability-history?source=sensor&sensor=fixture-sensor", 200, key)
+                    assert any(cell["state"] == "contact-overdue" for row in sensor_matrix["rows"] for cell in row["cells"]), (
+                        "Expected the collector fixture to record overdue contact before launching Chromium", sensor_matrix)
                     run(env, "kujo", "run", "tests/wifi_ap.kujo", "--", "browser-fixture")
                     expect(base, "/api/v1/wifi-access-points", 401)
                     expect(base, "/api/v1/wifi-access-points?source=synthetic", 400, key)
