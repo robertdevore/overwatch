@@ -621,7 +621,7 @@
       "Developer ID signing and notarization"
     ]
   },
-  "current_intel_archive": {
+  "intel_archive_c842421": {
     "date": "2026-12-03",
     "application_commit": "c842421d9d21868f4995f0c5a1fa8dfc2d1b3b1e",
     "platform": "x86_64 macOS 26.6.2",
@@ -649,6 +649,48 @@
     "qualification_log_sha256": {
       "desktop-stream.log": "f3d88d45435d6c772c27a74de4a450118e140535b2d120fad5d527dcab050cf8",
       "demo.log": "7702bb620088a2aefa351ef05035cde4d930571d316c93dc12fd98890b6e6d36"
+    },
+    "open": [
+      "Manual VoiceOver review",
+      "Physical USB SDR calibration",
+      "Packaged hardware permissions and Bluetooth positive matching",
+      "Developer ID signing and notarization"
+    ]
+  },
+  "current_intel_archive": {
+    "date": "2026-12-03",
+    "application_commit": "989f5f8be74eafaa83475556bb498b59a773f62a",
+    "platform": "x86_64 macOS 26.6.2",
+    "archive": {
+      "file": "Overwatch-macos-x86_64-stream-989f5f8.zip",
+      "bytes": 24332747,
+      "sha256": "43503fff231bf68de62b73a63a64a892650ac22b5ea10cf666349e01f4a9e454",
+      "signing": "local ad hoc",
+      "storage": "persistent local filesystem"
+    },
+    "matched_files_and_modes": 115,
+    "desktop_host_sha256": "17a3e05a16dcebd0b6832f041e637745ee199dbe549eee5667f54ae72cc96ef9",
+    "bundled_runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "bundled_adapter_sha256": "b0720aa7d3d1a2268effe340cc8c19482e08bd5c500f0be45ffbbda87985f479",
+    "report_code_sha256": {
+      "src/reporting.kujo": "6094db1620455b9fdb56bf20276b1199c711c122a28c56a49e1729a4e6422c00",
+      "src/server.kujo": "0079e5b4a74b55f3510176f168fae504d52e4f9c02a7bfe080917cff8c89cc1c",
+      "ui/overwatch.js": "9b8c7b36f17e9a7052f36705f4cd70fa801067af488fe6bca1eba05258f53a36"
+    },
+    "verification": {
+      "strict_extracted_signature": "passed",
+      "desktop_install_upgrade_rollback_and_replay": "passed",
+      "visible_installed_webkit_authenticated_persistent_event_page": "passed",
+      "visible_installed_webkit_verified_evidence_matches_raw_record": "passed",
+      "launch_services_fresh_workstation": "passed",
+      "installed_report_preview_bytes_retained_across_clock_change": "passed",
+      "installed_report_stale_download_refused_after_data_change": "passed",
+      "installed_chromium_manual_and_saved_packwrite_and_evidence_exports": "passed"
+    },
+    "verification_command": "python3 tests/desktop.py EXTRACTED_APP --install --stream --launch-services",
+    "qualification_log_sha256": {
+      "desktop-stream.log": "f3d88d45435d6c772c27a74de4a450118e140535b2d120fad5d527dcab050cf8",
+      "report-exports.log": "4a7da6b15d67988d606ab17cf7c955720ad8cf7b76e6814fa2878394172f7880"
     },
     "open": [
       "Manual VoiceOver review",
