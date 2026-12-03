@@ -1,0 +1,40 @@
+{
+  "date": "2026-12-03",
+  "application_commit": "43d4c804e2096471c97a3fd0bc3704f807503379",
+  "environment": "Isolated Debian 12.15 x86-64 QEMU guest using Apple Hypervisor Framework",
+  "guest_image": {
+    "file": "debian-12-genericcloud-amd64.qcow2",
+    "sha512": "2fc43c1c977c4e1d81aef0789b410e3d2b663aec32bc6b9340e102669b822311608aa93aa5fb9d98b585902134fb850a09e5aeaadfaf43be271d462b938c9397",
+    "verified_against_debian_checksum": true
+  },
+  "archive": {
+    "file": "Overwatch-linux-x64-43d4c80.tar.gz",
+    "bytes": 11514023,
+    "sha256": "31cf1adac98b269fd21bf40bd0bef57b20bdf2043573347efd695fc5486e0a2e",
+    "bundled_kujo_version": "1.10.0",
+    "bundled_kujo_sha256": "f89f02f7447f60793b3898a1fd043d5454b66e1415cdfdc60e0e5d96ddc62de2"
+  },
+  "checks": [
+    "Archive transfer preserved its checksum and gzip integrity. Every extracted package file passed the manifest on the host and guest.",
+    "Per-user installation, manifest rejection, upgrade, rollback, interrupted rollback recovery, authenticated replay and live event delivery passed.",
+    "The installed CLI verified targeted backup deletion, an absent repeat, a surviving backup with its original digest and all 36 live database observations.",
+    "The packaged native adapter passed passive Network, CPU and memory interval checks.",
+    "Source storage maintenance, interrupted backup recovery, receiver evidence restore, and paced radio recording with a simulated driver passed.",
+    "Upgrade from the separate 239a30c archive to 43d4c80 and rollback verified 36 retained observations at each revision.",
+    "The installed GTK 3.24.38 and WebKitGTK 2.50.6 client passed authentication, focus, persistent event delivery and private service shutdown under Xvfb.",
+    "GTK registered and removed the per-user menu entry and saved a report bundle with a verified digest for 36 synthetic measurements."
+  ],
+  "qualification_logs_sha256": {
+    "qualification.log": "b338d60a28e0ae215dcb3764672a54acd711ecd54a1b8cb228bf3fcd52ee99d0",
+    "gtk.log": "b665a296ee2204bc0c53cac14a8fe23d9145f91fd1a4dd47f98c78f7c22245e3",
+    "gtk-report.log": "cb854cd362acc8cf1067fb6ab97eed7510e7f768bfbb04c37057f495ad04dc53",
+    "revision-upgrade.log": "0f052accb575c528c6bb7314f1cd4d3a63c0ce5ae484ed8840a1860ff9131808"
+  },
+  "hosted_ci": {
+    "status": "jobs did not start",
+    "reason": "GitHub Actions budget",
+    "apple_silicon_run_id": 47222767504,
+    "linux_x64_and_arm64_run_id": 47222767447,
+    "windows_x64_run_id": 47222767591
+  }
+}

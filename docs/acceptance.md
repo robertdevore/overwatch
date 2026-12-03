@@ -4,6 +4,8 @@ The private Intel macOS preview is qualified for local evaluation within the sco
 
 The owner closed the [mixed workload endurance trial](verification.md#mixed-native-workload) at 3 hours 14 minutes and waived the remainder of the planned 48 hours. The Intel macOS run recorded 195 warning-free checkpoints. The [Intel workstation and intelligence checks](../artifacts/workstation-phased-eval.json) and [ARM64 report download qualification](../artifacts/linux-arm64-stream-package.json) cover separate builds and test scopes. Production acceptance remains open.
 
+The local Debian 12 x86-64 guest qualified the archive built from `43d4c80`. The hosted Apple Silicon, Windows and Linux jobs for that revision stopped before runner startup because of the Actions budget. [Local qualification and hosted run IDs](../artifacts/linux-x64-43d4c80-qualification.json)
+
 ## Engineering directive coverage
 
 | Directive sections | Current evidence | Remaining qualification or implementation |
@@ -36,6 +38,17 @@ The owner closed the [mixed workload endurance trial](verification.md#mixed-nati
 | 9–14. Intelligence, workflows, tests, Eval, fixtures and demonstration | [Analytical method](architecture.md), [workflows](reporting.md), [tests](../tests), [workstation evaluation](../tests/eval.json), [intelligence evaluation](../tests/intelligence-eval.json), [fixtures](../fixtures) and [demo setup](../README.md#isolated-demonstration). |
 | 15–20. Installation, documentation, security, performance, hardware and platform matrices | [Installation](desktop.md), [documentation index](../README.md#reference), [security assessment](../SECURITY.md), [measured performance](verification.md#measured-performance) and [compatibility matrix](compatibility.md). |
 | 21–25. Evidence, Citadel, release notes, known limits and expansion | [Verification receipts](../artifacts), [Citadel specification](citadel.md), [release notes](../CHANGELOG.md), [known limits](compatibility.md) and the priorities below. |
+
+## Release checklist
+
+- [x] Close the original mixed-workload trial at the owner-accepted checkpoint. Its receipt records the actual duration and checkpoint count. [Trial receipt](../artifacts/mixed-soak.json)
+- [ ] Pin the candidate revision and Kujo runtime. Generate a manifest and checksum for each distribution, then verify the extracted contents and runtime from a clean environment. [Packaging instructions](desktop.md)
+- [ ] Run the workstation and intelligence suites on the pinned revision. Record pass, fail, and skipped coverage, including deterministic replay, evidence verification and dashboard accessibility. [Verification commands](verification.md#run-the-checks)
+- [ ] Exercise install, launch, permissions, per-user configuration, upgrade, migration, rollback and uninstall on each supported distribution. Include backup, restore and the authenticated event stream. [Platform compatibility](compatibility.md)
+- [ ] Record the approved hardware and monitoring scope, then qualify native observations and detector evidence on those systems. Identify untested bands, receivers, router families and host combinations in the compatibility matrix. [Hardware coverage](compatibility.md)
+- [ ] Check keyboard navigation and assistive technology in each native desktop engine. Record the results against the packaged build. [Dashboard layouts and controls](dashboard-layouts.md)
+- [ ] Qualify signed and notarized macOS distribution when the Developer ID identity and notarization profile are available. Verify the archive, installed bundle and ticket on a separate host. [Developer ID packaging](desktop.md#developer-id-release-archive)
+- [ ] Publish the candidate evidence index, known limitations, release notes and reproducible installation instructions together. Record the owner’s acceptance of any outstanding qualification scope. [Deliverable index](#deliverable-index)
 
 ## Expansion priorities
 

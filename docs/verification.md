@@ -976,3 +976,7 @@ The retained-spectrum fixture demonstrated witness pairs with activity returning
 ## Managed backup deletion
 
 The Intel macOS fixture deleted a selected managed backup by its numeric ID. Concurrent requests produced one deletion and one absent result. Maintenance cleared a staged remainder representing an interrupted deletion. The source fixture verified the live observations, remaining managed backup, intact workflow result and digest of a copy outside the managed pool. The installed CLI repeated snapshot creation, deletion and verification from an ad hoc signed bundle. [Managed backup deletion receipt](../artifacts/managed-backup-deletion.json)
+
+## Debian x86-64 archive at 43d4c80
+
+The archive built and passed manifest verification in an isolated Debian 12.15 x86-64 guest. The installed CLI passed targeted backup deletion and verified the remaining snapshot and live observations. Upgrading from the `239a30c` archive and rolling back verified all 36 retained observations on both revisions. The installed GTK desktop passed authenticated streaming, replay, menu registration and report download under Xvfb. The report bundle verified the digest and all 36 synthetic measurements. [Archive checksum and qualification evidence](../artifacts/linux-x64-43d4c80-qualification.json)
