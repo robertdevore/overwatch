@@ -185,6 +185,8 @@ The schema 5 receiver and macOS agent passed qualification over local TLS. Tests
 
 The native-inclusive sensor suite ran in 3.64 seconds on the development Mac. Check the [distributed sensor receipt](../artifacts/distributed-sensors.json) for the measured suite and Eval result. Qualification covers loopback and the Intel macOS host. Physically separate hosts and additional sensor platforms remain open.
 
+The sensor dashboard regression fixture temporarily hides the panel while the native disclosure event is pending. The previous implementation left the opened row blank. The current implementation loads the authenticated empty state and also preserves keyboard focus through metadata refresh. The sensor roster remained available during a separate history request failure. [Sensor dashboard inspection receipt](../artifacts/sensor-dashboard-inspection.json)
+
 ## Storage maintenance checkpoint
 
 Schema 6 tests exercised local backup claim rules, private publication, receipt verification, rotation, age-based cleanup and stale staging cleanup. A quota failure preserved existing snapshots. Restore rejected altered snapshots and existing destination state. Scheduled compaction reclaimed pages while preserving all fixture observations. Migration preserved the job-run sequence high-water mark.

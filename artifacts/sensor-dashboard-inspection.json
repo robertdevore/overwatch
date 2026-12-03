@@ -11,11 +11,34 @@
     "switching to synthetic replay clears enrolled sensor cards"
   ],
   "verification": {
-    "intel_macos": ["focused Chromium sensor inspection", "full Chromium integration", "Spec validation"],
+    "intel_macos": [
+      "focused Chromium sensor inspection",
+      "full Chromium integration",
+      "Spec validation"
+    ],
     "hosted_runs": {
       "apple_silicon": 46616829204,
       "linux_x64_and_arm64": 46616829302,
       "windows_x64_dashboard_regression": 46616690407
     }
+  },
+  "disclosure_during_presentation_change": {
+    "date": "2026-12-03",
+    "baseline_commit": "4a1b9aeacc76ac0835243eb4b25a30f8daf7cd5f",
+    "application_commit": "876037395d7746e6c3d5a925bf02e7adb8ec5b7f",
+    "scenario": "Deliver the deferred disclosure event while the sensor panel is temporarily hidden, then show the panel again.",
+    "baseline": "The opened row timed out waiting for its empty observations message.",
+    "checks": {
+      "chromium_empty_state_during_presentation_change": "passed",
+      "installed_intel_chromium_sensor_empty_state_focus_and_roster_isolation": "passed",
+      "installed_intel_authenticated_empty_history_api": "passed",
+      "installed_intel_native_webkit_synthetic_regression": "passed",
+      "persistent_preview_and_authentication": "passed",
+      "spec_validation": "passed",
+      "full_integration_and_chromium": "passed after adding separate availability fixture assertions and failure diagnostics"
+    },
+    "verification_commit": "cd5aa6ae022ff3a81aef8904174efde085e24b2d",
+    "full_run_elapsed_seconds": 143.421,
+    "separate_open_issue": "Two full runs, one at each application revision, timed out waiting for the contact-overdue matrix cell after the sensor empty-state check had passed. The next run passed. The preflight now checks for that cell in the authenticated API and the browser timeout records the server and rendered states. The intermittent matrix failure remains unexplained."
   }
 }
