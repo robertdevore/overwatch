@@ -32,5 +32,25 @@
     "passed": 12,
     "failed": 0,
     "verdict": "pass"
+  },
+  "resolver_outage_recovery": {
+    "application_commit": "436fe0f7c7c2bbac129d829c87338062d904a4a7",
+    "verified_at": "2026-12-03T19:49:29+00:00",
+    "platform": "Intel macOS 26.6.2, Kujo 1.10.0, headless Chromium",
+    "checks": {
+      "three_consecutive_silent_probes_on_same_authorized_target": "passed",
+      "interface_collection_and_supervisor_continued_during_outage": "passed",
+      "last_success_digest_and_timestamp_stable_during_outage": "passed",
+      "authenticated_evidence_verification_and_same_series_recovery": "passed",
+      "target_replacement_cleared_previous_success": "passed",
+      "browser_outage_label_and_evidence_action": "passed",
+      "overwatch_spec_validation": "passed"
+    },
+    "log_sha256": {
+      "dns-health": "e1bc800b1f20e0c79a2f32f29a6eedb468edd4fec7c4fc5b027852fe23b727b9",
+      "integration": "7220b04b12d4a1ec90c7655ce0a644ecf6a0581f759414e7c9c9952a01929e96",
+      "spec": "58be44934eb39a298f315945a93981bfefe90f7130855efb16bcd03d2b6619fb"
+    },
+    "scope": "Controlled loopback resolver, native Network interface observations and local dashboard."
   }
 }

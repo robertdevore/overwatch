@@ -922,3 +922,7 @@ The source launcher and installed Intel macOS CLI returned validated simulated r
 ## Current Intel workstation and intelligence gates
 
 At `8878e5b`, all 16 workstation cases and five intelligence cases passed on Intel macOS with Chromium and required persistent event delivery. The workstation gate now exercises receiver capture privacy and rolling receiver history. A separate one-shot native check verified 5 GHz associated Wi-Fi, aggregate Bluetooth, local Network, and retained evidence. The Bluetooth fixture remained a native non-match and the USB probe found no supported receiver. Spec validation passed, and Eval verified eight SHA-256 manifest entries per suite from the persistent copies. [Current gate receipt](../artifacts/workstation-phased-eval.json)
+
+## DNS resolver outage and recovery
+
+In an isolated Intel workstation, the configured loopback resolver went silent for three consecutive due polls. Native interface observations continued, the supervisor stayed up, and the authenticated DNS API preserved the previous successful digest. Restoring replies recovered the same series and advanced its verified success record. Changing the target started a separate series. Chromium verified the failure label and previous-evidence action. [DNS outage receipt](../artifacts/dns-health.json)
