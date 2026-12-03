@@ -142,7 +142,9 @@ if [ "${1:-}" = restore ]; then
     printf '%s\n' "$result"
     exit 0
 fi
-mkdir -p -m 700 "$OVERWATCH_STATE"
+if [ "${1:-}" != retain-preview ]; then
+    mkdir -p -m 700 "$OVERWATCH_STATE"
+fi
 [ -d "$OVERWATCH_STATE" ] && [ -O "$OVERWATCH_STATE" ] ||
     { echo "State must be owned by the current user" >&2; exit 1; }
 case "$(uname -s)" in
@@ -150,6 +152,12 @@ case "$(uname -s)" in
     *) mode=$(stat -c %a "$OVERWATCH_STATE") ;;
 esac
 [ "$mode" = 700 ] || { echo "State directory needs mode 700" >&2; exit 1; }
+
+if [ "${1:-}" = retain-preview ]; then
+    database="$OVERWATCH_STATE/overwatch.sqlite"
+    [ -f "$database" ] && [ ! -L "$database" ] || { echo "Retention preview requires an existing regular database" >&2; exit 1; }
+    exec kujo run --untrusted --allow-clock --allow-env-read --allow-fs-read --allow-database src/cli.kujo -- "$@"
+fi
 
 if [ "$#" -eq 1 ]; then
     case "$1" in

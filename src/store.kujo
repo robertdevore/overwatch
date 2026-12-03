@@ -601,13 +601,66 @@ func retain_rollup(db,span,days,stamp) {
     return !failed(db_execute(db,sql,[span,stamp,days,days]))
 }
 
-func retain_once(db, days, receipt) {
+func retention_settings(days) {
     hourly := read_numeric_setting("OVERWATCH_HOURLY_DAYS")
     daily := read_numeric_setting("OVERWATCH_DAILY_DAYS")
     max_rows := read_numeric_setting("OVERWATCH_RAW_MAX_ROWS")
     if type(days) != "int" || days < 1 || days > 365 || hourly==null || daily==null || max_rows==null {
+        return null
+    }
+    return {"retention_days":days,"raw_sequence_limit":max_rows,"hourly_archive_days":hourly,"daily_archive_days":daily}
+}
+
+func expiration_snapshot(db,limits,stamp) {
+    version := db_query(db,"PRAGMA user_version",[])
+    if failed(version) { return {"error":"storage-unavailable"} }
+    if version[0]["user_version"]!=current_schema_version { return {"error":"unsupported-storage-schema"} }
+    if !stage_expiration(db,stamp,limits["retention_days"],limits["raw_sequence_limit"]) {
+        return {"error":"storage-unavailable"}
+    }
+    groups := db_query(db,"SELECT o.source,o.module,count(*) AS observations,count(f.id) AS primary_findings "+
+        "FROM expiring_observations e JOIN observations o ON o.seq=e.seq LEFT JOIN findings f ON f.id=o.seq "+
+        "GROUP BY o.source,o.module ORDER BY o.source,o.module",[])
+    if failed(groups) { return {"error":"storage-unavailable"} }
+    observations := 0
+    findings := 0
+    for group in groups {
+        observations = observations+group["observations"]
+        findings = findings+group["primary_findings"]
+    }
+    return {"schema":"overwatch.retention-preview/v1","as_of":to_int(stamp),"policy":limits,
+        "expiring_observations":observations,"expiring_primary_findings":findings,"groups":groups}
+}
+
+export func preview_retention(db,days) {
+    limits := retention_settings(days)
+    if limits==null { return {"error":"invalid-retention-settings"} }
+    try {
+        if db==null || failed(db) || failed(db_query(db,"PRAGMA busy_timeout=4000",[])) ||
+            failed(db_query(db,"PRAGMA temp_store=MEMORY",[])) || failed(db_begin(db)) {
+            return {"error":"storage-unavailable"}
+        }
+        result := expiration_snapshot(db,limits,now())
+        if failed(db_rollback(db)) { return {"error":"storage-unavailable"} }
+        return result
+    } except err {
+        try {
+            db_rollback(db)
+        } except rollback_error {
+            # The read transaction may not have opened.
+        }
+        return {"error":"storage-unavailable"}
+    }
+}
+
+func retain_once(db, days, receipt) {
+    limits := retention_settings(days)
+    if limits==null {
         return false
     }
+    hourly := limits["hourly_archive_days"]
+    daily := limits["daily_archive_days"]
+    max_rows := limits["raw_sequence_limit"]
     if failed(db_begin_immediate(db)) {
         return false
     }

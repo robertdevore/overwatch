@@ -29,6 +29,41 @@ def snapshot_paths(env):
     return [Path(line) for line in run(env, APP, "backup-list").splitlines()]
 
 
+def check_retention_preview(root, env):
+    state = root / "retention preview #%?"
+    settings = dict(env, OVERWATCH_STATE=str(state), OVERWATCH_RAW_MAX_ROWS="1000")
+    run(settings, APP, "retain-preview", "1", ok=False)
+    assert not state.exists()
+    run(settings, APP, "demo")
+    run(settings, APP, "module-retention", "wifi", "inherit", "1", "inherit", "inherit")
+    database = state / "overwatch.sqlite"
+    wal = state / "overwatch.sqlite-wal"
+    with sqlite3.connect(database) as writer:
+        writer.execute("UPDATE observations SET ingested=1 WHERE seq=(SELECT MIN(seq) FROM observations WHERE module='network')")
+        writer.commit()
+        assert wal.is_file() and wal.stat().st_size > 0
+        before = database.read_bytes(), wal.read_bytes()
+        counts_before = writer.execute("SELECT (SELECT count(*) FROM observations), (SELECT count(*) FROM findings)").fetchone()
+        plan = json.loads(run(settings, APP, "retain-preview", "1"))
+        assert plan["schema"] == "overwatch.retention-preview/v1"
+        assert plan["policy"]["retention_days"] == 1 and plan["policy"]["raw_sequence_limit"] == 1000
+        assert {row["module"]: row["observations"] for row in plan["groups"]} == {"wifi": 8, "network": 1}
+        assert plan["expiring_observations"] == 9 and plan["expiring_primary_findings"] >= 2
+        assert all(row["source"] == "synthetic" for row in plan["groups"])
+        assert (database.read_bytes(), wal.read_bytes()) == before
+        run(settings, APP, "retain", "1")
+        counts_after = writer.execute("SELECT (SELECT count(*) FROM observations), (SELECT count(*) FROM findings)").fetchone()
+        assert tuple(before - after for before, after in zip(counts_before, counts_after)) == (
+            plan["expiring_observations"], plan["expiring_primary_findings"],
+        )
+        assert json.loads(run(settings, APP, "retain-preview", "1"))["groups"] == []
+        writer.execute("PRAGMA user_version=1")
+        writer.commit()
+        assert json.loads(run(settings, APP, "retain-preview", "1", ok=False)) == {"error": "unsupported-storage-schema"}
+        assert writer.execute("PRAGMA user_version").fetchone() == (1,)
+    print("Overwatch retention preview matched applied expiry and left committed state untouched")
+
+
 def check_interrupted_restore(root, env, snapshot):
     destination = root / "recovery under pressure\n"
     settings = dict(env, OVERWATCH_STATE=str(destination) + "/")
@@ -261,6 +296,7 @@ def main():
         module_tiers = dict(tiers, OVERWATCH_STATE=str(root / "module-tiers"))
         run(module_tiers, APP, "init")
         assert "Tiered retention checks passed" in run(module_tiers, "kujo", "run", "tests/retention.kujo", "--", "module-policies")
+        check_retention_preview(root, env)
     print("Overwatch backup and compaction checks passed")
 
 

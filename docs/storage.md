@@ -14,6 +14,8 @@ The collector applies retention at startup and about hourly. Run `overwatch reta
 
 Archive windows use the measurement timestamp and UTC hour or day boundaries. The archive retains counts, summed values, minima, maxima, first and last measurement times, and counts of findings present when the raw rows expired. Sources, modules, metrics and units stay distinct. Subject identifiers, raw values, and observation digests are omitted from aggregates. Channel groups have no mean. Set an archive window to zero and run retention to remove that tier. Existing SQLite files may require compaction before the effective page ceiling can be reduced.
 
+Run `overwatch retain-preview DAYS` on macOS or Linux before an immediate retention pass. The preview reads a snapshot of the existing current-schema database, applies the same raw age and sequence limits, and reports counts of expiring raw observations and their primary findings by source and module. The command writes no retained data. It covers raw observation expiry. The retention pass also manages archive tiers and operational history. New observations or policy changes can alter the counts between preview and execution.
+
 ### Scheduled retention
 
 ```sh

@@ -10,7 +10,8 @@ from src.network_configuration import read_network_configuration, read_network_r
 from src.operational_log import operational_events, record_operational_event, valid_supervisor_event
 from src.diagnostics import diagnostics_source, operational_diagnostics
 from src.registry import asset_list, asset_detail, revise_asset, change_asset_evidence
-from src.store import connection, migrate, failed, retain
+from src.store import connection, migrate, failed, retain, preview_retention
+from src.storage_health import open_storage_for_check
 from src.workstation_health import report_database_health, report_workstation_doctor
 from src.service import register_asset, update_finding, history, findings, rollup_span, archived_measurements
 from src.demo import demo
@@ -62,7 +63,7 @@ if command == "help" {
     print("module-poll-limits ID TIMEOUT_MS OUTPUT_BYTES (use inherit for built-in limits)")
     print("module-retention [--effective | ID RAW_DAYS RAW_ROWS HOURLY_DAYS DAILY_DAYS] (use inherit to leave a setting at its default)")
     print("asset ID [UNTIL] | asset-revise ID PATCH.json | asset-evidence ID link|unlink DIGEST REASON")
-    print("finding ID open|acknowledged|resolved|dismissed|false-positive | evidence DIGEST | verify | retain DAYS | backup PATH | restore PATH")
+    print("finding ID open|acknowledged|resolved|dismissed|false-positive | evidence DIGEST | verify | retain DAYS | retain-preview DAYS | backup PATH | restore PATH")
     print("finding-note ID TEXT | finding-link ID DIGEST | finding-reviews ID | finding-replay ID")
     print("ai-models [PORT] | ai-preview MODEL TASK SOURCE SINCE UNTIL QUESTION_FILE [PORT [SECONDS [MAX_RECORDS [CONTEXT_TOKENS [OUTPUT_TOKENS]]]]]")
     print("ai-run APPROVAL_SHA256 MODEL TASK SOURCE SINCE UNTIL QUESTION_FILE [PORT [SECONDS [MAX_RECORDS [CONTEXT_TOKENS [OUTPUT_TOKENS]]]]]")
@@ -204,6 +205,17 @@ if command=="sensor-outbox-status" {
     result := sensor_outbox_status()
     output(result)
     if result["status"]=="unavailable" { exit(1) }
+    exit(0)
+}
+
+if command=="retain-preview" {
+    if len(argv)!=2 || !regex_match(argv[1],"^[0-9]{1,3}$") {
+        abort("Use retain-preview DAYS (1–365)")
+    }
+    path := env("OVERWATCH_STATE")+"/overwatch.sqlite"
+    result := preview_retention(open_storage_for_check(path),to_int(argv[1]))
+    if has_key(result,"error") { abort(result["error"]) }
+    output(result)
     exit(0)
 }
 

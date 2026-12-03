@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The retention preview counts expiring raw observations and primary findings by source and module.
 - The dashboard and CLI show effective per-module retention limits, including inherited workstation ceilings and disabled archives.
 - DNS health shows the last successful result and its evidence when the configured probe fails to resolve an address.
 - One-off receiver captures can return validated spectrum readings without saving them.
