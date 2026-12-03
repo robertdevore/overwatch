@@ -1,0 +1,24 @@
+{
+  "application_commit": "4e75dcede52b9ce2ee4d06e5d6b5787cb2606791",
+  "verified_date": "2026-12-03",
+  "platform": "Intel macOS 26.6.2 with Kujo 1.10.0",
+  "fixture": {
+    "newer_lower_priority_entries": 250,
+    "unfiltered_result_cap": 250,
+    "older_high_priority_alerts_matched": 1,
+    "older_high_priority_escalations_matched": 1
+  },
+  "checks": {
+    "filter_before_current_alert_limit": "passed",
+    "filter_before_decision_history_limit": "passed",
+    "current_source_module_and_state": "passed",
+    "decision_source_module_and_playback_cutoff": "passed",
+    "installed_authenticated_filter_endpoints": "passed",
+    "installed_intel_webkit_synthetic_regression": "passed",
+    "persistent_local_preview": "passed",
+    "spec_validation": "passed",
+    "chromium_isolated_current_and_historical_filters": "passed",
+    "full_integration_and_chromium": "passed on retry"
+  },
+  "full_suite_first_attempt": "The Chromium flow timed out at the previously recorded never-contacted sensor empty-state check. The isolated alert filters check and the full rerun passed."
+}

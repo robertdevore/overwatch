@@ -275,6 +275,8 @@ Schema 13 fixtures tested exact-series threshold selection, high and low boundar
 
 All eight Eval checks passed, including the Chromium integration in 32.149 seconds. Sequential 4,000-row synthetic runs measured 425 observations/s on the parent and 437 observations/s on the implementation with no rules configured. Mean bounded history queries took 3.71 ms and 3.65 ms respectively. These are two same-host runs. See the [alert qualification receipt](../artifacts/alert-controls.json).
 
+The alert filter fixture inserted 250 newer advisory entries so an older high-priority alert and escalation fell outside their unfiltered pages. The filtered queries returned both older matches and honored the source, module, alert state, decision and playback cutoff. The installed Intel package served both authenticated filter endpoints. [Alert filter receipt](../artifacts/alert-filters.json)
+
 ## Availability alerts checkpoint
 
 Schema 14 evaluation exercised consecutive Bluetooth non-detections and recovery in an authorized fixture, sensor absence and authenticated contact recovery over TLS, and gateway degradation, unknown states and recovery through the HTTPS router fixture. Chromium inspected a source-scoped sensor availability finding and its supporting sample. The integration also verified that a schema 13 database kept its existing alert history after migration.
