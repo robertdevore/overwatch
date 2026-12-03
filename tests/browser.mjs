@@ -1387,6 +1387,12 @@ dashboard: try {
   await evaluate('URL.createObjectURL = originalCreate; HTMLAnchorElement.prototype.click = originalAnchor');
   await evaluate('(() => { for (const id of ["since", "until"]) document.getElementById(id).value = ""; const source = document.getElementById("source"); source.value = "local"; source.dispatchEvent(new Event("change")); })()');
   await until(() => evaluate('!document.getElementById("radio-replay").hidden && document.getElementById("radio-title").textContent === "RTL-SDR receiver history"'));
+  assert.equal(await evaluate('document.getElementById("radio-receiver-discovery").hidden'), false);
+  assert.equal(await evaluate('document.getElementById("radio-receiver-result").textContent'), "");
+  await evaluate('document.getElementById("radio-check-receivers").click()');
+  await until(() => evaluate('!document.getElementById("radio-check-receivers").disabled'));
+  assert.match(await evaluate('document.getElementById("radio-receiver-result").textContent'),
+    /^(USB candidates · RTL-SDR: \d+ · Airspy: \d+|No supported receiver USB identifiers were found|USB receiver discovery is unavailable)/);
   assert.match(await evaluate('document.getElementById("radio-monitor-status").textContent'),
     /^Monitor idle · 2 retained frames · Latest frame .+ · Last session: Stopped cleanly at /);
   assert.equal((await accessibleNode("#radio-monitor-status")).role.value, "status");
@@ -1441,6 +1447,8 @@ dashboard: try {
   await evaluate('(() => { const source = document.getElementById("source"); source.value = "synthetic"; source.dispatchEvent(new Event("change")); })()');
   await until(() => evaluate('document.getElementById("radio-title").textContent === "Synthetic spectrum replay" && !document.getElementById("waterfall").hidden'));
   assert.equal(await evaluate('document.getElementById("radio-monitor-status").hidden'), true);
+  assert.equal(await evaluate('document.getElementById("radio-receiver-discovery").hidden'), true);
+  assert.equal(await evaluate('document.getElementById("radio-receiver-result").textContent'), "");
   await saveCompactLayout();
   await evaluate('document.getElementById("dashboard-destination").value = "radio-replay"; document.getElementById("dashboard-navigation").requestSubmit()');
   await until(() => evaluate('!document.getElementById("radio-replay").hidden && !document.getElementById("radio-replay").classList.contains("layout-hidden")'));

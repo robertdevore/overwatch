@@ -2108,6 +2108,32 @@ function followLiveEvents() {
   }
 }
 
+const receiverDiscovery = byId("radio-receiver-discovery");
+const receiverCheck = byId("radio-check-receivers");
+const receiverResult = byId("radio-receiver-result");
+
+receiverCheck.addEventListener("click", async () => {
+  const requestedView = generation;
+  receiverCheck.disabled = true;
+  receiverResult.textContent = "Checking USB receivers…";
+  try {
+    const data = await api("radio/receivers?" + query());
+    if (requestedView !== generation) return;
+    if (["adapter-unavailable", "usb-query-unavailable"].includes(data.status)) {
+      receiverResult.textContent = "USB receiver discovery is unavailable on this workstation.";
+    } else if (data.rtl_candidates || data.airspy_candidates) {
+      receiverResult.textContent = `USB candidates · RTL-SDR: ${data.rtl_candidates} · Airspy: ${data.airspy_candidates}. ` +
+        "Supported ranges and calibration require receiver qualification.";
+    } else {
+      receiverResult.textContent = "No supported receiver USB identifiers were found.";
+    }
+  } catch (error) {
+    if (requestedView === generation) receiverResult.textContent = error.message;
+  } finally {
+    if (requestedView === generation) receiverCheck.disabled = false;
+  }
+});
+
 async function refresh() {
   if (!key) return;
   if (activeRefresh) {
@@ -2149,6 +2175,7 @@ async function refresh() {
     byId("asset-panel").hidden = source !== "local";
     byId("asset-register").hidden = historical;
     let receiverStatus = "";
+    receiverDiscovery.hidden = source !== "local" || module !== "radio" || historical || params.has("since");
     if (source === "synthetic" && module === "radio") {
       const scenario = radioScenario || await read("radio/replay");
       if (generation !== requestGeneration) return;
@@ -2289,6 +2316,9 @@ async function refresh() {
 
 function invalidateView() {
   generation++;
+  receiverDiscovery.hidden = true;
+  receiverResult.textContent = "";
+  receiverCheck.disabled = false;
   activeRefresh?.abort();
   activeSensorRefresh?.abort();
   activeSensorRefresh = undefined;

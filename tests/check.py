@@ -987,6 +987,20 @@ def main():
                 assert len(report_wifi["samples"]) == 9 and report_wifi["channels"] == []
                 assert expect(base, legacy_wifi + "&band=5", 200, key)["samples"] == []
                 assert len(expect(base, legacy_wifi + "&until=1780000120", 200, key)["samples"]) == 3
+                receivers_path = "/api/v1/radio/receivers"
+                expect(base, receivers_path, 401)
+                expect(base, receivers_path + "?source=synthetic", 400, key)
+                expect(base, receivers_path + "?since=1780000000", 400, key)
+                receivers = expect(base, receivers_path + "?source=local", 200, key)
+                assert receivers["live_sampling"] is False
+                if receivers["status"] == "adapter-unavailable":
+                    assert set(receivers) == {"status", "live_sampling"}
+                else:
+                    assert set(receivers) == {"status", "rtl_candidates", "airspy_candidates", "live_sampling"}
+                    assert receivers["status"] in {"usb-query-unavailable", "no-known-rtl-usb-id",
+                                                   "possible-rtl-receiver", "possible-airspy-receiver"}
+                    assert all(isinstance(receivers[name], int) and receivers[name] >= 0
+                               for name in ("rtl_candidates", "airspy_candidates"))
                 expect(base, "/api/v1/radio/replay", 401)
                 spectrum = expect(base, "/api/v1/radio/replay", 200, key)
                 assert spectrum["source"] == "synthetic" and len(spectrum["frames"]) == 18

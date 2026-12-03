@@ -36,6 +36,7 @@ from src.exchange import summary_bundle, inspect_bundle
 from src.citadel import citadel_key, citadel_export, citadel_verify
 from src.local_ai import local_ai_command
 from src.radio_replay import load_radio_replay
+from src.radio_receiver import read_radio_receivers
 from src.correlation import valid_source, dependencies, configure_dependency, correlation_policies, configure_correlation
 from src.hypotheses import inspect_hypotheses, revise_hypothesis
 from src.topology import registry_topology, router_topology
@@ -252,12 +253,7 @@ if command == "init" {
     }
     output(replay)
 } else if command == "radio" && len(argv) == 1 {
-    result := spawn_process(["./.build/workstation", "radio"], {"timeout_ms":3000,"max_output_bytes":2048,"inherit_env":false})
-    if failed(result) || !result.success || result.stdout_truncated {
-        output({"status":"adapter-unavailable","live_sampling":false})
-    } else {
-        output(parse_json(result.stdout))
-    }
+    output(read_radio_receivers())
 } else if command=="icmp-health" && len(argv)==1 {
     result := icmp_health_settings(db)
     if failed(result) { abort("Storage unavailable") }

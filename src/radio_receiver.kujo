@@ -2,6 +2,21 @@ from src.store import failed
 
 const schema = "overwatch.radio-capture/v1"
 
+export func read_radio_receivers() {
+    unavailable := {"status":"adapter-unavailable","live_sampling":false}
+    result := spawn_process(["./.build/workstation","radio"],{"timeout_ms":3000,"max_output_bytes":2048,"inherit_env":false})
+    if failed(result) || !result.success || result.stdout_truncated {
+        return unavailable
+    }
+    data := parse_json(result.stdout)
+    if type(data)!="dict" || has_key(data,"status")==0 || !contains(["usb-query-unavailable","no-known-rtl-usb-id","possible-rtl-receiver","possible-airspy-receiver"],data["status"]) ||
+        has_key(data,"rtl_candidates")==0 || type(data["rtl_candidates"])!="int" || data["rtl_candidates"]<0 ||
+        has_key(data,"airspy_candidates")==0 || type(data["airspy_candidates"])!="int" || data["airspy_candidates"]<0 {
+        return unavailable
+    }
+    return {"status":data["status"],"rtl_candidates":data["rtl_candidates"],"airspy_candidates":data["airspy_candidates"],"live_sampling":false}
+}
+
 func csv_integer(value) {
     token := trim(value)
     if regex_match(token,"^[0-9]{1,10}$") {

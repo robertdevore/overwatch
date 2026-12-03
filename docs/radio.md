@@ -19,6 +19,8 @@ The first command verifies and returns the bundled fixture. The second runs the 
 
 The candidate probe is receive-oriented discovery through OS metadata. RTL-SDR has a dedicated measurement library, Airspy publishes the checked USB identifiers in its receive library, and SoapySDR provides a driver-dependent abstraction. See the [RTL-SDR source](https://github.com/osmocom/rtl-sdr), [Airspy receiver library](https://github.com/airspy/airspyone_host/blob/master/libairspy/src/airspy.c), and [SoapySDR library](https://github.com/pothosware/SoapySDR).
 
+In **Local measurements → Radio**, choose **Check connected receivers** to run the same USB discovery. The dashboard reports the candidate counts, an empty result, or an unavailable probe. The control is available in the current workstation view. USB identity alone leaves operating ranges and calibration unverified.
+
 ## Capture an RTL-SDR spectrum
 
 On macOS or Linux, install the trusted `rtl_power` driver tool and connect an authorized receiver. Request one capture over a permitted frequency range. The example selects device index 0 and a 100 kHz span with a maximum 25 kHz bin width. Use `auto` or request a tuner gain in dB. The tuner determines the actual available gain and effective frequency range. [Upstream rtl_power implementation](https://github.com/osmocom/rtl-sdr/blob/master/src/rtl_power.c)

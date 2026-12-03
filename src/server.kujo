@@ -35,7 +35,7 @@ from src.topology import registry_topology, router_topology
 from src.event_feed import setup_feed, charge_feed, parse_feed_cursor, event_page, next_event_page, runtime_streams_events
 from src.storage_health import open_storage_for_check
 from src.radio_replay import load_radio_replay
-from src.radio_receiver import latest_radio_capture
+from src.radio_receiver import latest_radio_capture, read_radio_receivers
 from src.radio_history import recent_radio_history, radio_monitor_status
 from src.wifi import wifi_overview, wifi_ap_overview
 from src.wifi_identity import list_wifi_aps, wifi_ap_status
@@ -360,6 +360,13 @@ server := server.route("GET", "/api/v1/radio/status", func(req) {
     result := radio_monitor_status()
     if has_key(result,"error") { return respond(503,result) }
     return deliver(result)
+})
+server := server.route("GET", "/api/v1/radio/receivers", func(req) {
+    if !authorized(req) { return denied() }
+    if !current_local_probe_view(req) {
+        return respond(400,{"error":"Receiver discovery requires the current workstation view"})
+    }
+    return respond(200,read_radio_receivers())
 })
 server := server.route("GET", "/api/v1/desktop-proof", func(req) {
     challenge := param(req,"challenge","")
