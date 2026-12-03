@@ -1,10 +1,12 @@
-"""Exercise Linux resolver reads inside a disposable mount namespace."""
+"""Exercise Linux resolver and USB reads inside a disposable mount namespace."""
 import json
 import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+
+from linux_radio_receivers import verify_radio_receivers
 
 
 def main():
@@ -55,6 +57,7 @@ def main():
         finally:
             subprocess.run(["umount", resolver_path], check=True)
     print("Overwatch Linux resolver namespace checks passed")
+    verify_radio_receivers(native, uid, gid)
 
 
 if __name__ == "__main__":

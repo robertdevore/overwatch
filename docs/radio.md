@@ -21,7 +21,7 @@ The candidate probe is receive-oriented discovery through OS metadata. RTL-SDR h
 
 In **Local measurements → Radio**, choose **Check connected receivers** to run the same USB discovery. The dashboard reports the candidate counts, an empty result, or an unavailable probe. The control is available in the current workstation view. USB identity alone leaves operating ranges and calibration unverified.
 
-The Linux x86-64 package passed real adapter execution and isolated sysfs fixtures on Debian 12. The fixtures verified both receiver families and invalid attributes. The guest had no USB sysfs tree, so its ordinary probe reported discovery unavailable. [Linux USB discovery receipt](../artifacts/linux-stream-package.json)
+The Linux x86-64 package passed real adapter execution and isolated sysfs fixtures on Debian 12. The fixtures verified both receiver families and invalid attributes. The guest had no USB sysfs tree, so its ordinary probe reported discovery unavailable. Run the same isolated USB cases with `sudo unshare --mount --propagation private python3 tests/linux_resolvers.py .build/workstation`. The fixture switches the private namespace's sysfs view and runs the adapter as the invoking user. [Linux USB discovery receipt](../artifacts/linux-stream-package.json)
 
 ## Capture an RTL-SDR spectrum
 
