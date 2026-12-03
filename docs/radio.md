@@ -66,7 +66,7 @@ To allow finite recordings from the current writable **Radio** view, launch the 
 OVERWATCH_RTL_POWER="$(command -v rtl_power)" OVERWATCH_RADIO_RECORDING=1 ./overwatch dashboard
 ```
 
-Use a fixed gain in **Receiver controls**, choose a frame interval of 10–120 seconds and a total of 2–60 frames, then choose **Start recording**. The first saved frame replaces previous recording history. The run stops after the requested frame count, on capture failure, or when you choose **Stop spectrum recording**. The recording retains averaged power bins. With the opt-in unset, the dashboard can still preview with a configured driver.
+The macOS desktop accepts the same settings when launched from that environment. Keep the dashboard backend running during acquisition. Use a fixed gain in **Receiver controls**, choose an interval of 10–120 seconds and a total of 2–60 frames, then choose **Start recording**. The first saved frame replaces previous recording history. The run stops after the requested frame count, on capture failure, or when you choose **Stop spectrum recording**. The recording retains averaged power bins. With the opt-in unset, the dashboard can still preview with a configured driver.
 
 Run the monitor in a terminal to retain recent spectrum frames. Use the same device and frequency arguments as a snapshot, specify a fixed tuner gain, then choose the interval in seconds (10–120) and the number of frames to retain (2–60). This example requests 12.5 dB gain every 15 seconds and retains the latest 40 frames.
 

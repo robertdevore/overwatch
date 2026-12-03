@@ -158,6 +158,9 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
     if (dashboardLimit) environment[@"OVERWATCH_DASHBOARD_MAX_IN_FLIGHT"] = dashboardLimit;
     NSString *radioDriver = NSProcessInfo.processInfo.environment[@"OVERWATCH_RTL_POWER"];
     if (radioDriver) environment[@"OVERWATCH_RTL_POWER"] = radioDriver;
+    if ([NSProcessInfo.processInfo.environment[@"OVERWATCH_RADIO_RECORDING"] isEqualToString:@"1"]) {
+        environment[@"OVERWATCH_RADIO_RECORDING"] = @"1";
+    }
     self.backend.environment = environment;
     self.backend.standardOutput = NSFileHandle.fileHandleWithNullDevice;
     self.backend.standardError = NSFileHandle.fileHandleWithNullDevice;
