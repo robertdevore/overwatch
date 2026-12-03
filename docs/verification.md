@@ -259,7 +259,7 @@ The configurable budget checks preserved the default payload bytes and approval 
 
 The offline external AI fixtures checked exact payload and destination review, synthetic and local aggregate policies, redaction, approval mismatch handling, and idempotent audit recording. Both commands completed with network and process execution permissions disabled. [External AI review receipt](../artifacts/local-ai.json)
 
-External AI execution fixtures checked the default-off gate, credential permissions, one dispatch per approval under concurrent attempts, and rejection of invalid or unavailable responses. A local HTTP fixture received the exact reviewed payload and fixture bearer header from curl over standard input. Live OpenAI execution remains unqualified. [External AI execution receipt](../artifacts/local-ai.json)
+External AI execution fixtures checked the default-off gate, credential permissions, one dispatch per approval under concurrent attempts, and rejection of invalid or unavailable responses. A local HTTP fixture received the exact reviewed payload and fixture bearer header from curl over standard input. The source and installed-package AI fixtures passed with Kujo 1.10.0 on a Debian 12 x86-64 guest. Each test namespace exposed only loopback and had no IPv4 or IPv6 routes. The archive also passed manifest, install, upgrade, rollback, authenticated replay, and native Network and resource checks. Live OpenAI execution remains unqualified. [External AI execution receipt](../artifacts/local-ai.json)
 
 ## Radio replay and receiver probe checkpoint
 

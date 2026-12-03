@@ -108,6 +108,33 @@
     "unverified": [
       "Live authorized HTTPS execution against the OpenAI Responses API",
       "Linux production runtime"
-    ]
+    ],
+    "linux_x86_64_qualification": {
+      "verified_at": "2026-12-03T19:18:05+00:00",
+      "package_source_commit": "1b89beefaa85fee2349729bc548943ccc44e28c8",
+      "qualification_commit": "38a69129899b01da159c88d7453b4716d1461a5d",
+      "platform": "Debian GNU/Linux 12 x86_64 under QEMU with HVF",
+      "guest_image_sha512": "2fc43c1c977c4e1d81aef0789b410e3d2b663aec32bc6b9340e102669b822311608aa93aa5fb9d98b585902134fb850a09e5aeaadfaf43be271d462b938c9397",
+      "kujo": "1.10.0",
+      "kujo_sha256": "9b5e06325724f0cb1a0c1b7ce6903c42def58712f3ce1926d34aa005ef2cc519",
+      "curl": "7.88.1",
+      "network_scope": "AI fixtures ran with loopback only and no IPv4 or IPv6 routes",
+      "checks": {
+        "source_local_and_external_ai_fixtures": "passed",
+        "installed_local_and_external_ai_fixtures": "passed",
+        "package_manifest_upgrade_rollback_and_authenticated_replay": "passed",
+        "native_network_and_resource_diagnostics": "passed"
+      },
+      "archive": {
+        "sha256": "fb3632027ee39af8d035e1dedea3315f348bab1627e141b362aeca10b3d5f599",
+        "bytes": 21359162,
+        "manifest_files": 119
+      },
+      "log_sha256": {
+        "source_ai": "489dc106d3d6909b2205d0c7f0d9592da0bbcc9fbc5f188c1605af9d78e83aef",
+        "installed_ai": "32f7a630d4eacc72a5d046c208e593d7ca6695623791a4291dd9febf1e859678",
+        "package_and_native": "7bd7fdb70ccd3a461e3eee5d0be5cc06c843d5e16b19c809aed24ba5575ab805"
+      }
+    }
   }
 }
