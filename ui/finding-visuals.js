@@ -142,6 +142,8 @@ function createFindingVisuals({ time, inspect }) {
   const baseline = chart("baseline", drawBaseline);
   const correlation = chart("correlation", drawCorrelation);
   const table = get("finding-baseline-rows");
+  const graphAnchor = get("correlation-anchor-label");
+  const graphLinks = get("correlation-links");
   let anchorObservation;
   get("finding-correlation-anchor").addEventListener("click", () => {
     if (anchorObservation) inspect(anchorObservation.digest, true, anchorObservation.source);
@@ -185,6 +187,31 @@ function createFindingVisuals({ time, inspect }) {
   function clearCorrelation() {
     anchorObservation = undefined;
     correlation.clear();
+    graphAnchor.textContent = "";
+    graphLinks.replaceChildren();
+  }
+
+  function drawRelationships(anchor, rows) {
+    graphAnchor.textContent = `Finding · ${anchor.subject} · ${anchor.metric} · ${time(anchor.ts)}`;
+    graphLinks.replaceChildren(...rows.map((row, index) => {
+      const node = document.createElement("li");
+      node.className = "correlation-node";
+      node.dataset.relationship = row.lane;
+      const label = document.createElement("p");
+      label.id = `correlation-node-label-${index}`;
+      label.textContent = `${row.lane === "counter" ? "Counterevidence" : "Related finding"} · ${row.caption}`;
+      node.append(label);
+      if (row.available) {
+        const open = document.createElement("button");
+        open.type = "button";
+        open.className = "secondary";
+        open.textContent = "Inspect observation";
+        open.setAttribute("aria-describedby", label.id);
+        open.addEventListener("click", () => inspect(row.digest, true, anchor.source));
+        node.append(open);
+      }
+      return node;
+    }));
   }
 
   function setCorrelation(result, historical) {
@@ -196,14 +223,15 @@ function createFindingVisuals({ time, inspect }) {
     anchorObservation = anchor;
     const rows = [
       ...result.links.map(link => ({ lane: "related", lag: link.lag_seconds, available: link.available, digest: link.digest,
-        caption: `${link.subject} · ${link.metric} · ${link.lag_seconds}s earlier · weight ${link.weight}` })),
+        caption: `${link.subject} · ${link.metric} · ${link.relationship} · ${link.lag_seconds}s earlier · weight ${link.weight}` })),
       ...result.contradictions.map(link => ({ lane: "counter", lag: anchor.ts - link.ts, available: link.available, digest: link.digest,
         caption: `${link.subject} · ${link.reason} · ${time(link.ts)}` })),
-      { lane: "finding", lag: 0, available: true, digest: anchor.digest, caption: `${anchor.subject} · ${anchor.metric} · ${time(anchor.ts)}` },
     ];
     for (const row of rows) {
       if (!row.available) row.caption += " · Observation unavailable";
     }
+    drawRelationships(anchor, rows);
+    rows.push({ lane: "finding", lag: 0, available: true, digest: anchor.digest, caption: graphAnchor.textContent });
     const legend = `${sourceLabel(anchor.source, historical)} · ${anchor.sensor} / ${anchor.subject} · ${anchor.metric} · ${time(anchor.ts)}. ${result.links.length} related findings and ${result.contradictions.length} counterevidence readings in the recorded ${result.window_seconds}s lookback. Positions show timing. Hollow marks indicate unavailable observations.`;
     correlation.show({ rows, source: anchor.source, seconds: result.window_seconds }, legend);
   }

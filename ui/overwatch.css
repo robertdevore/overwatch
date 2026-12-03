@@ -223,6 +223,17 @@ button.topology-node { display: block; width: 100%; text-align: left; background
 #finding-baseline-chart, #finding-correlation-chart { height: 196px; background: var(--bg); border-radius: 4px }
 #finding-baseline .scroll { max-height: 210px }
 #finding-baseline-tooltip, #finding-correlation-tooltip { min-height: 1.5em }
+.correlation-node { position: relative; border: 1px solid var(--line); border-radius: 4px; padding: .5rem .65rem; overflow-wrap: anywhere }
+.correlation-node p { margin: 0 }
+.correlation-node button { margin-top: .35rem }
+.correlation-anchor { border-color: var(--accent) }
+#correlation-links { list-style: none; margin: 0; padding: 0 0 0 1.8rem }
+#correlation-links .correlation-node { margin-top: .6rem }
+#correlation-links .correlation-node::before { content: ""; position: absolute; top: -.65rem; bottom: -.65rem; left: -1.15rem; border-left: 1px solid var(--muted) }
+#correlation-links .correlation-node:last-child::before { bottom: 50% }
+#correlation-links .correlation-node::after { content: ""; position: absolute; top: 50%; left: -1.15rem; width: 1.15rem; border-top: 1px solid var(--muted) }
+#correlation-links .correlation-node[data-relationship="counter"] { border-color: var(--warning) }
+#correlation-links .correlation-node[data-relationship="counter"]::after { border-top-style: dashed }
 
 #retention-form { align-items: end }
 #retention-form input { display: block; width: 10ch }

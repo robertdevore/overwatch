@@ -1340,9 +1340,14 @@ with sqlite3.connect(Path(sys.argv[1]) / "overwatch.sqlite") as database:
   await until(() => evaluate('document.getElementById("correlation-links").textContent.includes("weight") && !document.getElementById("new-hypothesis").hidden'));
   assert.match(await evaluate('document.getElementById("finding-correlation-chart").getAttribute("aria-label")'), /recorded 120s lookback/);
   assert.equal(await evaluate('document.getElementById("finding-correlation").hidden'), false);
-  await evaluate('document.querySelector("#correlation-links button").click()');
-  await until(() => evaluate('document.getElementById("evidence").open'));
-  assert.equal(await evaluate('JSON.parse(document.getElementById("evidence-body").textContent).verified'), true);
+  assert.match(await evaluate('document.getElementById("correlation-anchor-label").textContent'), /Finding · lab-gateway · signal/);
+  const relationshipButton = '#correlation-links [data-relationship="related"] button';
+  assert.match(await evaluate(`document.getElementById(document.querySelector(${JSON.stringify(relationshipButton)}).getAttribute("aria-describedby")).textContent`), /^Related finding · .*weight \d+/);
+  await evaluate(`document.querySelector(${JSON.stringify(relationshipButton)}).focus()`);
+  await call("Input.dispatchKeyEvent", { type: "keyDown", key: " ", code: "Space", windowsVirtualKeyCode: 32 });
+  await call("Input.dispatchKeyEvent", { type: "keyUp", key: " ", code: "Space", windowsVirtualKeyCode: 32 });
+  await until(() => evaluate('document.getElementById("evidence").open && JSON.parse(document.getElementById("evidence-body").textContent).verified'));
+  const relatedEvidence = await evaluate('JSON.parse(document.getElementById("evidence-body").textContent).record');
   await evaluate('document.getElementById("evidence").close()');
   await evaluate('document.getElementById("new-hypothesis").click(); document.getElementById("hypothesis-name").value = "test-context"; document.getElementById("hypothesis-statement").value = "A separate workload change could explain the timing."; document.getElementById("hypothesis-missing").value = "The fixture workload history."; document.getElementById("hypothesis-validation").value = "Compare the authorized workload log."; document.getElementById("hypothesis-form").requestSubmit()');
   await until(() => evaluate('document.getElementById("hypothesis-list").textContent.includes("A separate workload change")'));
@@ -1383,6 +1388,10 @@ with sqlite3.connect(Path(sys.argv[1]) / "overwatch.sqlite") as database:
   await evaluate('document.querySelector("#finding-hypotheses summary").click()');
   await until(() => evaluate('document.getElementById("hypothesis-list").textContent.includes("shared-change")'));
   assert.match(await evaluate('document.getElementById("finding-correlation-legend").textContent'), /Synthetic replay playback/);
+  await evaluate(`document.querySelector(${JSON.stringify(relationshipButton)}).click()`);
+  await until(() => evaluate('document.getElementById("evidence").open && JSON.parse(document.getElementById("evidence-body").textContent).verified'));
+  assert.deepEqual(await evaluate('JSON.parse(document.getElementById("evidence-body").textContent).record'), relatedEvidence);
+  await evaluate('document.getElementById("evidence").close()');
   await evaluate('document.getElementById("replay-finding").click()');
   await until(() => evaluate('document.getElementById("finding-baseline-legend").textContent.includes("Synthetic replay playback")'));
   assert.equal(await evaluate('document.getElementById("new-hypothesis").hidden'), true);
@@ -1579,6 +1588,7 @@ with sqlite3.connect(Path(sys.argv[1]) / "overwatch.sqlite") as database:
   assert.equal(await evaluate('document.getElementById("activity-chart").width'), 0);
   assert.equal(await evaluate('document.getElementById("finding-baseline-rows").children.length'), 0);
   assert.equal(await evaluate('document.getElementById("finding-correlation-chart").width'), 0);
+  assert.equal(await evaluate('document.getElementById("correlation-links").children.length'), 0);
   assert.equal(await evaluate('document.getElementById("history-reading").options.length'), 0);
   assert.equal(await evaluate('document.getElementById("chart").width'), 0);
   assert.equal(await evaluate('document.getElementById("availability-table").tBodies[0].textContent'), "");

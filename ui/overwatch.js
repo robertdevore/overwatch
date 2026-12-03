@@ -1648,7 +1648,7 @@ function clearHypotheses() {
   findingVisuals.clearCorrelation();
   editableHypothesis = undefined;
   byId("finding-hypotheses").open = false;
-  for (const id of ["hypothesis-list", "correlation-links", "hypothesis-status"]) byId(id).replaceChildren();
+  for (const id of ["hypothesis-list", "hypothesis-status"]) byId(id).replaceChildren();
   byId("new-hypothesis").hidden = true;
   byId("hypothesis-form").reset();
   byId("hypothesis-form").hidden = true;
@@ -1698,18 +1698,8 @@ async function reviewHypotheses(context) {
   const links = correlation?.links ?? [];
   const counterevidence = correlation?.contradictions ?? [];
   findingVisuals.setCorrelation(correlation, historical);
-  byId("hypothesis-status").textContent = correlation ?
-    `Related events within ${correlation.window_seconds}s. Shared timing can support several explanations.` : "No recorded correlation for this finding.";
-  const related = [...links, ...counterevidence];
-  list(byId("correlation-links"), related, link => {
-    const caption = link.reason ?
-      `Counterevidence · ${link.subject} · ${link.reason} · ${time(link.ts)}` :
-      `${link.subject} · ${link.metric} · ${link.relationship} · ${link.lag_seconds}s earlier · weight ${link.weight}`;
-    const item = element("li", caption);
-    if (link.available) item.append(" ", button("Inspect observation", () => viewEvidence(link.digest, true, correlation.observation.source)));
-    else item.append(" · Observation unavailable");
-    return item;
-  }, "No linked findings.");
+  byId("hypothesis-status").textContent = links.length || counterevidence.length ?
+    `Related events within ${correlation.window_seconds}s. Shared timing can support several explanations.` : "No linked evidence for this finding.";
   list(byId("hypothesis-list"), result.hypotheses, hypothesis => {
     const block = element("section", "", "row");
     const contents = element("div");

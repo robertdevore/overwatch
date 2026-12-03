@@ -370,9 +370,15 @@
       <p id="finding-correlation-legend"></p>
       <canvas id="finding-correlation-chart" role="img" aria-describedby="finding-correlation-legend"></canvas>
       <p id="finding-correlation-tooltip" hidden></p>
-      <button class="secondary" id="finding-correlation-anchor" type="button">Inspect finding observation</button>
+      <section aria-labelledby="correlation-graph-title">
+        <h3 id="correlation-graph-title">Evidence relationships</h3>
+        <div class="correlation-node correlation-anchor">
+          <p id="correlation-anchor-label"></p>
+          <button class="secondary" id="finding-correlation-anchor" type="button" aria-describedby="correlation-anchor-label">Inspect finding observation</button>
+        </div>
+        <ul id="correlation-links" role="list"></ul>
+      </section>
     </section>
-    <ul id="correlation-links"></ul>
     <div id="hypothesis-list"></div>
     <button type="button" id="new-hypothesis" class="secondary" data-dashboard-write hidden>New hypothesis</button>
     <form id="hypothesis-form" data-dashboard-write hidden>

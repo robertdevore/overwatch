@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Finding review connects related observations and counterevidence in a keyboard-operable graph with links to the retained evidence.
+
 - External AI execution can be enabled for one approved request at a time on macOS and Linux.
 - External AI request review shows the destination, redacted JSON, and exact approval digest. Approval is recorded locally.
 - Local AI requests can use smaller context and output budgets. The approval digest binds both values.
