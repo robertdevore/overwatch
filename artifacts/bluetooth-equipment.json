@@ -26,5 +26,33 @@
     "failed": 0,
     "verdict": "pass"
   },
-  "runledger": "2026-11-30-codex-overwatch-registered-bluetooth-equipment-qualification-001"
+  "runledger": "2026-11-30-codex-overwatch-registered-bluetooth-equipment-qualification-001",
+  "detection_history": {
+    "application_commit": "60c1321f5a76688d8a568ca2bcc3beb7c0c5e22d",
+    "date_utc": "2026-12-03",
+    "platform": "Intel macOS with Kujo 1.10.0 and Chromium",
+    "checks": {
+      "counts_recorded_matches_and_non_detections_and_links_both_sides_of_a_change": "passed",
+      "repeated_outcomes_signal_rows_and_deliberately_paused_polls": "excluded from change counts",
+      "historical_cutoff": "passed",
+      "anonymous_and_synthetic_api_requests": "rejected",
+      "chromium_detection_timeline_and_original_no_match_evidence": "passed",
+      "local_preview_existing_key_and_36_observation_digests": "passed"
+    },
+    "native_aggregate_probe": {
+      "status": "ready",
+      "metrics": [
+        "advertisements"
+      ]
+    },
+    "qualification_log_sha256": {
+      "eval.log": "cbbd52e16dd839a0a831e302bb0e14ad9794e3130b6dc21060b1ffc743b5d11e",
+      "browser.log": "8c642ebf00c9d8bf3422d8cea71a2e7657efd2045e049c4bbec1a3897733f6bb",
+      "native-summary.json": "5471adb4e01ef8b643a9ec2ff877555b38efd919eb6b993f5484b6636fcfc4f6",
+      "preview.log": "7defa6c1071f674f7432f002a816b545cfa217a4a532f117c74a54e9ed7abd7a"
+    },
+    "unverified": [
+      "Positive live matching and paired-device connection diagnostics"
+    ]
+  }
 }

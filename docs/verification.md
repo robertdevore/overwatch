@@ -233,6 +233,8 @@ Schema 11 migration preserved the existing workstation observations. Fixtures ex
 
 The Intel macOS adapter measured aggregate advertisement activity and a non-detection for a supplied fixture UUID in 6.43 seconds. A live positive match and paired-device diagnostics remain unqualified. See the [Bluetooth qualification receipt](../artifacts/bluetooth-equipment.json).
 
+The detection-history fixture counted recorded matches and non-matches, skipped repeated outcomes as changes, and applied the playback cutoff. Chromium opened the changed scan’s original evidence and the API tests verified both neighboring digests. An Intel macOS native probe returned ready with aggregate advertisement measurements. [Detection history receipt](../artifacts/bluetooth-equipment.json)
+
 ## Citadel file exchange checkpoint
 
 The independent Python signer checked the digest and HMAC for all seven payload kinds. Fixtures exercised redaction, stable keyed references, source and cutoff selection, private key file permissions, invalid fields, recomputed digests without a valid MAC, duplicate JSON keys, and validation without a state directory. The exchange suite took 5.50 seconds. The [qualification receipt](../artifacts/citadel-exchange.json) records the Eval result.
