@@ -12,10 +12,22 @@ case "$bytes" in ''|0*|*[!0-9]*) exit 64 ;; esac
 [ "$max_days" -ge 1 ] && [ "$max_days" -le 365 ] || exit 64
 [ "$bytes" -ge 1048576 ] && [ "$bytes" -le 67108864 ] || exit 64
 
+numeric_id() {
+    case "$1" in ''|0|0*|*[!0-9]*) return 1 ;; esac
+    [ "${#1}" -le 19 ]
+}
+
+if [ "$operation" = delete ]; then
+    [ "$#" -eq 2 ] && numeric_id "$2" || exit 64
+fi
+
 [ ! -L "$pool" ] || exit 1
 if [ "$operation" = create ]; then
     mkdir -p -m 700 "$pool"
 elif [ ! -e "$pool" ]; then
+    if [ "$operation" = delete ]; then
+        printf '{"status":"absent","snapshot_id":"%s"}\n' "$2"
+    fi
     exit 0
 fi
 [ -d "$pool" ] && [ -O "$pool" ] || exit 1
@@ -25,17 +37,12 @@ case "$(uname -s)" in
 esac
 [ "$pool_mode" = 700 ] || exit 1
 
-numeric_id() {
-    case "$1" in ''|0|0*|*[!0-9]*) return 1 ;; esac
-    [ "${#1}" -le 19 ]
-}
-
 has_private_children() {
     [ -d "$1" ] && [ ! -L "$1" ] && [ -O "$1" ] &&
         [ ! -L "$1/database.sqlite" ] && [ ! -L "$1/receipt.json" ]
 }
 
-remove_managed() {
+check_managed() (
     directory=$1
     has_private_children "$directory" || return 1
     # Inspect every entry before removing either managed file.
@@ -51,6 +58,11 @@ remove_managed() {
         esac
         [ -f "$child" ] && [ ! -L "$child" ] && [ -O "$child" ] || return 1
     done
+)
+
+remove_managed() (
+    directory=$1
+    check_managed "$directory" || return 1
     for name in database.sqlite receipt.json database.sqlite-journal radio-capture.json radio-history.sqlite radio-history.sqlite-journal radio-history.sqlite-wal radio-history.sqlite-shm; do
         child="$directory/$name"
         if [ -f "$child" ]; then
@@ -58,7 +70,23 @@ remove_managed() {
         fi
     done
     rmdir "$directory"
-}
+)
+
+delete_snapshot() (
+    id=$1
+    entry="$pool/snapshot-$id"
+    if check_managed "$entry"; then
+        holding=$(mktemp -d "$pool/.deleted-$id.XXXXXXXX") || return 1
+        if mv "$entry" "$holding/snapshot-$id" 2>/dev/null; then
+            remove_managed "$holding/snapshot-$id" && rmdir "$holding" || return 1
+            printf '{"status":"deleted","snapshot_id":"%s"}\n' "$id"
+            return
+        fi
+        rmdir "$holding" || return 1
+    fi
+    [ ! -e "$entry" ] && [ ! -L "$entry" ] || return 1
+    printf '{"status":"absent","snapshot_id":"%s"}\n' "$id"
+)
 
 snapshot_ids() {
     for entry in "$pool"/snapshot-*; do
@@ -75,7 +103,7 @@ prune() {
         rank=$((rank + 1))
         expired=$(find "$entry" -prune -mtime "+$((max_days - 1))" -print 2>/dev/null || :)
         if [ "$rank" -gt "$keep" ] || [ -n "$expired" ]; then
-            remove_managed "$entry" || return 1
+            delete_snapshot "$id" >/dev/null || return 1
         fi
     done
     for entry in "$pool"/.pending-*; do
@@ -85,6 +113,21 @@ prune() {
         if [ -n "$expired" ]; then
             remove_managed "$entry" || return 1
         fi
+    done
+    for holding in "$pool"/.deleted-*; do
+        name=${holding##*/.deleted-}
+        id=${name%%.*}
+        suffix=${name#*.}
+        case "$suffix" in *[!a-zA-Z0-9]*) continue ;; esac
+        numeric_id "$id" && [ "${#suffix}" -eq 8 ] && [ "$name" != "$suffix" ] &&
+            [ -d "$holding" ] && [ ! -L "$holding" ] && [ -O "$holding" ] || continue
+        expired=$(find "$holding" -prune -mmin +2 -print 2>/dev/null || :)
+        [ -n "$expired" ] || continue
+        entry="$holding/snapshot-$id"
+        if [ -e "$entry" ] || [ -L "$entry" ]; then
+            remove_managed "$entry" || return 1
+        fi
+        rmdir "$holding" || return 1
     done
 }
 
@@ -96,6 +139,9 @@ case "$operation" in
         ;;
     prune)
         prune
+        ;;
+    delete)
+        delete_snapshot "$2"
         ;;
     create)
         run_id=${2:-}
@@ -112,12 +158,13 @@ case "$operation" in
         probe=$(sqlite3 -readonly "$stage/database.sqlite" 'PRAGMA quick_check;')
         [ "$probe" = ok ] || exit 1
         ./scripts/backup-radio embed "$OVERWATCH_STATE" "$stage" "$bytes"
-        ./overwatch backup-receipt "$stage/database.sqlite" "$run_id" > "$stage/receipt.json"
+        receipt=$(./overwatch backup-receipt "$stage/database.sqlite" "$run_id")
+        printf '%s\n' "$receipt" > "$stage/receipt.json"
         mv "$stage" "$final"
         trap - EXIT HUP INT TERM
         # Successful publication survives even if an older artifact could not be pruned.
         prune || exit 1
-        cat "$final/receipt.json"
+        printf '%s\n' "$receipt"
         ;;
     *) exit 64 ;;
 esac

@@ -64,6 +64,8 @@ If a backup writer stops abruptly, its unpublished staging directory may contain
 
 Managed rotation may remove a snapshot while its receipt remains in workflow history. `backup-list` lists currently available snapshots. Inspect a current directory and restore it into new private state.
 
+On macOS or Linux, remove an individual managed backup with `overwatch backup-delete SNAPSHOT_ID --confirm`. Use the numeric suffix shown by `backup-list`. The command returns `deleted` after removing that snapshot's database and receipt, or `absent` if the ID is already missing from the pool. It removes the snapshot from the list in one filesystem rename. If the process stops before unlinking both files, maintenance removes the private remainder after the grace period. The matching workflow history, live database, other snapshots, and separately exported copies remain available. Filesystem snapshots, external copies and readers that already opened the file follow their own retention.
+
 ```sh
 ./overwatch backup-verify /path/to/snapshot-123
 OVERWATCH_STATE="$HOME/overwatch-recovered" ./overwatch restore /path/to/snapshot-123

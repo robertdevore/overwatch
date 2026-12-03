@@ -30,6 +30,58 @@ def snapshot_paths(env):
     return [Path(line) for line in run(env, APP, "backup-list").splitlines()]
 
 
+def check_backup_deletion(env, available, old, external_copy):
+    newest, selected = available
+    pool = selected.parent
+    snapshot_id = selected.name.removeprefix("snapshot-")
+    command = [APP, "backup-delete", snapshot_id, "--confirm"]
+    missing = pool.parent.parent / "delete-must-not-create-state"
+    assert json.loads(run(dict(env, OVERWATCH_STATE=str(missing)), *command)) == {
+        "status": "absent", "snapshot_id": snapshot_id,
+    }
+    assert not missing.exists()
+    history = json.loads(run(env, APP, "job-result", snapshot_id))
+    external_digest = hashlib.sha256((external_copy / "database.sqlite").read_bytes()).hexdigest()
+    protected = pool / "snapshot-9999"
+    protected.symlink_to(external_copy, target_is_directory=True)
+    run(env, APP, "backup-delete", "9999", "--confirm", ok=False)
+    run(env, APP, "backup-delete", "../9999", "--confirm", ok=False)
+    run(env, APP, "backup-delete", snapshot_id, ok=False)
+    extra = selected / ".keep"
+    extra.write_text("unmanaged")
+    run(env, *command, ok=False)
+    assert selected.is_dir() and extra.read_text() == "unmanaged"
+    extra.unlink()
+
+    processes = [subprocess.Popen(command, env=env, cwd=ROOT, stdout=subprocess.PIPE, text=True) for _ in range(2)]
+    statuses = []
+    for process in processes:
+        stdout, _ = process.communicate(timeout=10)
+        assert process.returncode == 0, stdout
+        result = json.loads(stdout)
+        assert result["snapshot_id"] == snapshot_id
+        statuses.append(result["status"])
+    assert sorted(statuses) == ["absent", "deleted"]
+    assert snapshot_paths(env) == [newest] and not selected.exists()
+    assert json.loads(run(env, *command))["status"] == "absent"
+    assert json.loads(run(env, APP, "job-result", snapshot_id)) == history
+    assert json.loads(run(env, APP, "verify")) == {"verified": 36}
+    run(env, APP, "backup-verify", newest)
+    assert hashlib.sha256((external_copy / "database.sqlite").read_bytes()).hexdigest() == external_digest
+    assert protected.is_symlink() and not list(pool.glob(".deleted-*"))
+
+    # Model a writer that stopped after hiding the snapshot and unlinking its database.
+    holding = pool / ".deleted-9998.Abc123de"
+    remainder = holding / "snapshot-9998"
+    holding.mkdir(mode=0o700)
+    remainder.mkdir(mode=0o700)
+    (remainder / "receipt.json").write_text("{}")
+    os.utime(holding, (old, old))
+    assert snapshot_paths(env) == [newest]
+    run(env, ROOT / "scripts/managed-backup", "prune")
+    assert not holding.exists() and protected.is_symlink()
+
+
 def check_retention_preview(root, env):
     state = root / "retention preview #%?"
     settings = dict(env, OVERWATCH_STATE=str(state), OVERWATCH_RAW_MAX_ROWS="1000")
@@ -220,6 +272,7 @@ def main():
         run(dict(env, OVERWATCH_BACKUP_DAYS="1"), ROOT / "scripts/managed-backup", "prune")
         assert snapshot_paths(env) == available[:-1]
         assert not abandoned.exists() and (stray / "keep").read_text() == "untouched"
+        check_backup_deletion(env, available[:-1], old, damaged)
 
         run(env, APP, "module-retention", "network", "3", "250", "inherit", "42")
         run(env, APP, "module-intelligence", "wifi", "deviation")

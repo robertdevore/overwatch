@@ -158,16 +158,19 @@ if [ "${1:-}" = restore ]; then
     printf '%s\n' "$result"
     exit 0
 fi
-if [ "${1:-}" != retain-preview ]; then
-    mkdir -p -m 700 "$OVERWATCH_STATE"
-fi
-[ -d "$OVERWATCH_STATE" ] && [ -O "$OVERWATCH_STATE" ] ||
-    { echo "State must be owned by the current user" >&2; exit 1; }
-case "$(uname -s)" in
-    Darwin|FreeBSD) mode=$(stat -f %Lp "$OVERWATCH_STATE") ;;
-    *) mode=$(stat -c %a "$OVERWATCH_STATE") ;;
+case "${1:-}" in
+    retain-preview|backup-delete) ;;
+    *) mkdir -p -m 700 "$OVERWATCH_STATE" ;;
 esac
-[ "$mode" = 700 ] || { echo "State directory needs mode 700" >&2; exit 1; }
+if [ "${1:-}" != backup-delete ] || [ -e "$OVERWATCH_STATE" ]; then
+    [ -d "$OVERWATCH_STATE" ] && [ -O "$OVERWATCH_STATE" ] ||
+        { echo "State must be owned by the current user" >&2; exit 1; }
+    case "$(uname -s)" in
+        Darwin|FreeBSD) mode=$(stat -f %Lp "$OVERWATCH_STATE") ;;
+        *) mode=$(stat -c %a "$OVERWATCH_STATE") ;;
+    esac
+    [ "$mode" = 700 ] || { echo "State directory needs mode 700" >&2; exit 1; }
+fi
 
 if [ "${1:-}" = radio-evidence ]; then
     exec kujo run --untrusted --allow-clock --allow-env-read --allow-fs-read --allow-database src/radio_evidence_cli.kujo -- "$@"
@@ -616,6 +619,11 @@ case "${1:-}" in
     backup-list)
         [ "$#" -eq 1 ] || { echo "backup-list takes no arguments" >&2; exit 1; }
         exec "$project/scripts/managed-backup" list
+        ;;
+    backup-delete)
+        [ "$#" -eq 3 ] && [ "$3" = --confirm ] ||
+            { echo "Use backup-delete SNAPSHOT_ID --confirm" >&2; exit 1; }
+        exec "$project/scripts/managed-backup" delete "$2"
         ;;
     backup|exchange-verify)
         [ "$#" -eq 2 ] || { echo "Specify a file path" >&2; exit 1; }
