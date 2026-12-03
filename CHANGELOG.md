@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Scheduled reports can use retained router telemetry, including monthly network health assessments.
 - Manual report downloads preserve the preview's contents and generation time. If the underlying data changes, the dashboard asks the operator to generate a new preview.
 - macOS and Linux desktop windows open a system Save dialog for authenticated report exports.
 - The evidence dialog announces digest verification, summarizes verified measurements and exposes the complete JSON through a keyboard control.

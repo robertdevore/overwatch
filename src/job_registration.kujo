@@ -65,7 +65,7 @@ export func schedule_job(db,name,kind,input,source,minutes) {
     if !valid_identifier_value(name) || has_key(result_schemas,kind)==0 || !contains(["local","synthetic","sensor","router"],source) || type(minutes)!="int" || minutes<5 || minutes>43200 {
         return "invalid"
     }
-    if (kind=="report" && (source=="router" || len(report_definition(input))==0)) || (!contains(["report","inventory-scan"],kind) && input!="") ||
+    if (kind=="report" && len(report_definition(input))==0) || (!contains(["report","inventory-scan"],kind) && input!="") ||
         (kind=="asset-availability" && source=="synthetic") || (!contains(["report","baseline-evaluation","asset-availability","notification-digest"],kind) && source!="local") {
         return "invalid"
     }

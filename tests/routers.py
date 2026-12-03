@@ -104,6 +104,19 @@ def main():
                 end = int(time.time()) + 1
                 report = json.loads(run(env, APP, "brief", "monthly-network", "router", str(end-20), str(end)))
                 assert {item["metric"] for item in report["measurements"]} == {"gateway_latency","gateway_loss"}
+                requests_before = list(calls)
+                run(env, APP, "schedule", "monthly-router", "report", "monthly-network", "router", "43200")
+                time.sleep(max(0, snapshot["ts"] + 1 - time.time()))
+                completed = json.loads(run(env, APP, "jobs-tick"))
+                assert completed["name"] == "monthly-router" and completed["status"] == "completed"
+                run_id = str(completed["id"])
+                saved = json.loads(run(env, APP, "job-result", run_id))
+                assert saved["source"] == "router" and saved["kind"] == "monthly-network"
+                assert saved["measurements"] == report["measurements"]
+                bundle = root / "scheduled-router-report.json"
+                bundle.write_text(run(env, APP, "job-result", run_id, "bundle"))
+                assert json.loads(run(env, APP, "brief-verify", bundle))["verified"]
+                assert calls == requests_before, "scheduled reporting uses retained router data"
                 run(env, APP, "router-poll", "floor", cert, credentials, ok=False)
                 assert len(calls) == 2
                 run(env, APP, "router-enable", "floor", "off")

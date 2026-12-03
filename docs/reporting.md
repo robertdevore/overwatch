@@ -87,6 +87,7 @@ The dashboard also offers the manifest as a download. Exporting or validating it
 ```sh
 ./overwatch schedule evening-brief report daily local 1440
 ./overwatch schedule weekly-radio report radio synthetic 10080
+./overwatch schedule monthly-router report monthly-network router 43200
 ./overwatch schedule check-evidence verify 60
 ./overwatch schedule enforce-retention retain 1440
 ./overwatch schedule sensor-health sensor-diagnostics 60
@@ -98,6 +99,8 @@ The dashboard also offers the manifest as a download. Exporting or validating it
 ./overwatch job-result 1 markdown
 ./overwatch job-enable evening-brief off
 ```
+
+Scheduled reports with the `router` source read retained router telemetry from local storage.
 
 Creating or reenabling a job makes it due for the next collector pass. Intervals range from 5 minutes to 30 days and run relative to the last claim. A stopped collector leaves work due. Restarting coalesces missed intervals into one run. In **Reports and workflows**, open a schedule to see its source, trigger, permission, execution lease, result size limit, and retained runs. You can inspect an earlier completed result after a later failure or interruption. Scheduled report downloads use the selected stored result. [Workflow dashboard verification](../artifacts/workflow-dashboard-history.json) CLI `jobs-tick` runs one due job for installations where an external supervisor already controls execution.
 

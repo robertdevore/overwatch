@@ -65,7 +65,7 @@ def verify(launcher, state):
     with closing(sqlite3.connect(database)) as db, db:
         prepare(db, stamp)
     call("schedule", "bad-scope", "baseline-evaluation", "external", "5", ok=False)
-    call("schedule", "bad-report", "report", "daily", "router", "5", ok=False)
+    call("schedule", "bad-report", "report", "unknown-report", "router", "5", ok=False)
     call("schedule", "fixture-baseline", "baseline-evaluation", "synthetic", "5")
     assert call("jobs-tick") == {"id": 1, "name": "fixture-baseline", "status": "completed"}
     result = call("job-result", "1")
