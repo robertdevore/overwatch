@@ -1,0 +1,34 @@
+{
+  "application_commit": "5f4e1c60f645c6080ec5273cba5c9d688aa71704",
+  "comparison_commit": "bf0432a9e7062b39b50bbea318593efd46d868d0",
+  "verified_date": "2026-12-03",
+  "platform": "Intel macOS 26.6.2 with Kujo 1.10.0",
+  "fixture": {
+    "source": "router",
+    "capture": "simulated gateway latency measurements",
+    "window_seconds": 20,
+    "match_order": [
+      "direct-dependency",
+      "shared-upstream",
+      "same-asset"
+    ],
+    "upstream_lag_seconds": 4,
+    "matches_after_edge_withdrawal": 1,
+    "matches_before_evidence_link": 0,
+    "matches_after_anchor_authorization_revoked": 0
+  },
+  "checks": {
+    "authorized_same_scope_and_source": "passed",
+    "tampered_evidence_omitted": "passed",
+    "historical_topology_and_evidence_links": "passed",
+    "recorded_detector_evidence_preserved": "passed",
+    "classification_and_replay_comparison_byte_identical": "passed",
+    "cli_and_authenticated_api_match": "passed",
+    "chromium_historical_review_and_evidence_verification": "passed",
+    "installed_intel_bundle_signature_and_cli_api_agreement": "passed",
+    "persistent_preview_serves_updated_finding_review": "passed",
+    "spec_validation": "passed",
+    "full_integration_and_chromium": "passed"
+  },
+  "remaining_qualification": "Authorized live router hardware and field detector calibration."
+}

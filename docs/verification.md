@@ -215,6 +215,8 @@ Schema 9 fixtures exercised explicit same-scope dependencies, cycle rejection, t
 
 The authenticated Chromium flow opened linked evidence and created an analyst hypothesis that was hidden before its creation time in playback. The integration suite took 15.55 seconds. The [correlation and hypotheses receipt](../artifacts/event-correlation.json) records the result. Live dependency and detector calibration remain unverified.
 
+The subsequent registry correlation fixture used observation subjects that differ from asset IDs. Historical review returned three digest-verified matches after explicit evidence linking. The tests exercised direct upstream, shared upstream, and same-asset matches, earlier cutoffs, cross-scope exclusion, tampering, and revocation. The installed Intel CLI and authenticated API agreed, and Chromium opened and verified an associated observation. The detector evidence remained byte-identical in classification and replay. [Verified registry correlation receipt](../artifacts/verified-registry-correlation.json)
+
 ## Network topology checkpoint
 
 Schema 10 migration captured the existing registry as the first dependency checkpoint. Tests verified same-scope graph projection, dependency removal and historical playback, registered equipment and enrolled-sensor presentation, and rejection of router snapshots with invalid integrity or out-of-scope addresses. The HTTPS fixture exercised projection from the actual adapter output.
