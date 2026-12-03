@@ -22,6 +22,8 @@ const radioReplay = (() => {
   const binValues = get("radio-bin-values");
   const binTable = get("radio-bin-table");
   const binReference = get("radio-bin-reference");
+  const crossingsOnly = get("radio-crossings-only");
+  const crossingWindow = get("radio-crossing-window");
   let data;
   let frames = [];
   let rawRange = [];
@@ -209,9 +211,10 @@ const radioReplay = (() => {
     return values.at(-1);
   }
 
-  function updateBinTable(from, timestamp, values, compare, referenceTimestamp, occupancy, sampleCount) {
+  function updateBinTable({ from, timestamp, values, compare, referenceTimestamp, occupancy, sampleCount, prior, crossings }) {
     if (!binValues.open) return;
-    const view = [data, from, timestamp, values.length, referenceTimestamp, activeThreshold, sampleCount];
+    const filter = hasTimeline() && crossingsOnly.checked;
+    const view = [data, from, timestamp, values.length, referenceTimestamp, activeThreshold, sampleCount, prior?.timestamp, filter];
     if (binTableState?.every((value, i) => value === view[i])) return;
     binTableState = view;
     const unit = powerUnit();
@@ -222,7 +225,11 @@ const radioReplay = (() => {
     binReference.hidden = !compare;
     binReference.textContent = compare ? `Reference (${unit}) · ${referenceTimestamp}` : "";
     get("radio-bin-occupancy").hidden = !occupancy;
-    const rows = values.map((power, index) => {
+    get("radio-bin-crossing").hidden = !prior;
+    const rows = [];
+    for (const [index, power] of values.entries()) {
+      const crossing = crossings[index];
+      if (filter && !crossing) continue;
       const row = document.createElement("tr");
       const frequency = document.createElement("th");
       frequency.scope = "row";
@@ -231,8 +238,15 @@ const radioReplay = (() => {
       row.insertCell().textContent = power;
       if (compare) row.insertCell().textContent = compare[index];
       if (occupancy) row.insertCell().textContent = occupancy[index].toFixed(1);
-      return row;
-    });
+      if (prior) {
+        const direction = crossing > 0 ? "Reached or exceeded threshold" : "Fell below threshold";
+        row.insertCell().textContent = crossing ? `${direction} · ${prior.values[index]} → ${power} ${unit}` : "—";
+      }
+      rows.push(row);
+    }
+    crossingWindow.textContent = prior ?
+      `Previous frame ${prior.timestamp}.${filter && !rows.length ? " No threshold crossings in this band." : ""}` :
+      "No earlier frame in the selected time range.";
     binTable.tBodies[0].replaceChildren(...rows);
   }
 
@@ -273,12 +287,14 @@ const radioReplay = (() => {
 
     const bounds = `${displayMHz(from)}–${displayMHz(until)} MHz`;
     const timestamp = frameTime(frames[index].ts);
+    const prior = index > 0 ? { timestamp: frameTime(frames[index - 1].ts), values: selection[index - 1] } : null;
+    const crossings = prior ? values.map((power, bin) =>
+      Number(power >= activeThreshold) - Number(prior.values[bin] >= activeThreshold)) : [];
     slider.setAttribute("aria-valuetext", `Frame ${index + 1} of ${frames.length}, ${timestamp}`);
     let label = `${timestamp} · ${bounds} · Peak ${peak} ${unit} at ${displayMHz(from + values.indexOf(peak))} MHz · Occupancy ${occupied.toFixed(1)}% · Noise floor ${floor} ${unit}`;
-    if (index > 0) {
-      const prior = selection[index - 1];
-      const appeared = values.filter((power, i) => power >= activeThreshold && prior[i] < activeThreshold).length;
-      const cleared = values.filter((power, i) => power < activeThreshold && prior[i] >= activeThreshold).length;
+    if (prior) {
+      const appeared = crossings.filter(change => change > 0).length;
+      const cleared = crossings.filter(change => change < 0).length;
       label += ` · Threshold crossings since previous frame ${appeared} above, ${cleared} below`;
     }
     const referenceTimestamp = compare ? frameTime(frames[otherIndex].ts) : "";
@@ -289,7 +305,7 @@ const radioReplay = (() => {
     frameRequest.textContent = request ?
       `Requested ${request.lowHz / 1e6}–${request.highHz / 1e6} MHz · Maximum bin width ${request.maxBinHz} Hz · ` +
       `Requested gain ${request.gain === "auto" ? "Auto" : request.gain + " dB"} · Reported bin width ${request.actualBinHz} Hz` : "";
-    updateBinTable(from, timestamp, values, compare, referenceTimestamp, occupancy, selection.length);
+    updateBinTable({ from, timestamp, values, compare, referenceTimestamp, occupancy, sampleCount: selection.length, prior, crossings });
     if (receiver) {
       legend.textContent = `Uncalibrated receiver power · Scale ${displayScale[0]} to ${displayScale[1]} relative dB · Threshold ${activeThreshold} relative dB`;
       if (timeline) legend.textContent += " · One row per retained frame, newest first";
@@ -430,6 +446,7 @@ const radioReplay = (() => {
     binTableState = undefined;
     binTable.caption.textContent = "";
     binReference.textContent = "";
+    crossingWindow.textContent = "";
     binTable.tBodies[0].replaceChildren();
   }
 
@@ -438,6 +455,7 @@ const radioReplay = (() => {
     else clearBinTable();
   });
   slider.addEventListener("input", draw);
+  crossingsOnly.addEventListener("change", draw);
   for (const id of ["radio-band", "radio-compare", "radio-palette"]) get(id).addEventListener("change", draw);
   new ResizeObserver(draw).observe(panel);
   return {
@@ -461,6 +479,7 @@ const radioReplay = (() => {
         for (const control of replayOnly) control.hidden = !hasTimeline();
         thresholdInput.setAttribute("aria-label", `Occupancy threshold in ${powerUnit()}`);
         if (sourceChanged) {
+          crossingsOnly.checked = false;
           for (const field of [darkInput, brightInput, thresholdInput]) {
             field.min = receiver ? -240 : -160;
             field.max = receiver ? 120 : 0;
@@ -518,6 +537,7 @@ const radioReplay = (() => {
       frameRequest.hidden = true;
       frameRequest.textContent = "";
       if (clear) {
+        crossingsOnly.checked = false;
         data = undefined;
         frames = [];
         summary.textContent = legend.textContent = feedback.textContent = "";

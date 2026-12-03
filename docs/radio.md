@@ -10,6 +10,8 @@ Values are relative dBFS. Set an occupancy threshold to count bins at or above i
 
 Open **Spectrum bin values** to read the plotted power at each frequency in the selected band and frame. The table includes the reference frame when comparison is active and the percentage of visible frames at or above the occupancy threshold when history is available. Its caption identifies the active source and UTC timestamp. [Spectrum table verification](../artifacts/radio-bin-accessibility.json)
 
+Select **Threshold crossings only** to find the frequencies that reached or exceeded the threshold or fell below it between the previous visible frame and the selected frame. Each row shows both power readings. The table gives the previous frame's timestamp even when the overlay compares a different frame. The first frame has no earlier comparison, and a standalone capture has no crossing filter. These changes are derived from the retained power bins and describe transitions across the chosen threshold.
+
 ```sh
 ./overwatch radio-replay
 ./overwatch radio

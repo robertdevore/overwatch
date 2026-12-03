@@ -191,6 +191,8 @@
         <p id="radio-frame-request" class="note" hidden></p>
         <details id="radio-bin-values">
           <summary>Spectrum bin values</summary>
+          <label data-replay-only><input type="checkbox" id="radio-crossings-only" aria-describedby="radio-crossing-window"> Threshold crossings only</label>
+          <p id="radio-crossing-window" class="note" data-replay-only></p>
           <div class="scroll" tabindex="0" role="region" aria-label="Spectrum bin values">
             <table id="radio-bin-table">
               <caption></caption>
@@ -198,6 +200,7 @@
                 <th scope="col">Frequency (MHz)</th><th scope="col" id="radio-bin-power"></th>
                 <th scope="col" id="radio-bin-reference" hidden></th>
                 <th scope="col" id="radio-bin-occupancy" hidden>Occupancy (%)</th>
+                <th scope="col" id="radio-bin-crossing" hidden>Threshold crossing</th>
               </tr></thead>
               <tbody></tbody>
             </table>

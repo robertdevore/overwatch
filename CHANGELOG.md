@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Radio playback lists the frequencies that cross the selected power threshold and shows the readings from both frames.
 - Finding review connects related observations and counterevidence in a keyboard-operable graph with links to the retained evidence.
 
 - External AI execution can be enabled for one approved request at a time on macOS and Linux.
