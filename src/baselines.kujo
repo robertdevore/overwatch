@@ -1,5 +1,6 @@
 from src.metric_fields import numeric_metric_sql, categorical_metric
 from src.store import failed
+from src.baseline_statistics import sample_mean, baseline_statistics
 
 export func baseline_default() {
     return {"id":0,"action":"default","window_hours":168,"minimum":5,"calendar":"all","reset_seq":0,"recorded_at":0}
@@ -41,10 +42,10 @@ func calendar_column(calendar, column) {
 export func baseline_samples(db,series,policy,ts,as_of) {
     slot := calendar_column(policy["calendar"],"o.ts") + "=" + calendar_column(policy["calendar"],"?")
     if policy["action"] == "freeze" {
-        return db_query(db,"SELECT o.seq,o.value,o.ts,o.digest FROM baseline_members m JOIN observations o ON o.seq=m.seq WHERE m.version=? AND o.source=? AND o.module=? AND o.sensor=? AND o.subject=? AND o.metric=? AND o.quality='good' AND o.ts<? AND "+slot+" ORDER BY o.ts DESC,o.seq DESC LIMIT 32",
+        return db_query(db,"SELECT o.seq,o.value,o.ts,o.digest,o.unit FROM baseline_members m JOIN observations o ON o.seq=m.seq WHERE m.version=? AND o.source=? AND o.module=? AND o.sensor=? AND o.subject=? AND o.metric=? AND o.quality='good' AND o.ts<? AND "+slot+" ORDER BY o.ts DESC,o.seq DESC LIMIT 32",
             [policy["id"],series["source"],series["module"],series["sensor"],series["subject"],series["metric"],ts,ts])
     }
-    return db_query(db,"SELECT o.seq,o.value,o.ts,o.digest FROM observations o WHERE o.source=? AND o.module=? AND o.sensor=? AND o.subject=? AND o.metric=? AND o.quality='good' AND o.ts<? AND o.ts>=? AND o.seq>? AND "+slot+" AND (o.source='synthetic' OR CAST(o.ingested AS INTEGER)<=?) AND NOT EXISTS (SELECT 1 FROM findings f WHERE f.id=o.seq) ORDER BY o.ts DESC,o.seq DESC LIMIT 32",
+    return db_query(db,"SELECT o.seq,o.value,o.ts,o.digest,o.unit FROM observations o WHERE o.source=? AND o.module=? AND o.sensor=? AND o.subject=? AND o.metric=? AND o.quality='good' AND o.ts<? AND o.ts>=? AND o.seq>? AND "+slot+" AND (o.source='synthetic' OR CAST(o.ingested AS INTEGER)<=?) AND NOT EXISTS (SELECT 1 FROM findings f WHERE f.id=o.seq) ORDER BY o.ts DESC,o.seq DESC LIMIT 32",
         [series["source"],series["module"],series["sensor"],series["subject"],series["metric"],ts,ts-policy["window_hours"]*3600,policy["reset_seq"],ts,as_of])
 }
 
@@ -154,7 +155,7 @@ export func change_baseline(db,series,action,expected,hours,minimum,calendar) {
     return result
 }
 
-func describe(db,series,policy,ts,as_of) {
+func describe(db,series,policy,ts,as_of,include_statistics) {
     rows := baseline_samples(db,series,policy,ts,as_of)
     if failed(rows) {
         return rows
@@ -162,18 +163,16 @@ func describe(db,series,policy,ts,as_of) {
     policy["sample_count"] = len(rows)
     policy["maturity"] = "insufficient-data"
     policy["mean"] = null
+    if include_statistics { policy["statistics"] = null }
     if len(rows) >= policy["minimum"] {
-        total := 0.0
-        for row in rows {
-            total = total + row["value"]
-        }
         policy["maturity"] = "ready"
-        policy["mean"] = total / len(rows)
+        policy["mean"] = sample_mean(rows)
+        if include_statistics { policy["statistics"] = baseline_statistics(rows,policy["mean"]) }
     }
     return policy
 }
 
-func compare(db,series,ts,as_of) {
+func compare(db,series,ts,as_of,include_statistics) {
     versions := baseline_versions(db,series,as_of,64)
     if failed(versions) {
         return versions
@@ -186,12 +185,12 @@ func compare(db,series,ts,as_of) {
         if len(versions) > 1 {
             previous = versions[1]
         }
-        previous = describe(db,series,previous,ts,as_of)
+        previous = describe(db,series,previous,ts,as_of,include_statistics)
         if failed(previous) {
             return previous
         }
     }
-    current = describe(db,series,current,ts,as_of)
+    current = describe(db,series,current,ts,as_of,include_statistics)
     if failed(current) {
         return current
     }
@@ -203,7 +202,7 @@ export func baseline_comparison(db,series,ts,as_of) {
     if failed(started) {
         return started
     }
-    snapshot := compare(db,series,ts,as_of)
+    snapshot := compare(db,series,ts,as_of,true)
     if failed(snapshot) {
         db_rollback(db)
         return snapshot
@@ -224,7 +223,7 @@ export func baseline_report(db,source,since,until) {
     }
     comparisons := []
     for row in series {
-        result := compare(db,row,row["last_ts"]+1,until-1)
+        result := compare(db,row,row["last_ts"]+1,until-1,false)
         if failed(result) {
             return result
         }

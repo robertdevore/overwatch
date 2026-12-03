@@ -1,0 +1,67 @@
+export func sample_mean(rows) {
+    total := 0.0
+    for row in rows { total = total+row["value"] }
+    return total/len(rows)
+}
+
+export func sample_variance(rows,mean) {
+    sum_squares := 0.0
+    for row in rows {
+        difference := row["value"]-mean
+        sum_squares = sum_squares+difference*difference
+    }
+    return sum_squares/(len(rows)-1)
+}
+
+func quantile(ordered,probability) {
+    rank := (len(ordered)-1)*probability
+    below := to_int(floor(rank))
+    above := to_int(ceil(rank))
+    return ordered[below]+(rank-below)*(ordered[above]-ordered[below])
+}
+
+func median_slope(rows) {
+    groups := []
+    values := []
+    stamp := rows[0]["ts"]
+    for row in rows {
+        if row["ts"]!=stamp {
+            groups = append(groups,{"ts":stamp,"median":quantile(sort(values),0.5)})
+            values = []
+            stamp = row["ts"]
+        }
+        values = append(values,row["value"])
+    }
+    groups = append(groups,{"ts":stamp,"median":quantile(sort(values),0.5)})
+    if len(groups)<3 { return null }
+    slopes := []
+    for recent in range(0,len(groups)-1) {
+        for older in range(recent+1,len(groups)) {
+            elapsed := groups[recent]["ts"]-groups[older]["ts"]
+            difference := groups[recent]["median"]-groups[older]["median"]
+            slopes = append(slopes,difference/elapsed)
+        }
+    }
+    return 3600*quantile(sort(slopes),0.5)
+}
+
+export func baseline_statistics(rows,mean) {
+    unit := rows[0]["unit"]
+    values := []
+    digests := []
+    for row in rows {
+        if row["unit"]!=unit { return {"status":"mixed-units"} }
+        values = append(values,row["value"])
+        digests = append(digests,row["digest"])
+    }
+    ordered := sort(values)
+    median := quantile(ordered,0.5)
+    deviations := []
+    for value in values { deviations = append(deviations,abs(value-median)) }
+    variance := sample_variance(rows,mean)
+    return {"status":"ready","method":"baseline-profile-v1","unit":unit,
+        "median":median,"p10":quantile(ordered,0.1),"p90":quantile(ordered,0.9),
+        "mad":quantile(sort(deviations),0.5),"variance":variance,"standard_deviation":sqrt(variance),
+        "trend_per_hour":median_slope(rows),"first_ts":rows[len(rows)-1]["ts"],"last_ts":rows[0]["ts"],
+        "sample_digests":digests}
+}

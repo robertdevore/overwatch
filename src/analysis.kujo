@@ -4,20 +4,12 @@ from src.alerts import observe_finding, alert_severity
 from src.thresholds import advance_threshold
 from src.availability import availability_kind, evaluate_availability
 from src.baselines import baseline_default, baseline_for_evaluation, baseline_samples, baseline_versions
+from src.baseline_statistics import sample_mean, sample_variance
 from src.correlation import correlate
 
 export func deviation(record, rows) {
-    total := 0.0
-    for row in rows {
-        total = total + row["value"]
-    }
-    mean := total / len(rows)
-    sum_squares := 0.0
-    for row in rows {
-        difference := row["value"] - mean
-        sum_squares = sum_squares + difference * difference
-    }
-    sd := sqrt(sum_squares / (len(rows) - 1))
+    mean := sample_mean(rows)
+    sd := sqrt(sample_variance(rows,mean))
     floor := 1.0
     if record["unit"] == "dBm" {
         floor = 8.0

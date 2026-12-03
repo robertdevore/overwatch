@@ -996,6 +996,13 @@ def main():
                 current_baseline = expect(base, baseline_path + fixture_point, 200, key)
                 assert current_baseline["current"]["action"] == "approve" and current_baseline["current"]["maturity"] == "ready"
                 assert current_baseline["previous"]["id"] == 0 and len(current_baseline["versions"]) == 1
+                profile = current_baseline["current"]["statistics"]
+                assert profile["status"] == "ready" and profile["method"] == "baseline-profile-v1" and profile["unit"] == "dBm"
+                assert len(profile["sample_digests"]) == current_baseline["current"]["sample_count"]
+                assert profile["p10"] <= profile["median"] <= profile["p90"] and profile["last_ts"] < 1780000481
+                baseline_cli = json.loads(run(env, APP, "baseline", "synthetic", "wifi", "local", "lab-gateway", "signal", "1780000481"))
+                assert baseline_cli["current"]["statistics"] == profile
+                assert expect(base, f"/api/v1/evidence?source=synthetic&digest={profile['sample_digests'][0]}", 200, key)["verified"]
                 historical_baseline = expect(base, baseline_path + fixture_point + "&until=1780000700", 200, key)
                 assert historical_baseline["current"]["id"] == 0
                 assert any(row["detail"] == "baseline-approve:signal"

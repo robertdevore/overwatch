@@ -1307,6 +1307,14 @@ with sqlite3.connect(Path(sys.argv[1]) / "overwatch.sqlite") as database:
   assert.equal(await evaluate('document.getElementById("baseline-form").hidden'), false);
   await evaluate('document.getElementById("baseline-minimum").value = "6"; document.querySelector("#baseline-form button[value=approve]").click()');
   await until(() => evaluate('document.getElementById("baseline-comparison").textContent.includes("minimum 6")'));
+  await until(() => evaluate('!!document.querySelector("#baseline-comparison details summary")'));
+  const baselineStatistics = await accessibleNode("#baseline-comparison details summary");
+  assert.equal(baselineStatistics.name.value, "Current baseline statistics");
+  await evaluate('document.querySelector("#baseline-comparison details summary").click()');
+  assert.match(await evaluate('document.querySelector("#baseline-comparison details").innerText'), /10th to 90th percentile.*Median trend/s);
+  await evaluate('document.querySelector("#baseline-comparison details button").click()');
+  await until(() => evaluate('document.getElementById("evidence").open && document.getElementById("evidence-integrity").textContent === "Stored digest verified."'));
+  await evaluate('document.getElementById("evidence").close()');
   await evaluate('document.querySelector("#wifi-tools summary").click()');
   await until(() => evaluate('document.getElementById("wifi-status").textContent.includes("9 associated-link observations")'));
   const signalArc = await accessibleNode("#wifi-diagnostics .wifi-radial");

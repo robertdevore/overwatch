@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Baseline comparisons show median, percentiles, spread, and median trend for eligible readings, with links to retained sample evidence.
 - Live workstation diagnostics show SQLite database, write-ahead log, and shared-memory file sizes alongside the logical page budget.
 - Intelligence timeline filters use authorized asset evidence links, scopes, and tags at the selected playback cutoff.
 - Intelligence timeline filters match event type, finding severity and confidence, sensor, subject, metric, and evidence digest before the 250-event limit.

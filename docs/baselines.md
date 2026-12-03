@@ -4,6 +4,10 @@ A series is identified by source, module, sensor, subject and metric. For exampl
 
 Select a numeric series in **Measurement history** and open **Environmental baseline**. The panel shows the current and previous policies, each policy's sample count and maturity, and its mean when enough evidence is available. An authenticated operator can approve a rolling policy, freeze samples or reset the series. Historical playback shows the policies known by the cutoff and disables changes. The **Baseline Comparison Report** evaluates up to 12 series at their latest measurements in the selected report interval.
 
+Open **Current baseline statistics** or **Previous baseline statistics** for the selected policy’s median, 10th and 90th percentiles, median absolute deviation, sample standard deviation and median trend per hour. **Inspect latest baseline sample** opens the retained evidence. The API and CLI also return sample variance, the exact sample time bounds and the ordered digests, newest first. Each summary uses the same eligible observations as its policy’s mean. Statistics require a mature baseline and a common measurement unit.
+
+Percentiles use linear interpolation at rank `(n − 1) × percentile` after sorting, with ranks starting at zero. Median absolute deviation is the median distance from the median. Sample variance divides squared deviations from the mean by `n − 1`. The median trend groups samples at the same timestamp by their median, then takes the median slope across pairs of distinct timestamps. A trend requires at least three distinct timestamps and describes the observed span. The rolling-deviation detector continues to use its existing mean and standard deviation rule.
+
 | Action | Result |
 |---|---|
 | Approve rolling policy | Choose a 1–720-hour window, a minimum of 5–32 good samples, and either all hours, the same UTC hour of day, or the same UTC day of week. The series adapts as eligible samples enter or age out of the window. |

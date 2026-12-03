@@ -2031,8 +2031,26 @@ async function loadBaseline() {
     const summarize = (label, policy) => {
       const name = policy.id ? `Version ${policy.id} · ${policy.action}` : "Default rolling policy";
       const samples = `${policy.sample_count} samples · minimum ${policy.minimum} · ${policy.window_hours}h · ${policy.calendar}`;
-      const estimate = policy.mean === null ? "Insufficient data" : `Mean ${policy.mean.toFixed(2)} ${row.unit}`;
-      return element("li", `${label} · ${name} · ${estimate} · ${samples}`);
+      const stats = policy.statistics;
+      const estimate = stats?.status === "mixed-units" ? "Statistics unavailable for mixed units" :
+        policy.mean === null ? "Insufficient data" : `Mean ${policy.mean.toFixed(2)} ${stats?.unit ?? row.unit}`;
+      const item = element("li", `${label} · ${name} · ${estimate} · ${samples}`);
+      if (stats?.status === "ready") {
+        const details = element("details");
+        details.append(element("summary", `${label} baseline statistics`));
+        const fields = element("dl");
+        const format = value => `${value.toFixed(2)} ${stats.unit}`;
+        const trend = stats.trend_per_hour === null ? "Requires three distinct sample times" : `${format(stats.trend_per_hour)}/h`;
+        for (const [title, value] of [
+          ["Median", format(stats.median)], ["10th to 90th percentile", `${stats.p10.toFixed(2)} to ${format(stats.p90)}`],
+          ["Median absolute deviation", format(stats.mad)], ["Sample standard deviation", format(stats.standard_deviation)],
+          ["Median trend", trend], ["Sample times", `${time(stats.first_ts)} to ${time(stats.last_ts)}`],
+        ]) fields.append(element("dt", title), element("dd", value));
+        const inspect = button("Inspect latest baseline sample", () => viewEvidence(stats.sample_digests[0], true, row.source));
+        details.append(fields, inspect);
+        item.append(details);
+      }
+      return item;
     };
     byId("baseline-comparison").append(summarize("Current", result.current));
     if (result.previous) byId("baseline-comparison").append(summarize("Previous", result.previous));

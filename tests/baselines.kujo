@@ -1,6 +1,7 @@
 from src.store import connection, migrate, failed
 from src.observations import ingest
 from src.baselines import baseline_series, baseline_comparison, change_baseline
+from src.baseline_statistics import baseline_statistics, sample_mean
 from src.replay import replay_finding, replay_finding_with_samples
 
 db := connection()
@@ -24,6 +25,7 @@ assert(change_baseline(db,series,"approve",0,72,5,"weekday") == "updated","appro
 weekday := baseline_comparison(db,series,hour+7,to_int(now()))
 assert(weekday["current"]["sample_count"] == 10,"exclude other weekday and limited measurements")
 assert(weekday["previous"]["sample_count"] == 15,"compare with all-hour default")
+assert(weekday["current"]["statistics"]["median"]==-61 && len(weekday["current"]["statistics"]["sample_digests"])==10,"describe the same eligible observations")
 assert(change_baseline(db,series,"approve",0,72,5,"hour") == "baseline-conflict","reject a stale approval")
 assert(change_baseline(db,series,"approve",weekday["current"]["id"],72,6,"hour") == "updated","approve hourly grouping")
 hourly := baseline_comparison(db,series,hour+7,to_int(now()))
@@ -56,6 +58,7 @@ assert(baseline_comparison(db,different_sensor,hour+40,to_int(now()))["current"]
 assert(change_baseline(db,series,"reset",version,0,0,"") == "updated","reset the active baseline")
 reset := baseline_comparison(db,series,hour+40,to_int(now()))
 assert(reset["current"]["maturity"] == "insufficient-data" && reset["current"]["sample_count"] == 0,"reset excludes prior samples")
+assert(type(reset["current"]["statistics"])=="null","withhold statistics for an immature policy")
 assert(change_baseline(db,series,"freeze",reset["current"]["id"],0,0,"") == "insufficient-data","rollback an immature freeze")
 assert(len(baseline_comparison(db,series,hour+40,to_int(now()))["versions"]) == 4,"failed actions leave no extra versions")
 for index in range(0,6) {
@@ -67,6 +70,25 @@ assert(replay_finding(db,target,"synthetic",to_int(now()))["status"] == "reprodu
 assert(!failed(db_execute(db,"DELETE FROM observations WHERE subject='baseline-lab' AND ts<?",[hour])),"expire frozen evidence")
 after_expiry := baseline_comparison(db,series,hour+120,to_int(now()))
 assert(after_expiry["previous"]["maturity"] == "insufficient-data" && after_expiry["previous"]["sample_count"] == 5,"expired frozen samples are not replaced")
+assert(type(after_expiry["previous"]["statistics"])=="null","retention also limits descriptive statistics")
 expired := replay_finding_with_samples(db,target,"synthetic",to_int(now()))
 assert(expired["status"]=="baseline-unavailable" && has_key(expired,"samples")==0,"retention omits unreproducible chart samples")
+
+fixture := []
+for point in [[14400,0],[10800,-55],[7200,-60],[3600,-65],[0,-70]] {
+    fixture = append(fixture,{"ts":point[0]+1,"value":point[1],"unit":"dBm","digest":to_string(point[0])})
+}
+profile := baseline_statistics(fixture,sample_mean(fixture))
+assert(profile["median"]==-60 && abs(profile["p10"]+68)<0.000001 && abs(profile["p90"]+22)<0.000001,"linearly interpolate order statistics")
+assert(profile["mad"]==5 && profile["variance"]==812.5 && abs(profile["trend_per_hour"]-5)<0.000001,"describe spread and a robust trend under an outlier")
+assert(profile["first_ts"]==1 && profile["last_ts"]==14401 && profile["sample_digests"]==["14400","10800","7200","3600","0"],"preserve input boundaries and provenance")
+duplicate_times := []
+for point in [[10800,10],[10800,60],[10800,100],[3600,20],[0,0]] {
+    duplicate_times = append(duplicate_times,{"ts":point[0]+1,"value":point[1],"unit":"dBm","digest":"fixture"})
+}
+assert(abs(baseline_statistics(duplicate_times,sample_mean(duplicate_times))["trend_per_hour"]-20)<0.000001,"reduce same-time groups to medians before estimating trend")
+duplicate_times[4]["ts"] = 3601
+assert(type(baseline_statistics(duplicate_times,sample_mean(duplicate_times))["trend_per_hour"])=="null","withhold trend for fewer than three distinct times")
+duplicate_times[4]["unit"] = "ms"
+assert(baseline_statistics(duplicate_times,sample_mean(duplicate_times))["status"]=="mixed-units","avoid combining units in descriptive summaries")
 print("Overwatch approved baseline lifecycle checks passed")
