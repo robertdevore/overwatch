@@ -1608,5 +1608,151 @@
         "elapsed_seconds": 105.786
       }
     ]
+  },
+  "current_release_b2bc1c1": {
+    "source_commit": "b2bc1c15ebccb03e25f99eb949d8680143010737",
+    "eval_commit": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "definition_sha256": "4d567eb6f4c2275d6550eef050c98a0270dbccc6378384e19702e52afe66471f",
+    "duration_ms": 302659,
+    "failed": 0,
+    "gate": {
+      "mode": "standard",
+      "reason": "assessment completed",
+      "verdict": "pass"
+    },
+    "outcomes": {
+      "blocked": 0,
+      "cancelled": 0,
+      "evaluator_error": 0,
+      "failed": 0,
+      "inconclusive": 0,
+      "invalid_input": 0,
+      "not_executed": 0,
+      "passed": 14,
+      "skipped": 0,
+      "timed_out": 0
+    },
+    "passed": 14,
+    "run_id": "eval-064150e8-4aa3-41dc-93ea-183dc45bfdd4",
+    "total": 14,
+    "manifest": {
+      "algorithm": "sha256",
+      "verified_count": 8,
+      "verified_on_persistent_storage": true,
+      "sha256": "34ab6facad436e5c8db364cd14fdaac0c584bc7f5d3a0a057be8424a44479569"
+    },
+    "test_results": [
+      {
+        "name": "end-to-end isolated workstation checks",
+        "outcome": "passed",
+        "passed": true
+      },
+      {
+        "name": "isolated labeled demonstration workspace",
+        "outcome": "passed",
+        "passed": true
+      },
+      {
+        "name": "authenticated TLS receiver and sensor scope checks",
+        "outcome": "passed",
+        "passed": true
+      },
+      {
+        "name": "managed backup, compaction and tiered retention checks",
+        "outcome": "passed",
+        "passed": true
+      },
+      {
+        "name": "scoped read-only router TLS contract",
+        "outcome": "passed",
+        "passed": true
+      },
+      {
+        "name": "authorized and redacted Citadel exchange",
+        "outcome": "passed",
+        "passed": true
+      },
+      {
+        "name": "authenticated resumable local event feed",
+        "outcome": "passed",
+        "passed": true
+      },
+      {
+        "name": "opt-in local AI evidence policy and cancellation",
+        "outcome": "passed",
+        "passed": true
+      },
+      {
+        "name": "bounded supervised collection recovery",
+        "outcome": "passed",
+        "passed": true
+      },
+      {
+        "name": "isolated native adapter budgets and interface selection",
+        "outcome": "passed",
+        "passed": true
+      },
+      {
+        "name": "bounded current local network configuration",
+        "outcome": "passed",
+        "passed": true
+      },
+      {
+        "name": "authorized DNS resolver health and evidence isolation",
+        "outcome": "passed",
+        "passed": true
+      },
+      {
+        "name": "authorized ICMP latency and packet-loss checks",
+        "outcome": "passed",
+        "passed": true
+      },
+      {
+        "name": "named Kujo CLI entry point",
+        "outcome": "passed",
+        "passed": true
+      }
+    ],
+    "browser": "Google Chrome 158.0.8127.38",
+    "persistent_events_required": true,
+    "check_progress": [
+      {
+        "phase": "schema-and-policy-fixtures",
+        "elapsed_seconds": 0.0
+      },
+      {
+        "phase": "cli-and-workflow-fixtures",
+        "elapsed_seconds": 28.701
+      },
+      {
+        "phase": "authenticated-dashboard-api",
+        "elapsed_seconds": 66.697
+      },
+      {
+        "phase": "browser-fixtures",
+        "elapsed_seconds": 70.618
+      },
+      {
+        "phase": "browser-radio-refresh",
+        "elapsed_seconds": 84.147
+      },
+      {
+        "phase": "browser-radio-overload-retry",
+        "elapsed_seconds": 85.701
+      },
+      {
+        "phase": "browser-report-downloads",
+        "elapsed_seconds": 88.15
+      },
+      {
+        "phase": "browser-full-flow",
+        "elapsed_seconds": 90.606
+      },
+      {
+        "phase": "complete",
+        "elapsed_seconds": 106.81
+      }
+    ]
   }
 }
