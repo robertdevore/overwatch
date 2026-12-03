@@ -3225,5 +3225,39 @@
     "stored_digests_preserved": 11,
     "completed_workflow_results_preserved": 0,
     "sqlite_quick_check_passed": true
+  },
+  "persistent_replacement_first_hour": {
+    "date_utc": "2026-12-03T09:04:56.504316+00:00",
+    "source_commit": "3e74383547f5cb8da6923d2216b38accd5f0b43d",
+    "checkpoint": {
+      "latest_observation_age_seconds": {
+        "local/bluetooth": 8.36,
+        "local/network": 14.36,
+        "local/wifi": 5.36,
+        "sensor/network": 4.36
+      },
+      "hourly_archived_observations": 0,
+      "retained_bluetooth_startup_recoveries": 0,
+      "workflow_completions": {
+        "mixed-report": 13,
+        "mixed-verify": 13,
+        "mixed-backup": 2
+      },
+      "elapsed_seconds": 3660.22,
+      "sqlite_bytes": 3674112,
+      "work_volume_free_bytes": 837357568,
+      "warning_codes": []
+    },
+    "checkpoint_count": 62,
+    "max_gap_seconds": 60.16,
+    "oldest_sampled_observation_after_startup_seconds": 17.3,
+    "min_work_volume_free_bytes": 191184896,
+    "progress_prefix_sha256": "b5d7f7e5b0abcd9512fa6a109393f40cec989869c12c4c289bfc24be96b0230b",
+    "managed_backup": {
+      "sha256": "ed0a8258929adbe8f34c51d5e3bac3df55fbe53f85066042f7cf4863e494001d",
+      "restored_observation_digests": 3064,
+      "completed_workflow_result_digests": 17,
+      "sqlite_quick_check_passed": true
+    }
   }
 }

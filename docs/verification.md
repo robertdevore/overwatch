@@ -460,6 +460,8 @@ The host rebooted after the `5a296e5` trial's 6-hour 22-minute checkpoint and ag
 
 The replacement on persistent storage published a managed backup. An isolated copy passed receipt verification and restored all 11 original observation digests and sequences. SQLite passed its integrity check. The active workload continued. [Persistent trial backup proof](../artifacts/mixed-soak.json)
 
+The replacement passed its first hour with zero recorded warnings and fresh observations in all four series. At the 61-minute checkpoint, 13 reports, 13 verification jobs and two backups had completed. The second backup's isolated restore verified 3,064 observation digests and matched 17 completed workflow result digests. Free space briefly fell to 182 MiB at the 49-minute checkpoint and recovered to 798 MiB at 61 minutes. [First-hour endurance and restore proof](../artifacts/mixed-soak.json)
+
 ## Observation activity checkpoint
 
 Chromium rendered the rings with data, opened measurement evidence from the keyboard and inspected a linked registry asset. It also checked source isolation, playback, module selection, the five-minute window, the mobile layout and clearing data on lock. The full integration run took 35.31 seconds. A separate Chromium DevTools probe counted 53 canvas paints with motion enabled and 1 paint with reduced motion. The animated view stopped repainting after the pulse.
