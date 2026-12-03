@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Manual report downloads preserve the preview's contents and generation time. If the underlying data changes, the dashboard asks the operator to generate a new preview.
+- macOS and Linux desktop windows open a system Save dialog for authenticated report exports.
+- The evidence dialog announces digest verification, summarizes verified measurements and exposes the complete JSON through a keyboard control.
+- Diagnostics refreshes keep the resource history open and preserve keyboard focus. Request failures and recovery are announced.
+- Radio playback continues as same-grid frames arrive and stops at the newest frame that was available when playback began.
 - Sensor senders can inspect private queue depth, sequence bounds and the next sample time with `sensor-outbox-status`.
 - The Radio view and CLI show whether the monitor is recording, stopping or idle, plus the last recording outcome.
 - Radio reports summarize retained band noise and occupancy. They can cite nearby verified Network findings and linked equipment within the same observation source.
