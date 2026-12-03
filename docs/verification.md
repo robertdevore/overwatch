@@ -454,7 +454,7 @@ The trial passed four hours with 241 checkpoints and zero warnings. The longest 
 
 The pinned trial reached six hours with 361 checkpoints, zero warnings, 72 completed reports, 72 verification jobs and 6 backups. The longest checkpoint gap was 60.27 seconds. After the first minute, the oldest sampled observation across the four series was 18.97 seconds. The workload was still running. [Six-hour checkpoint](../artifacts/mixed-soak.json)
 
-The host rebooted after the `5a296e5` trial's 6-hour 22-minute checkpoint and again after the first minute of its `3e74383` replacement. Both stopped with zero recorded warnings and no terminal result. A fresh 48-hour trial on `3e74383` has its working state and receipts on persistent storage. It reached its first complete checkpoint with all four series. The reboot cause remains undetermined. [Interrupted runs and replacement](../artifacts/mixed-soak.json) [Current Intel release checks](../artifacts/workstation-phased-eval.json)
+The host rebooted after the `5a296e5` trial's 6-hour 22-minute checkpoint and again after the first minute of its `3e74383` replacement. Both stopped with zero recorded warnings and no terminal result. A fresh 48-hour trial on `3e74383` has its working state and receipts on persistent storage. It reached its first complete checkpoint with all four series. The macOS power log reported SMC shutdown code 3 for both reboots, labeled a power-button press longer than four seconds. The underlying trigger remains unknown. [Interrupted runs and replacement](../artifacts/mixed-soak.json) [Current Intel release checks](../artifacts/workstation-phased-eval.json)
 
 ## Observation activity checkpoint
 

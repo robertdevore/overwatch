@@ -3170,7 +3170,23 @@
         "terminal_result_bytes": 0
       }
     ],
-    "reboot_cause_established": false,
+    "power_management_log": {
+      "command": "pmset -g log",
+      "entries": [
+        {
+          "at_utc": "2026-12-03T03:19:34+00:00",
+          "smc_shutdown_code": 3,
+          "reported_reason": "Power button pressed for > 4 sec"
+        },
+        {
+          "at_utc": "2026-12-03T03:25:03+00:00",
+          "smc_shutdown_code": 3,
+          "reported_reason": "Power button pressed for > 4 sec"
+        }
+      ],
+      "matched_lines_sha256": "48f6288c2e5987d56e9b54772ef024c0774f8f1ff8c6a279a0d6f2e33e2ffce8"
+    },
+    "underlying_trigger_established": false,
     "active_replacement": {
       "source_commit": "3e74383547f5cb8da6923d2216b38accd5f0b43d",
       "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
