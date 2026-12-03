@@ -6,11 +6,15 @@ function createDiagnosticsPanel(api) {
   const panel = document.getElementById("operational-diagnostics");
   const content = document.getElementById("diagnostics-content");
   const status = document.getElementById("diagnostics-api");
+  const sampledAt = document.getElementById("diagnostics-sampled-at");
+  const resourceHistory = document.getElementById("diagnostics-resource-history");
+  const resourceSamples = resourceHistory.querySelector("ul");
   const stream = document.getElementById("diagnostics-events");
   let currentScope = "";
   let updatedAt = 0;
   let generation = 0;
   let inFlight = false;
+  let diagnosticsUnavailable = false;
   const logPanel = document.getElementById("diagnostic-history");
   const logLevel = document.getElementById("diagnostic-level");
   const logStatus = document.getElementById("diagnostic-log-status");
@@ -18,17 +22,30 @@ function createDiagnosticsPanel(api) {
   let logGeneration = 0;
   let logUpdatedAt = 0;
 
+  function announce(message) {
+    if (status.textContent !== message) status.textContent = message;
+  }
+
+  function clearResources() {
+    resourceHistory.open = false;
+    resourceHistory.hidden = true;
+    resourceSamples.replaceChildren();
+  }
+
   function reset() {
     generation++;
     currentScope = "";
     updatedAt = 0;
     inFlight = false;
+    diagnosticsUnavailable = false;
     tile.hidden = true;
     rate.textContent = "Unavailable";
-    status.textContent = "";
+    announce("");
+    sampledAt.textContent = "";
     stream.textContent = "";
     delete stream.dataset.delivery;
     content.replaceChildren();
+    clearResources();
     logGeneration++;
     logUpdatedAt = 0;
     logPanel.open = false;
@@ -60,7 +77,7 @@ function createDiagnosticsPanel(api) {
   function draw(data) {
     const { observations, resources, sensors, storage, workflows } = data;
     rate.textContent = observations.accepted_last_minute.toLocaleString();
-    status.textContent = `Diagnostics received ${time(data.as_of)}`;
+    sampledAt.textContent = `Diagnostics received ${time(data.as_of)}`;
     const last = observations.last_observation;
     const rows = [
       ["Scope", [data.source, data.module].filter(Boolean).join(" · ")],
@@ -102,15 +119,12 @@ function createDiagnosticsPanel(api) {
       }
       system.append(element("h4", "Module poll timings · latest sample"), timings);
     }
-    if (resources.history.length > 1) {
-      const history = element("details");
-      const list = element("ul");
-      history.append(element("summary", "Recent resource samples"));
-      for (const sample of resources.history) {
-        list.append(element("li", `${time(sample.recorded_at)} · host CPU ${percent(sample.metrics.host_cpu_percent)} · collector resident memory ${bytes(sample.metrics.collector_resident_bytes)}`));
-      }
-      history.append(list);
-      system.append(history);
+    resourceHistory.hidden = resources.history.length < 2;
+    const history = resourceHistory.hidden ? [] : resources.history.map(sample =>
+      `${time(sample.recorded_at)} · host CPU ${percent(sample.metrics.host_cpu_percent)} · collector resident memory ${bytes(sample.metrics.collector_resident_bytes)}`);
+    if (history.length !== resourceSamples.children.length ||
+        history.some((label, index) => resourceSamples.children[index].textContent !== label)) {
+      resourceSamples.replaceChildren(...history.map(label => element("li", label)));
     }
     const platform = data.platform;
     const platformName = { macos: "macOS", linux: "Linux", unknown: "Unknown" };
@@ -138,7 +152,7 @@ function createDiagnosticsPanel(api) {
     const source = filters.get("source");
     if (source === "synthetic" || filters.has("since") || filters.has("until")) {
       if (currentScope) reset();
-      status.textContent = "Choose a live source and clear the time filter to view diagnostics.";
+      announce("Choose a live source and clear the time filter to view diagnostics.");
       return;
     }
     const scope = new URLSearchParams({ source, module }).toString();
@@ -155,13 +169,18 @@ function createDiagnosticsPanel(api) {
       const data = await api("diagnostics?" + scope);
       if (ticket === generation) {
         draw(data);
+        if (diagnosticsUnavailable) announce("Diagnostics connection restored");
+        diagnosticsUnavailable = false;
         refreshLog();
       }
     } catch {
       if (ticket !== generation) return;
+      diagnosticsUnavailable = true;
       rate.textContent = "Unavailable";
-      status.textContent = "Diagnostics request unavailable";
+      announce("Diagnostics request unavailable");
+      sampledAt.textContent = "";
       content.replaceChildren();
+      clearResources();
     } finally {
       if (ticket === generation) inFlight = false;
     }

@@ -1219,6 +1219,10 @@ def main():
                         timestamp = int(time.time())
                         database.execute(
                             "INSERT INTO resource_samples(recorded_at,measurement) VALUES(?,?)",
+                            (timestamp - 1, json.dumps({"host_cpu_percent": 3.2})),
+                        )
+                        database.execute(
+                            "INSERT INTO resource_samples(recorded_at,measurement) VALUES(?,?)",
                             (timestamp, json.dumps({
                                 "module_poll_timing": {"network": {"count": 3, "mean_ms": 12.5, "max_ms": 23.4}},
                                 "adapter_call_timing": {"network": {"count": 2, "mean_ms": 4.5, "max_ms": 8.2}},

@@ -73,7 +73,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere }
 #alerts { max-height: 300px; overflow: auto }
 
 #waterfall { height: 135px; cursor: crosshair }
-#waterfall-reading:empty { margin: 0 }
+#waterfall-reading:empty, .diagnostic-message:empty { margin: 0 }
 
 #review { max-height: 85vh; overflow: auto }
 #review-entries { overflow-wrap: anywhere }

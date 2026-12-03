@@ -147,8 +147,8 @@ dashboard: try {
     if (response.error) throw new Error(response.error.message);
     return response.result;
   }
-  async function evaluate(expression) {
-    const result = await call("Runtime.evaluate", { expression, returnByValue: true });
+  async function evaluate(expression, awaitPromise = false) {
+    const result = await call("Runtime.evaluate", { expression, returnByValue: true, awaitPromise });
     if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
     return result.result.value;
   }
@@ -650,6 +650,44 @@ dashboard: try {
   await until(() => evaluate('document.getElementById("diagnostics-content").textContent.includes("Collector resident memory") && document.getElementById("diagnostics-events").textContent.includes("receiving updates")'));
   assert.match(await evaluate('document.getElementById("diagnostics-content").textContent'), /SQLite page headroom[\d,]+ pages including reusable pages/);
   assert.match(await evaluate('document.getElementById("diagnostics-content").textContent'), /Network · 3 polls · mean 12\.5 ms · max 23\.4 ms · 2 adapter calls · mean 4\.5 ms · max 8\.2 ms/);
+  const diagnosticsRefresh = await evaluate(`(async () => {
+    const history = document.getElementById("diagnostics-resource-history");
+    const summary = history.querySelector("summary");
+    const firstSample = history.querySelector("li");
+    const status = document.getElementById("diagnostics-api");
+    const sampledAt = document.getElementById("diagnostics-sampled-at");
+    async function reloadUntil(complete) {
+      for (let attempt = 0; attempt < 30; attempt++) {
+        await diagnosticsPanel.load(query(), document.getElementById("module").value, true);
+        if (complete()) return;
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
+      throw new Error("Diagnostic refresh did not reach expected state: " + status.textContent);
+    }
+    history.open = true;
+    summary.focus();
+    const initialTimestamp = sampledAt.textContent;
+    await reloadUntil(() => sampledAt.textContent !== initialTimestamp);
+    const refresh = [!history.hidden, history.open, document.activeElement === summary,
+      firstSample === history.querySelector("li"), status.textContent, sampledAt.textContent];
+    const fetchOriginal = window.fetch;
+    try {
+      window.fetch = (input, options) => new URL(input, location.href).pathname === "/api/v1/diagnostics" ?
+        Promise.resolve(new Response(null, { status: 500 })) : fetchOriginal(input, options);
+      await reloadUntil(() => status.textContent === "Diagnostics request unavailable");
+      refresh.push(status.textContent, sampledAt.textContent);
+    } finally {
+      window.fetch = fetchOriginal;
+    }
+    await reloadUntil(() => status.textContent === "Diagnostics connection restored");
+    refresh.push(status.textContent, sampledAt.getAttribute("role"), !history.hidden);
+    return refresh;
+  })()`, true);
+  assert.deepEqual(diagnosticsRefresh.slice(0, 5), [true, true, true, true, ""]);
+  assert.match(diagnosticsRefresh[5], /^Diagnostics received /);
+  assert.deepEqual(diagnosticsRefresh.slice(6), ["Diagnostics request unavailable", "",
+    "Diagnostics connection restored", null, true]);
+  assert.equal((await accessibleNode("#diagnostics-api")).role.value, "status");
   await evaluate('document.querySelector("#diagnostic-history summary").click()');
   await until(() => evaluate('document.getElementById("diagnostic-log").textContent.includes("OW-COLLECTOR-RETRY")'));
   await evaluate('const level = document.getElementById("diagnostic-level"); level.value = "error"; level.dispatchEvent(new Event("change"))');

@@ -14,6 +14,8 @@ The rate counts retained accepted rows by ingestion time. It uses the recent 60-
 
 The continuous collector samples workstation resources approximately once per minute on macOS and on the experimental Linux and Windows x64 builds. The resource display identifies missing fields and marks samples older than 180 seconds as stale. When the collector is unavailable, the dashboard can still report observation rates and database counters. The resource history retains up to 1,440 samples from the previous 24 hours. Its API returns the latest 12.
 
+**Recent resource samples** stays open and keeps keyboard focus during successful refreshes. The diagnostics timestamp updates as ordinary text. The live status announces a failed request and the return of diagnostics.
+
 | Metric | Measurement |
 | --- | --- |
 | Host CPU | Change in non-idle CPU ticks as a share of all CPU ticks over the interval |

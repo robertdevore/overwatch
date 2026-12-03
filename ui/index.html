@@ -140,9 +140,14 @@
         <details id="operational-diagnostics">
           <summary>Workstation diagnostics</summary>
           <div class="note">
-            <p id="diagnostics-api" role="status"></p>
+            <p id="diagnostics-api" class="diagnostic-message" role="status"></p>
+            <p id="diagnostics-sampled-at" class="diagnostic-message"></p>
             <p id="diagnostics-events"></p>
             <div id="diagnostics-content"></div>
+            <details id="diagnostics-resource-history" hidden>
+              <summary>Recent resource samples</summary>
+              <ul></ul>
+            </details>
             <details id="diagnostic-history">
               <summary>Workstation health history</summary>
               <label>Minimum severity <select id="diagnostic-level"><option value="info">Info</option><option value="warn">Warning</option><option value="error">Error</option><option value="debug">Debug</option></select></label>
