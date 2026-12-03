@@ -41,5 +41,31 @@
     "passed": 9,
     "failed": 0,
     "verdict": "pass"
+  },
+  "effective_limit_inspection": {
+    "application_commit": "96ccf48eaac4a06ea0045cf30f2f54c451121064",
+    "verified_at": "2026-12-03T20:18:48+00:00",
+    "platform": "Intel macOS 26.6.2, Kujo 1.10.0, headless Chromium",
+    "checks": {
+      "configured_overrides_legacy_cli_and_api_shape": "passed",
+      "cli_effective_workstation_and_module_ceilings": "passed",
+      "invalid_environment_keeps_configured_overrides_available": "passed",
+      "authenticated_effective_api_and_browser_refresh_after_save": "passed",
+      "retention_rollback_and_restore_regression": "passed",
+      "installed_mac_cli_and_desktop_smoke": "passed",
+      "overwatch_spec_validation": "passed"
+    },
+    "fixture_effective_wifi": {
+      "daily_days": 30,
+      "hourly_days": 0,
+      "module_raw_rows": 800,
+      "raw_days": 7
+    },
+    "log_sha256": {
+      "integration": "7220b04b12d4a1ec90c7655ce0a644ecf6a0581f759414e7c9c9952a01929e96",
+      "maintenance": "c3d000375aedcf9f2a2921817219bde8b99ec965a1a649bc00ac154826834590",
+      "desktop": "f3d88d45435d6c772c27a74de4a450118e140535b2d120fad5d527dcab050cf8",
+      "spec": "58be44934eb39a298f315945a93981bfefe90f7130855efb16bcd03d2b6619fb"
+    }
   }
 }
