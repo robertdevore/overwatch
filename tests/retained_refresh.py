@@ -100,7 +100,6 @@ def measure(state, backup, count, period, min_findings, full_synthetic_page):
         paths[name] = f"/api/v1/{name}?source={source}&latest=1"
     if source == "local":
         paths["assets"] = "/api/v1/assets?source=local&latest=1"
-    expected_rows = {"observations": 250, "findings": 250} if full_synthetic_page else {}
     outcomes = {mode: {name: [] for name in (*paths, "refresh")} for mode in ("full", "summary")}
     with service(env, "dashboard") as dashboard:
         ready(dashboard, lambda: expect(base, paths["modules"], 200, key))
@@ -113,6 +112,7 @@ def measure(state, backup, count, period, min_findings, full_synthetic_page):
         observed_rows = expect(base, paths["observations"], 200, key)
         if full_synthetic_page:
             assert len(observed_rows) == len(rows) == 250
+        expected_rows = {"findings": len(rows), "observations": len(observed_rows)}
         with subprocess.Popen(
                 ["kujo", "run", writer_script], cwd=ROOT, env=env, text=True,
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as writer:
