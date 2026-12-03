@@ -2,6 +2,8 @@
 
 The private Intel macOS preview is qualified for local evaluation within the scope below. The full workstation release candidate remains open. See [platform and receiver coverage](compatibility.md) for the distinction between measurements from native hardware, loopback integration, and synthetic replay.
 
+The [48-hour mixed workload trial](verification.md#mixed-native-workload) measures unattended operation on its pinned Intel macOS build. A passing trial closes that endurance check. The [current Intel workstation and intelligence checks](../artifacts/workstation-phased-eval.json) and the [ARM64 report download qualification](../artifacts/linux-arm64-stream-package.json) cover separate builds and test scopes. The production acceptance gaps in the table below still require their own evidence.
+
 ## Engineering directive coverage
 
 | Directive sections | Current evidence | Remaining qualification or implementation |
