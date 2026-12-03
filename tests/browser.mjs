@@ -686,6 +686,20 @@ with sqlite3.connect(Path(sys.argv[1]) / "overwatch.sqlite") as database:
     console.log("Chromium loaded an opened sensor's empty state across a presentation change");
     break dashboard;
   }
+  if (dashboardMode === "radio-activity-report") {
+    await evaluate('document.getElementById("report-tools").open = true');
+    await until(() => evaluate('document.querySelector("#report-type option[value=radio]") !== null'));
+    await evaluate('document.getElementById("report-type").value = "radio"; document.getElementById("generate-report").requestSubmit()');
+    await until(() => evaluate('document.getElementById("report-preview").textContent.includes("4 bin appearances and 3 disappearances across 6 sampled pairs")'));
+    assert.match(await evaluate('document.getElementById("report-preview").textContent'), /One gap exceeded 15s/);
+    await evaluate('document.querySelector("#report-preview details summary").click()');
+    assert.equal(await evaluate('document.querySelector("#report-preview details").open'), true);
+    assert.match(await evaluate('document.querySelector("#report-preview details").textContent'), /100\.000000 MHz · 3 observed appearances/);
+    assert.equal(await evaluate('document.querySelectorAll("#report-preview details li ul li").length'), 2);
+    assert.deepEqual(faults, []);
+    console.log("Chromium displayed repeated radio appearances and their retained evidence references");
+    break dashboard;
+  }
   if (dashboardMode === "radio-preview") {
     await evaluate('const modulePicker = document.getElementById("module"); modulePicker.value = "radio"; modulePicker.dispatchEvent(new Event("change"));');
     await until(() => evaluate('!document.getElementById("radio-preview-controls").hidden && !document.getElementById("radio-replay").hidden'));

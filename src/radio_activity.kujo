@@ -1,0 +1,65 @@
+from src.store import failed
+
+# Count threshold changes only between successive retained samples within the gap limit.
+export func observed_radio_transitions(db,frames,encoded_power,start_hz,step_hz,threshold) {
+    method := "observed-threshold-transitions-v1"
+    if len(frames)<2 { return {"status":"insufficient-frames","method":method} }
+    timestamps := [frames[0]["ts"]]
+    intervals := []
+    for index in range(1,len(frames)) {
+        timestamps = append(timestamps,frames[index]["ts"])
+        intervals = append(intervals,frames[index]["ts"]-frames[index-1]["ts"])
+    }
+    ordered := sort(intervals)
+    cadence := ordered[to_int(floor((len(ordered)-1)/2))]
+    max_gap := to_int(min(130,ceil(cadence*1.5)))
+    gaps := 0
+    for interval in intervals {
+        if interval>max_gap { gaps = gaps+1 }
+    }
+    sql := "WITH samples AS MATERIALIZED ("+
+        "SELECT frame.key AS frame_index,bin.key AS bin_index,bin.value>=? AS active,stamp.value AS ts "+
+        "FROM json_each(?) frame JOIN json_each(?) stamp ON stamp.key=frame.key JOIN json_each(frame.value) bin), "+
+        "ordered AS (SELECT *,lag(ts) OVER sequence AS previous_ts,lag(active) OVER sequence AS previous_active "+
+        "FROM samples WINDOW sequence AS (PARTITION BY bin_index ORDER BY frame_index)), "+
+        "changes AS MATERIALIZED (SELECT frame_index,bin_index,active FROM ordered "+
+        "WHERE ts-previous_ts<=? AND previous_active!=active), "+
+        "repeated AS MATERIALIZED (SELECT bin_index,count(*) AS appearances,max(frame_index) AS latest "+
+        "FROM changes WHERE active=1 GROUP BY bin_index HAVING count(*)>=2), "+
+        "selected AS (SELECT * FROM repeated ORDER BY appearances DESC,latest DESC,bin_index LIMIT 8), "+
+        "ranked AS (SELECT c.bin_index,c.frame_index,s.appearances,s.latest,"+
+        "row_number() OVER(PARTITION BY c.bin_index ORDER BY c.frame_index DESC) AS rank "+
+        "FROM changes c JOIN selected s ON s.bin_index=c.bin_index WHERE c.active=1) "+
+        "SELECT (SELECT count(*) FROM changes WHERE active=1) AS appearances,"+
+        "(SELECT count(*) FROM changes WHERE active=0) AS disappearances,"+
+        "(SELECT count(*) FROM repeated) AS repeating_bin_count, "+
+        "(SELECT max(latest) FROM repeated) AS latest_repeated_frame, "+
+        "(SELECT json_group_array(json_object('bin',bin_index,'frame',frame_index,'appearances',appearances)) "+
+        "FROM (SELECT * FROM ranked WHERE rank<=2 ORDER BY appearances DESC,latest DESC,bin_index,frame_index)) AS examples"
+    rows := db_query(db,sql,[threshold,encoded_power,to_json(timestamps),max_gap])
+    if failed(rows) { return {"status":"unavailable","method":method} }
+    row := rows[0]
+    repeated := []
+    current := {}
+    for example in parse_json(row["examples"]) {
+        bin := example["bin"]
+        if len(current)==0 || current["bin"]!=bin {
+            if len(current)>0 { repeated = append(repeated,current) }
+            current = {"bin":bin,"frequency_hz":start_hz+bin*step_hz,"appearances":example["appearances"],"examples":[]}
+        }
+        previous := frames[example["frame"]-1]
+        active := frames[example["frame"]]
+        current["examples"] = append(current["examples"],{"inactive_ts":previous["ts"],"active_ts":active["ts"],
+            "inactive_power":previous["bins"][bin],"active_power":active["bins"][bin],
+            "inactive_digest":previous["digest"],"active_digest":active["digest"]})
+    }
+    if len(current)>0 { repeated = append(repeated,current) }
+    latest := null
+    if row["latest_repeated_frame"]!=null {
+        latest = frames[row["latest_repeated_frame"]]["ts"]
+    }
+    return {"status":"evaluated","method":method,"threshold":threshold,"observed_pairs":len(intervals)-gaps,
+        "gap_count":gaps,"max_pair_gap_seconds":max_gap,"appearances":row["appearances"],
+        "disappearances":row["disappearances"],"repeating_bin_count":row["repeating_bin_count"],
+        "latest_repeated_appearance_ts":latest,"repeating_bins":repeated}
+}

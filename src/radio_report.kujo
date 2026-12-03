@@ -1,4 +1,5 @@
 from src.radio_history import recent_radio_history
+from src.radio_activity import observed_radio_transitions
 from src.radio_receiver import latest_radio_capture
 from src.radio_replay import load_radio_replay
 from src.store import failed
@@ -33,7 +34,8 @@ func spectrum_summary(db,id,frames,start_hz,step_hz,unit) {
         "count(CASE WHEN active_frames*4>=3*? THEN 1 END) AS sustained FROM bins),"+
         "peak AS (SELECT frame_index,bin_index,power FROM samples ORDER BY power DESC,frame_index,bin_index LIMIT 1) "+
         "SELECT activity.*,peak.* FROM activity CROSS JOIN peak"
-    activity := db_query(db,sql,[to_json(power_series),threshold,len(frames)-1,threshold,threshold,len(frames)])
+    encoded_power := to_json(power_series)
+    activity := db_query(db,sql,[encoded_power,threshold,len(frames)-1,threshold,threshold,len(frames)])
     if failed(activity) { return {"id":id,"status":"spectrum-analysis-unavailable"} }
     counts := activity[0]
     peak_frame := frames[counts["frame_index"]]
@@ -52,6 +54,7 @@ func spectrum_summary(db,id,frames,start_hz,step_hz,unit) {
         summary["bins_became_inactive"] = counts["became_inactive"]
     }
     if len(frames)>=3 { summary["sustained_active_bins"] = counts["sustained"] }
+    summary["observed_activity"] = observed_radio_transitions(db,frames,encoded_power,start_hz,step_hz,threshold)
     return summary
 }
 
@@ -136,9 +139,15 @@ export func radio_report_records(db,source,since,until) {
     }
     for index in range(0,len(output)) {
         row := output[index]
-        if has_key(row,"frame_count") && row["frame_count"]>1 &&
-            (row["noise_floor_change"]!=0 || row["bins_became_active"]>0 || row["bins_became_inactive"]>0) {
-            row["network_context"] = preceding_network_context(db,source,since,until,row["last_ts"])
+        if has_key(row,"frame_count")==0 || row["frame_count"]<2 { continue }
+        anchor := null
+        if row["noise_floor_change"]!=0 || row["bins_became_active"]>0 || row["bins_became_inactive"]>0 {
+            anchor = row["last_ts"]
+        } else if row["observed_activity"]["status"]=="evaluated" {
+            anchor = row["observed_activity"]["latest_repeated_appearance_ts"]
+        }
+        if anchor!=null {
+            row["network_context"] = preceding_network_context(db,source,since,until,anchor)
             output[index] = row
         }
     }

@@ -1036,6 +1036,53 @@ async function loadJobs() {
   }
 }
 
+function radioReportActivity(records) {
+  const labels = { "synthetic-spectrum": "Synthetic spectrum", "receiver-history": "Receiver history", "receiver-snapshot": "Receiver snapshot" };
+  return records.filter(row => row.observed_activity).map(row => {
+    const activity = row.observed_activity;
+    const section = element("section");
+    section.append(element("h4", labels[row.id] ?? row.id));
+    if (activity.status === "insufficient-frames") {
+      section.append(element("p", "At least two retained spectrum frames are needed to compare activity."));
+      return section;
+    }
+    if (activity.status !== "evaluated") {
+      section.append(element("p", "Spectrum activity comparisons are unavailable."));
+      return section;
+    }
+    const appearances = activity.appearances === 1 ? "appearance" : "appearances";
+    const disappearances = activity.disappearances === 1 ? "disappearance" : "disappearances";
+    const pairs = activity.observed_pairs === 1 ? "pair" : "pairs";
+    section.append(element("p", `${activity.appearances} bin ${appearances} and ${activity.disappearances} ${disappearances} across ${activity.observed_pairs} sampled ${pairs}. Threshold ${activity.threshold} ${row.unit}.`));
+    if (activity.gap_count === 1) {
+      section.append(element("p", `One gap exceeded ${activity.max_pair_gap_seconds}s and was excluded.`));
+    } else if (activity.gap_count > 1) {
+      section.append(element("p", `${activity.gap_count} gaps exceeded ${activity.max_pair_gap_seconds}s and were excluded.`));
+    }
+    if (activity.repeating_bin_count) {
+      const details = element("details");
+      const shown = activity.repeating_bins.length;
+      const limit = shown < activity.repeating_bin_count ? ` · ${shown} shown` : "";
+      details.append(element("summary", `Repeated appearances in ${activity.repeating_bin_count} ${activity.repeating_bin_count === 1 ? "bin" : "bins"}${limit}`));
+      const bins = element("ul");
+      for (const bin of activity.repeating_bins) {
+        const item = element("li", `${(bin.frequency_hz / 1000000).toFixed(6)} MHz · ${bin.appearances} observed appearances`);
+        const examples = element("ul");
+        for (const pair of bin.examples) {
+          const witness = element("li", `${time(pair.inactive_ts)} (${pair.inactive_power} ${row.unit}) → ${time(pair.active_ts)} (${pair.active_power} ${row.unit})`);
+          witness.append(element("p", `Evidence SHA-256 ${pair.inactive_digest} → ${pair.active_digest}`, "note"));
+          examples.append(witness);
+        }
+        item.append(examples);
+        bins.append(item);
+      }
+      details.append(bins);
+      section.append(details);
+    }
+    return section;
+  });
+}
+
 function showReport(report, path) {
   const preview = byId("report-preview");
   preview.hidden = false;
@@ -1048,6 +1095,7 @@ function showReport(report, path) {
     }
     preview.replaceChildren(element("h3", report.title), element("p", `${report.source} · ${time(report.period.since)} to ${time(report.period.until_exclusive)}`),
       element("p", report.summary), findings, ...report.collection_limits.map(item => element("p", item)));
+    if (report.kind === "radio") preview.append(...radioReportActivity(report.operational_records));
   } else {
     preview.replaceChildren(element("pre", JSON.stringify(report, null, 2)));
   }

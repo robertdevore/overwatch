@@ -104,6 +104,73 @@ assert(ingest(db,synthetic,"synthetic")=="stored","seed near synthetic finding")
     assert report["network_context"]["findings"] == []
 
 
+def verify_repeated_activity(state, env, base, key_file, key, exemplar):
+    start = int(time.time()) - 400
+    stamps = [start + offset for offset in (0, 10, 20, 30, 200, 210, 220, 230)]
+    powers = zip((-96, -75, -96, -75, -96, -75, -96, -96),
+                 (-95, -95, -95, -95, -75, -75, -95, -75))
+    frames = []
+    for stamp, (first, second) in zip(stamps, powers, strict=True):
+        radio = json.loads(exemplar["capture_json"])
+        radio["captured_at"] = stamp
+        radio["frame"]["bins"] = [first, second, -94, -93]
+        body = json.dumps(radio, separators=(",", ":"))
+        frames.append((stamp, hashlib.sha256(body.encode()).hexdigest(), body))
+    database_path = state / "radio-history.sqlite"
+    with sqlite3.connect(database_path) as database:
+        database.executemany("INSERT INTO radio_frames(captured_at,sha256,capture_json) VALUES(?,?,?)", frames)
+
+    scope = f"/api/v1/reports?kind=radio&source=local&since={start}"
+    report, = expect(base, scope + f"&until={stamps[-1] + 1}", 200, key)["operational_records"]
+    activity = report["observed_activity"]
+    expected = {
+        "status": "evaluated", "method": "observed-threshold-transitions-v1", "threshold": -90,
+        "observed_pairs": 6, "gap_count": 1, "max_pair_gap_seconds": 15,
+        "appearances": 4, "disappearances": 3, "repeating_bin_count": 1,
+        "latest_repeated_appearance_ts": stamps[5],
+        "repeating_bins": [{
+            "bin": 0, "frequency_hz": 100000000, "appearances": 3,
+            "examples": [
+                {"inactive_ts": stamps[index - 1], "active_ts": stamps[index], "inactive_power": -96,
+                 "active_power": -75, "inactive_digest": frames[index - 1][1], "active_digest": frames[index][1]}
+                for index in (3, 5)
+            ],
+        }],
+    }
+    assert activity == expected, activity
+    early, = expect(base, scope + f"&until={stamps[3]}", 200, key)["operational_records"]
+    assert early["observed_activity"]["repeating_bins"] == []
+    single, = expect(base, scope + f"&until={start + 1}", 200, key)["operational_records"]
+    assert single["observed_activity"]["status"] == "insufficient-frames"
+    gap_scope = f"/api/v1/reports?kind=radio&source=local&since={stamps[3]}&until={stamps[4] + 1}"
+    gap, = expect(base, gap_scope, 200, key)["operational_records"]
+    assert gap["observed_activity"]["observed_pairs"] == 0 and gap["observed_activity"]["gap_count"] == 1
+    assert gap["observed_activity"]["appearances"] == gap["observed_activity"]["disappearances"] == 0
+    with sqlite3.connect(database_path) as database:
+        assert database.execute("SELECT captured_at,sha256,capture_json FROM radio_frames ORDER BY captured_at").fetchall() == frames
+    if env.get("OVERWATCH_BROWSER"):
+        print(run(env, "node", "tests/browser.mjs", base, key_file, "radio-activity-report", timeout=30).strip())
+    with sqlite3.connect(database_path) as database:
+        database.execute("UPDATE radio_frames SET capture_json=capture_json||' ' WHERE captured_at=?", (stamps[3],))
+    corrupted, = expect(base, scope + f"&until={stamps[-1] + 1}", 200, key)["operational_records"]
+    assert corrupted == {"id": "receiver-history", "status": "invalid-receiver-history"}
+    wide = []
+    for index in range(5):
+        radio = json.loads(exemplar["capture_json"])
+        radio["captured_at"] = start + index * 10
+        radio["frame"]["step_hz"] = 5000
+        radio["frame"]["bins"] = [-96] * 10 + ([-75] if index % 2 else [-96]) * 10
+        body = json.dumps(radio, separators=(",", ":"))
+        wide.append((radio["captured_at"], hashlib.sha256(body.encode()).hexdigest(), body))
+    with sqlite3.connect(database_path) as database:
+        database.execute("DELETE FROM radio_frames")
+        database.executemany("INSERT INTO radio_frames(captured_at,sha256,capture_json) VALUES(?,?,?)", wide)
+    wide_report, = expect(base, scope + f"&until={start + 41}", 200, key)["operational_records"]
+    activity = wide_report["observed_activity"]
+    assert activity["repeating_bin_count"] == 10 and [row["bin"] for row in activity["repeating_bins"]] == list(range(10, 18))
+    assert wide_report["network_context"]["anchor_ts"] == start + 30
+
+
 def verify(root):
     state = root / "state"
     with socket.socket() as reservation:
@@ -239,6 +306,7 @@ def verify(root):
             assert expect(base, monitor_path, 200, key) == dict(empty, status="stopping")
             with sqlite3.connect(state / "radio-history.sqlite") as database:
                 assert not database.execute("SELECT 1 FROM sqlite_master WHERE name='radio_recording_exit'").fetchone()
+            verify_repeated_activity(state, env, base, state / "dashboard-key", key, history["captures"][0])
         finally:
             server.terminate()
             server.wait(timeout=10)
