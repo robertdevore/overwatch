@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The current writable Radio view can stop an active spectrum recording while preserving its retained frames.
 - The Radio view can check macOS and Linux workstations for RTL-SDR and Airspy USB receiver candidates.
 - Scheduled reports can use retained router telemetry, including monthly network health assessments.
 - Manual report downloads preserve the preview's contents and generation time. If the underlying data changes, the dashboard asks the operator to generate a new preview.

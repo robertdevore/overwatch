@@ -2111,6 +2111,28 @@ function followLiveEvents() {
 const receiverDiscovery = byId("radio-receiver-discovery");
 const receiverCheck = byId("radio-check-receivers");
 const receiverResult = byId("radio-receiver-result");
+const stopRadioMonitor = byId("radio-stop-monitor");
+const stopRadioResult = byId("radio-stop-result");
+
+stopRadioMonitor.addEventListener("click", async () => {
+  const requestedView = generation;
+  if (document.activeElement === stopRadioMonitor) byId("radio-monitor-status").focus();
+  stopRadioMonitor.disabled = true;
+  stopRadioResult.hidden = false;
+  stopRadioResult.textContent = "Requesting stop…";
+  try {
+    const { status } = await api("radio/monitor?" + query(), { action: "stop" });
+    if (requestedView !== generation) return;
+    stopRadioResult.textContent = status === "stopping" ? "Stop requested." : "Monitor already stopped.";
+    stopRadioMonitor.hidden = true;
+    stopRadioMonitor.disabled = false;
+    refresh();
+  } catch (error) {
+    if (requestedView !== generation) return;
+    stopRadioResult.textContent = error.message;
+    stopRadioMonitor.disabled = false;
+  }
+});
 
 receiverCheck.addEventListener("click", async () => {
   const requestedView = generation;
@@ -2175,6 +2197,7 @@ async function refresh() {
     byId("asset-panel").hidden = source !== "local";
     byId("asset-register").hidden = historical;
     let receiverStatus = "";
+    let receiverRecording = false;
     receiverDiscovery.hidden = source !== "local" || module !== "radio" || historical || params.has("since");
     if (source === "synthetic" && module === "radio") {
       const scenario = radioScenario || await read("radio/replay");
@@ -2197,6 +2220,7 @@ async function refresh() {
       ]);
       if (generation !== requestGeneration) return;
       if (current) {
+        receiverRecording = monitor?.status === "recording";
         const labels = { idle: "Monitor idle", recording: "Recording spectrum", stopping: "Monitor stopping",
           expired: "Monitor lease expired" };
         receiverStatus = monitor ? `${labels[monitor.status]} · ${monitor.retained_frames} retained frames` :
@@ -2232,6 +2256,7 @@ async function refresh() {
       radioReplay.hide();
     }
     radioReplay.monitorStatus(receiverStatus);
+    stopRadioMonitor.hidden = !dashboardWritable || !receiverRecording;
     const moveFocus = byId("workspace").hidden &&
       (document.activeElement === document.body || byId("unlock").contains(document.activeElement));
     byId("workspace").hidden = false;
@@ -2319,6 +2344,9 @@ function invalidateView() {
   receiverDiscovery.hidden = true;
   receiverResult.textContent = "";
   receiverCheck.disabled = false;
+  stopRadioMonitor.hidden = stopRadioResult.hidden = true;
+  stopRadioMonitor.disabled = false;
+  stopRadioResult.textContent = "";
   activeRefresh?.abort();
   activeSensorRefresh?.abort();
   activeSensorRefresh = undefined;

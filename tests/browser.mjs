@@ -308,7 +308,7 @@ dashboard: try {
     console.log("Chromium restored a saved layout after reload and unlock");
     break dashboard;
   }
-  if (["empty-radio-monitor", "failed-radio-monitor"].includes(dashboardMode)) {
+  if (["empty-radio-monitor", "failed-radio-monitor", "active-radio-monitor"].includes(dashboardMode)) {
     await evaluate(`(() => {
       const source = document.getElementById("source");
       const module = document.getElementById("module");
@@ -318,12 +318,23 @@ dashboard: try {
     })()`);
     await until(() => evaluate('!document.getElementById("radio-monitor-status").hidden'));
     const monitorStatus = await evaluate('document.getElementById("radio-monitor-status").textContent');
-    if (dashboardMode === "failed-radio-monitor") {
+    if (dashboardMode === "active-radio-monitor") {
+      await until(() => evaluate('!document.getElementById("radio-stop-monitor").hidden'));
+      assert.equal((await accessibleNode("#radio-stop-monitor")).name.value, "Stop spectrum recording");
+      await evaluate('document.getElementById("radio-stop-monitor").focus(); document.getElementById("radio-stop-monitor").click()');
+      await until(() => evaluate('document.getElementById("radio-stop-result").textContent === "Stop requested."'));
+      await until(() => evaluate('document.getElementById("radio-stop-monitor").hidden'));
+      assert.equal(await evaluate("document.activeElement.id"), "radio-monitor-status");
+      assert.deepEqual(faults, []);
+      console.log("Chromium requested a cooperative stop from the active Radio view");
+      break dashboard;
+    } else if (dashboardMode === "failed-radio-monitor") {
       assert.match(monitorStatus, /^Monitor idle · 0 retained frames · Last session: Capture failed at /);
     } else {
       assert.equal(monitorStatus, "Monitor idle · 0 retained frames");
     }
     assert.equal(await evaluate('document.getElementById("radio-plot").hidden && document.getElementById("radio-export").hidden'), true);
+    assert.equal(await evaluate('document.getElementById("radio-stop-monitor").hidden'), true);
     assert.equal((await accessibleNode("#radio-monitor-status")).role.value, "status");
     assert.deepEqual(faults, []);
     console.log("Chromium exposed radio monitor diagnostics without a spectrum capture");

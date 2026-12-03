@@ -163,7 +163,9 @@
         <button class="secondary" id="radio-check-receivers" type="button">Check connected receivers</button>
         <p id="radio-receiver-result" role="status"></p>
       </div>
-      <p id="radio-monitor-status" class="note" role="status" hidden></p>
+      <p id="radio-monitor-status" class="note" role="status" tabindex="-1" hidden></p>
+      <button class="secondary" id="radio-stop-monitor" type="button" hidden>Stop spectrum recording</button>
+      <p id="radio-stop-result" class="note" role="status" hidden></p>
       <div class="plot" id="radio-plot">
         <div class="inline radio-controls">
           <label data-replay-only>Frame <input id="radio-frame" type="range" min="1" value="1" aria-describedby="radio-summary"></label>

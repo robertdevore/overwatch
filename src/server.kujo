@@ -36,7 +36,7 @@ from src.event_feed import setup_feed, charge_feed, parse_feed_cursor, event_pag
 from src.storage_health import open_storage_for_check
 from src.radio_replay import load_radio_replay
 from src.radio_receiver import latest_radio_capture, read_radio_receivers
-from src.radio_history import recent_radio_history, radio_monitor_status
+from src.radio_history import recent_radio_history, radio_monitor_status, stop_radio_recording
 from src.wifi import wifi_overview, wifi_ap_overview
 from src.wifi_identity import list_wifi_aps, wifi_ap_status
 from src.bluetooth import valid_equipment_id, equipment_list, equipment_history
@@ -360,6 +360,18 @@ server := server.route("GET", "/api/v1/radio/status", func(req) {
     result := radio_monitor_status()
     if has_key(result,"error") { return respond(503,result) }
     return deliver(result)
+})
+server := server.route_upload("POST", "/api/v1/radio/monitor", spool, 1024, authorize_write, func(req) {
+    if !current_local_probe_view(req) {
+        return respond(400,{"error":"Stopping the monitor requires the current workstation view"})
+    }
+    data := body(req)
+    if len(data)!=1 || has_key(data,"action")==0 || data["action"]!="stop" {
+        return respond(400,{"error":"Expected the stop action"})
+    }
+    status := stop_radio_recording()
+    if status=="storage-error" { return respond(503,{"error":"Receiver history unavailable"}) }
+    return respond(200,{"status":status})
 })
 server := server.route("GET", "/api/v1/radio/receivers", func(req) {
     if !authorized(req) { return denied() }

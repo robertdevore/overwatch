@@ -115,6 +115,8 @@ def verify(root):
     base = f"http://127.0.0.1:{port}"
     path = "/api/v1/radio/history"
     monitor_path = "/api/v1/radio/status"
+    stop_path = "/api/v1/radio/monitor"
+    stop_action = b'{"action":"stop"}'
     with subprocess.Popen([APP, "dashboard"], cwd=ROOT, env=env,
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as server:
         try:
@@ -130,6 +132,7 @@ def verify(root):
             expect(base, monitor_path + "?until=100", 400, key)
             assert expect(base, monitor_path, 200, key) == empty
             assert json.loads(run(env, APP, "radio-monitor-status")) == empty
+            assert expect(base, stop_path, 200, key, stop_action) == {"status": "stopped"}
             assert not (state / "radio-history.sqlite").exists()
             with recording(env) as worker:
                 first, = wait_until(lambda: retained_frames(state))
@@ -140,6 +143,20 @@ def verify(root):
                 assert json.loads(run(env, APP, "radio-monitor-clear", ok=False))["status"] == "receiver-recording-active"
                 recent = wait_until(lambda: first not in retained_frames(state) and retained_frames(state), timeout=35)
                 assert len(recent) == 2 and recent[1] - recent[0] >= 10
+                expect(base, stop_path, 401, data=stop_action)
+                for filter_query in ("source=synthetic", "since=10", "until=100"):
+                    expect(base, f"{stop_path}?{filter_query}", 400, key, stop_action)
+                expect(base, stop_path, 400, key, b'{"action":"clear"}')
+                expect(base, stop_path, 400, key, b'{}')
+                assert expect(base, monitor_path, 200, key)["status"] == "recording"
+                if env.get("OVERWATCH_BROWSER"):
+                    subprocess.run(["node", ROOT / "tests/browser.mjs", base, state / "dashboard-key",
+                                    "active-radio-monitor"], cwd=ROOT, env=env, check=True, timeout=30)
+                else:
+                    assert expect(base, stop_path, 200, key, stop_action) == {"status": "stopping"}
+                stdout, stderr = worker.communicate(timeout=10)
+                assert worker.returncode == 0, (stdout, stderr)
+                assert json.loads(stdout)["status"] == "stopped"
             history = expect(base, path, 200, key)
             stopped = expect(base, monitor_path, 200, key)
             last_stop = stopped["last_exit"]
