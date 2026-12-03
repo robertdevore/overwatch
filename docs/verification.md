@@ -131,6 +131,8 @@ The Intel release gates at `4c64ebd` passed all 14 workstation checks in 298.944
 
 The Intel release gates at `b2bc1c1` passed all 14 workstation checks in 302.659 seconds and all five intelligence checks in 25.411 seconds. The workstation run included Chromium and required persistent event delivery. The release Spec validated, and all eight artifacts in each SHA-256 manifest verified after copying to persistent storage. [Workstation Eval](../artifacts/workstation-phased-eval.json) · [Intelligence Eval](../artifacts/intelligence-evaluation.json)
 
+The Intel source at `18b305e` passed 16 workstation Eval checks in 430.787 seconds and five intelligence Eval checks in 26.173 seconds. The workstation gate required persistent event delivery and exercised the full Chromium flow. Eight files in each SHA-256 manifest verified again after copying the evidence to persistent storage. The native probe observed a 5 GHz Wi-Fi link and Bluetooth discovery callbacks and found zero known SDR USB receiver IDs. [Workstation Eval receipt](../artifacts/workstation-phased-eval.json) · [Intelligence Eval receipt](../artifacts/intelligence-evaluation.json)
+
 | Area | Preview result | Outstanding production evidence |
 |---|---|---|
 | Core, storage and CLI | Local and synthetic suites pass | Extended retention, corruption, multi-day soak, resource and upgrade coverage |

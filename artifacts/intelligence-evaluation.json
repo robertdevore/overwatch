@@ -529,5 +529,82 @@
         "passed": true
       }
     ]
+  },
+  "current_release_18b305e": {
+    "source_commit": "18b305eed6ca6a65986cc6989050519c837053d6",
+    "eval_commit": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "qualification": {
+      "run_id": "eval-23109669-d449-4c5b-8d85-1c62007b02ee",
+      "definition_sha256": "b19ab0373826c1ec24f4e1b44335f346b9acba68a5e9daae093276a4c17e9ba8",
+      "duration_ms": 26173,
+      "total": 5,
+      "passed": 5,
+      "failed": 0,
+      "gate": {
+        "mode": "standard",
+        "reason": "assessment completed",
+        "verdict": "pass"
+      },
+      "outcomes": {
+        "blocked": 0,
+        "cancelled": 0,
+        "evaluator_error": 0,
+        "failed": 0,
+        "inconclusive": 0,
+        "invalid_input": 0,
+        "not_executed": 0,
+        "passed": 5,
+        "skipped": 0,
+        "timed_out": 0
+      },
+      "manifest": {
+        "algorithm": "sha256",
+        "verified_count": 8,
+        "sha256": "8a2df08c571ffbc4e0907d3a7de753300306e12cc30bef6f4d66d8c9730187e0",
+        "verified_on_persistent_storage": true
+      },
+      "test_results": [
+        {
+          "name": "Labeled classification, abstention and replay parity",
+          "outcome": "passed",
+          "passed": true
+        },
+        {
+          "name": "Evidence lineage, alert deduplication and analytical review",
+          "outcome": "passed",
+          "passed": true
+        },
+        {
+          "name": "Baseline policy stability and expired evidence",
+          "outcome": "passed",
+          "passed": true
+        },
+        {
+          "name": "Dependency correlation, competing hypotheses and contradictory evidence",
+          "outcome": "passed",
+          "passed": true
+        },
+        {
+          "name": "Bounded intelligence workload and history-query measurements",
+          "outcome": "passed",
+          "passed": true
+        }
+      ]
+    },
+    "synthetic_classification_counts": {
+      "false_negative": 0,
+      "false_positive": 0,
+      "required_abstentions": 2,
+      "true_negative": 3,
+      "true_positive": 3,
+      "unsafe_abstention_findings": 0
+    },
+    "benchmark": {
+      "average_query_ms": 5.963605740000021,
+      "history_queries": 100,
+      "ingestion_ms": 21819.340322000004,
+      "ingestion_rows_per_second": 183.3235992000583,
+      "rows": 4000
+    }
   }
 }

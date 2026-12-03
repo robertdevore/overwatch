@@ -2018,5 +2018,275 @@
       "cause": "The AI fixture inherited the Eval import root instead of the Overwatch checkout.",
       "stdout_sha256": "35a2ff1cbdb44bd6ac08274e58d5563665a8daab5aaaec1bba3d5a17172f025d"
     }
+  },
+  "current_release_18b305e": {
+    "source_commit": "18b305eed6ca6a65986cc6989050519c837053d6",
+    "eval_commit": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "adapter_sha256": "15344bebb3fc1c1d2f88c2f9a7d89f9c605cb4d3bdd1762de668633fc77a69f9",
+    "host": "Intel macOS 26.6.2",
+    "browser": "Google Chrome 158.0.8127.38",
+    "persistent_events_required": true,
+    "spec": "passed",
+    "native_capabilities": {
+      "live_metrics": {
+        "wifi": [
+          "channel",
+          "channel_band",
+          "channel_width",
+          "link_rate",
+          "noise",
+          "phy_mode",
+          "security_mode",
+          "signal"
+        ],
+        "bluetooth": [
+          "advertisements",
+          "ble_seen"
+        ],
+        "network": [
+          "interfaces_up"
+        ]
+      },
+      "wifi_band_ghz": 5.0,
+      "health": {
+        "bluetooth": "ready",
+        "network": "ready",
+        "radio": "idle",
+        "wifi": "ready"
+      },
+      "bluetooth_connection": {
+        "connection": "peripheral-not-known",
+        "status": "ready"
+      },
+      "bluetooth_signal": {
+        "sample": null,
+        "schema": "overwatch.bluetooth-signal/v1",
+        "status": "not-detected"
+      },
+      "radio": {
+        "airspy_candidates": 0,
+        "live_sampling": false,
+        "rtl_candidates": 0,
+        "status": "no-known-rtl-usb-id"
+      }
+    },
+    "check_progress": [
+      {
+        "phase": "schema-and-policy-fixtures",
+        "elapsed_seconds": 0.0
+      },
+      {
+        "phase": "cli-and-workflow-fixtures",
+        "elapsed_seconds": 38.813
+      },
+      {
+        "phase": "authenticated-dashboard-api",
+        "elapsed_seconds": 84.27
+      },
+      {
+        "phase": "browser-fixtures",
+        "elapsed_seconds": 91.692
+      },
+      {
+        "phase": "browser-radio-refresh",
+        "elapsed_seconds": 106.158
+      },
+      {
+        "phase": "browser-radio-overload-retry",
+        "elapsed_seconds": 108.274
+      },
+      {
+        "phase": "browser-report-downloads",
+        "elapsed_seconds": 111.04
+      },
+      {
+        "phase": "browser-availability",
+        "elapsed_seconds": 114.173
+      },
+      {
+        "phase": "browser-sensor-empty-state",
+        "elapsed_seconds": 117.97
+      },
+      {
+        "phase": "browser-full-flow",
+        "elapsed_seconds": 119.824
+      },
+      {
+        "phase": "complete",
+        "elapsed_seconds": 139.581
+      }
+    ],
+    "workstation": {
+      "run_id": "eval-df4901e6-50a2-402d-9950-6305ad475b2e",
+      "definition_sha256": "8465dd605cf83f378de3122aa27f4c17481065a59f680e2642c6f7db679c24c9",
+      "duration_ms": 430787,
+      "total": 16,
+      "passed": 16,
+      "failed": 0,
+      "gate": {
+        "mode": "standard",
+        "reason": "assessment completed",
+        "verdict": "pass"
+      },
+      "outcomes": {
+        "blocked": 0,
+        "cancelled": 0,
+        "evaluator_error": 0,
+        "failed": 0,
+        "inconclusive": 0,
+        "invalid_input": 0,
+        "not_executed": 0,
+        "passed": 16,
+        "skipped": 0,
+        "timed_out": 0
+      },
+      "manifest": {
+        "algorithm": "sha256",
+        "verified_count": 8,
+        "sha256": "760346c148fa5c6a4f4eb8d4b71ba5f65d78c7c88968ddbe4280a9f4e47c7931",
+        "verified_on_persistent_storage": true
+      },
+      "test_results": [
+        {
+          "name": "end-to-end isolated workstation checks",
+          "outcome": "passed",
+          "passed": true
+        },
+        {
+          "name": "isolated labeled demonstration workspace",
+          "outcome": "passed",
+          "passed": true
+        },
+        {
+          "name": "authenticated TLS receiver and sensor scope checks",
+          "outcome": "passed",
+          "passed": true
+        },
+        {
+          "name": "managed backup, compaction and tiered retention checks",
+          "outcome": "passed",
+          "passed": true
+        },
+        {
+          "name": "scoped read-only router TLS contract",
+          "outcome": "passed",
+          "passed": true
+        },
+        {
+          "name": "authorized and redacted Citadel exchange",
+          "outcome": "passed",
+          "passed": true
+        },
+        {
+          "name": "authenticated resumable local event feed",
+          "outcome": "passed",
+          "passed": true
+        },
+        {
+          "name": "local AI cancellation and explicit external request approval",
+          "outcome": "passed",
+          "passed": true
+        },
+        {
+          "name": "bounded receiver capture and one-off no-store privacy",
+          "outcome": "passed",
+          "passed": true
+        },
+        {
+          "name": "bounded receiver history, retention and cooperative stop",
+          "outcome": "passed",
+          "passed": true
+        },
+        {
+          "name": "bounded supervised collection recovery",
+          "outcome": "passed",
+          "passed": true
+        },
+        {
+          "name": "isolated native adapter budgets and interface selection",
+          "outcome": "passed",
+          "passed": true
+        },
+        {
+          "name": "bounded current local network configuration",
+          "outcome": "passed",
+          "passed": true
+        },
+        {
+          "name": "authorized DNS resolver health and evidence isolation",
+          "outcome": "passed",
+          "passed": true
+        },
+        {
+          "name": "authorized ICMP latency and packet-loss checks",
+          "outcome": "passed",
+          "passed": true
+        },
+        {
+          "name": "named Kujo CLI entry point",
+          "outcome": "passed",
+          "passed": true
+        }
+      ]
+    },
+    "intelligence": {
+      "run_id": "eval-23109669-d449-4c5b-8d85-1c62007b02ee",
+      "definition_sha256": "b19ab0373826c1ec24f4e1b44335f346b9acba68a5e9daae093276a4c17e9ba8",
+      "duration_ms": 26173,
+      "total": 5,
+      "passed": 5,
+      "failed": 0,
+      "gate": {
+        "mode": "standard",
+        "reason": "assessment completed",
+        "verdict": "pass"
+      },
+      "outcomes": {
+        "blocked": 0,
+        "cancelled": 0,
+        "evaluator_error": 0,
+        "failed": 0,
+        "inconclusive": 0,
+        "invalid_input": 0,
+        "not_executed": 0,
+        "passed": 5,
+        "skipped": 0,
+        "timed_out": 0
+      },
+      "manifest": {
+        "algorithm": "sha256",
+        "verified_count": 8,
+        "sha256": "8a2df08c571ffbc4e0907d3a7de753300306e12cc30bef6f4d66d8c9730187e0",
+        "verified_on_persistent_storage": true
+      },
+      "test_results": [
+        {
+          "name": "Labeled classification, abstention and replay parity",
+          "outcome": "passed",
+          "passed": true
+        },
+        {
+          "name": "Evidence lineage, alert deduplication and analytical review",
+          "outcome": "passed",
+          "passed": true
+        },
+        {
+          "name": "Baseline policy stability and expired evidence",
+          "outcome": "passed",
+          "passed": true
+        },
+        {
+          "name": "Dependency correlation, competing hypotheses and contradictory evidence",
+          "outcome": "passed",
+          "passed": true
+        },
+        {
+          "name": "Bounded intelligence workload and history-query measurements",
+          "outcome": "passed",
+          "passed": true
+        }
+      ]
+    }
   }
 }
