@@ -255,6 +255,8 @@ The loopback fixture verified offline preview, exact approval, rejection before 
 
 An installed Qwen2.5-Coder model on Ollama 0.40.17 returned one structured statement with a matching retained synthetic observation. The complete approved CLI request took 12.68 seconds. The result qualifies one model on this Intel macOS workstation. External providers remain disabled. See the [qualification receipt](../artifacts/local-ai.json).
 
+The configurable budget checks preserved the default payload bytes and approval digest, rejected budget changes before provider access, and rejected exhausted or over-budget responses. The installed Qwen2.5-Coder model ran with a 2,048-token context and a 256-token output limit. It reported 218 prompt tokens and 67 output tokens for one validated statement about synthetic evidence. [Local AI budget receipt](../artifacts/local-ai.json)
+
 ## Radio replay and receiver probe checkpoint
 
 The validated fixture remained labeled synthetic through the authenticated API, CLI, canvases and PNG download. Chromium exercised frequency cropping, pan, intensity controls, noise-floor and occupancy reference values, historical bounds, playback, PNG encoding and narrow-screen layout. The full integration run took 29.70 seconds.

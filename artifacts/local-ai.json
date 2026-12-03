@@ -33,5 +33,37 @@
     "failed": 0,
     "verdict": "pass"
   },
-  "runledger": "2026-11-30-codex-overwatch-opt-in-local-ai-interpretation-qualification-001"
+  "runledger": "2026-11-30-codex-overwatch-opt-in-local-ai-interpretation-qualification-001",
+  "configurable_token_budgets": {
+    "application_commit": "12bfcec20b0cf4403b4df4013d831f90ac8a3cdc",
+    "date_utc": "2026-12-03",
+    "platform": "Intel macOS with Kujo 1.10.0 and local Ollama",
+    "checks": {
+      "prior_default_payload_and_approval_bytes_identical": "passed",
+      "custom_context_and_output_bounds": "passed",
+      "changed_budget_rejected_before_provider_access": "passed",
+      "provider_length_and_reported_output_overrun_rejected": "passed",
+      "live_approved_synthetic_interpretation_at_reduced_budgets": "passed"
+    },
+    "live": {
+      "provider": "ollama-local",
+      "model": "qwen2.5-coder:1.5b-instruct",
+      "model_digest": "d7372fd828518a4d38b1eb196c673c31a85f2ed302b3d1e406c4c2d1b64a0668",
+      "context_tokens": 2048,
+      "output_tokens": 256,
+      "diagnostics": {
+        "eval_count": 67,
+        "prompt_eval_count": 218,
+        "total_duration": 6720600029,
+        "wall_ms": 6768
+      },
+      "claims": 1,
+      "source": "synthetic"
+    },
+    "qualification_log_sha256": {
+      "local-ai.log": "a578d27e2a3eae44971fdeefa51bc53b2da3bce227a71b8a972721225d630bdd",
+      "default-compatibility.log": "4427a1572ba980f660753d78c02b582119aaf80d9cbaa2f93be45a86a8c49cfd",
+      "live.json": "bd1346a2c09263bf0296847faccacb84d4a08b037c50a13c07bd2d9ac64dbd19"
+    }
+  }
 }
