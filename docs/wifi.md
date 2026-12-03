@@ -14,7 +14,21 @@ SNR is signal minus noise from the same poll when both agree with that ordering.
 
 The last 24 hours is the default window, anchored to the selected cutoff for live sources and to the last visible fixture reading for synthetic replay. An explicit window can span up to 31 days. Up to 200 good associated-link reads per window are used, with a preceding window of the same duration for comparison. The filter applies to retained samples, including bands that share a channel number. Legacy channel observations may have an unknown band. A configuration change compares consecutive good samples with a value on both sides. The timestamps bracket the observation of the change. They do not establish its exact time or which access point changed.
 
-General link collection omits network identifiers. The remote sensor protocol and Citadel summary exchange retain their previous fields. Access point attribution uses the opt-in binding below. Field surveys, live positive attribution, and real-world 2.4 and 6 GHz qualification remain open.
+General link collection omits network identifiers. The remote sensor protocol and Citadel summary exchange retain their previous fields. Access point attribution uses the opt-in binding below.
+
+## Nearby channel survey on macOS
+
+In the current **Local** view, open **Wi-Fi link diagnostics** and choose **Read cached channels**. The table shows the CoreWLAN record count and primary frequency for each channel. **Band** filters the table and the primary channel overlap chart. The dashboard reads the default interface’s cache on request. Use the CLI to select a different interface or explicitly request a fresh scan.
+
+```sh
+./overwatch wifi-survey
+./overwatch wifi-survey cache en0
+./overwatch wifi-survey scan en0
+```
+
+`cache` is the default and reuses the operating system’s existing results without initiating a new scan. Those results may include older observations. `scan` requests one CoreWLAN broadcast scan. Run it only where you have permission to survey nearby networks. The time in `read_at` is when Overwatch read the results, expressed in Unix seconds. CoreWLAN provides the records and Overwatch derives each primary frequency from its band and channel. [Apple CoreWLAN interface](https://developer.apple.com/documentation/corewlan/cwinterface) · [Apple CoreWLAN scan method](https://developer.apple.com/documentation/corewlan/cwinterface/scanfornetworks(withname:includehidden:))
+
+Overwatch reads channel metadata from the returned records and omits network names, access point addresses, and per-network signal values. Channel counts describe operating-system records. They do not establish the number of distinct transmitters, airtime utilization or interference. The overlap chart uses a fixed 20 MHz interval around each primary center. Results stay in the immediate CLI or dashboard response and are excluded from retained telemetry, playback, and exchange. The request reports empty results, unavailable interfaces or permissions, and adapter limits separately where CoreWLAN provides enough information. More than 512 source records exceeds the survey limit. `discarded_records` counts results without a usable band and channel.
 
 ## Authorized access point history
 

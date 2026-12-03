@@ -37,6 +37,10 @@ if [ "${1:-}" = config-validate ]; then
     exec kujo run --untrusted --allow-env-read src/config_validate.kujo -- config-validate "$@"
 fi
 
+if [ "${1:-}" = wifi-survey ]; then
+    exec kujo run --untrusted --allow-env-read --allow-fs-read --allow-process-exec src/platform_probe.kujo -- "$@"
+fi
+
 if [ "${1:-}" = citadel-verify ]; then
     [ "$#" -eq 3 ] || { echo "Specify a Citadel key and bundle file" >&2; exit 1; }
     citadel_verify_key=$2

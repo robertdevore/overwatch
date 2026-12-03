@@ -1,0 +1,69 @@
+from src.adapter_poll import run_selected_native_poll
+from src.module_interfaces import valid_interface_name
+from src.platform_capabilities import read_platform_capabilities
+from src.wifi import primary_frequency
+
+func survey_channels(rows,discarded) {
+    channels := []
+    last := 0
+    total := discarded
+    for row in rows {
+        if type(row)!="dict" || len(row)!=3 { return null }
+        band := row["band"]
+        channel := row["channel"]
+        records := row["records"]
+        if type(band)!="int" || type(channel)!="int" || type(records)!="int" ||
+            channel<1 || channel>233 || records<1 || records>512 { return null }
+        frequency := primary_frequency(band,channel)
+        order := band*1000+channel
+        total = total+records
+        if type(frequency)=="null" || order<=last || total>512 { return null }
+        channels = append(channels,{"band":band,"channel":channel,"primary_mhz":frequency,"records":records})
+        last = order
+    }
+    return channels
+}
+
+export func read_wifi_survey(mode,selected) {
+    output := {"schema":"overwatch.wifi-survey/v1","mode":null,"status":"invalid-survey-arguments",
+        "interface":null,"source":null,"read_at":null,"discarded_records":0,"channels":[]}
+    if !contains(["cache","scan"],mode) || (type(selected)!="null" && !valid_interface_name(selected)) { return output }
+    output["mode"] = mode
+    platform := read_platform_capabilities()
+    if platform["native_adapter"]!="ready" {
+        output["status"] = platform["native_adapter"]
+        return output
+    }
+    if platform["platform"]!="macos" {
+        output["status"] = "unsupported-platform"
+        return output
+    }
+    timeout := 3000
+    if mode=="scan" { timeout = 15000 }
+    result := run_selected_native_poll("wifi-survey-"+mode,{"timeout_ms":timeout,"max_output_bytes":16384,"inherit_env":false},selected)
+    output["status"] = result["status"]
+    if result["status"]!="ready" { return output }
+    data := result["envelope"]
+    rows := data["rows"]
+    name := data["interface"]
+    status := data["status"]
+    discarded := data["discarded_records"]
+    read_at := data["read_at"]
+    output["status"] = "invalid-adapter-reading"
+    if len(data)!=6 || data["version"]!=1 || has_key(data,"interface")==0 ||
+        (type(name)!="null" && !valid_interface_name(name)) || type(read_at)!="int" || read_at<1 ||
+        type(rows)!="array" || len(rows)>512 || type(discarded)!="int" || discarded<0 || discarded>512 { return output }
+    if status=="ready" || status=="empty" {
+        if type(name)=="null" || ((status=="ready")!=(len(rows)>0)) { return output }
+    } else if !contains(["wifi-unavailable","interface-selection-unavailable",mode+"-unavailable","survey-record-limit"],status) ||
+        len(rows)!=0 || discarded!=0 { return output }
+    channels := survey_channels(rows,discarded)
+    if type(channels)=="null" { return output }
+    output["interface"] = name
+    output["source"] = "corewlan"
+    output["read_at"] = read_at
+    output["discarded_records"] = discarded
+    output["channels"] = channels
+    output["status"] = status
+    return output
+}

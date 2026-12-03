@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import shlex
 import shutil
 import sqlite3
 import subprocess
@@ -21,6 +22,40 @@ def main():
         shutil.copytree(ROOT / "src", project / "src")
         native = project / ".build/workstation"
         native.parent.mkdir()
+        env = dict(os.environ, OVERWATCH_STATE=str(root / "state"), OVERWATCH_LOG_LEVEL="info")
+        capabilities = {"version": 1, "status": "ready", "rows": [], "platform": "macos", "architecture": "x86_64"}
+        rows = [{"band": 2, "channel": 1, "records": 2}, {"band": 6, "channel": 1, "records": 3}]
+        survey = {"version": 1, "status": "ready", "interface": "en7", "rows": rows, "read_at": 1234567, "discarded_records": 1}
+        for platform, mode, envelope, expected in (
+            ("macos", "cache", survey, "ready"),
+            ("macos", "scan", survey, "ready"),
+            ("macos", "cache", dict(survey, status="empty", rows=[]), "empty"),
+            ("linux", "cache", survey, "unsupported-platform"),
+            ("macos", "cache", dict(survey, ssid="private-fixture"), "invalid-adapter-reading"),
+            ("macos", "cache", dict(survey, rows=[dict(rows[0], bssid="private-fixture")]), "invalid-adapter-reading"),
+            ("macos", "cache", dict(survey, rows=[rows[0], rows[0]]), "invalid-adapter-reading"),
+            ("macos", "cache", dict(survey, discarded_records=510), "invalid-adapter-reading"),
+            ("macos", "cache", dict(survey, interface="en8"), "invalid-adapter-reading"),
+            ("macos", "cache", dict(survey, rows=[dict(rows[0], channel=15)]), "invalid-adapter-reading"),
+        ):
+            platform_json = shlex.quote(json.dumps(dict(capabilities, platform=platform)))
+            survey_json = shlex.quote(json.dumps(envelope))
+            native.write_text(f"#!/bin/sh\ncase \"$1\" in\n"
+                              f"capabilities) printf '%s\\n' {platform_json} ;;\n"
+                              f"wifi-survey-{mode}) [ \"$2\" = en7 ] && printf '%s\\n' {survey_json} ;;\n"
+                              "*) exit 1 ;;\nesac\n")
+            native.chmod(0o700)
+            result = subprocess.run([project / "overwatch", "wifi-survey", mode, "en7"], cwd=project, env=env,
+                                    capture_output=True, timeout=10, text=True)
+            assert "private-fixture" not in result.stdout + result.stderr
+            response = json.loads(result.stdout)
+            assert response["status"] == expected, response
+            assert (result.returncode == 0) == (expected in ("ready", "empty"))
+            assert not (root / "state").exists()
+            if expected == "ready":
+                assert response["channels"] == [dict(rows[0], primary_mhz=2412), dict(rows[1], primary_mhz=5955)]
+                assert response["discarded_records"] == 1 and response["mode"] == mode
+
         native.write_text("""#!/bin/sh
 case "$1" in
     wifi|wifi-registered) exec /bin/sleep 2 ;;
@@ -40,7 +75,6 @@ case "$1" in
 esac
 """)
         native.chmod(0o700)
-        env = dict(os.environ, OVERWATCH_STATE=str(root / "state"), OVERWATCH_LOG_LEVEL="info")
 
         def run(*args):
             return subprocess.run([project / "overwatch", *args], cwd=project, env=env, check=True,

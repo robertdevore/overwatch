@@ -410,6 +410,59 @@ static NSDictionary *network(NSString *selected, BOOL discovery) {
     return result;
 }
 
+static NSDictionary *wifiSurvey(NSString *selected, BOOL scan) {
+    CWWiFiClient *client = CWWiFiClient.sharedWiFiClient;
+    CWInterface *interface = selected ? [client interfaceWithName:selected] : client.interface;
+    NSString *name = interface.interfaceName;
+    NSString *status = @"wifi-unavailable";
+    NSMutableArray *rows = [NSMutableArray array];
+    NSUInteger discarded = 0;
+    if (selected && ![name isEqualToString:selected]) {
+        status = @"interface-selection-unavailable";
+    } else if (interface.powerOn) {
+        NSSet<CWNetwork *> *networks = scan ? [interface scanForNetworksWithName:nil includeHidden:NO error:nil]
+                                            : interface.cachedScanResults;
+        if (!networks) {
+            status = scan ? @"scan-unavailable" : @"cache-unavailable";
+        } else if (networks.count > 512) {
+            status = @"survey-record-limit";
+        } else {
+            NSUInteger counts[3][234] = {0};
+            for (CWNetwork *network in networks) {
+                CWChannel *channel = network.wlanChannel;
+                NSInteger number = channel.channelNumber;
+                switch (channel.channelBand) {
+                    case kCWChannelBand2GHz:
+                        if (number >= 1 && number <= 14) { counts[0][number]++; continue; }
+                        break;
+                    case kCWChannelBand5GHz:
+                        if ((number >= 32 && number <= 177) || (number >= 182 && number <= 196)) {
+                            counts[1][number]++;
+                            continue;
+                        }
+                        break;
+                    case kCWChannelBand6GHz:
+                        if (number >= 1 && number <= 233) { counts[2][number]++; continue; }
+                        break;
+                    default: break;
+                }
+                discarded++;
+            }
+            const int bands[] = {2, 5, 6};
+            for (NSUInteger band = 0; band < 3; band++) {
+                for (NSUInteger channel = 1; channel < 234; channel++) {
+                    NSUInteger records = counts[band][channel];
+                    if (records) [rows addObject:@{@"band": @(bands[band]), @"channel": @(channel), @"records": @(records)}];
+                }
+            }
+            status = rows.count ? @"ready" : @"empty";
+        }
+    }
+    id label = selected ?: (validInterfaceName(name) ? (id)name : NSNull.null);
+    return @{@"version": @1, @"status": status, @"interface": label, @"rows": rows,
+             @"read_at": @((long long)NSDate.date.timeIntervalSince1970), @"discarded_records": @(discarded)};
+}
+
 static NSDictionary *wifi(NSDictionary<NSString *, NSNumber *> *allowed, NSString *selected) {
     CWWiFiClient *client = CWWiFiClient.sharedWiFiClient;
     CWInterface *interface = selected ? [client interfaceWithName:selected] : client.interface;
@@ -654,8 +707,11 @@ int main(int argc, const char **argv) {
         if (argc < 2 || argc > 3) return 64;
         NSString *module = @(argv[1]);
         NSString *selected = argc==3 ? @(argv[2]) : nil;
-        if (selected && (!validInterfaceName(selected) || ![@[@"wifi", @"wifi-registered", @"network"] containsObject:module])) return 64;
+        BOOL scan = [module isEqualToString:@"wifi-survey-scan"];
+        BOOL survey = scan || [module isEqualToString:@"wifi-survey-cache"];
+        if (selected && (!validInterfaceName(selected) || (!survey && ![@[@"wifi", @"wifi-registered", @"network"] containsObject:module]))) return 64;
         NSDictionary *result = nil;
+        if (survey) result = wifiSurvey(selected,scan);
         if ([module isEqualToString:@"wifi"]) result = wifi(nil,selected);
         if ([module isEqualToString:@"wifi-interfaces"]) {
             NSMutableSet *names = [NSMutableSet set];
@@ -697,7 +753,7 @@ int main(int argc, const char **argv) {
             result = @{@"version": @1, @"status": @"ready", @"rows": @[], @"platform": @"macos", @"architecture": architecture};
         }
         if (!result) return 64;
-        if (selected) {
+        if (selected && !survey) {
             NSMutableDictionary *versioned = [result mutableCopy];
             versioned[@"version"] = @1;
             versioned[@"interface"] = selected;

@@ -1057,6 +1057,20 @@ with sqlite3.connect(Path(sys.argv[1]) / "overwatch.sqlite") as database:
   await until(() => evaluate('document.querySelector("#asset-content dl")?.textContent.includes("Browser fixture") && document.getElementById("asset-content").textContent.includes("Confirm UI correction")'));
   await evaluate('document.getElementById("asset-inspector").close()');
   await evaluate('document.querySelector("#wifi-tools summary").click()');
+  await until(() => evaluate('!document.getElementById("wifi-survey").hidden'));
+  assert.equal(await evaluate('document.getElementById("wifi-survey-status").textContent'), "");
+  await evaluate('document.getElementById("wifi-survey-read").click()');
+  await until(() => evaluate('!document.getElementById("wifi-survey-read").disabled && !!document.getElementById("wifi-survey-status").textContent'));
+  const surveyStatus = await evaluate('document.getElementById("wifi-survey-status").textContent');
+  assert.match(surveyStatus, /cache read|no usable cached channels|available on macOS|Cached channels unavailable/);
+  if (surveyStatus.includes("cache read")) {
+    const table = await accessibleNode("#wifi-survey-results table");
+    assert.equal(table.role.value, "table");
+    assert.equal(table.name.value, "Cached records by primary channel");
+    await evaluate('const surveyBand = document.getElementById("wifi-band"); surveyBand.value = "2"; surveyBand.dispatchEvent(new Event("change"))');
+    assert.ok((await evaluate('Array.from(document.querySelectorAll("#wifi-survey-results tbody tr"), row => row.cells[0].textContent)')).every(band => band === "2.4 GHz"));
+    await evaluate('const allBands = document.getElementById("wifi-band"); allBands.value = "0"; allBands.dispatchEvent(new Event("change"))');
+  }
   await until(() => evaluate('Array.from(document.getElementById("wifi-link").options).some(option => option.value === "asset:wifi-east")'));
   await evaluate('const link = document.getElementById("wifi-link"); link.value = "asset:wifi-east"; link.dispatchEvent(new Event("change"))');
   await until(() => evaluate('document.querySelector("#wifi-diagnostics canvas")?.getAttribute("aria-label")?.includes("6 plotted readings")'));

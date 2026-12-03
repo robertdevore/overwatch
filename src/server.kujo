@@ -38,6 +38,7 @@ from src.radio_replay import load_radio_replay
 from src.radio_receiver import latest_radio_capture, read_radio_receivers
 from src.radio_history import recent_radio_history, radio_monitor_status, stop_radio_recording
 from src.wifi import wifi_overview, wifi_ap_overview
+from src.wifi_survey import read_wifi_survey
 from src.wifi_identity import list_wifi_aps, wifi_ap_status
 from src.bluetooth import valid_equipment_id, equipment_list, equipment_history, equipment_connection
 from src.jobs import jobs, job_history, job_result
@@ -560,6 +561,14 @@ server := server.route("GET", "/api/v1/wifi", func(req) {
         return write_result(result["error"])
     }
     return respond(200,result)
+})
+server := server.route("GET", "/api/v1/wifi-survey", func(req) {
+    if !authorized(req) { return denied() }
+    if source_for(req)!="local" || has_key(req["query"],"since") || has_key(req["query"],"until") ||
+        has_key(req["query"],"mode") || has_key(req["query"],"interface") {
+        return respond(400,{"error":"The dashboard Wi-Fi survey reads the current workstation cache"})
+    }
+    return respond(200,read_wifi_survey("cache",null))
 })
 server := server.route("GET", "/api/v1/topology", func(req) {
     if !authorized(req) {

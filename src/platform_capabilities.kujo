@@ -79,6 +79,7 @@ export func read_platform_capabilities() {
         {"label":"Authorized DNS resolution checks","status":dns,"requirement":"BIND dig and explicit resolver authorization"},
         {"label":"Resource sampling","status":resources,"requirement":"Native workstation resource adapter"},
         {"label":"Wi-Fi link measurements","status":wifi,"requirement":"Compatible associated interface and OS permissions"},
+        {"label":"One-shot Wi-Fi channel survey","status":wifi,"requirement":"CoreWLAN scan cache or an explicit operator scan on macOS"},
         {"label":"Bluetooth observations","status":bluetooth,"requirement":"Compatible adapter and Bluetooth permission"},
         {"label":"USB radio candidate identification","status":radio,"requirement":"A supported USB device identifier"},
         {"label":"RTL-SDR spectrum capture","status":"experimental","requirement":"Explicit one-shot request, rtl_power and a compatible receiver"}

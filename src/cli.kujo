@@ -102,6 +102,7 @@ if command == "help" {
     print("baseline-freeze|baseline-reset SOURCE MODULE SENSOR SUBJECT METRIC EXPECTED_VERSION")
     print("bluetooth-equipment | bluetooth-register ID LABEL CATEGORY PERIPHERAL_UUID | bluetooth-revoke ID | bluetooth-history ID | bluetooth-connection ID")
     print("wifi SOURCE SENSOR SUBJECT [SINCE UNTIL [BAND]]")
+    print("wifi-survey [cache|scan [INTERFACE]]")
     print("wifi-aps | wifi-ap-bind ASSET ADDRESS_FILE | wifi-ap-unbind ASSET | wifi-ap ASSET [SINCE UNTIL [BAND]]")
     print("topology registry [SCOPE [UNTIL]] | topology router ID [SNAPSHOT_ID [UNTIL]]")
     print("dependencies | dependency DEPENDENT UPSTREAM add|remove | correlation-policy [SOURCE SECONDS]")

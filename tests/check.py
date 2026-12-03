@@ -1000,6 +1000,14 @@ def main():
                 assert expect(base, "/api/v1/bluetooth-equipment?until=1780000700", 200, key) == []
                 assert expect(base, "/api/v1/bluetooth-equipment?id=desk", 200, key)["observations"] == []
                 expect(base, "/api/v1/wifi", 401)
+                survey_path = "/api/v1/wifi-survey"
+                expect(base, survey_path, 401)
+                for rejected in ("source=synthetic", "since=0", "until=0", "mode=scan", "interface=en0"):
+                    expect(base, f"{survey_path}?{rejected}", 400, key)
+                survey = expect(base, survey_path, 200, key)
+                assert survey["schema"] == "overwatch.wifi-survey/v1" and survey["mode"] == "cache"
+                assert set(survey) == {"schema", "mode", "status", "interface", "source", "read_at", "discarded_records", "channels"}
+                assert all(set(row) == {"band", "channel", "primary_mhz", "records"} for row in survey["channels"])
                 expect(base, "/api/v1/wifi?band=4", 400, key)
                 expect(base, "/api/v1/wifi?source=router", 400, key)
                 expect(base, "/api/v1/wifi?since=0", 400, key)

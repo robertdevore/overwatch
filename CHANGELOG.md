@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- macOS can summarize nearby Wi-Fi channels from CoreWLAN’s cache in the dashboard and CLI, with an explicit one-shot scan available from the CLI.
 - Standalone HTML reports include a print layout and a digest that matches the evidence bundle.
 - The retention preview counts expiring raw observations and primary findings by source and module.
 - The dashboard and CLI show effective per-module retention limits, including inherited workstation ceilings and disabled archives.

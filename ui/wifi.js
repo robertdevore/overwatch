@@ -296,10 +296,102 @@ function wifiSharedNetworkName(matches) {
   return section;
 }
 
+function createWifiSurvey() {
+  const section = byId("wifi-survey");
+  const read = byId("wifi-survey-read");
+  const status = byId("wifi-survey-status");
+  const results = byId("wifi-survey-results");
+  let generation = 0;
+  let survey;
+  let renderedBand;
+
+  function render() {
+    results.replaceChildren();
+    renderedBand = byId("wifi-band").value;
+    if (!survey || survey.status !== "ready") return;
+    const band = Number(renderedBand);
+    const channels = survey.channels.filter(channel => !band || channel.band === band);
+    if (!channels.length) {
+      results.append(element("p", "No cached channel records for this band."));
+      return;
+    }
+    const table = document.createElement("table");
+    table.createCaption().textContent = "Cached records by primary channel";
+    const header = table.createTHead().insertRow();
+    for (const label of ["Band", "Channel", "Primary frequency", "CoreWLAN records"]) {
+      const cell = element("th", label);
+      cell.scope = "col";
+      header.append(cell);
+    }
+    const body = table.createTBody();
+    const max = Math.max(...channels.map(channel => channel.records));
+    for (const channel of channels) {
+      const row = body.insertRow();
+      for (const value of [wifiBand(channel.band), channel.channel, `${channel.primary_mhz} MHz`]) {
+        row.append(element("td", String(value)));
+      }
+      const meter = document.createElement("meter");
+      meter.max = max;
+      meter.value = channel.records;
+      meter.setAttribute("aria-hidden", "true");
+      row.insertCell().append(meter, ` ${channel.records}`);
+    }
+    const container = element("div", "", "scroll");
+    container.append(table);
+    results.append(container);
+    const overlap = wifiChannelOverlap(channels.map(channel => ({ ...channel, frequency_mhz: channel.primary_mhz })));
+    if (overlap) results.append(overlap);
+    results.append(element("p", "The cache may contain earlier observations. Counts describe CoreWLAN records and do not measure airtime or interference."));
+  }
+
+  read.addEventListener("click", async () => {
+    if (section.hidden || !key) return;
+    const ticket = ++generation;
+    read.disabled = true;
+    survey = undefined;
+    render();
+    status.textContent = "Reading the CoreWLAN cache…";
+    try {
+      const received = await api("wifi-survey?source=local");
+      if (ticket !== generation) return;
+      survey = received;
+      if (survey.status === "ready") {
+        const skipped = survey.discarded_records ? ` · ${survey.discarded_records} records lacked usable channel metadata` : "";
+        status.textContent = `${survey.interface} · cache read ${time(survey.read_at)}${skipped}`;
+      } else if (survey.status === "empty") {
+        status.textContent = "CoreWLAN returned no usable cached channels.";
+      } else if (survey.status === "unsupported-platform") {
+        status.textContent = "The Wi-Fi channel cache is available on macOS.";
+      } else {
+        status.textContent = `Cached channels unavailable (${survey.status}).`;
+      }
+      render();
+    } catch (error) {
+      if (ticket === generation) status.textContent = error.message;
+    } finally {
+      if (ticket === generation) read.disabled = false;
+    }
+  });
+
+  return function show(visible) {
+    const wasVisible = !section.hidden;
+    section.hidden = !visible;
+    if (visible && renderedBand !== byId("wifi-band").value) render();
+    if (!visible && wasVisible) {
+      generation++;
+      survey = undefined;
+      read.disabled = false;
+      status.textContent = "";
+      results.replaceChildren();
+    }
+  };
+}
+
 function createWifiPanel() {
   let generation = 0;
   let lastQuery = "";
   let associationRevision;
+  const showSurvey = createWifiSurvey();
 
   function clear() {
     generation++;
@@ -309,6 +401,7 @@ function createWifiPanel() {
     byId("wifi-identity-status").hidden = true;
     byId("wifi-compare-label").hidden = true;
     byId("wifi-diagnostics").replaceChildren();
+    showSurvey(false);
   }
 
   function draw(result, selected, comparisonResult, comparisonLabel) {
@@ -377,6 +470,7 @@ function createWifiPanel() {
     }
     const ticket = ++generation;
     const source = filters.get("source");
+    showSurvey(source === "local" && !filters.has("since") && !filters.has("until"));
     if (events) {
       associationRevision = events.find(event => event.module === "wifi" && event.kind === "operational" &&
         (event.detail === "module-interface" || event.detail.startsWith("module-health:") ||
