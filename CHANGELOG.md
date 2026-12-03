@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Keyboard users can inspect a waterfall frequency and follow its measured power across retained frames.
 - macOS and Linux operators can delete one managed backup by snapshot ID with explicit confirmation.
 - Radio reports show observed power-threshold transitions and evidence for repeated activity, excluding comparisons across long gaps.
 - A locally configured RTL-SDR driver can show a temporary, uncalibrated spectrum in the current dashboard without adding a capture or history frame.

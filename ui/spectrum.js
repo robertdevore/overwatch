@@ -15,6 +15,7 @@ const radioReplay = (() => {
   const feedback = get("radio-feedback");
   const legend = get("radio-legend");
   const waterfall = get("waterfall");
+  const frequency = get("waterfall-frequency");
   const waterfallReading = get("waterfall-reading");
   const canvases = ["spectrum", "waterfall", "radio-occupancy", "radio-noise"].map(get);
   const darkInput = get("radio-dark");
@@ -278,13 +279,19 @@ const radioReplay = (() => {
       const order = receiver ? "retained" : "sequential";
       const power = receiver ? "Uncalibrated power" : "Power";
       waterfallLabel = `${kind} waterfall. ${displayMHz(from)} to ${displayMHz(until)} MHz. ${count} ${order} frames from ${frameTime(oldest)} to ${frameTime(frames[index].ts)}, newest first. ${power} ${displayScale[0]} to ${displayScale[1]} ${unit}.`;
+      const bin = clamp(frequency.valueAsNumber, from, until);
+      frequency.min = from;
+      frequency.max = until;
+      frequency.value = bin;
+      frequency.setAttribute("aria-valuetext", `${displayMHz(bin)} MHz, ${frames[index].bins[bin]} ${unit}`);
       drawOccupancy(occupancy, from, until);
     }
     if (selectedCell && (!timeline || selectedCell.frame !== frames[index] || selectedCell.bin < from || selectedCell.bin > until)) {
       selectedCell = undefined;
     }
-    waterfallReading.textContent = selectedCell ?
+    const reading = selectedCell ?
       `${frameTime(selectedCell.frame.ts)} · ${displayMHz(selectedCell.bin)} MHz · ${selectedCell.frame.bins[selectedCell.bin]} ${unit}` : "";
+    if (waterfallReading.textContent !== reading) waterfallReading.textContent = reading;
     waterfall.setAttribute("aria-label", waterfallLabel);
 
     const bounds = `${displayMHz(from)}–${displayMHz(until)} MHz`;
@@ -330,6 +337,14 @@ const radioReplay = (() => {
     play.textContent = "Play";
   }
 
+  function inspectWaterfallCell(frame, bin) {
+    pause();
+    slider.value = frame + 1;
+    frequency.value = bin;
+    selectedCell = { frame: frames[frame], bin };
+    draw();
+  }
+
   waterfall.addEventListener("click", event => {
     if (!waterfallGrid || panel.hidden || waterfall.hidden) return;
     const bounds = waterfall.getBoundingClientRect();
@@ -339,10 +354,12 @@ const radioReplay = (() => {
     if (x < left || x >= right || y < top || y >= bottom) return;
     const frame = index - Math.floor((y - top) / cellHeight);
     const bin = from + Math.floor((x - left) / cellWidth);
-    pause();
-    slider.value = frame + 1;
-    selectedCell = { frame: frames[frame], bin };
-    draw();
+    inspectWaterfallCell(frame, bin);
+  });
+
+  frequency.addEventListener("input", () => {
+    if (!frames.length || panel.hidden || !hasTimeline()) return;
+    inspectWaterfallCell(slider.valueAsNumber - 1, frequency.valueAsNumber);
   });
 
   play.addEventListener("click", () => {
@@ -350,6 +367,7 @@ const radioReplay = (() => {
       pause();
       return;
     }
+    selectedCell = undefined;
     const lastTimestamp = frames.at(-1).ts;
     if (slider.valueAsNumber === frames.length) slider.value = 1;
     play.textContent = "Pause";
@@ -490,7 +508,10 @@ const radioReplay = (() => {
     if (binValues.open) draw();
     else clearBinTable();
   });
-  slider.addEventListener("input", draw);
+  slider.addEventListener("input", () => {
+    if (selectedCell) inspectWaterfallCell(slider.valueAsNumber - 1, selectedCell.bin);
+    else draw();
+  });
   crossingsOnly.addEventListener("change", draw);
   for (const id of ["radio-band", "radio-compare", "radio-palette"]) get(id).addEventListener("change", draw);
   new ResizeObserver(draw).observe(panel);
@@ -507,7 +528,7 @@ const radioReplay = (() => {
         data.step_mhz === scenario.step_mhz && data.frames[0].bins.length === scenario.frames[0].bins.length;
       const sameRecording = sameGrid && data.recorded && scenario.recorded && scenario.source === "local";
       const selected = frames[slider.valueAsNumber - 1]?.ts;
-      const followLatest = !timer && slider.valueAsNumber === frames.length;
+      const followLatest = !timer && !selectedCell && slider.valueAsNumber === frames.length;
       if (changed) {
         const sourceChanged = data?.source !== scenario.source;
         data = scenario;
@@ -531,6 +552,9 @@ const radioReplay = (() => {
         if (!sameGrid) {
           preset.value = "all";
           rawRange = [0, scenario.frames[0].bins.length - 1];
+          frequency.min = rawRange[0];
+          frequency.max = rawRange[1];
+          frequency.value = rawRange[0];
           get("radio-low").value = displayMHz(rawRange[0]);
           get("radio-high").value = displayMHz(rawRange[1]);
         }
@@ -538,6 +562,9 @@ const radioReplay = (() => {
       if (changed || frameStart !== start || frameEnd !== end || !frames.length) {
         frames = scenario.frames.slice(start, end + 1);
         const retainedIndex = sameRecording && !followLatest ? frames.findIndex(frame => frame.ts === selected) : -1;
+        if (retainedIndex >= 0 && selectedCell?.frame.ts === selected) {
+          selectedCell.frame = frames[retainedIndex];
+        }
         if (!changed || retainedIndex < 0 || frames.length < 2) pause();
         frameStart = start;
         frameEnd = end;

@@ -1807,6 +1807,24 @@ with sqlite3.connect(Path(sys.argv[1]) / "overwatch.sqlite") as database:
   assert.equal(await evaluate('document.getElementById("waterfall-reading").textContent'),
     `${new Date(1780000030 * 1000).toISOString().replace(".000Z", "Z")} · 98.6 MHz · -83 dBFS`);
   assert.equal(await evaluate('document.querySelector("#radio-bin-table tbody td").textContent'), "-83");
+  const frequency = await accessibleNode("#waterfall-frequency");
+  assert.equal(frequency.role.value, "slider");
+  assert.equal(frequency.name.value.trim(), "Waterfall frequency");
+  assert.equal((await accessibleNode("#waterfall-reading")).role.value, "status");
+  await evaluate('document.getElementById("waterfall-frequency").focus()');
+  await call("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 });
+  await call("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 });
+  assert.equal(await evaluate('document.activeElement.id'), "waterfall-frequency");
+  assert.equal(await evaluate('document.activeElement.getAttribute("aria-valuetext")'), "98.7 MHz, -83 dBFS");
+  assert.equal(await evaluate('document.getElementById("waterfall-reading").textContent'),
+    `${new Date(1780000030 * 1000).toISOString().replace(".000Z", "Z")} · 98.7 MHz · -83 dBFS`);
+  await evaluate('document.getElementById("radio-frame").focus()');
+  await call("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 });
+  await call("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 });
+  assert.equal(await evaluate('document.getElementById("waterfall-reading").textContent'),
+    `${new Date(1780000060 * 1000).toISOString().replace(".000Z", "Z")} · 98.7 MHz · -86 dBFS`);
+  await call("Input.dispatchKeyEvent", { type: "keyDown", key: "Home", code: "Home", windowsVirtualKeyCode: 36 });
+  await call("Input.dispatchKeyEvent", { type: "keyUp", key: "Home", code: "Home", windowsVirtualKeyCode: 36 });
   await evaluate('document.getElementById("radio-play").click()');
   await until(() => evaluate('document.getElementById("radio-frame").valueAsNumber >= 2'));
   await evaluate('if (document.getElementById("radio-play").textContent === "Pause") document.getElementById("radio-play").click()');
@@ -1849,6 +1867,7 @@ with sqlite3.connect(Path(sys.argv[1]) / "overwatch.sqlite") as database:
   assert.equal(await evaluate('document.getElementById("waterfall-reading").textContent'), "");
   await evaluate('const timeline = document.getElementById("radio-frame"); timeline.value = "1"; timeline.dispatchEvent(new Event("input"))');
   assert.match(await evaluate('document.getElementById("radio-summary").textContent'), /Frame 1 of 2/);
+  assert.match(await evaluate('document.getElementById("waterfall-frequency").getAttribute("aria-valuetext")'), /MHz, -90 relative dB$/);
   await evaluate('document.getElementById("radio-bin-values").open = true');
   await until(() => evaluate('document.querySelector("#radio-bin-table tbody").rows.length === 4'));
   assert.match(await evaluate('document.querySelector("#radio-bin-table caption").textContent'), /^Uncalibrated RTL-SDR receiver power/);
@@ -1879,6 +1898,17 @@ with sqlite3.connect(Path(sys.argv[1]) / "overwatch.sqlite") as database:
       tick();
       tick();
       states.push([play.textContent, summary.textContent]);
+      radioReplay.show(history(100, 110, 120), 0, Infinity);
+      const frame = document.getElementById("radio-frame");
+      const frequency = document.getElementById("waterfall-frequency");
+      const reading = document.getElementById("waterfall-reading");
+      frame.value = "3";
+      frequency.value = "1";
+      frequency.dispatchEvent(new Event("input"));
+      radioReplay.show(history(110, 120, 130), 0, Infinity);
+      states.push([frame.valueAsNumber, reading.textContent]);
+      radioReplay.show(history(130, 140, 150), 0, Infinity);
+      states.push([frame.valueAsNumber, reading.textContent]);
     } finally {
       if (play.textContent === "Pause") play.click();
       window.setInterval = nativeSetInterval;
@@ -1889,6 +1919,8 @@ with sqlite3.connect(Path(sys.argv[1]) / "overwatch.sqlite") as database:
   assert.match(evolvingPlayback[0][1], /^Frame 1 of 3 · 1970-01-01T00:01:50Z/);
   assert.equal(evolvingPlayback[1][0], "Play");
   assert.match(evolvingPlayback[1][1], /^Frame 2 of 3 · 1970-01-01T00:02:00Z/);
+  assert.deepEqual(evolvingPlayback[2], [2, "1970-01-01T00:02:00Z · 100.025 MHz · -80 relative dB"]);
+  assert.deepEqual(evolvingPlayback[3], [3, ""]);
   await evaluate('(() => { const source = document.getElementById("source"); source.value = "synthetic"; source.dispatchEvent(new Event("change")); })()');
   await until(() => evaluate('document.getElementById("radio-title").textContent === "Synthetic spectrum replay" && !document.getElementById("waterfall").hidden'));
   assert.equal(await evaluate('document.getElementById("radio-monitor-status").hidden'), true);
