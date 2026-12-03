@@ -53,5 +53,26 @@
     "replacement_listener_ready_ms_from_stop_request": 4888,
     "runtime_and_adapter_source": "The previously verified Intel application bundle. The preview serves the pinned application source separately.",
     "copied_state_preflight": "SQLite integrity, retained observations, authenticated diagnostics, and a live event checkpoint passed."
+  },
+  "radio_receiver_refresh": {
+    "completed_at_utc": "2026-12-03T02:49:51.407421+00:00",
+    "source_commit": "e3656afae0d650404a3703e7ac79571e205fbef9",
+    "listener": "127.0.0.1:8767",
+    "schema": 41,
+    "receiver_route_http_before": 404,
+    "receiver_route_http_after": 200,
+    "receiver_usb_probe": {
+      "airspy_candidates": 0,
+      "live_sampling": false,
+      "rtl_candidates": 0,
+      "status": "no-known-rtl-usb-id"
+    },
+    "authentication_and_source_filter_verified": true,
+    "authenticated_event_checkpoint_verified": true,
+    "previous_observation_digests_preserved": 36,
+    "existing_key_mtime_unchanged_since_backup": true,
+    "sqlite_quick_check_passed": true,
+    "rollback_database_sha256": "5adfd272d1150f3248d29dad6df8693eae291587c5d3f6295b04b650d075fc9a",
+    "launchd_recovery": "Initial bootstrap raced service removal. Retried bootstrap after launchctl reported the old service absent."
   }
 }
