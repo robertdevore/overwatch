@@ -1,4 +1,5 @@
 """Verify the built app, bundled CLI, embedded WebKit and backend shutdown."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -24,10 +25,12 @@ def main():
     check_installer = "--install" in sys.argv[1:]
     check_stream = "--stream" in sys.argv[1:]
     check_hidden_stream = "--stream-hidden" in sys.argv[1:]
-    if check_stream and check_hidden_stream:
-        raise SystemExit("Use either --stream or --stream-hidden")
+    check_report_download = "--report-download" in sys.argv[1:]
+    if check_hidden_stream and (check_stream or check_report_download):
+        raise SystemExit("Use --stream-hidden separately from the visible smoke checks")
     launch_services = "--launch-services" in sys.argv[1:]
-    arguments = [arg for arg in sys.argv[1:] if arg not in ("--install", "--stream", "--stream-hidden", "--launch-services")]
+    arguments = [arg for arg in sys.argv[1:] if arg not in
+                 ("--install", "--stream", "--stream-hidden", "--report-download", "--launch-services")]
     bundle = Path(arguments[0]).resolve() if arguments else ROOT / ".build/Overwatch.app"
     assets = bundle / "Contents/Resources/Overwatch"
     run(["codesign", "--verify", "--deep", "--strict", bundle])
@@ -80,6 +83,8 @@ def main():
         assert json.loads(run([cli, "verify"], env))["verified"] == 36
         assert state.stat().st_mode & 0o777 == 0o700
         smoke_mode = "--smoke-stream" if check_stream or check_hidden_stream else "--smoke"
+        if check_report_download:
+            smoke_mode = "--smoke-report-download"
         app = subprocess.Popen([main_binary, smoke_mode, state], cwd=ROOT, env=env,
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                start_new_session=True)
@@ -101,8 +106,16 @@ def main():
         else:
             assert app.returncode == 0, (stdout, stderr)
             assert "Desktop WebKit checked dashboard focus and rendered the authenticated 36-sample synthetic replay and finding evidence plots" in stdout, (stdout, stderr)
-            if check_stream:
+            if check_stream or check_report_download:
                 assert "Desktop WebKit received a page on the authenticated persistent event stream" in stdout, (stdout, stderr)
+            if check_report_download:
+                assert "Desktop WebKit saved the authenticated report bundle" in stdout, (stdout, stderr)
+                bundle = json.loads((state / "report-smoke.json").read_text())
+                assert bundle["schema"] == "overwatch.evidence-bundle/v1"
+                assert hashlib.sha256(bundle["payload_json"].encode()).hexdigest() == bundle["digest"]
+                payload = json.loads(bundle["payload_json"])
+                assert payload["kind"] == "daily" and payload["source"] == "synthetic"
+                assert sum(row["samples"] for row in payload["measurements"]) == 36
         assert not list(state.glob(".collector.*"))
         assert not (state / "dashboard-key").exists()
         if check_hidden_stream:

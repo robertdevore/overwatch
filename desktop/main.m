@@ -30,13 +30,14 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
     return Hex(digest, sizeof digest);
 }
 
-@interface OverwatchApp : NSObject <NSApplicationDelegate, WKNavigationDelegate, NSURLSessionTaskDelegate>
+@interface OverwatchApp : NSObject <NSApplicationDelegate, NSOpenSavePanelDelegate, WKNavigationDelegate, WKDownloadDelegate, NSURLSessionTaskDelegate>
 @property (nonatomic, strong) NSWindow *window;
 @property (nonatomic, strong) NSTextField *status;
 @property (nonatomic, strong) WKWebView *web;
 @property (nonatomic, strong) NSTask *backend;
 @property (nonatomic, strong) NSURLSession *session;
 @property (nonatomic, strong) NSURL *origin;
+@property (nonatomic, strong) WKDownload *exportDownload;
 @property (nonatomic, copy) NSString *key;
 @property (nonatomic, copy) NSString *challenge;
 @property (nonatomic, copy) NSString *stateOverride;
@@ -46,6 +47,8 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
 @property (nonatomic) BOOL smoke;
 @property (nonatomic) BOOL emptySmoke;
 @property (nonatomic) BOOL streamSmoke;
+@property (nonatomic) BOOL downloadSmoke;
+@property (nonatomic) BOOL checkingSmokeDownload;
 @property (nonatomic) BOOL smokePageHidden;
 @property (nonatomic) int exitStatus;
 @end
@@ -81,6 +84,13 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
 - (BOOL)bundledOrigin:(NSURL *)url {
     return [url.scheme isEqualToString:@"http"] && [url.host isEqualToString:@"127.0.0.1"]
         && [url.port isEqual:self.origin.port] && !url.user && !url.password;
+}
+
+- (BOOL)bundledExport:(NSURL *)url {
+    if (!self.authenticated || ![url.scheme isEqualToString:@"blob"]) return NO;
+    NSURL *source = [NSURL URLWithString:[url.absoluteString substringFromIndex:5]];
+    return [self bundledOrigin:source] && !source.query && !source.fragment
+        && source.pathComponents.count == 2 && [[NSUUID alloc] initWithUUIDString:source.lastPathComponent] != nil;
 }
 
 - (void)requestProof {
@@ -169,7 +179,7 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
     settings.URLCache = nil;
     settings.timeoutIntervalForRequest = 1;
     self.session = [NSURLSession sessionWithConfiguration:settings delegate:self delegateQueue:nil];
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 12 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (self.downloadSmoke ? 25 : 12) * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
         [weakApp checkStartupDeadline];
     });
     [self requestProof];
@@ -182,6 +192,8 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
     } else if (self.smoke) {
         if (self.streamSmoke && self.smokePageHidden) {
             [self fail:@"The WebKit stream check requires a visible window in an unlocked desktop session."];
+        } else if (self.checkingSmokeDownload) {
+            [self fail:@"The embedded command center did not save the report export."];
         } else {
             [self fail:self.streamSmoke ? @"The embedded command center did not receive the persistent event feed." : @"The embedded command center did not render the synthetic replay."];
         }
@@ -219,8 +231,72 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
 
 - (void)webView:(WKWebView *)webView decidePolicyForNavigationAction:(WKNavigationAction *)action
         decisionHandler:(void (^)(WKNavigationActionPolicy))decisionHandler {
+    if (!self.exportDownload && action.shouldPerformDownload && action.sourceFrame.mainFrame
+        && [self bundledOrigin:action.sourceFrame.request.URL] && [self bundledExport:action.request.URL]) {
+        decisionHandler(WKNavigationActionPolicyDownload);
+        return;
+    }
     decisionHandler(action.targetFrame != nil && [self bundledOrigin:action.request.URL]
         ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel);
+}
+
+- (void)webView:(WKWebView *)webView navigationAction:(WKNavigationAction *)action didBecomeDownload:(WKDownload *)download {
+    if (self.exportDownload || ![self bundledExport:action.request.URL]) {
+        [download cancel:^(NSData *resumeData) {}];
+        return;
+    }
+    self.exportDownload = download;
+    download.delegate = self;
+}
+
+- (BOOL)panel:(id)sender validateURL:(NSURL *)url error:(NSError **)error {
+    if (![NSFileManager.defaultManager fileExistsAtPath:url.path]) return YES;
+    if (error) *error = [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileWriteFileExistsError userInfo:nil];
+    return NO;
+}
+
+- (void)download:(WKDownload *)download decideDestinationUsingResponse:(NSURLResponse *)response
+        suggestedFilename:(NSString *)suggestedFilename completionHandler:(void (^)(NSURL *))completionHandler {
+    if (download != self.exportDownload || ![self bundledExport:response.URL] || self.terminating) {
+        self.exportDownload = nil;
+        completionHandler(nil);
+        return;
+    }
+    if (self.downloadSmoke) {
+        completionHandler([NSURL fileURLWithPath:[self.stateOverride stringByAppendingPathComponent:@"report-smoke.json"]]);
+        return;
+    }
+    NSSavePanel *panel = [NSSavePanel savePanel];
+    panel.delegate = self;
+    panel.nameFieldStringValue = suggestedFilename.lastPathComponent.length ? suggestedFilename.lastPathComponent : @"overwatch-export";
+    [panel beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse result) {
+        NSURL *destination = result == NSModalResponseOK && !self.terminating ? panel.URL : nil;
+        if (!destination) self.exportDownload = nil;
+        completionHandler(destination);
+    }];
+}
+
+- (void)downloadDidFinish:(WKDownload *)download {
+    if (download != self.exportDownload) return;
+    self.exportDownload = nil;
+    if (self.downloadSmoke) {
+        puts("Desktop WebKit saved the authenticated report bundle");
+        self.exitStatus = 0;
+        [NSApp terminate:nil];
+    }
+}
+
+- (void)download:(WKDownload *)download didFailWithError:(NSError *)error resumeData:(NSData *)resumeData {
+    if (download != self.exportDownload) return;
+    self.exportDownload = nil;
+    if (self.terminating) return;
+    if (self.downloadSmoke) {
+        [self fail:@"Could not save the embedded report export."];
+    } else {
+        NSAlert *alert = [NSAlert new];
+        alert.messageText = @"Could not save the export.";
+        [alert beginSheetModalForWindow:self.window completionHandler:nil];
+    }
 }
 
 - (void)webView:(WKWebView *)webView decidePolicyForNavigationResponse:(WKNavigationResponse *)navigation
@@ -245,6 +321,24 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
         } else if (self.smoke) {
             [self checkSmoke:NO];
         }
+    }];
+}
+
+- (void)checkReportDownload {
+    if (self.terminating || self.failed) return;
+    NSString *script = @"(() => {"
+        " document.querySelector('#evidence').close(); document.querySelector('#review').close();"
+        " document.querySelector('#report-tools').open = true;"
+        " const kind = document.querySelector('#report-type'); if (!kind.options.length) return false;"
+        " const form = document.querySelector('#generate-report');"
+        " if (!form.dataset.smokeRequested) { kind.value = 'daily'; form.dataset.smokeRequested = '1'; form.requestSubmit(); return false; }"
+        " const download = document.querySelector('#export-report'); if (download.disabled) return false;"
+        " document.querySelector('#report-format').value = 'bundle'; download.click(); return true; })()";
+    [self.web evaluateJavaScript:script completionHandler:^(id value, NSError *error) {
+        if (!error && [value isEqual:@YES]) return;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 150 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+            [self checkReportDownload];
+        });
     }];
 }
 
@@ -313,6 +407,11 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
             puts(self.emptySmoke ? "Desktop WebKit rendered a fresh private workstation, availability matrix and module policy controls" :
                 "Desktop WebKit checked dashboard focus and rendered the authenticated 36-sample synthetic replay and finding evidence plots");
             if (self.streamSmoke) puts("Desktop WebKit received a page on the authenticated persistent event stream");
+            if (self.downloadSmoke) {
+                self.checkingSmokeDownload = YES;
+                [self checkReportDownload];
+                return;
+            }
             self.exitStatus = 0;
             [NSApp terminate:nil];
         } else {
@@ -346,9 +445,11 @@ static NSString *ExpectedProof(NSString *key, NSString *challenge) {
 int main(int argc, const char **argv) {
     @autoreleasepool {
         OverwatchApp *app = [OverwatchApp new];
-        if (argc == 3 && (strcmp(argv[1], "--smoke") == 0 || strcmp(argv[1], "--smoke-empty") == 0 || strcmp(argv[1], "--smoke-stream") == 0)) {
+        if (argc == 3 && (strcmp(argv[1], "--smoke") == 0 || strcmp(argv[1], "--smoke-empty") == 0
+            || strcmp(argv[1], "--smoke-stream") == 0 || strcmp(argv[1], "--smoke-report-download") == 0)) {
             app.emptySmoke = strcmp(argv[1], "--smoke-empty") == 0;
-            app.streamSmoke = strcmp(argv[1], "--smoke-stream") == 0;
+            app.downloadSmoke = strcmp(argv[1], "--smoke-report-download") == 0;
+            app.streamSmoke = app.downloadSmoke || strcmp(argv[1], "--smoke-stream") == 0;
             app.smoke = YES;
             app.exitStatus = 1;
             app.stateOverride = @(argv[2]);
