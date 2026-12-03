@@ -35,5 +35,27 @@
   },
   "remaining_qualification": [
     "workstation power loss and multi-day retention under concurrent activity"
-  ]
+  ],
+  "radio_evidence": {
+    "application_commit": "be5657171be20ea7a3eb275e8fbe56467e306f9d",
+    "date_utc": "2026-12-03",
+    "platform": "Intel macOS, Kujo 1.10.0, simulated rtl_power receiver",
+    "checks": {
+      "managed_backup_preserves_capture_only_history_only_and_combined_evidence": "passed",
+      "preserves_capture_bytes_and_retained_frame_digests": "passed",
+      "active_source_monitor_continues_and_restored_history_starts_idle": "passed",
+      "invalid_radio_evidence_with_matching_outer_receipt_rejected_before_publication": "passed",
+      "interrupted_backup_managed_rotation_and_plain_restore_regressions": "passed",
+      "packaged_intel_cli_verifies_and_restores_receiver_capture": "passed"
+    },
+    "qualification_log_sha256": {
+      "backup.log": "ec751508e29f047af488c0f08937f4be8ab9188285fa4c622b6e0fe49bedfe52",
+      "maintenance.log": "c3d000375aedcf9f2a2921817219bde8b99ec965a1a649bc00ac154826834590",
+      "package.log": "5b4ead7ec8f32f90f19ec12064b660269bf744a7353452fbcc336791572adc78"
+    },
+    "unverified": [
+      "Current Linux and Apple Silicon packaging",
+      "Physical receiver recording during restore qualification"
+    ]
+  }
 }

@@ -879,6 +879,8 @@ The test built a real snapshot in private staging, held a SQLite write transacti
 
 Linux x64 and ARM64 also filled a private 2 MiB filesystem to `ENOSPC`. A scheduled backup and a restore failed without publishing partial state. After releasing space, a new snapshot and restore recovered all 36 evidence records. The existing snapshot remained verifiable throughout. [Linux qualification](https://github.com/robertdevore/overwatch/actions/runs/46594082176) · [Verification receipt](../artifacts/managed-backup-recovery.json)
 
+On Intel macOS, separate managed snapshots restored a simulated receiver capture, retained radio history, or both. Capture bytes and retained frame digests matched the originals. Backing up an active monitor left it running on the source and restored its history as idle. An invalid embedded capture with a matching outer receipt left the restore destination unpublished. The packaged Intel CLI also verified and restored a managed snapshot with receiver evidence. [Receiver evidence backup receipt](../artifacts/managed-backup-recovery.json)
+
 ## Workstation storage pressure checkpoint
 
 The Intel macOS and Linux x64 tests filled separate 16 MiB memory-backed filesystems to `ENOSPC` for 65 seconds while the normal workstation launcher was serving authenticated requests. The dashboard continued to serve module status and verify previously committed evidence. After space returned, the collector recorded a fresh native Network observation and the due verification job completed once. On both platforms the same workstation stayed running and all 38 observations passed digest verification and SQLite integrity checks. The Linux test ran in a network-disabled container.
