@@ -2934,5 +2934,34 @@
       }
     ],
     "status_at_retrieval": "running"
+  },
+  "current_endurance_managed_restore": {
+    "managed_receipt_verified": true,
+    "restored_quick_check": "ok",
+    "observations_by_source": {
+      "local": 7381,
+      "sensor": 628
+    },
+    "exact_restored": {
+      "observations": 8009,
+      "aggregate_rows": 39,
+      "completed_workflow_results": 19
+    },
+    "completed_workflow_results_by_kind": {
+      "backup": 3,
+      "report": 8,
+      "verify": 8
+    },
+    "backup_bytes": 8474624,
+    "backup_receipt_seconds": 0.473,
+    "restore_seconds": 12.509,
+    "damaged_backup_rejected_without_publishing_state": true,
+    "private_keys_and_sender_outbox_absent": true,
+    "application_commit": "89dbeb847ad5ce0111934e99c0b44007781b3e66",
+    "native_snapshot_source_commit": "5a296e59a1be44d3b6db060d32c319baf203a11b",
+    "platform": "Intel macOS 26.6.2",
+    "snapshot_kind": "Published managed backup from the running native endurance trial",
+    "scope": "Read-only copy into a private temporary directory. Validated and restored through the ordinary CLI; compared all observation digests, complete archive rows and completed workflow results.",
+    "verification_script_sha256": "b919529e3176db94ff56dcf2dac0c7ec91c39c224262d6298d4ee79836ff6910"
   }
 }

@@ -438,6 +438,8 @@ At three hours, the replacement trial still had zero warnings and fresh observat
 
 The first native retention checkpoint at 3 hours 1 minute contained 1,038 archived observations. A read-only SQLite query confirmed that both archive tiers accounted for all 957 workstation and 81 sensor observations. Scheduled verification completed at the following checkpoint, with all four sources still fresh and zero warnings. [First archival checkpoint](../artifacts/mixed-soak.json)
 
+The managed backup published by the same live trial restored in 12.509 seconds. SQLite passed its check, all 8,009 retained digests verified, and 39 rollup rows and 19 completed workflow results matched the backup exactly. A copy with a changed database byte was rejected before any restore state was published. [Managed endurance backup receipt](../artifacts/mixed-soak.json)
+
 ## Observation activity checkpoint
 
 Chromium rendered the rings with data, opened measurement evidence from the keyboard and inspected a linked registry asset. It also checked source isolation, playback, module selection, the five-minute window, the mobile layout and clearing data on lock. The full integration run took 35.31 seconds. A separate Chromium DevTools probe counted 53 canvas paints with motion enabled and 1 paint with reduced motion. The animated view stopped repainting after the pulse.
