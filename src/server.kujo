@@ -970,7 +970,8 @@ server := server.route("GET", "/api/v1/timeline", func(req) {
         return respond(400, {"error":"Invalid timeline query"})
     }
     criteria := {"kind":param(req,"kind",""),"severity":filter["severity"],"confidence":filter["confidence"],
-        "digest":filter["digest"],"sensor":filter["sensor"],"subject":filter["subject"],"metric":filter["metric"]}
+        "digest":filter["digest"],"sensor":filter["sensor"],"subject":filter["subject"],"metric":filter["metric"],
+        "asset":param(req,"asset",""),"scope":param(req,"scope",""),"tag":param(req,"tag","")}
     if !valid_timeline_filters(criteria) {
         return respond(400, {"error":"Invalid timeline query"})
     }

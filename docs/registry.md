@@ -44,3 +44,5 @@ The asset list and equipment report use the registry summary. The authenticated 
 Use [authorized Wi-Fi access point bindings](wifi.md#authorized-access-point-history) to attribute current CoreWLAN link measurements to an access point registered here.
 
 From a verified observation that has an active authorized registry link, choose **Inspect linked equipment** to open its asset record. Historical evidence opens the asset at the same playback cutoff. [Navigation verification](../artifacts/asset-registry.json)
+
+Use [Intelligence timeline filters](dashboard-layouts.md#intelligence-timeline-filters) to find events by historical asset ID, scope or exact tag. The timeline uses explicit evidence links and the registry revision at the playback cutoff.

@@ -5,7 +5,7 @@ from src.sensors import enroll_sensor
 from src.registry import asset_detail, asset_list, revise_asset, change_asset_evidence, linked_asset_context
 from src.correlation import configure_dependency, dependencies
 from src.topology import registry_topology
-from src.timeline import timeline
+from src.timeline import timeline, empty_timeline_filters, filtered_timeline
 from src.reporting import generate_report
 from src.routers import register_router
 
@@ -60,6 +60,33 @@ assert(!failed(db_execute(db,"UPDATE asset_evidence SET linked_at=? WHERE asset=
 past := asset_detail(db,"lab-host",clock-15)
 assert(past["label"]=="Original host" && len(past["history"])==1 && len(past["observation_links"])==0,"historical view excludes later edits and links")
 assert(linked_asset_context(db,digest,"local",clock-6)==[] && len(linked_asset_context(db,digest,"local",clock-5))==1,"respect the evidence link cutoff")
+assert(!failed(db_execute(db,"UPDATE observations SET ingested=? WHERE digest=?",[clock-25,digest])),"set deterministic finding knowledge time")
+assert(!failed(db_execute(db,"INSERT INTO findings(id,title,severity,confidence,method,evidence) SELECT seq,'Fixture event','advisory','limited','rolling-sample-deviation-v1','{}' FROM observations WHERE digest=?",[digest])),"attach fixture finding to retained evidence")
+filters := empty_timeline_filters()
+filters["kind"] = "finding"
+filters["asset"] = "lab-host"
+filters["scope"] = "lab"
+filters["tag"] = "critical"
+assert(len(filtered_timeline(db,"local","network",0,clock-6,filters))==0,"no asset attribution before linking")
+events := filtered_timeline(db,"local","network",0,clock-5,filters)
+assert(len(events)==1 && events[0]["digest"]==digest && len(events[0])==8,"match the exact tagged asset and preserve the event shape")
+assert(len(filtered_timeline(db,"synthetic","network",0,clock-5,filters))==0,"exclude registry context from replay")
+filters["asset"] = "monitor"
+assert(len(filtered_timeline(db,"local","network",0,clock-5,filters))==0,"apply asset and tag to the same relationship")
+filters["asset"] = "lab-host"
+filters["scope"] = "other"
+assert(len(filtered_timeline(db,"local","network",0,clock-5,filters))==0,"exclude a matching asset outside the scope")
+filters["scope"] = "lab"
+enrollment := empty_timeline_filters()
+enrollment["kind"] = "operational"
+enrollment["scope"] = "lab"
+enrolled := filtered_timeline(db,"sensor","",0,to_int(now()),enrollment)
+assert(len(enrolled)==1 && enrolled[0]["subject"]=="probe","scope-only sensor lifecycle uses the enrolled scope")
+enrollment["tag"] = "critical"
+enrolled = filtered_timeline(db,"sensor","",0,to_int(now()),enrollment)
+assert(len(enrolled)==1 && enrolled[0]["subject"]=="probe","include lifecycle only for sensors associated with the tagged asset")
+enrollment["tag"] = "unassigned"
+assert(len(filtered_timeline(db,"sensor","",0,to_int(now()),enrollment))==0,"require an actual tagged relationship")
 local_report := generate_report(db,"equipment","local",clock-90,clock-4)
 local_evidence := equipment_row(local_report,"lab-host")
 assert(local_evidence["evidence_digest"]==digest && local_evidence["availability"]=="evidence-linked","cite retained evidence from the report period")
@@ -70,6 +97,8 @@ sensor_row := {"module":"network","subject":"probe","metric":"interfaces_up","un
 assert(store_measurement(db,sensor_row,"sensor","probe")=="stored","store a reading from the associated sensor")
 sensor_digest := db_query(db,"SELECT digest FROM observations WHERE source='sensor'",[])[0]["digest"]
 assert(change_asset_evidence(db,"lab-host","link",sensor_digest,"Associated sensor reading")=="updated","link authorized sensor evidence")
+assert(!failed(db_execute(db,"INSERT INTO findings(id,title,severity,confidence,method,evidence) SELECT seq,'Sensor fixture event','advisory','limited','rolling-sample-deviation-v1','{}' FROM observations WHERE digest=?",[sensor_digest])),"record an enrolled sensor finding")
+assert(len(filtered_timeline(db,"sensor","network",0,to_int(now()),filters))==1,"use explicit asset evidence for tagged sensor findings")
 sensor_report := generate_report(db,"equipment","sensor",clock-90,to_int(now())+1)
 assert(len(sensor_report["operational_records"])==1 && equipment_row(sensor_report,"lab-host")["evidence_digest"]==sensor_digest,"limit sensor reports to associated assets and evidence")
 assert(register_router(db,"lab-router","opnsense","127.0.0.1",8443,"192.168.100.0/24")=="updated","register a router fixture")
@@ -79,6 +108,15 @@ gateway_row := {"module":"network","subject":"wan","metric":"gateway_health","un
 assert(store_measurement(db,gateway_row,"router","lab-router")=="stored","record a gateway observation")
 gateway_digest := db_query(db,"SELECT digest FROM observations WHERE source='router'",[])[0]["digest"]
 assert(change_asset_evidence(db,"gateway","link",gateway_digest,"Associated gateway reading")=="updated","link authorized router evidence")
+assert(!failed(db_execute(db,"INSERT INTO findings(id,title,severity,confidence,method,evidence) SELECT seq,'Router fixture event','advisory','limited','rolling-sample-deviation-v1','{}' FROM observations WHERE digest=?",[gateway_digest])),"record a router finding")
+router_filter := empty_timeline_filters()
+router_filter["asset"] = "gateway"
+router_filter["scope"] = "lab"
+router_filter["kind"] = "finding"
+assert(len(filtered_timeline(db,"router","network",0,to_int(now()),router_filter))==1,"attribute router findings via exact approved evidence")
+assert(len(filtered_timeline(db,"local","network",0,to_int(now()),router_filter))==0,"keep router evidence out of the local timeline")
+router_filter["kind"] = "operational"
+assert(contains(to_json(filtered_timeline(db,"router","network",0,to_int(now()),router_filter)),"router-registered"),"include lifecycle for a router explicitly associated with the asset")
 router_report := generate_report(db,"equipment","router",clock-90,to_int(now())+1)
 gateway_evidence := equipment_row(router_report,"gateway")
 assert(len(router_report["operational_records"])==1 && gateway_evidence["evidence_digest"]==gateway_digest,"limit router reports to associated assets and evidence")
@@ -86,9 +124,18 @@ assert(gateway_evidence["evidence_metric"]=="gateway_health" && gateway_evidence
 assert(len(generate_report(db,"equipment","synthetic",clock-90,clock-4)["operational_records"])==0,"keep the private roster out of fixture reports")
 assert(change_asset_evidence(db,"lab-host","unlink",digest,"Correct original attribution")=="updated","record link correction")
 assert(change_asset_evidence(db,"lab-host","link",digest,"Reconfirm owner attribution")=="updated","explicit relink changes only current state")
+assert(revise_asset(db,"lab-host",{"revision":asset["revision"],"reason":"Change timeline classification","profile":{"tags":["reviewed"]}})=="updated","record a later tag revision")
+asset = asset_detail(db,"lab-host",to_int(now()))
+assert(!failed(db_execute(db,"UPDATE asset_revisions SET recorded_at=? WHERE id=?",[clock-3,asset["revision"]])),"assign tag revision an exact cutoff")
+assert(len(filtered_timeline(db,"local","network",0,clock-5,filters))==1 && len(filtered_timeline(db,"local","network",0,clock-3,filters))==0,"use historical tag revisions")
+filters["tag"] = "reviewed"
+assert(len(filtered_timeline(db,"local","network",0,clock-3,filters))==1,"include the later tag at its cutoff")
 assert(revise_asset(db,"lab-host",{"revision":asset["revision"],"reason":"Owner withdrew authorization","authorization":"revoked"})=="updated","revoke registry authorization")
 revoked := asset_detail(db,"lab-host",to_int(now()))
 assert(revoked["authorization"]=="revoked" && type(revoked["last_verified_observation"])=="null","revoke in-use links")
+assert(len(filtered_timeline(db,"local","network",0,to_int(now()),filters))==0,"skip links revoked by the selected cutoff")
+filters["kind"] = "operational"
+assert(contains(to_json(filtered_timeline(db,"local","",0,to_int(now()),filters)),"asset-revised"),"keep authorized registry audit history including revocation")
 assert(linked_asset_context(db,digest,"local",to_int(now()))==[],"hide revoked asset context")
 assert(linked_asset_context(db,digest,"local",clock-5)[0]["importance"]=="critical","preserve past asset context")
 assert(len(dependencies(db))==0 && configure_dependency(db,"lab-host","gateway","add")=="dependency-unchanged","retire live dependency edges")

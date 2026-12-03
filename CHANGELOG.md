@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Intelligence timeline filters use authorized asset evidence links, scopes, and tags at the selected playback cutoff.
 - Intelligence timeline filters match event type, finding severity and confidence, sensor, subject, metric, and evidence digest before the 250-event limit.
 - Radio can download portable spectrum evidence with the original capture or fixture bytes, source and time bounds, and offline digest verification.
 - macOS can measure signal strength for one registered Bluetooth device on demand without adding the check to retained history.

@@ -957,7 +957,7 @@ def main():
                 original = expect(base, asset_path, 200, key)
                 correction = json.dumps({"revision": original["revision"], "reason": "Correct equipment profile",
                                          "profile": {"manufacturer": "Fixture Works", "sensors": ["fixture-sensor"],
-                                                     "network_identifiers": ["local-only-asset-id"]}}).encode()
+                                                     "network_identifiers": ["local-only-asset-id"], "tags": ["test-ap"]}}).encode()
                 expect(base, asset_path, 401, data=correction)
                 expect(base, asset_path + "&until=1", 400, key, correction)
                 expect(base, asset_path + "&until=", 400, key, correction)
@@ -965,6 +965,16 @@ def main():
                 expect(base, asset_path, 409, key, correction)
                 current_asset = expect(base, asset_path, 200, key)
                 assert current_asset["profile"]["manufacturer"] == "Fixture Works" and len(current_asset["history"]) == 2
+                route = "/api/v1/timeline?kind=operational&asset=fixture-ap&scope=authorized-lab&tag=test-ap"
+                expect(base, route, 401)
+                scoped_events = expect(base, route, 200, key)
+                assert {event["subject"] for event in scoped_events} == {"fixture-ap"}
+                assert any(event["detail"] == "asset-revised" for event in scoped_events)
+                assert expect(base, route + "&source=synthetic", 200, key) == []
+                assert expect(base, route + "&until=1", 200, key) == []
+                for invalid in ("asset=%2f", "scope=%2f", "tag=%2f"):
+                    expect(base, "/api/v1/timeline?" + invalid, 400, key)
+                assert expect(base, route.replace("scope=authorized-lab", "scope=other"), 200, key) == []
                 assert "local-only-asset-id" not in json.dumps(expect(base, "/api/v1/assets?scope=authorized-lab", 200, key))
                 new_asset = b'{"id":"api-test-asset","label":"API test asset","category":"camera","scope":"api-fixture"}'
                 expect(base, "/api/v1/assets", 401, data=new_asset)

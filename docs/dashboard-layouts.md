@@ -23,13 +23,16 @@ Dashboard layouts contain display preferences. Collectors, authorization, data-s
 
 ## Intelligence timeline filters
 
-Open **Filter timeline** to narrow events by type, finding severity or confidence, sensor, subject, metric, or exact evidence SHA-256. Apply filters to the current source, module and time window. Overwatch applies the filters before selecting the latest 250 matching events. **Inspect evidence** opens the observation referenced by an event. **Clear filters** returns to the full timeline for the current view.
+Open **Filter timeline** to narrow events by type, finding severity or confidence, sensor, subject, metric, exact evidence SHA-256, asset ID, authorized scope, or asset tag. Apply filters to the current source, module and time window. Overwatch applies the filters before selecting the latest 250 matching events. **Inspect evidence** opens the observation referenced by an event. **Clear filters** returns to the full timeline for the current view.
 
 Reviews and hypothesis revisions use their parent finding’s severity, confidence, sensor, subject and metric. A review that links new evidence matches the linked digest. Operational events can match their recorded subject, and sensor enrollment and revocation events can match the enrollment ID. A metric filter selects observation-based or baseline events that carry that metric. The observation activity view retains its own source and time scope.
+
+Asset, scope and tag filters use the same registry entry and the profile revision at the playback cutoff. Observation events match through exact evidence links active at that cutoff on an owned or authorized asset. Local registry audit events, including revocations, remain visible within their archived asset history. Sensor and router lifecycle events also match explicit associations on authorized asset profiles. A scope-only filter on **Enrolled sensors** also matches recorded events from sensors enrolled in that scope when the event occurred. Synthetic replay stays separate from the authorized registry.
 
 ```sh
 ./overwatch timeline synthetic 1780000000 1780000700 --module wifi --kind finding --severity advisory --metric signal
 ./overwatch timeline local --digest SHA256
+./overwatch timeline local --asset lab-workstation --scope authorized-lab --tag workstation
 ```
 
 ## Measurement history charts

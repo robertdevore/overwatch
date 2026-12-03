@@ -975,6 +975,24 @@ with sqlite3.connect(Path(sys.argv[1]) / "overwatch.sqlite") as database:
   await until(() => evaluate('!document.querySelector("#adapter-limits-wifi button").disabled && document.querySelector("#adapter-limits-wifi [role=status]").textContent === "Poll limits saved."'));
   await until(() => evaluate('document.getElementById("timeline").textContent.includes("Network configuration changed · addresses, primary DNS")'));
   await until(() => evaluate('document.getElementById("timeline").textContent.includes("Network configuration changed · routes")'));
+  await evaluate(`(() => {
+    const module = document.getElementById("module");
+    window.timelineRegistryModule = module.value;
+    if (module.value) { module.value = ""; module.dispatchEvent(new Event("change")); }
+    document.getElementById("timeline-filters").open = true;
+    const form = document.getElementById("timeline-filter-form");
+    form.elements.asset.value = "fixture-ap";
+    form.elements.scope.value = "authorized-lab";
+    form.elements.tag.value = "test-ap";
+    form.elements.kind.value = "operational";
+    form.requestSubmit();
+  })()`);
+  await until(() => evaluate('document.getElementById("timeline").textContent.includes("fixture-ap · operational · asset-revised")'));
+  assert.ok(await evaluate('Array.from(document.querySelectorAll("#timeline .row")).every(row => row.textContent.includes("fixture-ap · operational"))'));
+  await evaluate('const scopedForm = document.getElementById("timeline-filter-form"); scopedForm.elements.tag.value = "another-tag"; scopedForm.requestSubmit()');
+  await until(() => evaluate('document.getElementById("timeline-filter-status").textContent === "0 matching events."'));
+  await evaluate('document.getElementById("timeline-filter-form").reset(); document.getElementById("timeline-filters").open = false; const restored = document.getElementById("module"); if (restored.value !== window.timelineRegistryModule) { restored.value = window.timelineRegistryModule; restored.dispatchEvent(new Event("change")); }');
+  await until(() => evaluate('document.getElementById("timeline").textContent.includes("Network configuration changed · routes")'));
   await evaluate('(() => { const field = document.getElementById("configuration-history-network"); field.value = "on"; field.parentElement.nextElementSibling.click(); })()');
   await until(() => evaluate('document.getElementById("configuration-history-network")?.value === "on" && !document.getElementById("configuration-history-network").parentElement.nextElementSibling.disabled'));
   const configuredHistory = async () => {

@@ -110,7 +110,7 @@ if command == "help" {
     print("hypotheses SOURCE FINDING_ID [UNTIL] | hypothesis-revise SOURCE FINDING_ID JSON_FILE")
     print("capabilities | config-validate")
     print("diagnostics [local|sensor|router] | diagnostic-events [debug|info|warn|error]")
-    print("timeline local|synthetic|sensor|router [SINCE UNTIL] [--module MODULE] [--kind KIND] [--severity SEVERITY] [--confidence CONFIDENCE] [--sensor ID] [--subject ID] [--metric METRIC] [--digest SHA256]")
+    print("timeline local|synthetic|sensor|router [SINCE UNTIL] [--module MODULE] [--kind KIND] [--severity SEVERITY] [--confidence CONFIDENCE] [--sensor ID] [--subject ID] [--metric METRIC] [--digest SHA256] [--asset ID] [--scope SCOPE] [--tag TAG]")
     print("auth-init | radio | radio-replay | doctor | version")
     print("radio-capture [--no-store] RTL_POWER DEVICE LOW_HZ HIGH_HZ MAX_BIN_HZ [auto|GAIN_DB] | radio-capture-clear")
     print("radio-monitor RTL_POWER DEVICE LOW_HZ HIGH_HZ MAX_BIN_HZ GAIN_DB SECONDS FRAMES | radio-monitor-status | radio-monitor-stop | radio-monitor-clear")
