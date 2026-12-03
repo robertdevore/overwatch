@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A locally configured RTL-SDR driver can show a temporary, uncalibrated spectrum in the current dashboard without adding a capture or history frame.
 - Availability history stays available during a failed findings read. Matrix updates apply once keyboard focus leaves the table.
 - Opening a sensor still loads its recent observations if the dashboard panel briefly hides while the disclosure event is pending.
 - Current alerts can be filtered by minimum priority and state. Alert history can be filtered by minimum priority and decision at the selected playback cutoff.

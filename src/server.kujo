@@ -36,6 +36,7 @@ from src.event_feed import setup_feed, charge_feed, parse_feed_cursor, event_pag
 from src.storage_health import open_storage_for_check
 from src.radio_replay import load_radio_replay
 from src.radio_receiver import latest_radio_capture, read_radio_receivers
+from src.radio_preview import start_radio_preview, poll_radio_preview
 from src.radio_history import recent_radio_history, radio_monitor_status, stop_radio_recording
 from src.radio_evidence import export_radio_evidence
 from src.wifi import wifi_overview, wifi_ap_overview
@@ -327,6 +328,35 @@ server := server.route("GET", "/api/v1/radio/replay", func(req) {
     }
     return respond(200,replay)
 })
+# Only the local launcher can opt in and choose the driver executable.
+dashboard_radio_driver := env("OVERWATCH_RTL_POWER")
+dashboard_radio_preview := dashboard_writable && regex_match(dashboard_radio_driver,"^/[^\r\n]*/rtl_power$") && file_exists(dashboard_radio_driver)
+func send_radio_preview(result) {
+    if has_key(result,"ticket") { return respond(202,result) }
+    if has_key(result,"error")==0 { return deliver(result) }
+    code := result["error"]
+    if code=="receiver-busy" { return respond(409,result) }
+    if code=="receiver-preview-expired" { return respond(404,result) }
+    if contains(["invalid-receiver-selection","invalid-receiver-gain"],code) { return respond(400,result) }
+    if contains(["receiver-history-unavailable","receiver-preview-unavailable"],code) { return respond(503,result) }
+    return respond(502,result)
+}
+
+server := server.route("GET", "/api/v1/radio/preview", func(req) {
+    if !authorized(req) { return denied() }
+    if !current_local_probe_view(req) {
+        return respond(400,{"error":"Receiver preview requires the current workstation view"})
+    }
+    ticket := param(req,"ticket","")
+    if ticket!="" { return send_radio_preview(poll_radio_preview(ticket)) }
+    return respond(200,{"enabled":dashboard_radio_preview})
+})
+server := server.route_upload("POST", "/api/v1/radio/preview", spool, 1024, authorize_write, func(req) {
+    if !current_local_probe_view(req) { return respond(400,{"error":"Receiver preview requires the current workstation view"}) }
+    if !dashboard_radio_preview { return respond(409,{"error":"receiver-preview-disabled"}) }
+    return send_radio_preview(start_radio_preview(db,dashboard_radio_driver,body(req)))
+})
+
 server := server.route("GET", "/api/v1/radio/capture", func(req) {
     if !authorized(req) {
         return denied()

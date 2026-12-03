@@ -165,6 +165,20 @@
         <button class="secondary" id="radio-check-receivers" type="button">Check connected receivers</button>
         <p id="radio-receiver-result" role="status"></p>
       </div>
+      <details id="radio-preview-controls" data-dashboard-write hidden>
+        <summary>Receiver preview</summary>
+        <form class="inline radio-controls" id="radio-preview-form" aria-describedby="radio-preview-help">
+          <label>Receiver index <input name="device" type="number" min="0" max="15" step="1" value="0" required></label>
+          <label>Start Hz <input name="low_hz" type="number" min="24000000" max="1700000000" step="1" required></label>
+          <label>End Hz <input name="high_hz" type="number" min="24000000" max="1700000000" step="1" required></label>
+          <label>Maximum bin width Hz <input name="max_bin_hz" type="number" min="1000" max="1400000" step="1" required></label>
+          <label>Gain (dB or auto) <input name="gain" value="auto" maxlength="4" pattern="auto|[0-9]{1,2}([.][0-9])?" required></label>
+          <button type="submit">Measure spectrum</button>
+          <button type="button" id="radio-preview-clear" class="secondary" hidden>Discard preview</button>
+        </form>
+        <p id="radio-preview-help" class="note">Use a permitted band with your receive-only RTL-SDR. The preview stays in this dashboard view until you discard it.</p>
+        <p id="radio-preview-status" role="status"></p>
+      </details>
       <p id="radio-monitor-status" class="note" role="status" tabindex="-1" hidden></p>
       <button class="secondary" id="radio-stop-monitor" type="button" hidden>Stop spectrum recording</button>
       <p id="radio-stop-result" class="note" role="status" hidden></p>

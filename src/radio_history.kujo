@@ -1,5 +1,5 @@
 from src.store import failed
-from src.radio_receiver import decode_radio_capture, same_radio_grid
+from src.radio_receiver import capture_radio, decode_radio_capture, same_radio_grid
 from src.storage_health import open_storage_for_check
 
 func recording_path() {
@@ -38,6 +38,42 @@ export func radio_history_open(create) {
 
 export func claim_radio_recording(db,stamp,interval) {
     return db_query(db,"INSERT INTO radio_recording(id,token,expires) VALUES(1,lower(hex(randomblob(16))),?) ON CONFLICT(id) DO UPDATE SET token=excluded.token,expires=excluded.expires,stopping=0 WHERE radio_recording.expires<=? RETURNING token",[stamp+interval+15,stamp])
+}
+
+# Keep operation leases out of receiver history and backups.
+export func capture_receiver_once(tool,device,low,high,step,gain,monitor) {
+    db := db_connect("sqlite",env("OVERWATCH_STATE")+"/radio-access.sqlite")
+    if failed(db) { return {"error":"receiver-history-unavailable"} }
+    if failed(db_query(db,"PRAGMA busy_timeout=2000",[])) ||
+        failed(db_execute(db,"CREATE TABLE IF NOT EXISTS radio_capture_access (id INTEGER PRIMARY KEY CHECK(id=1),token TEXT NOT NULL,expires INTEGER NOT NULL)",[])) {
+        db_close(db)
+        return {"error":"receiver-history-unavailable"}
+    }
+    stamp := to_int(now())
+    claim := db_query(db,"INSERT INTO radio_capture_access(id,token,expires) VALUES(1,lower(hex(randomblob(16))),?) ON CONFLICT(id) DO UPDATE SET token=excluded.token,expires=excluded.expires WHERE radio_capture_access.expires<=? RETURNING token",[stamp+20,stamp])
+    if failed(claim) {
+        db_close(db)
+        return {"error":"receiver-history-unavailable"}
+    }
+    if len(claim)==0 {
+        db_close(db)
+        return {"error":"receiver-busy"}
+    }
+    result := {"error":"receiver-busy"}
+    if monitor {
+        result = capture_radio(tool,device,low,high,step,gain)
+    } else {
+        state := radio_monitor_status()
+        if has_key(state,"error") {
+            result = state
+        } else if contains(["idle","expired"],state["status"]) {
+            result = capture_radio(tool,device,low,high,step,gain)
+        }
+    }
+    released := db_execute(db,"DELETE FROM radio_capture_access WHERE token=?",[claim[0]["token"]])
+    db_close(db)
+    if failed(released) { return {"error":"receiver-history-unavailable"} }
+    return result
 }
 
 export func radio_recording_open(db,token,stamp) {

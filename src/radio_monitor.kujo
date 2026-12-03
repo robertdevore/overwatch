@@ -1,6 +1,6 @@
 from src.store import failed
-from src.radio_receiver import capture_radio, decode_radio_capture, same_radio_grid
-from src.radio_history import radio_history_open, claim_radio_recording, radio_recording_open, release_radio_recording, retain_radio_frame, stop_radio_recording, clear_radio_history, radio_monitor_status
+from src.radio_receiver import decode_radio_capture, same_radio_grid
+from src.radio_history import radio_history_open, claim_radio_recording, radio_recording_open, release_radio_recording, retain_radio_frame, stop_radio_recording, clear_radio_history, radio_monitor_status, capture_receiver_once
 
 func finish(status) {
     print(to_json({"status":status}))
@@ -37,7 +37,7 @@ grid := null
 previous := 0
 status := "stopped"
 while radio_recording_open(db,token,to_int(now())) {
-    frame := capture_radio(argv[0],argv[1],argv[2],argv[3],argv[4],argv[5])
+    frame := capture_receiver_once(argv[0],argv[1],argv[2],argv[3],argv[4],argv[5],true)
     if has_key(frame,"error") {
         status = frame["error"]
         break

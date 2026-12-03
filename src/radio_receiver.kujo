@@ -87,14 +87,20 @@ func valid_radio_gain(gain) {
         (regex_match(gain,"^[0-9]{1,2}([.][0-9])?$") && csv_number(gain)<=49.6))
 }
 
+export func radio_selection_error(device,low,high,step,gain) {
+    if !regex_match(device,"^([0-9]|1[0-5])$") || !valid_radio_band(low,high,step) {
+        return "invalid-receiver-selection"
+    }
+    if !valid_radio_gain(gain) { return "invalid-receiver-gain" }
+    return ""
+}
+
 export func capture_radio(tool,device,low_text,high_text,step_text,gain) {
     low := csv_integer(low_text)
     high := csv_integer(high_text)
     step := csv_integer(step_text)
-    if !regex_match(device,"^([0-9]|1[0-5])$") || !valid_radio_band(low,high,step) {
-        return {"error":"invalid-receiver-selection"}
-    }
-    if !valid_radio_gain(gain) { return {"error":"invalid-receiver-gain"} }
+    invalid := radio_selection_error(device,low,high,step,gain)
+    if invalid!="" { return {"error":invalid} }
     command := [tool,"-d",device,"-f",to_string(low)+":"+to_string(high)+":"+to_string(step),"-i","1","-1","-"]
     if gain!="auto" {
         command = concat(slice(command,0,len(command)-1),["-g",gain,"-"])

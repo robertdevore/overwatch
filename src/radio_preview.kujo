@@ -1,0 +1,75 @@
+from src.radio_receiver import decode_radio_capture, radio_selection_error
+from src.store import failed
+
+const radio_preview_slot = "overwatch.radio.preview"
+
+func radio_preview_result(command,settings) {
+    process := spawn_process(command,{"timeout_ms":10000,"max_output_bytes":16384,"inherit_env":false,"env":settings})
+    if failed(process) || process.stdout_truncated { return {"error":"receiver-capture-failed"} }
+    result := parse_json(trim(process.stdout))
+    if process.success && decode_radio_capture(result)!=null { return result }
+    if type(result)=="dict" && has_key(result,"error") &&
+        contains(["receiver-busy","receiver-history-unavailable","invalid-receiver-output"],result["error"]) {
+        return result
+    }
+    return {"error":"receiver-capture-failed"}
+}
+
+export func poll_radio_preview(ticket) {
+    if !regex_match(ticket,"^[a-f0-9]{32}$") || !shared_has(radio_preview_slot) {
+        return {"error":"receiver-preview-expired"}
+    }
+    job := shared_get(radio_preview_slot)
+    if job["ticket"]!=ticket || job["expires"]<=to_int(now()) {
+        return {"error":"receiver-preview-expired"}
+    }
+    result_key := radio_preview_slot+"."+ticket
+    if !shared_has(result_key) { return {"ticket":ticket} }
+    result := shared_get(result_key)
+    shared_delete(result_key)
+    shared_delete(radio_preview_slot)
+    return result
+}
+
+export func start_radio_preview(db,driver,data) {
+    if len(data)!=5 || has_key(data,"gain")==0 || type(data["gain"])!="string" {
+        return {"error":"invalid-receiver-selection"}
+    }
+    for field in ["device","low_hz","high_hz","max_bin_hz"] {
+        if has_key(data,field)==0 || type(data[field])!="int" {
+            return {"error":"invalid-receiver-selection"}
+        }
+    }
+    device := to_string(data["device"])
+    invalid := radio_selection_error(device,data["low_hz"],data["high_hz"],data["max_bin_hz"],data["gain"])
+    if invalid!="" { return {"error":invalid} }
+    clock := to_int(now())
+    if shared_has(radio_preview_slot) {
+        previous := shared_get(radio_preview_slot)
+        if previous["expires"]>clock { return {"error":"receiver-busy"} }
+        shared_delete(radio_preview_slot+"."+previous["ticket"])
+    }
+    rows := db_query(db,"SELECT lower(hex(randomblob(16))) AS ticket",[])
+    if failed(rows) { return {"error":"receiver-history-unavailable"} }
+    ticket := rows[0]["ticket"]
+    result_key := radio_preview_slot+"."+ticket
+    shared_set(radio_preview_slot,{"ticket":ticket,"expires":clock+20})
+    command := ["./overwatch","radio-capture","--no-store",driver,device,to_string(data["low_hz"]),
+        to_string(data["high_hz"]),to_string(data["max_bin_hz"]),data["gain"]]
+    settings := {"OVERWATCH_STATE":env("OVERWATCH_STATE"),"PATH":env("PATH")}
+    # Keep driver waits off the HTTP handler and retain only an in-memory result.
+    try {
+        spawn_task(func() {
+            outcome := radio_preview_result(command,settings)
+            shared_set(result_key,outcome)
+            if !shared_has(radio_preview_slot) || shared_get(radio_preview_slot)["ticket"]!=ticket {
+                shared_delete(result_key)
+            }
+            return true
+        })
+    } except err {
+        shared_delete(radio_preview_slot)
+        return {"error":"receiver-preview-unavailable"}
+    }
+    return {"ticket":ticket}
+}

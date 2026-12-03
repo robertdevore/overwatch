@@ -2208,6 +2208,72 @@ const receiverCheck = byId("radio-check-receivers");
 const receiverResult = byId("radio-receiver-result");
 const stopRadioMonitor = byId("radio-stop-monitor");
 const stopRadioResult = byId("radio-stop-result");
+const receiverPreviewControls = byId("radio-preview-controls");
+const receiverPreviewForm = byId("radio-preview-form");
+const receiverPreviewSubmit = receiverPreviewForm.querySelector('button[type="submit"]');
+const receiverPreviewClear = byId("radio-preview-clear");
+const receiverPreviewStatus = byId("radio-preview-status");
+let receiverPreviewEnabled;
+let receiverPreview;
+
+receiverPreviewForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (receiverPreviewControls.hidden || receiverPreviewSubmit.disabled) return;
+  const { elements } = receiverPreviewForm;
+  const requestedView = generation;
+  receiverPreviewSubmit.disabled = receiverPreviewClear.disabled = true;
+  receiverPreviewStatus.textContent = "Measuring receiver power…";
+  try {
+    const filters = query();
+    const { ticket } = await api("radio/preview?" + filters, {
+      device: elements.device.valueAsNumber,
+      low_hz: elements.low_hz.valueAsNumber,
+      high_hz: elements.high_hz.valueAsNumber,
+      max_bin_hz: elements.max_bin_hz.valueAsNumber,
+      gain: elements.gain.value,
+    });
+    filters.set("ticket", ticket);
+    const deadline = performance.now() + 15000;
+    let capture;
+    while (requestedView === generation && performance.now() < deadline) {
+      const response = await apiResponse("radio/preview?" + filters);
+      if (response.status !== 202) {
+        capture = await response.json();
+        break;
+      }
+      await new Promise(resolve => setTimeout(resolve, 250));
+    }
+    if (requestedView !== generation) return;
+    if (!capture) throw new Error("receiver-preview-expired");
+    receiverPreview = capture;
+    receiverPreviewClear.hidden = false;
+    receiverPreviewStatus.textContent = "Temporary spectrum ready.";
+    refresh();
+  } catch (error) {
+    if (requestedView !== generation) return;
+    const messages = {
+      "receiver-busy": "Another receiver capture or monitor is active.",
+      "receiver-preview-disabled": "Receiver preview is disabled on this workstation.",
+      "receiver-preview-expired": "The receiver preview expired. Measure again to get a new frame.",
+      "invalid-receiver-selection": "Choose a span of 100 kHz to 2.8 MHz with a maximum bin width that yields 2 to 256 bins.",
+      "invalid-receiver-gain": "Choose auto gain or enter 0 to 49.6 dB.",
+      "receiver-capture-failed": "Capture failed. Check the configured driver, receiver index, and permissions.",
+      "invalid-receiver-output": "The receiver returned an invalid power frame.",
+    };
+    receiverPreviewStatus.textContent = messages[error.message] ?? error.message;
+  } finally {
+    if (requestedView === generation) receiverPreviewSubmit.disabled = receiverPreviewClear.disabled = false;
+  }
+});
+
+receiverPreviewClear.addEventListener("click", () => {
+  receiverPreview = undefined;
+  receiverPreviewStatus.textContent = "Preview discarded.";
+  receiverPreviewSubmit.focus();
+  receiverPreviewClear.hidden = true;
+  refresh();
+});
+
 
 stopRadioMonitor.addEventListener("click", async () => {
   const requestedView = generation;
@@ -2379,6 +2445,7 @@ async function refresh() {
     let receiverStatus = "";
     let receiverRecording = false;
     receiverDiscovery.hidden = source !== "local" || module !== "radio" || historical || params.has("since");
+    receiverPreviewControls.hidden = receiverDiscovery.hidden || !receiverPreviewEnabled || !dashboardWritable;
     if (source === "synthetic" && module === "radio") {
       const scenario = radioScenario || await read("radio/replay");
       if (generation !== requestGeneration) return;
@@ -2390,15 +2457,19 @@ async function refresh() {
         throw error;
       });
       const current = !historical && !params.has("since");
-      const [history, shot, monitor] = await Promise.all([
+      const [history, shot, monitor, previewCapability] = await Promise.all([
         optionalRadio("radio/history?" + params),
         current ? optionalRadio("radio/capture") : null,
         current ? read("radio/status").catch(error => {
           if (["receiver-history-unavailable", "Request failed (404)"].includes(error.message)) return null;
           throw error;
         }) : null,
+        current && dashboardWritable && receiverPreviewEnabled === undefined
+          ? read("radio/preview?" + params).catch(() => null) : null,
       ]);
       if (generation !== requestGeneration) return;
+      if (previewCapability) receiverPreviewEnabled = previewCapability.enabled === true;
+      receiverPreviewControls.hidden = !current || !dashboardWritable || !receiverPreviewEnabled;
       if (current) {
         receiverRecording = monitor?.status === "recording";
         const labels = { idle: "Monitor idle", recording: "Recording spectrum", stopping: "Monitor stopping",
@@ -2410,6 +2481,7 @@ async function refresh() {
         }
         if (monitor?.last_exit) {
           const outcomes = { stopped: "Stopped cleanly", "receiver-capture-failed": "Capture failed",
+            "receiver-busy": "Another receiver capture is active",
             "invalid-receiver-output": "Invalid receiver output", "invalid-receiver-selection": "Invalid receiver selection",
             "invalid-receiver-gain": "Invalid tuner gain", "receiver-clock-or-grid-changed": "Receiver clock or frequency grid changed",
             "storage-error": "Storage error" };
@@ -2418,13 +2490,15 @@ async function refresh() {
       }
       const snapshots = history?.captures ?? [];
       const latest = snapshots.at(-1);
-      const single = shot && (!latest || JSON.parse(shot.capture_json).captured_at > JSON.parse(latest.capture_json).captured_at);
-      const captures = single ? [shot] : snapshots;
-      const digest = single ? shot.sha256 : history?.sha256;
+      const preview = current ? receiverPreview : undefined;
+      const single = preview ?? (shot && (!latest || JSON.parse(shot.capture_json).captured_at > JSON.parse(latest.capture_json).captured_at) ? shot : null);
+      const captures = single ? [single] : snapshots;
+      const digest = single?.sha256 ?? history?.sha256;
+      const temporary = !!preview;
       if (captures.length) {
-        if (receiverScenario?.capture_sha256 !== digest) {
+        if (receiverScenario?.capture_sha256 !== digest || receiverScenario.temporary !== temporary) {
           const samples = captures.map(capture => JSON.parse(capture.capture_json));
-          receiverScenario = { source: "local", recorded: !single, capture_sha256: digest,
+          receiverScenario = { source: "local", recorded: !single, temporary, capture_sha256: digest,
             start_mhz: samples[0].frame.start_hz / 1e6, step_mhz: samples[0].frame.step_hz / 1e6,
             frames: samples.map(sample => ({
               ts: sample.captured_at, bins: sample.frame.bins,
@@ -2528,6 +2602,16 @@ function invalidateView() {
   receiverDiscovery.hidden = true;
   receiverResult.textContent = "";
   receiverCheck.disabled = false;
+  receiverPreview = receiverPreviewEnabled = undefined;
+  receiverPreviewControls.open = false;
+  receiverPreviewControls.hidden = receiverPreviewClear.hidden = true;
+  receiverPreviewSubmit.disabled = receiverPreviewClear.disabled = false;
+  receiverPreviewForm.reset();
+  receiverPreviewStatus.textContent = "";
+  if (receiverScenario?.temporary) {
+    receiverScenario = undefined;
+    radioReplay.hide(true);
+  }
   stopRadioMonitor.hidden = stopRadioResult.hidden = true;
   stopRadioMonitor.disabled = false;
   stopRadioResult.textContent = "";

@@ -686,6 +686,31 @@ with sqlite3.connect(Path(sys.argv[1]) / "overwatch.sqlite") as database:
     console.log("Chromium loaded an opened sensor's empty state across a presentation change");
     break dashboard;
   }
+  if (dashboardMode === "radio-preview") {
+    await evaluate('const modulePicker = document.getElementById("module"); modulePicker.value = "radio"; modulePicker.dispatchEvent(new Event("change"));');
+    await until(() => evaluate('!document.getElementById("radio-preview-controls").hidden && !document.getElementById("radio-replay").hidden'));
+    await evaluate(`(() => {
+      document.getElementById("radio-preview-controls").open = true;
+      const form = document.getElementById("radio-preview-form");
+      form.elements.low_hz.value = "100000000";
+      form.elements.high_hz.value = "100100000";
+      form.elements.max_bin_hz.value = "25000";
+      form.elements.gain.value = "12.5";
+      form.requestSubmit();
+    })()`);
+    await until(() => evaluate('document.getElementById("radio-title").textContent === "RTL-SDR receiver preview"'));
+    assert.equal(await evaluate('document.getElementById("radio-evidence-export").hidden'), true);
+    assert.match(await evaluate('document.getElementById("radio-frame-request").textContent'), /12\.5 dB/);
+    await evaluate('document.getElementById("radio-bin-values").open = true');
+    await until(() => evaluate('document.getElementById("radio-bin-table").tBodies[0].rows.length === 4'));
+    await evaluate('document.getElementById("radio-preview-clear").click()');
+    await until(() => evaluate('document.getElementById("radio-title").textContent === "RTL-SDR receiver" && document.getElementById("radio-plot").hidden'));
+    await evaluate('document.getElementById("source").value = "synthetic"; document.getElementById("source").dispatchEvent(new Event("change"));');
+    await until(() => evaluate('document.getElementById("radio-title").textContent === "Synthetic spectrum replay" && document.getElementById("radio-preview-controls").hidden'));
+    assert.deepEqual(faults, []);
+    console.log("Chromium tuned, discarded, and isolated a temporary RTL-SDR spectrum using a simulated driver");
+    break dashboard;
+  }
   if (dashboardMode === "sensor-refresh") {
     await evaluate('const source = document.getElementById("source"); source.value = "sensor"; source.dispatchEvent(new Event("change"))');
     await until(() => evaluate('!!document.querySelector("#sensor-list [data-sensor-id=fixture-sensor] summary")'));

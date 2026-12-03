@@ -46,6 +46,18 @@ Choose **Local measurements → Radio** to display the latest capture with its t
 
 The selected receiver frame shows its requested band, maximum bin width and tuner gain alongside the bin width reported by the driver. These settings come from the saved capture, including during historical playback. A requested gain describes the command sent to the driver.
 
+## Preview a receiver in the dashboard
+
+To enable one-shot previews, launch the local dashboard with `OVERWATCH_RTL_POWER` set to the absolute path to an installed `rtl_power` executable. The macOS desktop also accepts this setting when launched from that environment. An unset path leaves preview disabled.
+
+```sh
+OVERWATCH_RTL_POWER="$(command -v rtl_power)" ./overwatch dashboard
+```
+
+In the current **Live workstation → Radio** view, open **Receiver preview**. Choose the receiver index, start and end frequencies in Hz, maximum bin width, and tuner gain. **Measure spectrum** requests one bounded power frame. The preview displays uncalibrated relative dB and can be discarded in the same view. It does not add a snapshot, history frame, or report evidence. Export PNG remains available as a separate user action.
+
+A dashboard request runs in the background, while commands and the monitor share a short receiver-access lease. An active monitor rejects a new preview. The result is held in process memory for one authenticated retrieval within 20 seconds. [Radio API contract](contracts.md#loopback-http-v1)
+
 ## Record rolling RTL-SDR power history
 
 Run the monitor in a terminal to retain recent spectrum frames. Use the same device and frequency arguments as a snapshot, specify a fixed tuner gain, then choose the interval in seconds (10–120) and the number of frames to retain (2–60). This example requests 12.5 dB gain every 15 seconds and retains the latest 40 frames.

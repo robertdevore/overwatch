@@ -419,11 +419,12 @@ radio_driver() {
 }
 
 radio_history_path() {
-    history="$OVERWATCH_STATE/radio-history.sqlite"
-    if [ -L "$history" ] || { [ -e "$history" ] && [ ! -f "$history" ]; }; then
-        echo 'Invalid radio history destination' >&2
-        return 1
-    fi
+    for path in "$OVERWATCH_STATE/radio-history.sqlite" "$OVERWATCH_STATE/radio-access.sqlite"; do
+        if [ -L "$path" ] || { [ -e "$path" ] && [ ! -f "$path" ]; }; then
+            echo 'Invalid radio state destination' >&2
+            return 1
+        fi
+    done
 }
 
 case "${1:-}" in
@@ -439,7 +440,8 @@ case "${1:-}" in
             exit 1
         fi
         radio_driver "$1"
-        set -- kujo run --untrusted --allow-clock --allow-process-exec src/radio_capture.kujo -- \
+        radio_history_path
+        set -- kujo run --untrusted --allow-clock --allow-env-read --allow-fs-read --allow-database --allow-process-exec src/radio_capture.kujo -- \
             "$receiver" "$2" "$3" "$4" "$5" "${6:-auto}"
         if [ "$keep_capture" = no ]; then
             exec "$@"

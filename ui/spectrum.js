@@ -416,7 +416,7 @@ const radioReplay = (() => {
   }
 
   evidenceExport.addEventListener("click", async () => {
-    if (!key || panel.hidden || !data || evidenceExport.disabled) return;
+    if (!key || panel.hidden || !data || data.temporary || evidenceExport.disabled) return;
     const filters = query();
     filters.delete("latest");
     const selection = filters.toString();
@@ -424,7 +424,7 @@ const radioReplay = (() => {
     const sessionKey = key;
     const current = () => {
       const view = query();
-      return sessionKey === key && !panel.hidden && ["source", "since", "until"].every(field => view.get(field) === filters.get(field));
+      return sessionKey === key && !panel.hidden && !data?.temporary && ["source", "since", "until"].every(field => view.get(field) === filters.get(field));
     };
     evidenceExport.disabled = true;
     evidenceStatus.textContent = "Preparing radio evidence…";
@@ -459,7 +459,9 @@ const radioReplay = (() => {
     context.fillRect(0, 0, snapshot.width, snapshot.height);
     context.fillStyle = "#eee";
     context.font = `${15 * scale}px system-ui`;
-    context.fillText(receiver ? "OVERWATCH · RTL-SDR RECEIVER CAPTURE · UNCALIBRATED" : "OVERWATCH · SYNTHETIC SPECTRUM REPLAY", 12 * scale, 25 * scale, snapshot.width - 24 * scale);
+    const heading = receiver ? `OVERWATCH · RTL-SDR RECEIVER ${data.temporary ? "PREVIEW" : "CAPTURE"} · UNCALIBRATED` :
+      "OVERWATCH · SYNTHETIC SPECTRUM REPLAY";
+    context.fillText(heading, 12 * scale, 25 * scale, snapshot.width - 24 * scale);
     context.font = `${11 * scale}px ui-monospace`;
     context.fillText(summary.textContent, 12 * scale, 46 * scale, snapshot.width - 24 * scale);
     context.fillText(legend.textContent, 12 * scale, 63 * scale, snapshot.width - 24 * scale);
@@ -543,11 +545,12 @@ const radioReplay = (() => {
         slider.value = retainedIndex < 0 ? frames.length : retainedIndex + 1;
         play.disabled = frames.length < 2;
       }
-      get("radio-title").textContent = receiverMode() ? (data.recorded ? "RTL-SDR receiver history" : "RTL-SDR receiver capture") : "Synthetic spectrum replay";
+      get("radio-title").textContent = data.temporary ? "RTL-SDR receiver preview" :
+        receiverMode() ? (data.recorded ? "RTL-SDR receiver history" : "RTL-SDR receiver capture") : "Synthetic spectrum replay";
       panel.hidden = false;
       plot.hidden = false;
       get("radio-export").hidden = false;
-      evidenceExport.hidden = false;
+      evidenceExport.hidden = !!data.temporary;
       play.hidden = !hasTimeline();
       draw();
     },
