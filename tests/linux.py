@@ -96,6 +96,8 @@ def verify(root, launcher, native, env):
     assert {row["metric"] for row in readings} == {"interfaces_up", "interface_state", "receive_throughput", "transmit_throughput"}
     assert len(readings) == 6 and all(row["subject"] == f"if-{name}" for row in readings)
     assert cli("verify")["verified"] == 6
+    # Isolate the settings reads below from scheduled collection.
+    cli("module", "network", "disable", "15")
 
     subprocess.run([launcher, "auth-init"], cwd=root, env=env, check=True, stdout=subprocess.DEVNULL)
     key = (state / "dashboard-key").read_text().strip()
