@@ -407,5 +407,66 @@
       "verified_count": 8,
       "verified_on_persistent_storage": true
     }
+  },
+  "current_release_4c64ebd": {
+    "definition_sha256": "b19ab0373826c1ec24f4e1b44335f346b9acba68a5e9daae093276a4c17e9ba8",
+    "duration_ms": 21859,
+    "failed": 0,
+    "gate": {
+      "mode": "standard",
+      "reason": "assessment completed",
+      "verdict": "pass"
+    },
+    "outcomes": {
+      "blocked": 0,
+      "cancelled": 0,
+      "evaluator_error": 0,
+      "failed": 0,
+      "inconclusive": 0,
+      "invalid_input": 0,
+      "not_executed": 0,
+      "passed": 5,
+      "skipped": 0,
+      "timed_out": 0
+    },
+    "passed": 5,
+    "run_id": "eval-6f64590f-107f-42b0-8ede-860a88e8da9a",
+    "total": 5,
+    "source_commit": "4c64ebd9288e1b1c7bc89a0e3432455b664ef63f",
+    "eval_commit": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "test_results": [
+      {
+        "name": "Labeled classification, abstention and replay parity",
+        "outcome": "passed",
+        "passed": true
+      },
+      {
+        "name": "Evidence lineage, alert deduplication and analytical review",
+        "outcome": "passed",
+        "passed": true
+      },
+      {
+        "name": "Baseline policy stability and expired evidence",
+        "outcome": "passed",
+        "passed": true
+      },
+      {
+        "name": "Dependency correlation, competing hypotheses and contradictory evidence",
+        "outcome": "passed",
+        "passed": true
+      },
+      {
+        "name": "Bounded intelligence workload and history-query measurements",
+        "outcome": "passed",
+        "passed": true
+      }
+    ],
+    "manifest": {
+      "algorithm": "sha256",
+      "verified_count": 8,
+      "verified_on_persistent_storage": true,
+      "sha256": "6c431782b0d825cedff8039d5a2f5a9fc5ab98717a57f1628ef7387dcb4c6a53"
+    }
   }
 }

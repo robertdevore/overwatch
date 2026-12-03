@@ -1462,5 +1462,151 @@
       "integration-event-feed.log": "277219dd3c320bedecb11b35baea7a3a593e8497f19e9fca4c176335f5ccfac5",
       "integration-progress.jsonl": "1a23bab8e7f34ed1dd9b6539c9d41f92370a9f78461324224fe72637d837951a"
     }
+  },
+  "current_release_4c64ebd": {
+    "definition_sha256": "4d567eb6f4c2275d6550eef050c98a0270dbccc6378384e19702e52afe66471f",
+    "duration_ms": 298944,
+    "failed": 0,
+    "gate": {
+      "mode": "standard",
+      "reason": "assessment completed",
+      "verdict": "pass"
+    },
+    "outcomes": {
+      "blocked": 0,
+      "cancelled": 0,
+      "evaluator_error": 0,
+      "failed": 0,
+      "inconclusive": 0,
+      "invalid_input": 0,
+      "not_executed": 0,
+      "passed": 14,
+      "skipped": 0,
+      "timed_out": 0
+    },
+    "passed": 14,
+    "run_id": "eval-e543adcc-8fb2-41d0-8416-5abadcc08237",
+    "total": 14,
+    "source_commit": "4c64ebd9288e1b1c7bc89a0e3432455b664ef63f",
+    "eval_commit": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "runtime_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "test_results": [
+      {
+        "name": "end-to-end isolated workstation checks",
+        "outcome": "passed",
+        "passed": true
+      },
+      {
+        "name": "isolated labeled demonstration workspace",
+        "outcome": "passed",
+        "passed": true
+      },
+      {
+        "name": "authenticated TLS receiver and sensor scope checks",
+        "outcome": "passed",
+        "passed": true
+      },
+      {
+        "name": "managed backup, compaction and tiered retention checks",
+        "outcome": "passed",
+        "passed": true
+      },
+      {
+        "name": "scoped read-only router TLS contract",
+        "outcome": "passed",
+        "passed": true
+      },
+      {
+        "name": "authorized and redacted Citadel exchange",
+        "outcome": "passed",
+        "passed": true
+      },
+      {
+        "name": "authenticated resumable local event feed",
+        "outcome": "passed",
+        "passed": true
+      },
+      {
+        "name": "opt-in local AI evidence policy and cancellation",
+        "outcome": "passed",
+        "passed": true
+      },
+      {
+        "name": "bounded supervised collection recovery",
+        "outcome": "passed",
+        "passed": true
+      },
+      {
+        "name": "isolated native adapter budgets and interface selection",
+        "outcome": "passed",
+        "passed": true
+      },
+      {
+        "name": "bounded current local network configuration",
+        "outcome": "passed",
+        "passed": true
+      },
+      {
+        "name": "authorized DNS resolver health and evidence isolation",
+        "outcome": "passed",
+        "passed": true
+      },
+      {
+        "name": "authorized ICMP latency and packet-loss checks",
+        "outcome": "passed",
+        "passed": true
+      },
+      {
+        "name": "named Kujo CLI entry point",
+        "outcome": "passed",
+        "passed": true
+      }
+    ],
+    "manifest": {
+      "algorithm": "sha256",
+      "verified_count": 8,
+      "verified_on_persistent_storage": true,
+      "sha256": "78b84c45cb3e6695a20a580ac0e2f58dc23d1f42ee424dc9622ac9c0f7d18af8"
+    },
+    "persistent_events_required": true,
+    "browser": "Google Chrome 158.0.8127.38",
+    "check_progress": [
+      {
+        "phase": "schema-and-policy-fixtures",
+        "elapsed_seconds": 0.0
+      },
+      {
+        "phase": "cli-and-workflow-fixtures",
+        "elapsed_seconds": 28.251
+      },
+      {
+        "phase": "authenticated-dashboard-api",
+        "elapsed_seconds": 65.896
+      },
+      {
+        "phase": "browser-fixtures",
+        "elapsed_seconds": 69.764
+      },
+      {
+        "phase": "browser-radio-refresh",
+        "elapsed_seconds": 83.259
+      },
+      {
+        "phase": "browser-radio-overload-retry",
+        "elapsed_seconds": 84.877
+      },
+      {
+        "phase": "browser-report-downloads",
+        "elapsed_seconds": 87.34
+      },
+      {
+        "phase": "browser-full-flow",
+        "elapsed_seconds": 89.83
+      },
+      {
+        "phase": "complete",
+        "elapsed_seconds": 105.786
+      }
+    ]
   }
 }
