@@ -40,5 +40,28 @@
     "verification_commit": "cd5aa6ae022ff3a81aef8904174efde085e24b2d",
     "full_run_elapsed_seconds": 143.421,
     "separate_open_issue": "Two full runs, one at each application revision, timed out waiting for the contact-overdue matrix cell after the sensor empty-state check had passed. The next run passed. The preflight now checks for that cell in the authenticated API and the browser timeout records the server and rendered states. The intermittent matrix failure remains unexplained."
+  },
+  "disclosure_during_read_overload": {
+    "date": "2026-12-03",
+    "test_commit": "9039f2e64c4b1c8b28a8da371f92a45db620facc",
+    "platform": "Intel macOS, headless Chromium and Kujo 1.10.0",
+    "stimulus": "Inject one HTTP 503 with Retry-After: 6 for the enrolled sensor observations request. The retry calls the real authenticated API.",
+    "previous_gate": "Timed out while the row was open and still displaying Loading recent observations.",
+    "updated_gate": "Allows the dashboard's eight-second read deadline to elapse and verifies the empty state after exactly one retry.",
+    "checks": {
+      "ordinary_sensor_disclosure_isolated": "12 passed",
+      "ordinary_sensor_disclosure_with_cloned_full_integration_state": "8 passed",
+      "forced_retry_with_cloned_full_integration_state": "3 passed",
+      "release_spec": "passed",
+      "full_chromium_integration_with_normal_and_overload_disclosures": "passed"
+    },
+    "log_sha256": {
+      "forced_old_deadline": "0d70c1b7cd02ed0bcf5cc65a13adaf136145b6c1e49572cb4801b2c34fd0ad03",
+      "forced_bounded_retry": "7b85cd9b7098d1088546dad3183541ab74efb282d198ad61c752f46f35dd1e4a",
+      "ordinary_isolated": "8657ddd90bae760d4fcd7f1dbf7d6965620d85456e9d22c3705ee107c545df39",
+      "ordinary_cloned_fixture": "a607bab772330105a0cd080c4157c925cc7f3f50680a51e01df66fb2ebf1b809",
+      "full_integration": "0a75eec71b3c11e51beaf7922d08ef2c0fa933dfc7daf3f48d3b37bd4c524dda"
+    },
+    "open_issue": "The cause of the earlier naturally occurring timeouts in SignalBox capture cap_8f6c1876-20b1-4c11-8ffd-2abb953fc910 remains unverified."
   }
 }

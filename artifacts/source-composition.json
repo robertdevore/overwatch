@@ -1,5 +1,5 @@
 {
-  "source_commit": "4bf01121d1287b7f125c29740421aaf625bcf242",
+  "source_commit": "9039f2e64c4b1c8b28a8da371f92a45db620facc",
   "units": "physical lines, including blank lines and comments",
   "file_counts": {
     "production": 142,
@@ -18,10 +18,10 @@
     "Python": 608
   },
   "verification": {
-    "JavaScript": 2208,
+    "JavaScript": 2233,
     "Kujo": 1752,
     "Objective-C": 161,
     "POSIX shell": 110,
-    "Python": 10569
+    "Python": 10571
   }
 }
