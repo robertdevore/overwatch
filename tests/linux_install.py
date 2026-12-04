@@ -16,6 +16,9 @@ from urllib.request import Request, urlopen
 from event_feed import read_changed_stream_page, read_stream_page
 
 
+REPLAY_STARTUP_SECONDS = 20
+
+
 def verify(package, check_stream=False):
     with tempfile.TemporaryDirectory(prefix="Overwatch Linux install ") as directory:
         root = Path(directory)
@@ -94,17 +97,20 @@ def verify(package, check_stream=False):
             try:
                 request = Request(f"http://127.0.0.1:{port}/api/v1/observations?source=synthetic",
                                   headers={"X-Overwatch-Key": key_path.read_text().strip()})
-                for _ in range(50):
+                deadline = time.monotonic() + REPLAY_STARTUP_SECONDS
+                last_error = None
+                while (remaining := deadline - time.monotonic()) > 0:
                     if server.poll() is not None:
-                        raise AssertionError(server.stderr.read())
+                        raise AssertionError(f"Installed dashboard exited with {server.returncode}: {server.stderr.read()}")
                     try:
-                        with urlopen(request, timeout=1) as response:
+                        with urlopen(request, timeout=min(1, remaining)) as response:
                             assert len(json.load(response)) == 36
                         break
-                    except OSError:
-                        time.sleep(0.1)
+                    except OSError as error:
+                        last_error = error
+                        time.sleep(min(0.1, max(0, deadline - time.monotonic())))
                 else:
-                    raise AssertionError("The installed dashboard did not respond")
+                    raise AssertionError(f"The installed dashboard did not respond within {REPLAY_STARTUP_SECONDS}s") from last_error
                 if check_stream:
                     base = f"http://127.0.0.1:{port}"
                     headers = {"X-Overwatch-Key": key_path.read_text().strip()}
