@@ -1,0 +1,192 @@
+{
+  "date_local": "2026-12-07",
+  "source_commit": "1312aa5595d6614c624ee10b3739a481e4caa96c",
+  "eval_commit": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+  "spec_commit": "cd548f629dfdb59089217955dc0f4fa9ce9abf72",
+  "spec_validation": "passed",
+  "host": {
+    "architecture": "x86_64",
+    "macos": "26.6.2",
+    "headless_browser": "Google Chrome 158.0.8127.108",
+    "kujo": "kujo 1.10.0",
+    "kujo_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "source_run_native_adapter_sha256": "15344bebb3fc1c1d2f88c2f9a7d89f9c605cb4d3bdd1762de668633fc77a69f9",
+    "persistent_events_required": true
+  },
+  "workstation_eval": {
+    "run_id": "eval-5d3b5171-1165-4a9b-aa8a-135661bee7a6",
+    "definition_sha256": "8465dd605cf83f378de3122aa27f4c17481065a59f680e2642c6f7db679c24c9",
+    "duration_ms": 510597,
+    "exit_code": 1,
+    "gate": {
+      "mode": "standard",
+      "reason": "assertion failed",
+      "verdict": "fail"
+    },
+    "outcomes": {
+      "blocked": 0,
+      "cancelled": 0,
+      "evaluator_error": 0,
+      "failed": 1,
+      "inconclusive": 0,
+      "invalid_input": 0,
+      "not_executed": 0,
+      "passed": 15,
+      "skipped": 0,
+      "timed_out": 0
+    },
+    "checks": [
+      {
+        "name": "end-to-end isolated workstation checks",
+        "outcome": "failed"
+      },
+      {
+        "name": "isolated labeled demonstration workspace",
+        "outcome": "passed"
+      },
+      {
+        "name": "authenticated TLS receiver and sensor scope checks",
+        "outcome": "passed"
+      },
+      {
+        "name": "managed backup, compaction and tiered retention checks",
+        "outcome": "passed"
+      },
+      {
+        "name": "scoped read-only router TLS contract",
+        "outcome": "passed"
+      },
+      {
+        "name": "authorized and redacted Citadel exchange",
+        "outcome": "passed"
+      },
+      {
+        "name": "authenticated resumable local event feed",
+        "outcome": "passed"
+      },
+      {
+        "name": "local AI cancellation and explicit external request approval",
+        "outcome": "passed"
+      },
+      {
+        "name": "bounded receiver capture and one-off no-store privacy",
+        "outcome": "passed"
+      },
+      {
+        "name": "bounded receiver history, retention and cooperative stop",
+        "outcome": "passed"
+      },
+      {
+        "name": "bounded supervised collection recovery",
+        "outcome": "passed"
+      },
+      {
+        "name": "isolated native adapter budgets and interface selection",
+        "outcome": "passed"
+      },
+      {
+        "name": "bounded current local network configuration",
+        "outcome": "passed"
+      },
+      {
+        "name": "authorized DNS resolver health and evidence isolation",
+        "outcome": "passed"
+      },
+      {
+        "name": "authorized ICMP latency and packet-loss checks",
+        "outcome": "passed"
+      },
+      {
+        "name": "named Kujo CLI entry point",
+        "outcome": "passed"
+      }
+    ],
+    "manifest": {
+      "sha256": "88f6ad37a841d9175fab2c5a74aa16bc0009936467336d8a56df32e19d633e47",
+      "verified_count": 8
+    },
+    "failed_check_evidence": {
+      "check": "end-to-end isolated workstation checks",
+      "scenario": "Open the sensor disclosure during a change in panel visibility and wait for the empty observations message.",
+      "observed": "The disclosure was open with an empty status and no JavaScript exception. The filtered observations request completed with HTTP 200 in 38 ms. The response body was not captured by this check.",
+      "known_finding": "cap_8f6c1876-20b1-4c11-8ffd-2abb953fc910"
+    },
+    "instrumented_retry": {
+      "fixture": "Direct tests/check.py on the same application source and runtime. The scratch test asserted that the exact sensor API returned an empty array before Chromium started and added diagnostic collection to the disclosure check.",
+      "exit_code": 0,
+      "observed": "The exact API preflight, ordinary sensor disclosure, injected overload with one retry, and full Chromium flow passed. The original intermittent failure did not recur.",
+      "log_sha256": "0a75eec71b3c11e51beaf7922d08ef2c0fa933dfc7daf3f48d3b37bd4c524dda"
+    }
+  },
+  "intelligence_eval": {
+    "run_id": "eval-6330df08-87c7-4f33-8983-f4c4aeda1667",
+    "definition_sha256": "b19ab0373826c1ec24f4e1b44335f346b9acba68a5e9daae093276a4c17e9ba8",
+    "duration_ms": 34007,
+    "exit_code": 0,
+    "gate": {
+      "mode": "standard",
+      "reason": "assessment completed",
+      "verdict": "pass"
+    },
+    "outcomes": {
+      "blocked": 0,
+      "cancelled": 0,
+      "evaluator_error": 0,
+      "failed": 0,
+      "inconclusive": 0,
+      "invalid_input": 0,
+      "not_executed": 0,
+      "passed": 5,
+      "skipped": 0,
+      "timed_out": 0
+    },
+    "checks": [
+      {
+        "name": "Labeled classification, abstention and replay parity",
+        "outcome": "passed"
+      },
+      {
+        "name": "Evidence lineage, alert deduplication and analytical review",
+        "outcome": "passed"
+      },
+      {
+        "name": "Baseline policy stability and expired evidence",
+        "outcome": "passed"
+      },
+      {
+        "name": "Dependency correlation, competing hypotheses and contradictory evidence",
+        "outcome": "passed"
+      },
+      {
+        "name": "Bounded intelligence workload and history-query measurements",
+        "outcome": "passed"
+      }
+    ],
+    "manifest": {
+      "sha256": "305d347c80d31a77a574e65b3dda5c663d87338206011bb3130169718fea63b2",
+      "verified_count": 8
+    }
+  },
+  "intel_archive": {
+    "file": "Overwatch-macos-x86_64-1312aa5.zip",
+    "bytes": 24379402,
+    "sha256": "3a58f81cba2a57873697b0ba3e26dd5bad13fbae0d461ed19f0283efe86a7d7a",
+    "signature": "ad hoc",
+    "bundle_manifest": {
+      "files": 126,
+      "sha256": "91d893bfae699ec5725ed48f053a1f3850db700a69a01d8c57eac7aefabd20a1"
+    },
+    "verification": [
+      "Clean extraction matched the built bundle file by file and passed strict deep signature verification.",
+      "Isolated installation, upgrade, rollback and interrupted-install recovery passed.",
+      "Bundled CLI verified 36 replay digests. Embedded WebKit rendered replay and the fresh workstation.",
+      "The hidden stream fixture observed the required visible-window guard and verified private service teardown."
+    ],
+    "open": [
+      "Visible WebKit streaming and report download",
+      "Manual assistive-technology review",
+      "Developer ID signing and notarization"
+    ]
+  },
+  "local_evidence_directory": ".build/release-evals-1312aa5.jLYRRcg8"
+}
