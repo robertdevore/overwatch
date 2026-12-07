@@ -100,7 +100,7 @@ server := http_listen("127.0.0.1", port)
 
 func header(req, name) {
     if has_key(req, "header_values") {
-        headers := req["header_values"]
+        let headers = req["header_values"]
         if has_key(headers, name) {
             if len(headers[name]) != 1 {
                 return "invalid-duplicate-header"
@@ -110,9 +110,9 @@ func header(req, name) {
         return ""
     }
     # Kujo 1.10 upload preflight supplies a case-preserving dictionary.
-    headers := req["headers"]
-    value := ""
-    found := false
+    let headers = req["headers"]
+    mut value = ""
+    mut found = false
     for label in keys(headers) {
         if lower(label) == name {
             if found {
@@ -143,8 +143,8 @@ func respond(status, body) {
 }
 
 func authorized(req) {
-    key := header(req, "x-overwatch-key")
-    origin := header(req, "origin")
+    let key = header(req, "x-overwatch-key")
+    let origin = header(req, "origin")
     return header(req, "host") == host && (origin == "" || origin == "http://" + host) && len(key) == 64 && hmac_sha256_verify(key, "overwatch-dashboard-v1", proof)
 }
 
@@ -163,7 +163,7 @@ func deliver_json_page(rows) {
     if failed(rows) || len(rows)!=1 {
         return respond(503,{"error":"Storage unavailable"})
     }
-    headers := safety_headers()
+    mut headers = safety_headers()
     headers["Content-Type"] = "application/json"
     return set_headers(http_response(200,rows[0]["payload"]),headers)
 }
@@ -203,7 +203,7 @@ func dashboard_script(req) {
 }
 
 func param(req, name, fallback) {
-    query := req["query"]
+    let query = req["query"]
     if has_key(query, name) {
         return query[name]
     }
@@ -833,18 +833,19 @@ server := server.route_upload("POST", "/api/v1/asset-evidence", spool, 1024, aut
     return write_result(status)
 })
 func query_filters(req) {
-    after := to_int(param(req,"after","0"))
-    since := to_int(param(req,"since","0"))
-    until := to_int(param(req,"until",to_string(to_int(now()))))
-    module := param(req,"module","")
-    latest := param(req,"latest","")
+    # Keep filters in lexical locals while dashboard requests run concurrently.
+    let after = to_int(param(req,"after","0"))
+    let since = to_int(param(req,"since","0"))
+    let until = to_int(param(req,"until",to_string(to_int(now()))))
+    let module = param(req,"module","")
+    let latest = param(req,"latest","")
     if !contains(["local","synthetic","sensor","router"],source_for(req)) || failed(after) || failed(since) || failed(until) || after < 0 || since < 0 || until < since || !contains(["","wifi","bluetooth","network","radio"],module) || !contains(["","0","1"],latest) {
         return {}
     }
-    filter := history_filter(module,after,until,latest=="1")
+    mut filter = history_filter(module,after,until,latest=="1")
     filter["since"] = since
     for key in ["sensor","subject","metric","digest","severity","confidence"] {
-        val := param(req,key,"")
+        let val = param(req,key,"")
         if val != "" && !valid_identifier(val) {
             return {}
         }
@@ -857,17 +858,17 @@ server := server.route("GET", "/api/v1/availability-history", func(req) {
     if !authorized(req) {
         return denied()
     }
-    filter := query_filters(req)
+    let filter = query_filters(req)
     if len(filter)==0 || filter["until"]>to_int(now()) {
         return respond(400,{"error":"Invalid availability history range"})
     }
-    live := has_key(req["query"],"until")==0
-    requested := filter["since"]
+    let live = has_key(req["query"],"until")==0
+    mut requested = filter["since"]
     if has_key(req["query"],"since")==0 {
         requested = max(0,filter["until"]-21599)
     }
-    since := to_int(max(requested,filter["until"]-2678399))
-    result := availability_history(db,source_for(req),filter["module"],since,filter["until"],live,filter["sensor"],filter["subject"])
+    let since = to_int(max(requested,filter["until"]-2678399))
+    mut result = availability_history(db,source_for(req),filter["module"],since,filter["until"],live,filter["sensor"],filter["subject"])
     if failed(result) {
         return respond(503,{"error":"Availability history unavailable"})
     }
@@ -1022,7 +1023,7 @@ server := server.route("GET", "/api/v1/observations", func(req) {
     if !authorized(req) {
         return denied()
     }
-    filter := query_filters(req)
+    let filter = query_filters(req)
     if len(filter) == 0 {
         return respond(400, {"error":"Invalid history query"})
     }
@@ -1032,9 +1033,9 @@ server := server.route("GET", "/api/v1/findings", func(req) {
     if !authorized(req) {
         return denied()
     }
-    filter := query_filters(req)
-    id := to_int(param(req,"id","0"))
-    summary := param(req,"summary","0")
+    let filter = query_filters(req)
+    let id = to_int(param(req,"id","0"))
+    let summary = param(req,"summary","0")
     if len(filter)==0 || failed(id) || (has_key(req["query"],"id") && id<1) || !contains(["0","1"],summary) {
         return respond(400, {"error":"Invalid findings query"})
     }
@@ -1044,11 +1045,11 @@ server := server.route("GET", "/api/v1/timeline", func(req) {
     if !authorized(req) {
         return denied()
     }
-    filter := query_filters(req)
+    let filter = query_filters(req)
     if len(filter)==0 {
         return respond(400, {"error":"Invalid timeline query"})
     }
-    criteria := {"kind":param(req,"kind",""),"severity":filter["severity"],"confidence":filter["confidence"],
+    let criteria = {"kind":param(req,"kind",""),"severity":filter["severity"],"confidence":filter["confidence"],
         "digest":filter["digest"],"sensor":filter["sensor"],"subject":filter["subject"],"metric":filter["metric"],
         "asset":param(req,"asset",""),"scope":param(req,"scope",""),"tag":param(req,"tag","")}
     if !valid_timeline_filters(criteria) {
@@ -1060,8 +1061,8 @@ server := server.route("GET", "/api/v1/finding-reviews", func(req) {
     if !authorized(req) {
         return denied()
     }
-    id := to_int(param(req,"id","0"))
-    filter := query_filters(req)
+    let id = to_int(param(req,"id","0"))
+    let filter = query_filters(req)
     if failed(id) || id < 1 || len(filter) == 0 {
         return respond(400, {"error":"Invalid finding review query"})
     }
@@ -1071,23 +1072,23 @@ server := server.route("GET", "/api/v1/hypotheses", func(req) {
     if !authorized(req) {
         return denied()
     }
-    id := to_int(param(req,"id","0"))
-    filter := query_filters(req)
+    let id = to_int(param(req,"id","0"))
+    let filter = query_filters(req)
     if failed(id) || id<1 || len(filter)==0 {
         return respond(400,{"error":"Invalid hypothesis query"})
     }
-    result := inspect_hypotheses(db,id,source_for(req),filter["until"])
+    let result = inspect_hypotheses(db,id,source_for(req),filter["until"])
     if has_key(result,"error") {
         return write_result(result["error"])
     }
     return respond(200,result)
 })
 server := server.route_upload("POST", "/api/v1/hypotheses", spool, 2048, authorize_write, func(req) {
-    id := to_int(param(req,"id","0"))
+    let id = to_int(param(req,"id","0"))
     if failed(id) || id<1 || len(query_filters(req))==0 || param(req,"until","")!="" {
         return respond(400,{"error":"Hypothesis changes require a current finding"})
     }
-    result := revise_hypothesis(db,id,source_for(req),decode_body(req,2048))
+    let result = revise_hypothesis(db,id,source_for(req),decode_body(req,2048))
     if result=="hypothesis-conflict" {
         return respond(409,{"error":"Hypothesis revision changed. Refresh the finding."})
     }
@@ -1097,17 +1098,17 @@ server := server.route("GET", "/api/v1/finding-replay", func(req) {
     if !authorized(req) {
         return denied()
     }
-    id := to_int(param(req,"id","0"))
-    filter := query_filters(req)
-    samples := param(req,"samples","0")
+    let id = to_int(param(req,"id","0"))
+    let filter = query_filters(req)
+    let samples = param(req,"samples","0")
     if failed(id) || id < 1 || len(filter) == 0 || !contains(["0","1"],samples) {
         return respond(400, {"error":"Invalid replay query"})
     }
-    reproduce := replay_finding
+    mut reproduce = replay_finding
     if samples=="1" {
         reproduce = replay_finding_with_samples
     }
-    result := reproduce(db,id,source_for(req),filter["until"])
+    let result = reproduce(db,id,source_for(req),filter["until"])
     if result["status"] == "missing" || result["status"] == "storage-error" {
         return write_result(result["status"])
     }
@@ -1217,8 +1218,8 @@ server := server.route("GET", "/api/v1/rollups", func(req) {
     if !authorized(req) {
         return denied()
     }
-    query := query_filters(req)
-    span := rollup_span(param(req,"tier","daily"))
+    let query = query_filters(req)
+    let span = rollup_span(param(req,"tier","daily"))
     if len(query)==0 || span==0 || query["until"]<=query["since"] {
         return respond(400,{"error":"Invalid rollup query"})
     }
@@ -1228,23 +1229,23 @@ server := server.route("GET", "/api/v1/evidence", func(req) {
     if !authorized(req) {
         return denied()
     }
-    digest := param(req, "digest", "")
-    filter := query_filters(req)
+    let digest = param(req, "digest", "")
+    let filter = query_filters(req)
     if len(filter) == 0 {
         return respond(400, {"error":"Invalid evidence query"})
     }
-    until := filter["until"]
-    rows := db_query(db, "SELECT * FROM observations WHERE digest=? AND source=? AND ts<=? AND (source='synthetic' OR CAST(ingested AS INTEGER)<=?)", [digest,source_for(req),until,until])
+    let until = filter["until"]
+    let rows = db_query(db, "SELECT * FROM observations WHERE digest=? AND source=? AND ts<=? AND (source='synthetic' OR CAST(ingested AS INTEGER)<=?)", [digest,source_for(req),until,until])
     if failed(rows) {
         return respond(503, {"error":"Storage unavailable"})
     }
     if len(rows) != 1 {
         return respond(404, {"error":"Evidence unavailable"})
     }
-    verified := verify_record(rows[0])
-    result := {"digest":digest,"verified":verified,"record":parse_json(rows[0]["payload"])}
+    let verified = verify_record(rows[0])
+    mut result = {"digest":digest,"verified":verified,"record":parse_json(rows[0]["payload"])}
     if verified && rows[0]["source"]!="synthetic" {
-        assets := linked_asset_context(db,digest,rows[0]["source"],until)
+        let assets = linked_asset_context(db,digest,rows[0]["source"],until)
         if failed(assets) {
             return respond(503,{"error":"Storage unavailable"})
         }

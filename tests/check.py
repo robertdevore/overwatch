@@ -1243,6 +1243,13 @@ def main():
                 assert expect(base, "/api/v1/observations", 200, key) == []
                 rows = expect(base, "/api/v1/observations?source=synthetic", 200, key)
                 assert len(rows) == 36
+                latest = "/api/v1/observations?source=synthetic&latest=1"
+                empty = latest + "&sensor=unobserved-sensor"
+                with concurrent.futures.ThreadPoolExecutor(4) as pool:
+                    paths = [latest, empty] * 12
+                    pages = list(pool.map(lambda path: expect(base, path, 200, key), paths))
+                assert pages[::2] == [rows] * 12
+                assert pages[1::2] == [[]] * 12
                 digest = rows[0]["digest"]
                 expect(base, f"/api/v1/evidence?digest={digest}", 404, key)
                 expect(base, f"/api/v1/evidence?source=synthetic&digest={digest}", 401)

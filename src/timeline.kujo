@@ -17,8 +17,8 @@ export func valid_timeline_filters(filters) {
 func timeline_query(db,source,module,since,until,filters,serialized) {
     # Build the same cutoff-aware event stream for API, CLI, reports and Citadel.
     # Start at findings so a large observation history need not be scanned.
-    module_action := "action IN ('module-retention','module-intelligence','module-log-level','module-observation-types','module-poll-limits','module-interface','module-identity-policy') OR action LIKE 'network-configuration-%' OR action LIKE 'dns-health-%' OR action LIKE 'icmp-health-%' OR action LIKE 'module:%' OR action LIKE 'module-health:%' OR action LIKE 'alert-policy:%'"
-    sql := "observed_findings AS (SELECT f.id,o.module,o.subject,o.sensor,o.metric,o.digest,f.severity,f.confidence,"+
+    let module_action = "action IN ('module-retention','module-intelligence','module-log-level','module-observation-types','module-poll-limits','module-interface','module-identity-policy') OR action LIKE 'network-configuration-%' OR action LIKE 'dns-health-%' OR action LIKE 'icmp-health-%' OR action LIKE 'module:%' OR action LIKE 'module-health:%' OR action LIKE 'alert-policy:%'"
+    mut sql = "observed_findings AS (SELECT f.id,o.module,o.subject,o.sensor,o.metric,o.digest,f.severity,f.confidence,"+
         "CASE WHEN o.source='synthetic' THEN o.ts ELSE MAX(o.ts,CAST(o.ingested AS INTEGER)) END AS known_at "+
         "FROM findings f CROSS JOIN observations o ON o.seq=f.id WHERE o.source=? AND (?='' OR o.module=?) AND o.ts<=? "+
         "AND (o.source='synthetic' OR CAST(o.ingested AS INTEGER)<=?)), events AS ("+
@@ -37,9 +37,9 @@ func timeline_query(db,source,module,since,until,filters,serialized) {
         "UNION ALL SELECT MAX(f.known_at,h.recorded_at),'hypothesis',h.id,f.module,f.subject,h.name || ':' || h.resolution,f.digest,h.finding_id,f.severity,f.confidence,f.sensor,f.metric "+
         "FROM hypothesis_revisions h JOIN observed_findings f ON f.id=h.finding_id WHERE h.recorded_at BETWEEN ? AND ?) "+
         "SELECT ts,kind,event_id,module,subject,detail,digest,finding_id FROM events WHERE ts BETWEEN ? AND ?"
-    registry := ""
-    parameters := []
-    enrollment_scope := false
+    mut registry = ""
+    mut parameters = []
+    mut enrollment_scope = false
     if has_key(filters,"asset") && (filters["asset"]!="" || filters["scope"]!="" || filters["tag"]!="") {
         if source=="synthetic" {
             sql = sql+" AND 0"
@@ -56,7 +56,7 @@ func timeline_query(db,source,module,since,until,filters,serialized) {
             if source=="local" {
                 sql = sql+" OR (kind='operational' AND detail LIKE 'asset-%' AND subject IN (SELECT id FROM scoped_assets))"
             } else {
-                association_path := "$.routers"
+                mut association_path = "$.routers"
                 if source=="sensor" { association_path = "$.sensors" }
                 sql = sql+" OR (kind='operational' AND EXISTS(SELECT 1 FROM scoped_assets a JOIN json_each(a.profile,'"+association_path+"') membership "+
                     "WHERE a.authorization IN ('authorized','owned') AND membership.value=events.subject))"

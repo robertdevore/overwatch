@@ -66,8 +66,8 @@ export func update_finding(db, id, state) {
 }
 
 func read_observation_page(db, source, filter, serialized) {
-    sql := "SELECT seq,digest,module,sensor,subject,metric,ts,ingested,value,unit,source,quality FROM observations WHERE source=? AND (?='' OR module=?) AND (?='' OR sensor=?) AND (?='' OR subject=?) AND (?='' OR metric=?) AND (?='' OR digest=?) AND ts BETWEEN ? AND ? AND (source='synthetic' OR CAST(ingested AS INTEGER)<=?) AND seq>?"
-    order := " ORDER BY seq LIMIT 250"
+    mut sql = "SELECT seq,digest,module,sensor,subject,metric,ts,ingested,value,unit,source,quality FROM observations WHERE source=? AND (?='' OR module=?) AND (?='' OR sensor=?) AND (?='' OR subject=?) AND (?='' OR metric=?) AND (?='' OR digest=?) AND ts BETWEEN ? AND ? AND (source='synthetic' OR CAST(ingested AS INTEGER)<=?) AND seq>?"
+    mut order = " ORDER BY seq LIMIT 250"
     if filter["latest"] {
         order = " ORDER BY seq DESC LIMIT 250"
         sql = "SELECT * FROM (" + sql + order + ") ORDER BY seq"
@@ -92,27 +92,27 @@ export func serialized_observation_page(db, source, filter) {
 }
 
 func find_page(db, source, filter, format, id) {
-    projection := "COALESCE((SELECT r.value FROM finding_reviews r WHERE r.finding_id=f.id AND r.action='state' AND r.recorded_at<=? ORDER BY r.recorded_at DESC,r.seq DESC LIMIT 1),'open') AS state,EXISTS(SELECT 1 FROM finding_reviews future WHERE future.finding_id=f.id AND future.recorded_at>?) AS later_review"
-    evidence := "f.evidence"
-    json_evidence := "'evidence',evidence"
+    let projection = "COALESCE((SELECT r.value FROM finding_reviews r WHERE r.finding_id=f.id AND r.action='state' AND r.recorded_at<=? ORDER BY r.recorded_at DESC,r.seq DESC LIMIT 1),'open') AS state,EXISTS(SELECT 1 FROM finding_reviews future WHERE future.finding_id=f.id AND future.recorded_at>?) AS later_review"
+    mut evidence = "f.evidence"
+    mut json_evidence = "'evidence',evidence"
     if format=="summary" {
         evidence = "CASE WHEN json_valid(f.evidence) THEN json_extract(f.evidence,'$.sample_count') END AS sample_count," +
             "CASE WHEN json_valid(f.evidence) THEN json_array_length(f.evidence,'$.related_deviations') END AS related_deviation_count"
         json_evidence = "'sample_count',sample_count,'related_deviation_count',related_deviation_count"
     }
-    measurement := ""
-    json_measurement := ""
+    mut measurement = ""
+    mut json_measurement = ""
     if id>0 && format=="json" {
         measurement = ",json_object('value',json(printf('%!.26g',o.value)),'unit',o.unit,'quality',o.quality) AS measurement"
         json_measurement = ",'measurement',json(measurement)"
     }
-    sql := "SELECT f.id,f.title,f.severity,f.confidence,f.method," + evidence + "," + projection + ",o.digest,o.module,o.sensor,o.subject,o.metric,o.ts,o.ingested,o.source" + measurement + " FROM findings f JOIN observations o ON o.seq=f.id WHERE o.source=? AND (?='' OR o.module=? OR (? AND o.module='bluetooth')) AND (?='' OR o.sensor=?) AND (?='' OR o.subject=?) AND (?='' OR f.severity=?) AND (?='' OR f.confidence=?) AND o.ts BETWEEN ? AND ? AND (o.source='synthetic' OR CAST(o.ingested AS INTEGER)<=?) AND f.id>?"
-    params := [filter["until"],filter["until"],source,filter["module"],filter["module"],filter["wireless"],filter["sensor"],filter["sensor"],filter["subject"],filter["subject"],filter["severity"],filter["severity"],filter["confidence"],filter["confidence"],filter["since"],filter["until"],filter["until"],filter["after"]]
+    mut sql = "SELECT f.id,f.title,f.severity,f.confidence,f.method," + evidence + "," + projection + ",o.digest,o.module,o.sensor,o.subject,o.metric,o.ts,o.ingested,o.source" + measurement + " FROM findings f JOIN observations o ON o.seq=f.id WHERE o.source=? AND (?='' OR o.module=? OR (? AND o.module='bluetooth')) AND (?='' OR o.sensor=?) AND (?='' OR o.subject=?) AND (?='' OR f.severity=?) AND (?='' OR f.confidence=?) AND o.ts BETWEEN ? AND ? AND (o.source='synthetic' OR CAST(o.ingested AS INTEGER)<=?) AND f.id>?"
+    mut params = [filter["until"],filter["until"],source,filter["module"],filter["module"],filter["wireless"],filter["sensor"],filter["sensor"],filter["subject"],filter["subject"],filter["severity"],filter["severity"],filter["confidence"],filter["confidence"],filter["since"],filter["until"],filter["until"],filter["after"]]
     if id>0 {
         sql = sql + " AND f.id=?"
         params = append(params,id)
     }
-    order := " ORDER BY f.id LIMIT 250"
+    mut order = " ORDER BY f.id LIMIT 250"
     if filter["latest"] {
         order = " ORDER BY f.id DESC LIMIT 250"
         sql = "SELECT * FROM (" + sql + order + ") ORDER BY id"
