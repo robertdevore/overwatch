@@ -8,7 +8,9 @@ The local Debian 12 x86-64 guest qualified the archive built from `43d4c80`. The
 
 Debian ARM64 guests qualified the archive from `1312aa5` for headless installation, replay, streaming, upgrade and rollback, GTK report export and menu registration, and isolated Network and sensor links. Physical ARM64, live receiver and assistive-technology checks remain open. [ARM64 qualification](../artifacts/linux-arm64-1312aa5-qualification.json)
 
-The local Intel macOS archive from `1312aa5` passed extraction, isolated install, upgrade, rollback and embedded WebKit replay. The pinned revision passed all five intelligence checks and 15 of 16 workstation checks. The workstation gate failed at the Chromium sensor disclosure. A diagnostic retry passed, and the intermittent failure remains open. [Intel archive and Eval receipt](../artifacts/intel-macos-1312aa5-release-qualification.json)
+The local Intel macOS archive from `1312aa5` passed extraction, isolated install, upgrade, rollback and embedded WebKit replay. The pinned revision passed all five intelligence checks and 15 of 16 workstation checks. The workstation gate failed at the Chromium sensor disclosure. [Intel archive and Eval receipt](../artifacts/intel-macos-1312aa5-release-qualification.json)
+
+The subsequent `6fcffd5` revision corrected request filter isolation. On Intel macOS it passed all 16 workstation checks and all five intelligence checks. Its Intel macOS archive passed clean extraction, install, upgrade, rollback and basic WebKit replay. Visible WebKit streaming, report export and manual accessibility still need an unlocked desktop. The latest source still needs Apple Silicon, Linux and Windows package qualification. [Dashboard request and Intel archive verification](../artifacts/dashboard-request-isolation.json)
 
 ## Engineering directive coverage
 

@@ -1,0 +1,114 @@
+{
+  "date_local": "2026-12-07",
+  "baseline_source_commit": "1312aa5595d6614c624ee10b3739a481e4caa96c",
+  "source_commit": "6fcffd560072d29ef6190fdf104326af9bfb44c7",
+  "tested_git_tree": "a3f654c9da8bdc4ee9565c8d9a66d3db6e434ff4",
+  "environment": "Intel macOS 26.6.2 with fixture data and loopback dashboard",
+  "runtime": {
+    "version": "1.10.0",
+    "stream_source_commit": "d10dcac0a6d54dbef78c562fd548fe9d13ed639d",
+    "stream_build_sha256": "45fad9ccea45b66f97055295770508850470998556eb79dd1657efa37502519b",
+    "local_release_build_sha256": "3cab11522ed34d22be09d33ac16d5c4af9887ec0e70f8c4ef93818864d514c14"
+  },
+  "diagnosis": "Under overlapping reads, bare assignment in VM callbacks allowed request values to mix. The observation query returned the other fixture sensor in an empty sensor scope, matching the Chromium failure after HTTP 200. Explicit lexical bindings preserve the requested values through header, filter and query processing.",
+  "fixture_reads": {
+    "baseline_stream_runtime": {
+      "filtered_http_200": 50,
+      "filtered_unexpected_rows": 27,
+      "unfiltered_http_200": 50,
+      "unfiltered_missing_fixture_row": 17,
+      "local_receipt_sha256": "4a4ad2d47e76008c7116f7710de95a6542b07f6901a3d1079adf868804dcbb9c"
+    },
+    "baseline_release_runtime": {
+      "filtered_http_200": 50,
+      "filtered_unexpected_rows": 21,
+      "unfiltered_http_200": 50,
+      "unfiltered_missing_fixture_row": 16,
+      "local_receipt_sha256": "65d37aa7e1a21d1ec4441d4d6d395597f59ce906dedf6071a43b3d475fcc2506"
+    },
+    "corrected_stream_runtime": {
+      "filtered_http_200": 50,
+      "filtered_unexpected_rows": 0,
+      "unfiltered_http_200": 50,
+      "unfiltered_missing_fixture_row": 0,
+      "local_receipt_sha256": "773bf2d806cb77e0e3ebd63d9ebd4752318864ad2bdbd159354743e42f54872c"
+    }
+  },
+  "browser_integration": {
+    "completed": true,
+    "elapsed_seconds": 249.297,
+    "coverage": [
+      "Parallel synthetic observation pages preserve the requested filter.",
+      "The previously intermittent ordinary sensor disclosure completed.",
+      "A forced temporary overload retried once and displayed the empty sensor state.",
+      "Availability, report downloads and the full Chromium flow completed."
+    ]
+  },
+  "signalbox": {
+    "earlier_chromium_capture": "cap_8f6c1876-20b1-4c11-8ffd-2abb953fc910",
+    "upstream_capture": "cap_92ce7ae6-ca6a-4bed-8ce2-718683774245",
+    "upstream_signal": "sig_a9f4eb26-f258-4f08-88b9-0ab07ad01b59"
+  },
+  "local_evidence_directory": ".build/sensor-disclosure-investigation.35AGctn6",
+  "intel_macos_archive": {
+    "path": ".build/sensor-disclosure-investigation.35AGctn6/intel-package/Overwatch-macos-x86_64-6fcffd5.zip",
+    "bytes": 24379522,
+    "sha256": "7a53a86cf38306eb0657104532eb7e7db45e6a82307d5a8498743cecd02df1b5",
+    "manifest_files": 126,
+    "manifest_sha256": "07923c73354d5a91151d1ac4b2f8fa53ae0b1df0c828bf9095758b0636c58b31",
+    "checks": [
+      "Clean ZIP extraction matched all file digests and strict deep signature verification passed.",
+      "Isolated installation, upgrade, rollback and interrupted-install recovery passed.",
+      "Bundled CLI replay verified 36 observations. Basic embedded WebKit replay and fresh-workstation rendering passed."
+    ],
+    "signature": "ad hoc",
+    "installation_log_sha256": "f3d88d45435d6c772c27a74de4a450118e140535b2d120fad5d527dcab050cf8"
+  },
+  "eval": {
+    "tool_commit": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "release_spec": "passed",
+    "static_kujo_checks": "passed",
+    "persistent_events_required": true,
+    "workstation": {
+      "run_id": "eval-630e72b1-4d26-44dc-be32-671a74b052a4",
+      "duration_ms": 583141,
+      "passed": 16,
+      "definition_sha256": "8465dd605cf83f378de3122aa27f4c17481065a59f680e2642c6f7db679c24c9",
+      "checks": [
+        "end-to-end isolated workstation checks",
+        "isolated labeled demonstration workspace",
+        "authenticated TLS receiver and sensor scope checks",
+        "managed backup, compaction and tiered retention checks",
+        "scoped read-only router TLS contract",
+        "authorized and redacted Citadel exchange",
+        "authenticated resumable local event feed",
+        "local AI cancellation and explicit external request approval",
+        "bounded receiver capture and one-off no-store privacy",
+        "bounded receiver history, retention and cooperative stop",
+        "bounded supervised collection recovery",
+        "isolated native adapter budgets and interface selection",
+        "bounded current local network configuration",
+        "authorized DNS resolver health and evidence isolation",
+        "authorized ICMP latency and packet-loss checks",
+        "named Kujo CLI entry point"
+      ],
+      "manifest_files_verified": 8,
+      "manifest_sha256": "943950d92a9494c9d6ce458a6b3223481901d573dc763ef394c30a1cf17af53f"
+    },
+    "intelligence": {
+      "run_id": "eval-f8010eca-23be-4c56-963e-793cb93cad77",
+      "duration_ms": 47106,
+      "passed": 5,
+      "definition_sha256": "b19ab0373826c1ec24f4e1b44335f346b9acba68a5e9daae093276a4c17e9ba8",
+      "checks": [
+        "Labeled classification, abstention and replay parity",
+        "Evidence lineage, alert deduplication and analytical review",
+        "Baseline policy stability and expired evidence",
+        "Dependency correlation, competing hypotheses and contradictory evidence",
+        "Bounded intelligence workload and history-query measurements"
+      ],
+      "manifest_files_verified": 8,
+      "manifest_sha256": "6f3cfd0566f9c075a85b4c1336051cce1ec28d061948ef1c4be73632d4b20841"
+    }
+  }
+}
