@@ -1,0 +1,41 @@
+{
+  "guest_run_date_local": "2026-12-03",
+  "archive_reverified_date_local": "2026-12-07",
+  "application_commit": "1312aa5595d6614c624ee10b3739a481e4caa96c",
+  "installer_fixture_commit": "6103d0ea6169d77424a4899c38a1ff00a2e0373a",
+  "environment": "Debian 12.15 aarch64 in full-system QEMU 11.0.2 TCG on Intel macOS",
+  "guest_image_sha512": "6cc556b7227ef0b5f4025aef39789030d252ea919ff33e9187d6e3bb085f051a3c8fcef929bf80b8f8f8fdfe885d7c998d95326ab033e08d33e3213107c7be47",
+  "archive": {
+    "file": "Overwatch-linux-arm64-1312aa5.tar.gz",
+    "bytes": 10839003,
+    "sha256": "19af7e575f44516443184fc94cb9ab0f320caf5b86caf39667b3050145baedfc",
+    "manifest_files": 129,
+    "bundled_kujo_version": "1.10.0",
+    "bundled_kujo_sha256": "4b0b10d094415248c1529e18be9396ab1b943e21f0c42f35b924dbef140091d3"
+  },
+  "checks_passed": [
+    "Guest and host archive manifest verification and AArch64 executable inspection",
+    "Per-user installation, authenticated synthetic replay and persistent event delivery after rollback",
+    "Upgrade from 8cbd226 and rollback preserved verification of 36 retained observations at each step",
+    "Passive Network adapter and native CPU and memory interval checks",
+    "Installed finite Radio recording, history deletion safeguards and retained evidence with a simulated receiver",
+    "Release Spec validation"
+  ],
+  "startup_probe": {
+    "authenticated_replay_seconds": 6.244,
+    "first_attempt": "The original install fixture exhausted its connection attempts while the guest was provisioning GTK.",
+    "retry": "The install fixture passed with the same archive and a 20-second monotonic replay startup deadline, matching the existing Linux API fixture budget."
+  },
+  "open_checks": [
+    "GTK desktop streaming and report export for this archive",
+    "Private network link and separate-namespace sensor delivery for this archive",
+    "Physical ARM64 and live receiver qualification"
+  ],
+  "interruption": "The headless run completed before the guest session ended. GTK provisioning and the private network run produced no qualifying result. The temporary guest volume was absent when work resumed on 2026-12-07.",
+  "hosted_ci": {
+    "status": "jobs did not start because of the GitHub Actions budget",
+    "apple_silicon_run_id": 47232673302,
+    "linux_x64_and_arm64_run_id": 47232673115,
+    "windows_x64_run_id": 47232673424
+  }
+}

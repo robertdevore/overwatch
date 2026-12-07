@@ -998,3 +998,7 @@ Chromium opened the Radio confirmation dialog, canceled it with Escape, and then
 ## Finite dashboard recording
 
 With the launcher opt-in set, Chromium selected a fixed tuner gain and started a two-frame recording from Radio. The authenticated loopback dashboard reported the active recording, rejected a concurrent start and recorded completion after exactly two frames. A second request was stopped cooperatively. The CLI rolling monitor and the receiver-history deletion checks also passed with a simulated driver. [Finite recording receipt](../artifacts/radio-dashboard-recording.json)
+
+## Debian ARM64 archive at 1312aa5
+
+The current ARM64 archive passed extraction, manifest verification, per-user installation, authenticated replay and streaming in a Debian 12.15 QEMU guest. An upgrade from the separately qualified `8cbd226` archive and rollback verified all 36 retained observations at each step. The installed CLI passed passive Network and resource checks, finite recording and deletion safeguards with a simulated receiver. The first install fixture timed out during concurrent package provisioning. A separate probe returned authenticated replay after 6.244 seconds. The revised fixture uses the existing Linux qualification suite’s 20-second startup budget and passed on retry. The guest stopped before the GTK and private-link checks produced qualifying results. [ARM64 package receipt](../artifacts/linux-arm64-1312aa5-qualification.json)
