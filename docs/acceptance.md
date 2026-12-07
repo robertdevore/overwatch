@@ -6,7 +6,7 @@ The owner closed the [mixed workload endurance trial](verification.md#mixed-nati
 
 The local Debian 12 x86-64 guest qualified the archive built from `43d4c80`. The hosted Apple Silicon, Windows and Linux jobs for that revision stopped before runner startup because of the Actions budget. [Local qualification and hosted run IDs](../artifacts/linux-x64-43d4c80-qualification.json)
 
-The Debian ARM64 guest qualified the headless archive from `1312aa5`, including replay, streaming, upgrade and rollback. GTK and private-link verification for that archive remain open. [ARM64 qualification](../artifacts/linux-arm64-1312aa5-qualification.json)
+Debian ARM64 guests qualified the archive from `1312aa5` for headless installation, replay, streaming, upgrade and rollback, GTK report export and menu registration, and isolated Network and sensor links. Physical ARM64, live receiver and assistive-technology checks remain open. [ARM64 qualification](../artifacts/linux-arm64-1312aa5-qualification.json)
 
 ## Engineering directive coverage
 

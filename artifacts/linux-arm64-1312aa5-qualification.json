@@ -26,12 +26,48 @@
     "first_attempt": "The original install fixture exhausted its connection attempts while the guest was provisioning GTK.",
     "retry": "The install fixture passed with the same archive and a 20-second monotonic replay startup deadline, matching the existing Linux API fixture budget."
   },
+  "desktop_and_private_link_run": {
+    "date_local": "2026-12-07",
+    "environment": "Fresh Debian 12.15 aarch64 guest from the same verified cloud image, QEMU 11.0.2 TCG, GTK 3.24.38, WebKitGTK 2.50.6, Xvfb",
+    "archive_reinstalled_and_manifest_verified": true,
+    "fixture_commit": "6103d0ea6169d77424a4899c38a1ff00a2e0373a",
+    "local_log_directory": ".build/arm64-remaining.xM90No4I/evidence",
+    "checks": [
+      {
+        "fixture": "tests/linux_desktop.py --stream --report-download",
+        "exit_code": 0,
+        "result": "Authenticated WebKitGTK replay of 36 synthetic records, persistent event delivery, report export with digest and 36 samples verified, and private service teardown",
+        "log": "gtk.log",
+        "log_sha256": "cb854cd362acc8cf1067fb6ab97eed7510e7f768bfbb04c37057f495ad04dc53"
+      },
+      {
+        "fixture": "tests/linux_menu.py",
+        "exit_code": 0,
+        "result": "Validated desktop menu entry, literal launch path and owner-only removal",
+        "log": "gtk-menu.log",
+        "log_sha256": "3a5e5ab3b91018df8fe5d01dc7e9133813032d1fd5ef257bd05a095484cf63da"
+      },
+      {
+        "fixture": "tests/linux_network_link.sh",
+        "exit_code": 0,
+        "result": "Scoped passive inventory, IPv4 and IPv6 ICMP, and one UDP query and one TCP fallback per address on an isolated virtual Ethernet pair",
+        "log": "private-link-retry.log",
+        "log_sha256": "edc619f622a8913d7127da7135b719d5f0381c9895cb4f138a11d18151af0abc"
+      },
+      {
+        "fixture": "tests/linux_sensor_link.py",
+        "exit_code": 0,
+        "result": "Native observations delivered across isolated TLS namespaces, wrong fingerprint rejected with queue preserved, accepted batch acknowledged, and revoked enrollment denied with the pending batch retained",
+        "log": "sensor-link-confirmed.log",
+        "log_sha256": "faf6bee35cdfc94ed39434b5e7b56418a94531aa24c3512d973b6b14e2bbbfd9"
+      }
+    ],
+    "retry_notes": "The first network run exited before a success marker. The unchanged shell fixture passed with shell tracing enabled and verified the exact four DNS events. The first sensor run failed at the wrong-fingerprint status assertion. It passed on retry with a diagnostic assertion message and again with the unmodified fixture. The archive and its runtime were unchanged."
+  },
   "open_checks": [
-    "GTK desktop streaming and report export for this archive",
-    "Private network link and separate-namespace sensor delivery for this archive",
-    "Physical ARM64 and live receiver qualification"
+    "Physical ARM64, native desktop assistive-technology testing, physically separate sensor hosts and live receiver qualification"
   ],
-  "interruption": "The headless run completed before the guest session ended. GTK provisioning and the private network run produced no qualifying result. The temporary guest volume was absent when work resumed on 2026-12-07.",
+  "interruption": "The December 3 guest ended after the headless run. A fresh guest completed the desktop and private-link runs on December 7.",
   "hosted_ci": {
     "status": "jobs did not start because of the GitHub Actions budget",
     "apple_silicon_run_id": 47232673302,
