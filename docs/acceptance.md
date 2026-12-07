@@ -10,7 +10,9 @@ Debian ARM64 guests qualified the archive from `1312aa5` for headless installati
 
 The local Intel macOS archive from `1312aa5` passed extraction, isolated install, upgrade, rollback and embedded WebKit replay. The pinned revision passed all five intelligence checks and 15 of 16 workstation checks. The workstation gate failed at the Chromium sensor disclosure. [Intel archive and Eval receipt](../artifacts/intel-macos-1312aa5-release-qualification.json)
 
-The subsequent `6fcffd5` revision corrected request filter isolation. On Intel macOS it passed all 16 workstation checks and all five intelligence checks. Its Intel macOS archive passed clean extraction, install, upgrade, rollback and basic WebKit replay. Visible WebKit streaming, report export and manual accessibility still need an unlocked desktop. The latest source still needs Apple Silicon, Linux and Windows package qualification. [Dashboard request and Intel archive verification](../artifacts/dashboard-request-isolation.json)
+The subsequent `6fcffd5` revision corrected request filter isolation. On Intel macOS it passed all 16 workstation checks and all five intelligence checks. Its Intel macOS archive passed clean extraction, install, upgrade, rollback and basic WebKit replay. A visible-window check prevented the WebKit stream and report tests from completing even when launched through Launch Services. Manual accessibility also remains open. [Dashboard request and Intel archive verification](../artifacts/dashboard-request-isolation.json)
+
+The `6fcffd5` Linux x86-64 and ARM64 archives passed checksum and manifest verification, clean installation, upgrade and rollback, and parallel request isolation while streaming authenticated events. Both guests passed passive Network, resource, WebKitGTK stream and report export checks. The latest Apple Silicon and Windows package jobs did not start because of the GitHub Actions budget. [Linux package and hosted CI receipt](../artifacts/linux-6fcffd5-qualification.json)
 
 ## Engineering directive coverage
 

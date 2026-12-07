@@ -1,0 +1,170 @@
+{
+  "date_local": "2026-12-07",
+  "source_commit": "6fcffd560072d29ef6190fdf104326af9bfb44c7",
+  "evidence_directory": ".build/linux-6fcffd5.rflYqRxi",
+  "architectures": {
+    "x64": {
+      "environment": "Debian 12.15 x86_64, QEMU 11.0.2 with Apple Hypervisor Framework",
+      "guest_image_sha512": "2fc43c1c977c4e1d81aef0789b410e3d2b663aec32bc6b9340e102669b822311608aa93aa5fb9d98b585902134fb850a09e5aeaadfaf43be271d462b938c9397",
+      "upgrade_baseline": "43d4c80",
+      "archive": {
+        "file": "Overwatch-linux-x64-6fcffd5.tar.gz",
+        "archive_bytes": 11517913,
+        "archive_sha256": "506cda981d0d43251d6e7fe37c5618a8cec582e0718f74ed40d61cd362499264",
+        "manifest_files_verified": 129,
+        "elf_machine": 62,
+        "binaries_sha256": {
+          "bin/kujo": "f89f02f7447f60793b3898a1fd043d5454b66e1415cdfdc60e0e5d96ddc62de2",
+          "lib/overwatch/.build/workstation": "593f5f5d5d58b1ce720004149e90aaf87c497f850e62118bb19fa5850d8ee5f2"
+        },
+        "source_blobs_matched": [
+          "src/availability_history.kujo",
+          "src/server.kujo",
+          "src/service.kujo",
+          "src/timeline.kujo"
+        ],
+        "path": ".build/linux-6fcffd5.rflYqRxi/x64/Overwatch-linux-x64-6fcffd5.tar.gz"
+      },
+      "checks": {
+        "request-scope": {
+          "exit_code": 0,
+          "result": "All 24 overlapping observation reads retained the requested fixture scope with a persistent event stream open.",
+          "log": "x64/request-scope.log",
+          "log_sha256": "7c7efeee58033dd1ce89e90ccddf9ece519acbe9dd787b7ad08f9ab32a3dc89d"
+        },
+        "installer": {
+          "exit_code": 0,
+          "result": "Isolated install, manifest rejection, upgrade, rollback, interrupted rollback recovery, replay and authenticated live event delivery after rollback passed. Upgrade from the previously qualified archive and rollback preserved all 36 observation digests.",
+          "log": "x64/installer.log",
+          "log_sha256": "912fef9b5565a394f6b882693df3c23c677f73c29f0ee843c513c55c23b1953f"
+        },
+        "native-network": {
+          "exit_code": 0,
+          "result": "Passive Network, headless diagnostics, CPU and memory intervals passed inside the guest.",
+          "log": "x64-native-retry/native-network.log",
+          "log_sha256": "9e6155550daf3bb605ac80ec0e67a7fd5292307c7b2b28399c0fc5e52fd1e20b"
+        },
+        "gtk": {
+          "exit_code": 0,
+          "result": "WebKitGTK rendered 36 synthetic measurements, received authenticated persistent events, saved a report bundle with a verified digest and stopped its private service under Xvfb.",
+          "log": "x64/gtk.log",
+          "log_sha256": "cb854cd362acc8cf1067fb6ab97eed7510e7f768bfbb04c37057f495ad04dc53"
+        },
+        "gtk-menu": {
+          "exit_code": 0,
+          "result": "Per-user GTK menu registration, validation, literal launch path and owner-only removal passed.",
+          "log": "x64/gtk-menu.log",
+          "log_sha256": "3a5e5ab3b91018df8fe5d01dc7e9133813032d1fd5ef257bd05a095484cf63da"
+        }
+      }
+    },
+    "arm64": {
+      "environment": "Debian 12.15 aarch64, QEMU 11.0.2 TCG on Intel macOS",
+      "guest_image_sha512": "6cc556b7227ef0b5f4025aef39789030d252ea919ff33e9187d6e3bb085f051a3c8fcef929bf80b8f8f8fdfe885d7c998d95326ab033e08d33e3213107c7be47",
+      "upgrade_baseline": "1312aa5",
+      "archive": {
+        "file": "Overwatch-linux-arm64-6fcffd5.tar.gz",
+        "archive_bytes": 10839171,
+        "archive_sha256": "c04a28e1ccacf4f898abf35d0c304a8a47f9668726d541c5aec0a17a7ed195e9",
+        "manifest_files_verified": 129,
+        "elf_machine": 183,
+        "binaries_sha256": {
+          "bin/kujo": "4b0b10d094415248c1529e18be9396ab1b943e21f0c42f35b924dbef140091d3",
+          "lib/overwatch/.build/workstation": "b9147d1d209177f5f61eef46177420d2ce8173f6f4d2eb48007e65d5e27f1b96"
+        },
+        "source_blobs_matched": [
+          "src/availability_history.kujo",
+          "src/server.kujo",
+          "src/service.kujo",
+          "src/timeline.kujo"
+        ],
+        "path": ".build/linux-6fcffd5.rflYqRxi/arm64/Overwatch-linux-arm64-6fcffd5.tar.gz"
+      },
+      "checks": {
+        "request-scope": {
+          "exit_code": 0,
+          "result": "All 24 overlapping observation reads retained the requested fixture scope with a persistent event stream open.",
+          "log": "arm64/request-scope.log",
+          "log_sha256": "7c7efeee58033dd1ce89e90ccddf9ece519acbe9dd787b7ad08f9ab32a3dc89d"
+        },
+        "installer": {
+          "exit_code": 0,
+          "result": "Isolated install, manifest rejection, upgrade, rollback, interrupted rollback recovery, replay and authenticated live event delivery after rollback passed. Upgrade from the previously qualified archive and rollback preserved all 36 observation digests.",
+          "log": "arm64/installer.log",
+          "log_sha256": "24326af9c384170fc18c27416844d5c744d46b82463f8cb2a642593869d03734"
+        },
+        "native-network": {
+          "exit_code": 0,
+          "result": "Passive Network, headless diagnostics, CPU and memory intervals passed inside the guest.",
+          "log": "arm64/native-network.log",
+          "log_sha256": "95a4f8735527c6dbefed61d0b1a99d398bec0357a14c44de1e63c7d9c4abd8ac"
+        },
+        "gtk": {
+          "exit_code": 0,
+          "result": "WebKitGTK rendered 36 synthetic measurements, received authenticated persistent events, saved a report bundle with a verified digest and stopped its private service under Xvfb.",
+          "log": "arm64-gtk-retry/gtk.log",
+          "log_sha256": "cb854cd362acc8cf1067fb6ab97eed7510e7f768bfbb04c37057f495ad04dc53"
+        },
+        "gtk-menu": {
+          "exit_code": 0,
+          "result": "Per-user GTK menu registration, validation, literal launch path and owner-only removal passed.",
+          "log": "arm64/gtk-menu.log",
+          "log_sha256": "3a5e5ab3b91018df8fe5d01dc7e9133813032d1fd5ef257bd05a095484cf63da"
+        }
+      }
+    }
+  },
+  "x64_native_network_retry": "The initial guest omitted dig and ping, which caused the expected capability list to differ. A fresh guest with both tools installed passed the native suite using the same exported archive.",
+  "arm64_gtk_initial_attempt": {
+    "exit_code": 1,
+    "result": "The embedded command center did not become ready within 60 seconds after authenticating the service.",
+    "log_sha256": "ff611fc0bcdfad4f373a6461b703c213a1fc787ef520d59e570cf9fe72041787"
+  },
+  "intel_visible_webkit": {
+    "archive_source": "6fcffd560072d29ef6190fdf104326af9bfb44c7",
+    "result": "The exact Intel archive could authenticate the local service, but direct execution and launch through Launch Services both hit the visible-window guard. Streaming and report download remain open.",
+    "direct_log_sha256": "2a1683b03010432440ef6454e8cd7f16aa57769582c84f8643f1eee91fe1574b",
+    "launch_services_stderr_sha256": "0c7072d7354505cce9cd24dce392eb52dd1473104c6493104b69071c87feb5c9"
+  },
+  "hosted_ci": {
+    "head_commit": "8674637bac97f47ca07daade9c72668f5ca0432d",
+    "status": "GitHub check annotations report that the Actions budget prevented the jobs from starting.",
+    "windows_x64": {
+      "run_id": 47874105046,
+      "job_id": 146821074249
+    },
+    "apple_silicon": {
+      "run_id": 47874105281,
+      "job_id": 146821074776
+    },
+    "linux": {
+      "run_id": 47874105354,
+      "x64_job_id": 146821076383,
+      "arm64_job_id": 146821075733
+    }
+  },
+  "open": [
+    "Physical Linux hosts and live receivers",
+    "Updated Windows and Apple Silicon packages",
+    "Visible Intel WebKit stream and report export",
+    "Manual native accessibility qualification",
+    "Developer ID signing and notarization"
+  ],
+  "arm64_gtk_retries": {
+    "gtk": {
+      "exit_code": 0,
+      "log_sha256": "cb854cd362acc8cf1067fb6ab97eed7510e7f768bfbb04c37057f495ad04dc53"
+    },
+    "gtk-confirm": {
+      "exit_code": 0,
+      "log_sha256": "cb854cd362acc8cf1067fb6ab97eed7510e7f768bfbb04c37057f495ad04dc53"
+    }
+  },
+  "arm64_gtk_retry_environment": "Fresh Debian 12.15 QEMU ARM64 guest with 3 GiB RAM, using the same archive and the original WebKitGTK fixture.",
+  "live_browser_preview": {
+    "url": "http://127.0.0.1:8767/",
+    "result": "Chromium checked dashboard unlock, 36 synthetic observations, radio waterfall and the enrolled demo sensor. Read-only checks verified linked evidence, two saved workflows, and an evidence export containing 24 linked records. Authenticated observations denied access without a key.",
+    "chromium_log_sha256": "01663b1cebad05db32af20a7e0046e0732b6184612a626259d74178ec6ae16a3",
+    "api_log_sha256": "960da92cc07a467ab73a4995238c5d55a8df278b96bb1c8e8166df69c5342939"
+  }
+}
