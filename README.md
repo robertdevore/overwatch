@@ -1,8 +1,20 @@
 # OVERWATCH
 
+[![Version 0.1.0 preview](https://img.shields.io/badge/version-0.1.0%20preview-black)](CHANGELOG.md#010-workstation-preview)
+[![License MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
+[![Built with Kujo](https://img.shields.io/badge/built%20with-Kujo-white.svg)](https://github.com/kujolang/kujo)
+
 Overwatch is a local-first workstation for authorized wireless and infrastructure diagnostics, written in Kujo. It collects explicitly enabled workstation metrics, stores local history, detects changes with a transparent rolling baseline, and traces findings to retained measurements. The command center runs in the native macOS app or in a browser over an authenticated loopback API.
 
 This checkout is a workstation preview. Review [platform coverage](docs/compatibility.md) and [release qualification](docs/acceptance.md) before relying on it.
+
+## Demo
+
+Trace a gateway latency spike from the chart to the underlying measurement, then export the evidence for review.
+
+[![Overwatch measurement history showing the gateway latency spike](docs/media/overwatch-walkthrough.jpg)](docs/media/overwatch-walkthrough.mp4)
+
+[Watch the 59-second walkthrough](docs/media/overwatch-walkthrough.mp4). Then [start Overwatch](#install-and-start) and choose **Synthetic replay** to trace the spike yourself.
 
 ## Install and start
 
