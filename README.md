@@ -14,7 +14,7 @@ Trace a gateway latency spike from the chart to the underlying measurement, then
 
 [![Overwatch measurement history showing the gateway latency spike](docs/media/overwatch-walkthrough.jpg)](docs/media/overwatch-walkthrough.mp4)
 
-[Watch the 59-second walkthrough](docs/media/overwatch-walkthrough.mp4). Then [start Overwatch](#install-and-start) and choose **Synthetic replay** to trace the spike yourself.
+[Download the MP4](docs/media/overwatch-walkthrough.mp4) or [start Overwatch](#install-and-start) and choose **Synthetic replay** to trace the spike yourself.
 
 ## Install and start
 
